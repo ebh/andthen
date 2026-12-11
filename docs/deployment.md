@@ -158,6 +158,8 @@ Environment variables are set on EAS (`pnpm eas env:set`), one value per environ
 
 To set it up, create the GitHub environment `native-preview` and give it one secret, `EXPO_TOKEN`: an Expo [access token](https://expo.dev/settings/access-tokens). The token reaches only the build step, as in `deploy.yml`. The `preview` EAS environment variables are fetched by that step, so they must exist on Expo first.
 
+Every pull request also runs `expo export --platform ios` in the `check` job of `ci.yml`, after `pnpm build`, whatever files it changes. It writes to `$RUNNER_TEMP`, needs no secrets or environment variables, and took about 10 seconds on a laptop. It fails when Metro cannot bundle the app for iOS: an unresolvable import, a syntax error, or a platform file that imports something missing. It does not run the bundle, so code that bundles but throws when it starts, such as a top-level `window.addEventListener` or a missing `Intl.Segmenter`, passes. Only a run on a simulator or device catches those. Android is not exported yet.
+
 The store apps keep browser-only code off native and read the Worker's origin from `EXPO_PUBLIC_API_ORIGIN` ([#100](https://github.com/ebh/andthen/issues/100)), but a preview build has not been run to confirm that it starts and reaches the Worker.
 
 ## The domain

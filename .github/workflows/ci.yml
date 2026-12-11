@@ -65,6 +65,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Bundles the store app's JavaScript, which the web build above never does. Runs after Build
+      # because the root layout imports the CSS file that Build writes. The output goes outside the
+      # repo, as oxlint lints every output folder except `dist/`.
+      - name: Export the iOS bundle
+        run: pnpm exec expo export --platform ios --output-dir "$RUNNER_TEMP/ios-export"
+
       # Validates each deployed environment's config without credentials.
       - name: Dry-run deploy (preview)
         run: pnpm wrangler deploy --dry-run --env preview

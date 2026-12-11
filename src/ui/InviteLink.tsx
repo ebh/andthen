@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
+import { Platform, Share } from "react-native";
 import { Button, Input, Label, Paragraph, YStack } from "tamagui";
+
+import { shareContent } from "../client/inviteLink";
+import { storeAppConnection } from "../client/storeAppConnection";
 
 interface InviteLinkProps {
   url: string;
@@ -7,17 +11,24 @@ interface InviteLinkProps {
 
 type CopyState = "idle" | "copied" | "failed";
 
-/** The story's address with a copy button. Anyone with the link can join. */
+/**
+ * The story's address with a copy button, or in a store app a share button that opens the system
+ * share sheet. Anyone with the link can join.
+ */
 export function InviteLink({ url }: InviteLinkProps) {
   const fieldId = useId();
   const [copyState, setCopyState] = useState<CopyState>("idle");
 
   const copy = async (): Promise<void> => {
     try {
-      await navigator.clipboard.writeText(url);
-      setCopyState("copied");
+      if (storeAppConnection === null) {
+        await navigator.clipboard.writeText(url);
+        setCopyState("copied");
+      } else {
+        await Share.share(shareContent(url, Platform.OS));
+        setCopyState("idle");
+      }
     } catch {
-      // No clipboard permission, or an insecure page: the field stays selectable.
       setCopyState("failed");
     }
   };
@@ -33,11 +44,14 @@ export function InviteLink({ url }: InviteLinkProps) {
           void copy();
         }}
       >
-        Copy link
+        {storeAppConnection === null ? "Copy link" : "Share link"}
       </Button>
       <Paragraph role="status" minH="6">
         {copyState === "copied" && "Link copied."}
-        {copyState === "failed" && "Couldn't copy. Select the link and copy it yourself."}
+        {copyState === "failed" &&
+          (storeAppConnection === null
+            ? "Couldn't copy. Select the link and copy it yourself."
+            : "Couldn't open the share sheet. Try again.")}
       </Paragraph>
     </YStack>
   );

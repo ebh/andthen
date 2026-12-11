@@ -4,6 +4,7 @@ import type { TextInputInstance } from "react-native";
 import { Anchor, Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
 
 import { createPassage, leaveStory, skipTurn } from "../client/api";
+import { inviteLinkUrl } from "../client/inviteLink";
 import { setLeftStoryNote } from "../client/leftStoryNote";
 import {
   applySuggestion,
@@ -137,7 +138,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   const invite = (
     <YStack gap="4" items="flex-start" w="100%">
-      <InviteLink url={`${window.location.origin}/${storyId}`} />
+      <InviteLink url={inviteLinkUrl(storyId)} />
       <LeaveDialog
         turnAfterLeaving={turnAfterLeaving(view)}
         leaving={leaving}

@@ -67,9 +67,11 @@ jobs:
 
       # Bundles the store app's JavaScript, which the web build above never does. Runs after Build
       # because the root layout imports the CSS file that Build writes. The output goes outside the
-      # repo, as oxlint lints every output folder except `dist/`.
+      # repo, as oxlint lints every output folder except `dist/`. It runs `node` directly, not through
+      # `pnpm exec`: pnpm sets NODE_PATH, which lets Tamagui's Metro plugin find `metro-resolver` even
+      # when it is not a direct dependency. Xcode's bundle phase has no NODE_PATH.
       - name: Export the iOS bundle
-        run: pnpm exec expo export --platform ios --output-dir "$RUNNER_TEMP/ios-export"
+        run: NODE_ENV=production node node_modules/expo/bin/cli export --platform ios --output-dir "$RUNNER_TEMP/ios-export"
 
       # Validates each deployed environment's config without credentials.
       - name: Dry-run deploy (preview)

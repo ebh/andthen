@@ -46,6 +46,7 @@ What the tools and platforms force on the code, each with the file that carries 
 
 - **pnpm blocks dependency build scripts.** A package that needs a postinstall must be listed in `allowBuilds` in `pnpm-workspace.yaml`. Today `esbuild` and `workerd` run; `browser-tabs-lock` and `core-js` are listed as `false` so their scripts stay off.
 - **`@tamagui/web` and `@tamagui/core` are direct dependencies.** pnpm's isolated linker does not hoist them for the others.
+- **`metro-resolver` is a direct dependency, at the version Metro uses.** Tamagui's Metro plugin requires it from the project root when the compiler is on (`NODE_ENV` is not `development`). `pnpm exec` and `pnpm run` set `NODE_PATH`, which hides the gap, and so, we infer, does the CI `pnpm eas build --local` that passed. EAS's cloud Xcode bundle phase runs without it and failed with `Cannot find module 'metro-resolver/package.json'`. CI therefore runs the iOS export through `node` directly.
 
 ## Expo and the Worker
 

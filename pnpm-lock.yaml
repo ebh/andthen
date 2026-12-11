@@ -229,6 +229,9 @@ importers:
       hono:
         specifier: 4.13.14
         version: 4.13.14
+      metro-resolver:
+        specifier: 0.87.1
+        version: 0.87.1
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -277,7 +280,7 @@ importers:
         version: 10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.6))(vitest@5.0.5)
       '@tamagui/cli':
         specifier: 3.1.10
-        version: 3.1.10(821d199aa761d80bfb2b5e4fc9ba2689)
+        version: 3.1.10(7adaed8299a15108c4d555c87d89360c)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -11489,11 +11492,11 @@ snapshots:
 
   '@tamagui/cli-color@3.1.10': {}
 
-  '@tamagui/cli@3.1.10(821d199aa761d80bfb2b5e4fc9ba2689)':
+  '@tamagui/cli@3.1.10(7adaed8299a15108c4d555c87d89360c)':
     dependencies:
       '@tamagui/generate-themes': 3.1.10(esbuild@0.28.1)(supports-color@8.1.1)
       '@tamagui/language-service': 3.1.10
-      '@tamagui/metro-plugin': 3.1.10(a596d3dcc39029b9a0d752b8fee62458)
+      '@tamagui/metro-plugin': 3.1.10(bca25aaf8fc45f8e18c99d8532c00c48)
       '@tamagui/static': 3.1.10(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/babel-preset@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native-gesture-handler@3.4.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-safe-area-context@5.10.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
       '@tamagui/to-tailwind': 3.1.10(react-dom@19.3.0(react@19.3.0))(react-native-gesture-handler@3.4.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-safe-area-context@5.10.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
       '@tamagui/types': 3.1.10
@@ -12211,14 +12214,14 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/metro-plugin@3.1.10(a596d3dcc39029b9a0d752b8fee62458)':
+  '@tamagui/metro-plugin@3.1.10(bca25aaf8fc45f8e18c99d8532c00c48)':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@tamagui/compiler-core': 3.1.10
       '@tamagui/static': 3.1.10(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/babel-preset@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native-gesture-handler@3.4.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-safe-area-context@5.10.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
       ignore: 5.3.2
       metro: 0.87.2(supports-color@8.1.1)
-      metro-resolver: 0.87.2
+      metro-resolver: 0.87.1
     transitivePeerDependencies:
       - '@babel/core'
       - '@expo/ui'

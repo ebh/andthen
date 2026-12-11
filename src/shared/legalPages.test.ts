@@ -7,12 +7,13 @@ describe("legalPages", () => {
   const pages = legalPages();
   const files = pages.map((page) => page.file);
 
-  // Pins one file per version plus one current page per document: 7 versions and 3 current pages.
+  // Pins one file per version plus one current page per document: 8 versions and 3 current pages.
   it("lists every version and one current page per document", () => {
-    expect(files).toHaveLength(10);
+    expect(files).toHaveLength(11);
     expect(files).toEqual(
       expect.arrayContaining([
         "legal/terms-of-service/v1.html",
+        "legal/terms-of-service/v2.html",
         "legal/terms-of-service.html",
         "legal/privacy-policy/v1.html",
         "legal/privacy-policy/v2.html",

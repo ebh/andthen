@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { canSkipTurn } from "../src/client/storyRules";
+import { currentVersion } from "../src/shared/legalDocuments";
 import {
   createLegalDocumentAcceptanceResponseSchema,
   meResponseSchema,
@@ -30,7 +31,10 @@ import { userIdOf } from "./support/users";
 const ORIGIN = "http://localhost";
 const PATH = "/api/users/me/account";
 const ACCEPTANCES_PATH = "/api/users/me/legal-document-acceptances";
-const TERMS_OF_SERVICE_V1 = { legalDocumentId: "terms-of-service", version: 1 };
+const CURRENT_TERMS_OF_SERVICE = {
+  legalDocumentId: "terms-of-service",
+  version: currentVersion("terms-of-service").version,
+};
 const P256DH = "B".repeat(87);
 const AUTH = "a".repeat(22);
 
@@ -141,11 +145,11 @@ describe("PUT /api/users/me/account", () => {
 
       expect(meResponseSchema.parse(await before.json())).toEqual({
         displayName: null,
-        missingLegalDocumentAcceptances: [TERMS_OF_SERVICE_V1],
+        missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
       });
       expect(meResponseSchema.parse(await signedInBefore.json())).toEqual({
         displayName: null,
-        missingLegalDocumentAcceptances: [TERMS_OF_SERVICE_V1],
+        missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
       });
       expect([before.headers.getSetCookie(), signedInBefore.headers.getSetCookie()]).toEqual([
         [],
@@ -159,7 +163,7 @@ describe("PUT /api/users/me/account", () => {
 
       expect(meResponseSchema.parse(await after.json())).toEqual({
         displayName: nameInTest("Ana on phone"),
-        missingLegalDocumentAcceptances: [TERMS_OF_SERVICE_V1],
+        missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
       });
     });
   });
@@ -169,7 +173,7 @@ describe("PUT /api/users/me/account", () => {
       setUp();
       const phone = anonymous();
 
-      const response = await phone.post(ACCEPTANCES_PATH, TERMS_OF_SERVICE_V1);
+      const response = await phone.post(ACCEPTANCES_PATH, CURRENT_TERMS_OF_SERVICE);
 
       expect(response.status).toBe(201);
       const { legalDocumentAcceptanceId } = createLegalDocumentAcceptanceResponseSchema.parse(
@@ -184,8 +188,7 @@ describe("PUT /api/users/me/account", () => {
         {
           id: legalDocumentAcceptanceId,
           userId: phoneUserId,
-          legalDocumentId: "terms-of-service",
-          version: 1,
+          ...CURRENT_TERMS_OF_SERVICE,
           storyId: null,
           acceptedAt: clock.now,
         },
@@ -198,7 +201,7 @@ describe("PUT /api/users/me/account", () => {
       setUp();
       const laptop = await account("user_accepts_terms");
 
-      const response = await laptop.post(ACCEPTANCES_PATH, TERMS_OF_SERVICE_V1);
+      const response = await laptop.post(ACCEPTANCES_PATH, CURRENT_TERMS_OF_SERVICE);
 
       expect(response.status).toBe(201);
       const accountUser = await findUserByClerkUserId(testEnv.env.DB, "user_accepts_terms");
@@ -211,9 +214,12 @@ describe("PUT /api/users/me/account", () => {
       const users = await count("users");
       const acceptances = (await acceptanceRows()).length;
 
-      const stale = await phone.post(ACCEPTANCES_PATH, { ...TERMS_OF_SERVICE_V1, version: 2 });
+      const stale = await phone.post(ACCEPTANCES_PATH, {
+        ...CURRENT_TERMS_OF_SERVICE,
+        version: CURRENT_TERMS_OF_SERVICE.version + 1,
+      });
       const extra = await phone.post(ACCEPTANCES_PATH, {
-        ...TERMS_OF_SERVICE_V1,
+        ...CURRENT_TERMS_OF_SERVICE,
         storyId: "abc12",
       });
 
@@ -334,7 +340,7 @@ describe("PUT /api/users/me/account", () => {
       const laptop = await account("user_merge_terms");
       await createStory(laptop, nameInTest("Ana"));
       const phone = anonymous();
-      await phone.post(ACCEPTANCES_PATH, TERMS_OF_SERVICE_V1);
+      await phone.post(ACCEPTANCES_PATH, CURRENT_TERMS_OF_SERVICE);
       const deviceUserId = await userIdOf(testEnv.env.DB, phone);
 
       const response = await signIn(phone, "user_merge_terms");

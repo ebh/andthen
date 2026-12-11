@@ -28,7 +28,10 @@ export const LEGAL_DOCUMENTS = {
   "terms-of-service": {
     title: "Terms of service",
     legalDocumentAcceptanceRequired: "per-user",
-    versions: [{ version: 1, effectiveOn: "2026-11-09" }],
+    versions: [
+      { version: 1, effectiveOn: "2026-11-09" },
+      { version: 2, effectiveOn: "2026-12-15" },
+    ],
   },
   "privacy-policy": {
     title: "Privacy policy",

@@ -24,11 +24,13 @@ The app exists to be read. Every visual decision serves the story text first.
 ## Layout
 
 - Build pages from `YStack` and `XStack` and their documented style props.
-- Spacing uses the space tokens. Widths use the content-width tokens: `simplePage` 672px, `narrow` 448px, `story` 796px, `passage` 620px. A page needs no other pixel value. The one exception is the obscured stand-in's `blur(4px)`: Tamagui has no blur token.
+- Spacing uses the space tokens. Widths use the content-width tokens: `simplePage` 672px, `narrow` 448px, `story` 796px, `passage` 620px. A page needs no other pixel value. Two exceptions: the obscured stand-in's `blur(4px)`, because Tamagui has no blur token, and the safe-area insets in `SafeAreaFrame`, which the device gives as pixel values.
 - Design for a 375px-wide phone first, then widen. `md` (768px) is the only breakpoint a layout changes at.
 - Page padding is `5` on a phone. Sections of a page are `8` apart; the parts inside a section are `2` to `4` apart.
 - Text lines stay readable: prose is at most `passage` wide, and a short intro or form at most `narrow`.
 - The root layout wraps every page in one `ScrollView`. A page's root fills a short screen with `grow={1}`, never `flex={1}`: its zero basis clamps the page to the screen height while the content overflows.
+- The root layout wraps the page in `SafeAreaFrame`, which pads it by the device's insets in the store apps and adds nothing on the web. A page never pads for the status bar itself.
+- Browser-only code stays off the store apps in one of two ways. A part only the browser needs (`BrowserServices`, `InstallButton`, `TurnAlertsSwitch`, `UpdateReady`) gets a `.native.tsx` file that renders nothing; `UpdateRequired.native.tsx` instead keeps its message and drops the button. A client hook that a shared component needs (`useTurnAlerts` in `SignInStatus`) stays in both bundles and checks `navigator.product` for `ReactNative` before touching a browser API.
 - A notice from the app (not from the page) sits in a bar under the `ScrollView`, in the page flow. It takes its space from the bottom, so the story text and controls never move or hide behind it.
 - A simple page (loading, error, not found, a lone form) is one centred column, at most `simplePage` wide, with the wordmark at its top-left.
 - A raised surface (a card, a side panel, a bar) is `theme="level2"` with the `background` fill and a `border-color` hairline.

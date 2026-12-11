@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { onSignedOut as onAccountSignedOut } from "../client/account";
 import { SignInStatus } from "./SignInStatus";
+import { SignInStatus as NativeSignInStatus } from "./SignInStatus.native";
 import { clerk, resetClerk } from "./clerkStub";
 import { inTheme, renderPage } from "./testRender";
 
@@ -129,5 +130,16 @@ describe("SignInStatus", () => {
     ]);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     stopListening();
+  });
+});
+
+describe("SignInStatus on native", () => {
+  // Pins that the store apps offer no way into `/sign-in`. A session formed there carries the
+  // development key's token, which the Worker rejects.
+  it("renders no sign-in link and no sign-out button", () => {
+    renderPage(<NativeSignInStatus />);
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

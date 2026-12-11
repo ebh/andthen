@@ -307,8 +307,8 @@ function browserTurnAlerts(): TurnAlerts {
 }
 
 function browserEnvironment(): TurnAlertsEnvironment {
-  // Push and the install state are browser features the store apps do not have, and `SignInStatus`
-  // reads this state on the home page, so the browser setup below must not run there.
+  // Push and the install state are browser features the store apps do not have, so the browser
+  // setup below must not run there.
   if (navigator.product === "ReactNative") {
     return {
       availability: "unavailable",

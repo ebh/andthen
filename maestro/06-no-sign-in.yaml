@@ -1,0 +1,21 @@
+appId: page.andthen.app
+---
+# The apps hide sign-in until native sign-in works (#79): the first builds carry Clerk's development
+# key, which the Worker rejects. Once #79 ships, this flow goes with the hiding.
+- launchApp:
+    stopApp: true
+- runFlow:
+    when:
+      visible: "Open in “andthen”?"
+    commands:
+      - tapOn: "Cancel"
+# The sign-in link would sit under the wordmark once Clerk has loaded, so wait for the home page
+# and its list to settle before checking.
+- extendedWaitUntil:
+    visible: "Your stories|Write it together.*"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Loading…"
+    timeout: 15000
+- assertNotVisible: "Sign in"
+- assertNotVisible: "Use your stories on all your devices"

@@ -22,3 +22,6 @@ CLAUDE.local.md
 test-results/
 playwright-report/
 .vitest/
+.maestro-cli/
+.maestro-cli.staging/
+.maestro-output/

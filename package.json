@@ -18,6 +18,8 @@
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:install": "playwright install chromium",
+    "maestro": "node scripts/maestro.ts",
+    "maestro:install": "node scripts/maestro.ts install",
     "stryker": "stryker run",
     "legal:check": "node scripts/checkLegalVersions.ts",
     "icons": "node scripts/renderIcons.ts",

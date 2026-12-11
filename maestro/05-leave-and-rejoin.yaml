@@ -32,7 +32,7 @@ appId: page.andthen.app
     visible: "You left the story\\."
     timeout: 15000
 
-# Opening the story's app link (andthen://, not the https invite link) offers the rejoin.
+# Opening the story's app link (andthen://, the link the share sheet sends) offers the rejoin.
 - openLink: andthen://${output.storyId}
 - runFlow:
     when:

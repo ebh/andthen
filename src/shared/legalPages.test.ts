@@ -13,6 +13,7 @@ describe("legalPages", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "legal/terms-of-service/v1.html",
+        "legal/terms-of-service/v2.html",
         "legal/terms-of-service.html",
         "legal/privacy-policy/v1.html",
         "legal/privacy-policy/v2.html",

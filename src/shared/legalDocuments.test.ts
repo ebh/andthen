@@ -76,8 +76,9 @@ describe("isLegalDocumentId", () => {
 
 describe("isCurrentPerUserLegalDocument", () => {
   it.each([
-    ["terms-of-service", 1, true],
-    ["terms-of-service", 2, false],
+    ["terms-of-service", 2, true],
+    ["terms-of-service", 1, false],
+    ["terms-of-service", 3, false],
     ["terms-of-service", 0, false],
     ["privacy-policy", 2, false],
     ["copyright-terms/equal-shares", 1, false],
@@ -139,7 +140,7 @@ describe("missingLegalDocumentAcceptances", () => {
 
   it("uses the real registry by default", () => {
     expect(missingLegalDocumentAcceptances([])).toEqual([
-      { legalDocumentId: "terms-of-service", version: 1 },
+      { legalDocumentId: "terms-of-service", version: 2 },
     ]);
   });
 });

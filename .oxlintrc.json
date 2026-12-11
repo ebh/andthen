@@ -141,7 +141,12 @@
     "import/no-unassigned-import": [
       "error",
       {
-        "allow": ["**/*.css", "@testing-library/jest-dom/vitest"]
+        "allow": [
+          "**/*.css",
+          "@testing-library/jest-dom/vitest",
+          "@formatjs/intl-segmenter/polyfill.js",
+          "expo-router/entry"
+        ]
       }
     ]
   }

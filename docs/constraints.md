@@ -49,7 +49,8 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## Expo and the Worker
 
-- **One package holds the Expo app, the Worker and `src/shared`.** `package.json` needs `"main": "expo-router/entry"`, or `expo export` fails to find the app.
+- **One package holds the Expo app, the Worker and `src/shared`.** `package.json` has `"main": "src/entry"`, and `src/entry.ts` and `src/entry.native.ts` import `expo-router/entry`; without it, `expo export` fails to find the app. Metro picks the `.native.ts` file for the store apps.
+- **Hermes, the store apps' JavaScript engine, has no `Intl.Segmenter`.** `src/entry.native.ts` installs the `@formatjs/intl-segmenter` polyfill before any route loads, so the web bundle does not carry it. `src/entry.native.test.ts` checks that it splits text into the same graphemes as the Worker.
 - **The type-check config is split so each side sees only its own globals** (`tsconfig.worker.json` has no DOM; `tsconfig.app.json` has DOM and JSX). `tsc` does not stop a Worker file importing `react-native`; only a lint rule could.
 - **Routes in `src/app/` are thin re-exports.** Expo Router turns every file there into a route, so a test or a component there would pull Vitest into the Metro bundle. Layout is in `CLAUDE.md`.
 - **`web.output` is `"single"`** (`app.json`), paired with `not_found_handling: "single-page-application"`. `"static"` throws React hydration error 418 on unknown paths.

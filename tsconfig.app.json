@@ -8,6 +8,8 @@
     "types": ["node"]
   },
   "include": [
+    "src/entry.ts",
+    "src/entry.native.ts",
     "src/app",
     "src/ui",
     "src/shared",

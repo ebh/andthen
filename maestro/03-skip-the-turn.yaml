@@ -1,0 +1,37 @@
+appId: page.andthen.app
+---
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The tide table was wrong again.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: bea
+      BASE: Bea
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: cy
+      BASE: Cy
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: join
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.beaToken}
+      NAME: ${output.beaName}
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: join
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.cyToken}
+      NAME: ${output.cyName}
+- extendedWaitUntil:
+    visible: "Skip ${output.beaName}"
+    timeout: 15000
+- tapOn: "Skip ${output.beaName}"
+- extendedWaitUntil:
+    visible: "It's ${output.cyName}'s turn"
+    timeout: 15000

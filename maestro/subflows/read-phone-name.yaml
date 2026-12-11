@@ -1,0 +1,9 @@
+# Reads the phone's name from its entry in the turn order ("<name> (you)") into output.phoneName.
+appId: page.andthen.app
+---
+- extendedWaitUntil:
+    visible: ".* \\(you\\)"
+    timeout: 15000
+- copyTextFrom:
+    text: ".* \\(you\\)"
+- evalScript: ${output.phoneName = maestro.copiedText.replace(" (you)", "")}

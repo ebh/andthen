@@ -1,0 +1,33 @@
+appId: page.andthen.app
+---
+# The preview Worker keeps every run's stories, and the list puts stories waiting on the phone
+# first, so the row is told apart by a stamp in the opening and scrolled to.
+- evalScript: ${output.stamp = Date.now().toString(36)}
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The recipe called for one lost button ${output.stamp}.
+# A new process must find the same device token in secure storage, or the story would not be listed.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Your stories"
+    timeout: 15000
+# The list row is one text element holding the opening and its status.
+# The list shows 20 stories a page and older stories can sort before this one, so "Show more" is
+# tapped until the row is on screen.
+- repeat:
+    while:
+      notVisible: "The recipe called for one lost button ${output.stamp}\\..*"
+    times: 15
+    commands:
+      - scrollUntilVisible:
+          element: "Show more|The recipe called for one lost button ${output.stamp}\\..*"
+      - runFlow:
+          when:
+            visible: "Show more"
+            notVisible: "The recipe called for one lost button ${output.stamp}\\..*"
+          commands:
+            - tapOn: "Show more"
+- scrollUntilVisible:
+    element: "The recipe called for one lost button ${output.stamp}\\..*"

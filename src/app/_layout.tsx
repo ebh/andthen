@@ -8,6 +8,7 @@ import { SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4/600S
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { FontDisplay, useFonts } from "expo-font";
+import { useRef } from "react";
 import { useColorScheme } from "react-native";
 import { ScrollView, TamaguiProvider, YStack } from "tamagui";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import { tamaguiConfig } from "../../tamagui.config";
 import { BlocksProvider } from "../client/useBlocks";
 import { AddDeviceUserOnLoad } from "../ui/AddDeviceUserOnLoad";
 import { BrowserServices } from "../ui/BrowserServices";
+import { PageScrollContext } from "../ui/PageScrollContext";
 import { SafeAreaFrame } from "../ui/SafeAreaFrame";
 import { ShareClerkSessionToken } from "../ui/ShareClerkSessionToken";
 import { UpdateGate } from "../ui/UpdateGate";
@@ -25,6 +27,7 @@ const publishableKey = readPublishableKey();
 
 export default function Layout() {
   const scheme = useColorScheme();
+  const pageScroll = useRef<unknown>(null);
   // Render at once and let the fonts swap in. Returning null until they load left the page white
   // for the whole download.
   useFonts({
@@ -43,15 +46,29 @@ export default function Layout() {
         {/* Expo's web root fixes the body to the viewport, so the app scrolls inside this ScrollView
           (https://docs.expo.dev/router/reference/static-rendering/#root-html). flexGrow lets a short
           page fill the height; a page root must use `grow={1}`, because `flex={1}` has a zero basis
-          and is clamped to the screen height while its content overflows. */}
+          and is clamped to the screen height while its content overflows. On iOS,
+          `automaticallyAdjustKeyboardInsets` leaves room under the page for the keyboard and
+          `keyboardShouldPersistTaps="handled"` lets the first tap on a button land with the
+          keyboard up instead of only closing it. The web ignores both. A form scrolls itself
+          clear of the keyboard through `PageScrollContext`. Android is not covered. */}
         <BlocksProvider>
           <SafeAreaFrame>
-            <YStack flex={1}>
-              <ScrollView flex={1} contentContainerStyle={{ flexGrow: 1 }}>
-                <UpdateGate />
-              </ScrollView>
-              <UpdateReady />
-            </YStack>
+            <PageScrollContext value={pageScroll}>
+              <YStack flex={1}>
+                <ScrollView
+                  ref={(node) => {
+                    pageScroll.current = node;
+                  }}
+                  flex={1}
+                  contentContainerStyle={{ flexGrow: 1 }}
+                  automaticallyAdjustKeyboardInsets
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <UpdateGate />
+                </ScrollView>
+                <UpdateReady />
+              </YStack>
+            </PageScrollContext>
           </SafeAreaFrame>
         </BlocksProvider>
       </TamaguiProvider>

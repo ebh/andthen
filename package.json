@@ -2,7 +2,7 @@
   "name": "andthen",
   "private": true,
   "type": "module",
-  "main": "expo-router/entry",
+  "main": "src/entry",
   "scripts": {
     "dev": "node scripts/dev.ts",
     "build": "tamagui build --target web ./src/ui -- expo export --platform web --output-dir dist && node scripts/buildLegalPages.ts && node scripts/buildServiceWorker.ts",
@@ -31,6 +31,7 @@
     "@expo-google-fonts/inter": "0.4.2",
     "@expo-google-fonts/source-serif-4": "0.4.2",
     "@expo/metro-runtime": "58.0.17",
+    "@formatjs/intl-segmenter": "12.3.5",
     "@serwist/window": "9.5.13",
     "@tamagui/config": "3.1.10",
     "@tamagui/core": "3.1.10",

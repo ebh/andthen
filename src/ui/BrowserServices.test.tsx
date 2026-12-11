@@ -11,6 +11,7 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock("../client/appInstall", () => ({ startAppInstall: client.startAppInstall }));
 vi.mock("../client/appUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
+vi.mock("../client/platformAppUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
 vi.mock("../client/turnAlerts", () => ({ startTurnAlerts: client.startTurnAlerts }));
 
 describe("BrowserServices", () => {
@@ -33,10 +34,16 @@ describe("BrowserServices", () => {
     expect(client.startTurnAlerts).toHaveBeenCalledTimes(1);
   });
 
-  // Pins that the store apps render no markup for it.
-  it("renders nothing in a store app", () => {
+  // Pins that a store app starts the update check once mounted and nothing else: the install
+  // prompt and Web Push throw there.
+  it("starts only the update check in a store app, and renders nothing", () => {
+    client.startAppUpdates.mockClear();
+    client.startTurnAlerts.mockClear();
+
     const { container } = render(<NativeBrowserServices />);
 
     expect(container).toBeEmptyDOMElement();
+    expect(client.startAppUpdates).toHaveBeenCalledTimes(1);
+    expect(client.startTurnAlerts).not.toHaveBeenCalled();
   });
 });

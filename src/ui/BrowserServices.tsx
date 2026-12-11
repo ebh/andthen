@@ -9,8 +9,8 @@ startAppInstall();
 
 /**
  * Starts what only a browser can do: registering the service worker for updates, and refreshing
- * the push subscription. The store apps get their own versions under #101 and #108, so
- * `BrowserServices.native.tsx` starts nothing. Renders nothing.
+ * the push subscription. The store apps get their own versions of push under #108, so
+ * `BrowserServices.native.tsx` starts only the update check. Renders nothing.
  */
 export function BrowserServices() {
   useEffect(() => {

@@ -180,6 +180,16 @@ describe("createAppUpdate", () => {
     expect(appUpdate.getSnapshot()).toBe(true);
   });
 
+  // Pins the on-demand check that a screen can ask for, and that being offline does not reject.
+  it("checks for an update on demand and swallows a failed check", async () => {
+    const { appUpdate, worker } = setUp({ updateFails: true });
+    await appUpdate.start();
+
+    await expect(appUpdate.checkForUpdate()).resolves.toBeUndefined();
+
+    expect(worker.update).toHaveBeenCalledTimes(1);
+  });
+
   it("checks for an update when the page becomes visible and every hour", async () => {
     const { appUpdate, worker, becomeVisible } = setUp();
     await appUpdate.start();

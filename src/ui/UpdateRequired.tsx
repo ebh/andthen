@@ -1,6 +1,6 @@
 import { Button, H2, Paragraph, YStack } from "tamagui";
 
-import { useAppUpdate } from "../client/appUpdate";
+import { useAppUpdate } from "../client/platformAppUpdate";
 import { SimplePage } from "./SimplePage";
 
 /** Replaces the whole app once the Worker has refused this build's API level. */

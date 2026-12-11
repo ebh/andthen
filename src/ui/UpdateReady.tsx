@@ -1,6 +1,6 @@
 import { Button, Paragraph, XStack, YStack } from "tamagui";
 
-import { useAppUpdate } from "../client/appUpdate";
+import { useAppUpdate } from "../client/platformAppUpdate";
 import { useClientOutdated } from "../client/clientOutdated";
 
 /**

@@ -16,6 +16,8 @@
     "src/ui/**/*.tsx",
     "!src/**/*.test.ts",
     "!src/**/*.test.tsx",
+    "!src/**/*.native.ts",
+    "!src/**/*.native.tsx",
     "!src/client/testFixtures.ts",
     "!src/client/testSetup.ts",
     "!src/ui/routerStub.tsx",

@@ -491,12 +491,9 @@ describe("openSocketWithSession", () => {
     giveToken();
     await settled();
 
-    expect(createSocket).toHaveBeenCalledWith(
-      "ws://x/live",
-      ["andthen-live", "tok"],
-      handlers,
-      { "X-Device-Token": "abc" },
-    );
+    expect(createSocket).toHaveBeenCalledWith("ws://x/live", ["andthen-live", "tok"], handlers, {
+      "X-Device-Token": "abc",
+    });
   });
 
   it("reports a close, so the caller retries, when the headers can't be had", async () => {

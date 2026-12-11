@@ -9,6 +9,8 @@ import {
   type LiveSocket,
   type SocketHandlers,
 } from "./live";
+import { storeAppConnection } from "./storeAppConnection";
+import { livePage, storeAppHeaders } from "./storeAppRequest";
 import { getSessionToken } from "./sessionToken";
 
 interface StoryLiveOptions {
@@ -27,7 +29,10 @@ export function useStoryLive({ storyId, endsAt, refetch }: StoryLiveOptions): vo
   useEffect(
     () =>
       keepSocketOpen(
-        { url: liveUrl(window.location, storyId), refetch: refetchLatest },
+        {
+          url: liveUrl(livePage(storeAppConnection, window.location), storyId),
+          refetch: refetchLatest,
+        },
         browserDeps,
       ),
     [storyId],
@@ -42,7 +47,7 @@ const browserDeps: LiveDeps<ReturnType<typeof setTimeout>> = {
       url,
       handlers,
       getSessionToken,
-      () => Promise.resolve({}),
+      () => storeAppHeaders(storeAppConnection),
       createSocket,
     ),
   setTimer: (callback, delayMs) => setTimeout(callback, delayMs),

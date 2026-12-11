@@ -1,0 +1,36 @@
+# The phone opens a story by the app's own link, andthen://<STORY_ID>, and joins it. Needs STORY_ID.
+# This is not the https invite link: tapping that link and landing in the app needs universal links.
+# Leaves the phone's name in output.phoneName. The name field only shows while the device user has
+# no name yet, and a fresh simulator has none until its first story.
+appId: page.andthen.app
+---
+- launchApp:
+    stopApp: true
+- openLink: andthen://${STORY_ID}
+- runFlow:
+    when:
+      visible: "Open in “andthen”?"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Join this story"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Loading…"
+    timeout: 15000
+- runScript:
+    file: ../scripts/new-writer.js
+    env:
+      WHO: phone
+      BASE: Phone
+- runFlow:
+    when:
+      visible: "Your name"
+    commands:
+      - tapOn:
+          below: "Your name"
+          index: 0
+      - inputText: ${output.phoneName}
+      - hideKeyboard
+- tapOn: "Join"
+- runFlow: read-phone-name.yaml

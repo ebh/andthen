@@ -1,0 +1,52 @@
+appId: page.andthen.app
+---
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The ferry left without its captain.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: bea
+      BASE: Bea
+
+# Bea joins the waiting story and takes the turn. The phone must show it without a reload.
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: join
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.beaToken}
+      NAME: ${output.beaName}
+- extendedWaitUntil:
+    visible: "It's ${output.beaName}'s turn"
+    timeout: 15000
+
+# Bea writes, so the turn comes to the phone and her passage appears on its own.
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: write
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.beaToken}
+      TEXT: Nobody on board seemed to mind.
+- extendedWaitUntil:
+    visible: "It's your turn"
+    timeout: 15000
+# The story is one text element, so a passage is matched inside it.
+- assertVisible: ".*Nobody on board seemed to mind\\."
+- assertVisible: "0 / 280"
+
+# The counter follows what is typed.
+- runFlow:
+    file: subflows/type-passage.yaml
+    env:
+      LABEL: Your passage
+      TEXT: Then the lamps came on.
+- assertVisible: "23 / 280"
+- hideKeyboard
+- tapOn: "Add to the story"
+- extendedWaitUntil:
+    visible: "It's ${output.beaName}'s turn"
+    timeout: 15000
+- assertVisible: ".*Then the lamps came on\\."

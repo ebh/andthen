@@ -1,0 +1,11 @@
+# The first flow joins a story on a simulator whose user may have no name yet, which is only true
+# before another flow starts a story on the phone.
+flows:
+  - "*"
+executionOrder:
+  flowsOrder:
+    - 01-share-invite-link-and-join
+    - 02-join-write-and-pass-the-turn
+    - 03-skip-the-turn
+    - 04-my-stories-after-relaunch
+    - 05-leave-and-rejoin

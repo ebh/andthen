@@ -1,0 +1,26 @@
+# Types TEXT into the passage box under the label LABEL, and leaves the keyboard up.
+# The box carries no accessibility label, and a "below the label" tap can land on one of the box's
+# scroll bars or on a wrapper instead, so each candidate is tried until the counter moves off 0.
+appId: page.andthen.app
+---
+- waitForAnimationToEnd
+- tapOn:
+    below: ${LABEL}
+    index: 0
+- inputText: ${TEXT}
+- runFlow:
+    when:
+      visible: "0 / 280"
+    commands:
+      - tapOn:
+          below: ${LABEL}
+          index: 1
+      - inputText: ${TEXT}
+- runFlow:
+    when:
+      visible: "0 / 280"
+    commands:
+      - tapOn:
+          below: ${LABEL}
+          index: 2
+      - inputText: ${TEXT}

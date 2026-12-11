@@ -1,0 +1,49 @@
+appId: page.andthen.app
+---
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The last bus never came.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: bea
+      BASE: Bea
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: join
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.beaToken}
+      NAME: ${output.beaName}
+# The live update moves the page, and a tap sent before it lands misses the button.
+- extendedWaitUntil:
+    visible: "It's ${output.beaName}'s turn"
+    timeout: 15000
+- tapOn: "Leave story"
+- extendedWaitUntil:
+    visible: "Leave this story\\?"
+    timeout: 10000
+# The dialog's button and the page's trigger share a label; the dialog's sits higher on screen.
+- tapOn:
+    text: "Leave story"
+    index: 0
+- extendedWaitUntil:
+    visible: "You left the story\\."
+    timeout: 15000
+
+# Opening the story's app link (andthen://, not the https invite link) offers the rejoin.
+- openLink: andthen://${output.storyId}
+- runFlow:
+    when:
+      visible: "Open in “andthen”?"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "You left this story"
+    timeout: 15000
+- tapOn: "Rejoin as ${output.phoneName}"
+- extendedWaitUntil:
+    visible: "${output.phoneName} (you)"
+    timeout: 15000
+- assertVisible: "The last bus never came."

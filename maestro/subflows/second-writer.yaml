@@ -1,0 +1,6 @@
+# One call as another writer. Needs ACTION, DEVICE_TOKEN, and per action NAME and TEXT (start),
+# STORY_ID and NAME (join) or STORY_ID and TEXT (write). API_ORIGIN and API_LEVEL come from `pnpm maestro`.
+appId: page.andthen.app
+---
+- runScript:
+    file: ../scripts/second-writer.js

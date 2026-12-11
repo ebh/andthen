@@ -12,6 +12,7 @@
     "*.config.ts",
     "eslint.config.ts",
     "scripts",
+    "src/shared/apiLevel.ts",
     "src/worker/vapidKeys.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",

@@ -1,0 +1,39 @@
+appId: page.andthen.app
+---
+# The phone joins by the app's andthen:// link, not the shared https invite link (no flow taps that
+# one: it needs universal links). Joining comes first so that a fresh simulator, whose user has no name yet, shows the name field.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: host
+      BASE: Host
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: start
+      DEVICE_TOKEN: ${output.hostToken}
+      NAME: ${output.hostName}
+      TEXT: A map arrived with no sender.
+- runFlow:
+    file: subflows/join-by-app-link.yaml
+    env:
+      STORY_ID: ${output.startedStoryId}
+- assertVisible: "${output.hostName}"
+- assertVisible: ".*A map arrived with no sender\\."
+
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The lighthouse keeper heard a knock at the door.
+- assertVisible: "The lighthouse keeper heard a knock at the door."
+- tapOn: "Share link"
+# The iOS share sheet is a system view with no Close button; tapping the page above it cancels it.
+- assertVisible: "Copy"
+- tapOn:
+    point: 50%,10%
+# The sheet takes a moment to slide away.
+- extendedWaitUntil:
+    notVisible: "Copy"
+    timeout: 5000
+- assertVisible: "Share link"
+- assertNotVisible: "Couldn't open the share sheet. Try again."

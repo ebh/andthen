@@ -1,0 +1,56 @@
+# Starts a story on the phone and leaves its ID in output.storyId (read back from the invite link)
+# and the phone's name in output.phoneName. Needs OPENING. The name field only shows while the
+# device user has no name; one that has a name keeps it, so the name is read back from the page.
+appId: page.andthen.app
+---
+- launchApp:
+    stopApp: true
+- runFlow:
+    when:
+      visible: "Open in “andthen”?"
+    commands:
+      - tapOn: "Cancel"
+# The list of stories loads after the form is drawn and pushes it down, so wait for either the list
+# or the pitch that replaces it before scrolling.
+- extendedWaitUntil:
+    visible: "Your stories|Write it together.*"
+    timeout: 15000
+# With stories listed the form sits below the first screen. The button is the form's last element,
+# so once it shows the fields above it are on screen too.
+- scrollUntilVisible:
+    element: "Start the story"
+# The name field waits for the user's name before it decides whether to show.
+- extendedWaitUntil:
+    notVisible: "Loading…"
+    timeout: 15000
+- runScript:
+    file: ../scripts/new-writer.js
+    env:
+      WHO: phone
+      BASE: Phone
+- runFlow:
+    when:
+      visible: "Your name"
+    commands:
+      - tapOn:
+          below: "Your name"
+          index: 0
+      - inputText: ${output.phoneName}
+      - hideKeyboard
+# The inputs carry no accessibility label or id (the Label is a separate element on native), so
+# a field is found by where it sits under its label.
+- runFlow:
+    file: type-passage.yaml
+    env:
+      LABEL: Opening passage
+      TEXT: ${OPENING}
+- hideKeyboard
+# Closing the keyboard moves the page, so the button may sit under the screen edge again.
+- scrollUntilVisible:
+    element: "Start the story"
+- tapOn: "Start the story"
+- assertVisible: "Waiting for someone to join"
+- copyTextFrom:
+    text: "https://.*"
+- evalScript: ${output.storyId = maestro.copiedText.split("/").pop()}
+- runFlow: read-phone-name.yaml

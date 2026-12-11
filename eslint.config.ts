@@ -29,6 +29,7 @@ export default defineConfig(
     ".wrangler/**",
     "test-results/**",
     "playwright-report/**",
+    "maestro/scripts/**",
     "worker-configuration.d.ts",
   ]),
   tseslint.configs.strictTypeChecked,

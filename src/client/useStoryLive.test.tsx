@@ -14,6 +14,7 @@ class FakeSocket extends EventTarget {
   constructor(
     readonly url: string,
     readonly protocols: string[],
+    readonly options: unknown,
   ) {
     super();
     sockets.push(this);
@@ -79,6 +80,12 @@ describe("useStoryLive socket", () => {
     await live();
 
     expect(sockets[0]?.protocols).toEqual(["andthen-live"]);
+  });
+
+  it("passes React Native's header option, empty on the web", async () => {
+    await live();
+
+    expect(sockets[0]?.options).toEqual({ headers: {} });
   });
 
   it("offers the session token after the live subprotocol when signed in", async () => {

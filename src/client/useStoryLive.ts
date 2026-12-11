@@ -38,7 +38,13 @@ export function useStoryLive({ storyId, endsAt, refetch }: StoryLiveOptions): vo
 
 const browserDeps: LiveDeps<ReturnType<typeof setTimeout>> = {
   openSocket: (url, handlers) =>
-    openSocketWithSession(url, handlers, getSessionToken, createSocket),
+    openSocketWithSession(
+      url,
+      handlers,
+      getSessionToken,
+      () => Promise.resolve({}),
+      createSocket,
+    ),
   setTimer: (callback, delayMs) => setTimeout(callback, delayMs),
   clearTimer: (timer) => {
     clearTimeout(timer);
@@ -47,8 +53,19 @@ const browserDeps: LiveDeps<ReturnType<typeof setTimeout>> = {
   now: () => Date.now(),
 };
 
-function createSocket(url: string, protocols: string[], handlers: SocketHandlers): LiveSocket {
-  const socket = new WebSocket(url, protocols);
+function createSocket(
+  url: string,
+  protocols: string[],
+  handlers: SocketHandlers,
+  headers: Record<string, string>,
+): LiveSocket {
+  // React Native's WebSocket takes upgrade headers as a third argument; a browser's ignores it.
+  const Socket: new (
+    url: string,
+    protocols: string[],
+    options: { headers: Record<string, string> },
+  ) => WebSocket = WebSocket;
+  const socket = new Socket(url, protocols, { headers });
   socket.addEventListener("open", handlers.onOpen);
   socket.addEventListener("message", (event) => {
     handlers.onMessage(event.data);

@@ -158,11 +158,15 @@ export function backoffDelayMs(failedAttempts: number, random: number): number {
   return Math.round(ceiling * (0.5 + random / 2));
 }
 
-/** Opens the real socket, offering `protocols` (the live subprotocol, then any session token). */
+/**
+ * Opens the real socket, offering `protocols` (the live subprotocol, then any session token) and
+ * sending `headers` on the upgrade where the platform allows it (the store apps do; a browser can't).
+ */
 export type SocketFactory = (
   url: string,
   protocols: string[],
   handlers: SocketHandlers,
+  headers: Record<string, string>,
 ) => LiveSocket;
 
 /**
@@ -174,14 +178,20 @@ export function openSocketWithSession(
   url: string,
   handlers: SocketHandlers,
   getToken: () => Promise<string | null>,
+  getHeaders: () => Promise<Record<string, string>>,
   createSocket: SocketFactory,
 ): LiveSocket {
   const state: { socket: LiveSocket | null; closed: boolean } = { socket: null, closed: false };
 
   void (async () => {
-    const token = await getToken();
-    if (!state.closed) {
-      state.socket = createSocket(url, liveSubprotocolsFor(token), handlers);
+    try {
+      const [token, headers] = await Promise.all([getToken(), getHeaders()]);
+      if (!state.closed) {
+        state.socket = createSocket(url, liveSubprotocolsFor(token), handlers, headers);
+      }
+    } catch {
+      // No socket was made, so nothing else would tell the caller to try again.
+      handlers.onClose();
     }
   })();
 

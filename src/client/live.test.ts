@@ -434,7 +434,11 @@ const handlers: SocketHandlers = {
   onClose: vi.fn<() => void>(),
 };
 
-function setup(token: string | null) {
+function settled(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function setup(token: string | null, headers: Record<string, string> = {}) {
   const inner = { send: vi.fn<(text: string) => void>(), close: vi.fn<() => void>() };
   const createSocket = vi.fn<SocketFactory>(() => inner);
   const tokenReady = Promise.withResolvers<string | null>();
@@ -442,6 +446,7 @@ function setup(token: string | null) {
     "ws://x/live",
     handlers,
     () => tokenReady.promise,
+    () => Promise.resolve(headers),
     createSocket,
   );
 
@@ -466,24 +471,55 @@ describe("openSocketWithSession", () => {
     const { createSocket, giveToken } = setup("tok");
 
     giveToken();
-    await Promise.resolve();
+    await settled();
 
-    expect(createSocket).toHaveBeenCalledWith("ws://x/live", ["andthen-live", "tok"], handlers);
+    expect(createSocket).toHaveBeenCalledWith("ws://x/live", ["andthen-live", "tok"], handlers, {});
   });
 
   it("offers only the live subprotocol when anonymous", async () => {
     const { createSocket, giveToken } = setup(null);
 
     giveToken();
-    await Promise.resolve();
+    await settled();
 
-    expect(createSocket).toHaveBeenCalledWith("ws://x/live", ["andthen-live"], handlers);
+    expect(createSocket).toHaveBeenCalledWith("ws://x/live", ["andthen-live"], handlers, {});
+  });
+
+  it("passes the headers to the factory", async () => {
+    const { createSocket, giveToken } = setup("tok", { "X-Device-Token": "abc" });
+
+    giveToken();
+    await settled();
+
+    expect(createSocket).toHaveBeenCalledWith(
+      "ws://x/live",
+      ["andthen-live", "tok"],
+      handlers,
+      { "X-Device-Token": "abc" },
+    );
+  });
+
+  it("reports a close, so the caller retries, when the headers can't be had", async () => {
+    const onClose = vi.fn<() => void>();
+    const createSocket = vi.fn<SocketFactory>();
+
+    openSocketWithSession(
+      "ws://x/live",
+      { ...handlers, onClose },
+      () => Promise.resolve(null),
+      () => Promise.reject(new Error("keychain locked")),
+      createSocket,
+    );
+    await settled();
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(createSocket).not.toHaveBeenCalled();
   });
 
   it("passes send and close on to the opened socket", async () => {
     const { socket, inner, giveToken } = setup("tok");
     giveToken();
-    await Promise.resolve();
+    await settled();
 
     socket.send("ping");
     socket.close();
@@ -505,7 +541,7 @@ describe("openSocketWithSession", () => {
 
     socket.close();
     giveToken();
-    await Promise.resolve();
+    await settled();
 
     expect(createSocket).not.toHaveBeenCalled();
   });

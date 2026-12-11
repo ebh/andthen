@@ -23,7 +23,7 @@ A group writes a story in turns. One Cloudflare Worker (Hono) serves `/api/*`, s
 
 ## Before you push
 
-`pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage` must all pass. `pnpm build` produces `dist/`, which the Worker serves. CI does not run `pnpm stryker`: run it before a push that changes logic in `src/shared`, `src/worker`, `src/client` or `src/ui`. It breaks below an 80% mutation score.
+`pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm stryker` must all pass. `pnpm build` produces `dist/`, which the Worker serves. Stryker breaks below an 80% mutation score. CI does not run it, so this is the only place it is enforced.
 
 ## Background
 

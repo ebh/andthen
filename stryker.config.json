@@ -28,6 +28,7 @@
     "!src/worker/db/typeSchemas.ts"
   ],
   "coverageAnalysis": "perTest",
+  "incremental": true,
   "thresholds": {
     "high": 90,
     "low": 80,

@@ -143,7 +143,7 @@ Environment variables are set on EAS (`pnpm eas env:set`), one value per environ
 1. Install as in the README, then log in to an Expo account: `pnpm eas login`.
 2. Link the project once: `pnpm eas init`. It writes `extra.eas.projectId` into `app.json`, and `owner` when the project belongs to a team. A fork links its own project and replaces the ID.
 3. Add the variables above to the `preview` environment: `pnpm eas env:set preview --name <NAME> --value <VALUE> --visibility plaintext`.
-4. Build: `pnpm eas build --local --profile preview --platform ios` (or `android`). A local build needs the platform's toolchain: Xcode and CocoaPods for iOS, the Android SDK and a JDK for Android. Leave out `--local` to build on Expo's servers instead, which counts against the free allowance.
+4. Build: `pnpm eas build --local --profile preview --platform ios` (or `android`). A local build needs the platform's toolchain: for iOS, Xcode and the Ruby in `.ruby-version` with the `fastlane` and `cocoapods` gems (the build runs both, and macOS's own Ruby is too old for `fastlane`); for Android, the Android SDK and a JDK. Leave out `--local` to build on Expo's servers instead, which counts against the free allowance.
 5. Install it.
    - iOS: unpack the `.tar.gz` the build wrote (or downloaded from the build page) and run `xcrun simctl install booted <path to .app>` on a booted simulator.
    - Android: copy the APK to the phone and open it, or run `adb install <file.apk>`.

@@ -102,6 +102,20 @@ describe("useTurnAlerts", () => {
     expect(result.current.state).toEqual({ type: "unavailable" });
   });
 
+  // Pins that the store apps report alerts as unavailable without running the browser setup. The
+  // setup would read `matchMedia`, which is removed here to make a read fail.
+  it("is unavailable in a store app, without reading browser APIs", async () => {
+    stubBrowser();
+    vi.stubGlobal("matchMedia", undefined);
+    vi.spyOn(navigator, "product", "get").mockReturnValue("ReactNative");
+    const { useTurnAlerts } = await loadTurnAlerts();
+
+    const { result } = renderHook(() => useTurnAlerts());
+
+    expect(result.current.state).toEqual({ type: "unavailable" });
+    await expect(result.current.turnOn()).resolves.toBeUndefined();
+  });
+
   it("is unavailable in a browser without the Push API", async () => {
     stubBrowser({ withPushApi: false });
     const { useTurnAlerts } = await loadTurnAlerts();

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addDeviceUserToAccount } from "../client/account";
 import { AddDeviceUserOnLoad } from "./AddDeviceUserOnLoad";
+import { AddDeviceUserOnLoad as NativeAddDeviceUserOnLoad } from "./AddDeviceUserOnLoad.native";
 import { clerk, resetClerk } from "./clerkStub";
 
 vi.mock("@clerk/expo", async () => (await import("./clerkStub")).clerkModule);
@@ -39,5 +40,16 @@ describe("AddDeviceUserOnLoad", () => {
     rerender(<AddDeviceUserOnLoad />);
 
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
+  });
+});
+
+describe("AddDeviceUserOnLoad on native", () => {
+  // Pins that a store app makes no merge call from a session saved by an earlier build, since
+  // it sends no token and the Worker would reject the call.
+  it("does not add the device user to an account", () => {
+    clerk.isSignedIn = true;
+    render(<NativeAddDeviceUserOnLoad />);
+
+    expect(addDeviceUserToAccount).not.toHaveBeenCalled();
   });
 });

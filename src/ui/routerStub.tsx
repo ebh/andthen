@@ -18,6 +18,12 @@ export const params: { [name: string]: string } = {};
 export const routerStub = {
   Link: ({ href, children }: { href: string; children: ReactElement<{ href?: string }> }) =>
     cloneElement(children, { href }),
+  /** Records the redirect as a `replace`, as the router would swap the page. */
+  Redirect: ({ href }: { href: string }) => {
+    replace(href);
+
+    return null;
+  },
   useRouter: () => ({ push, replace }),
   useLocalSearchParams: () => params,
 };

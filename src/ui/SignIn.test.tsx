@@ -7,6 +7,7 @@ import { addDeviceUserToAccount } from "../client/account";
 import { clerk, resetClerk } from "./clerkStub";
 import { replace, routerStub } from "./routerStub";
 import { SignIn } from "./SignIn";
+import { SignIn as NativeSignIn } from "./SignIn.native";
 import { inTheme, renderPage } from "./testRender";
 
 const clerkSignIn = vi.hoisted(() => vi.fn<(props: unknown) => void>());
@@ -95,5 +96,15 @@ describe("SignIn", () => {
       expect(replace).toHaveBeenCalledWith("/");
     });
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
+  });
+});
+
+describe("SignIn on native", () => {
+  // Pins that `andthen://sign-in` does not open Clerk's web-only form in a store app.
+  it("sends the visitor to the home page without drawing the form", () => {
+    renderPage(<NativeSignIn />);
+
+    expect(replace).toHaveBeenCalledWith("/");
+    expect(clerkSignIn).not.toHaveBeenCalled();
   });
 });

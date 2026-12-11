@@ -1,0 +1,42 @@
+// @vitest-environment jsdom
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { BrowserServices as NativeBrowserServices } from "./BrowserServices.native";
+
+const client = vi.hoisted(() => ({
+  startAppInstall: vi.fn<() => void>(),
+  startAppUpdates: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+  startTurnAlerts: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+}));
+vi.mock("../client/appInstall", () => ({ startAppInstall: client.startAppInstall }));
+vi.mock("../client/appUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
+vi.mock("../client/turnAlerts", () => ({ startTurnAlerts: client.startTurnAlerts }));
+
+describe("BrowserServices", () => {
+  // Pins the order the browser needs: the install listener is added when the module loads, before
+  // any render, because `beforeinstallprompt` can fire first. The service worker and the push
+  // subscription start once the layout has mounted.
+  it("listens for the install prompt on load, then starts updates and turn alerts on mount", async () => {
+    vi.resetModules();
+    client.startAppInstall.mockClear();
+    const { BrowserServices } = await import("./BrowserServices");
+
+    expect(client.startAppInstall).toHaveBeenCalledTimes(1);
+    expect(client.startAppUpdates).not.toHaveBeenCalled();
+    expect(client.startTurnAlerts).not.toHaveBeenCalled();
+
+    const { container } = render(<BrowserServices />);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(client.startAppUpdates).toHaveBeenCalledTimes(1);
+    expect(client.startTurnAlerts).toHaveBeenCalledTimes(1);
+  });
+
+  // Pins that the store apps render no markup for it.
+  it("renders nothing in a store app", () => {
+    const { container } = render(<NativeBrowserServices />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});

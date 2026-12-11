@@ -33,6 +33,8 @@ import {
 } from "../shared/api";
 import { pushSubscriptionIdOf } from "../shared/pushSubscriptionId";
 import { setClientOutdated } from "./clientOutdated";
+import { storeAppConnection } from "./storeAppConnection";
+import { apiUrl, storeAppHeaders } from "./storeAppRequest";
 import { getSessionToken } from "./sessionToken";
 
 export type ApiFailure =
@@ -177,12 +179,21 @@ async function send<T>(
   schema: z.ZodType<T>,
   sessionToken: string | null,
 ): Promise<ApiResult<T>> {
+  let deviceHeaders: Record<string, string>;
+  try {
+    deviceHeaders = await storeAppHeaders(storeAppConnection);
+  } catch {
+    // Secure storage or the random source failed, so no request can go out, as when offline.
+    return { ok: false, failure: { type: "network" } };
+  }
+
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(apiUrl(path, storeAppConnection), {
       ...init,
       headers: {
         ...init.headers,
+        ...deviceHeaders,
         [API_LEVEL_HEADER]: String(API_LEVEL),
         ...(sessionToken !== null && { Authorization: `Bearer ${sessionToken}` }),
       },

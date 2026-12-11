@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TurnAlertsState } from "../client/turnAlerts";
 import { inTheme, renderPage } from "./testRender";
 import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
+import { TurnAlertsSwitch as NativeTurnAlertsSwitch } from "./TurnAlertsSwitch.native";
 
 interface FakeAlerts {
   state: TurnAlertsState;
@@ -110,5 +111,14 @@ describe("TurnAlertsSwitch", () => {
 
     show({ ...off, on: true });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("TurnAlertsSwitch on native", () => {
+  // Pins that the store apps show nothing: the web version calls browser-only APIs there.
+  it("renders nothing", () => {
+    const { container } = render(<NativeTurnAlertsSwitch />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });

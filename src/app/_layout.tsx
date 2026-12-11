@@ -8,25 +8,20 @@ import { SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4/600S
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { FontDisplay, useFonts } from "expo-font";
-import { useEffect } from "react";
 import { useColorScheme } from "react-native";
 import { ScrollView, TamaguiProvider, YStack } from "tamagui";
 import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
-import { startAppInstall } from "../client/appInstall";
-import { startAppUpdates } from "../client/appUpdate";
-import { startTurnAlerts } from "../client/turnAlerts";
 import { BlocksProvider } from "../client/useBlocks";
 import { AddDeviceUserOnLoad } from "../ui/AddDeviceUserOnLoad";
+import { BrowserServices } from "../ui/BrowserServices";
+import { SafeAreaFrame } from "../ui/SafeAreaFrame";
 import { ShareClerkSessionToken } from "../ui/ShareClerkSessionToken";
 import { UpdateGate } from "../ui/UpdateGate";
 import { UpdateReady } from "../ui/UpdateReady";
 
 const publishableKey = readPublishableKey();
-
-// Not in an effect: the browser can fire `beforeinstallprompt` before React mounts the layout.
-startAppInstall();
 
 export default function Layout() {
   const scheme = useColorScheme();
@@ -39,13 +34,9 @@ export default function Layout() {
     SourceSerif4_600SemiBold: { uri: SourceSerif4_600SemiBold, display: FontDisplay.SWAP },
   });
 
-  useEffect(() => {
-    void startAppUpdates();
-    void startTurnAlerts();
-  }, []);
-
   return (
     <ClerkProvider publishableKey={publishableKey} {...(tokenCache && { tokenCache })}>
+      <BrowserServices />
       <ShareClerkSessionToken />
       <AddDeviceUserOnLoad />
       <TamaguiProvider config={tamaguiConfig} defaultTheme={scheme === "dark" ? "dark" : "light"}>
@@ -54,12 +45,14 @@ export default function Layout() {
           page fill the height; a page root must use `grow={1}`, because `flex={1}` has a zero basis
           and is clamped to the screen height while its content overflows. */}
         <BlocksProvider>
-          <YStack flex={1}>
-            <ScrollView flex={1} contentContainerStyle={{ flexGrow: 1 }}>
-              <UpdateGate />
-            </ScrollView>
-            <UpdateReady />
-          </YStack>
+          <SafeAreaFrame>
+            <YStack flex={1}>
+              <ScrollView flex={1} contentContainerStyle={{ flexGrow: 1 }}>
+                <UpdateGate />
+              </ScrollView>
+              <UpdateReady />
+            </YStack>
+          </SafeAreaFrame>
         </BlocksProvider>
       </TamaguiProvider>
     </ClerkProvider>

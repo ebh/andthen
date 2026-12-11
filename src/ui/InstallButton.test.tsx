@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppInstallState } from "../client/appInstall";
 import { InstallButton } from "./InstallButton";
+import { InstallButton as NativeInstallButton } from "./InstallButton.native";
 import { inTheme, renderPage } from "./testRender";
 
 const appInstall = vi.hoisted((): { state: AppInstallState; install: () => Promise<void> } => ({
@@ -34,5 +35,14 @@ describe("InstallButton", () => {
     appInstall.state = { type: "ready", busy: true };
     rerender(inTheme(<InstallButton />));
     expect(screen.getByRole("button", { name: "Install the app" })).toBeDisabled();
+  });
+});
+
+describe("InstallButton on native", () => {
+  // Pins that the store apps show nothing: the web version calls browser-only APIs there.
+  it("renders nothing", () => {
+    const { container } = render(<NativeInstallButton />);
+
+    expect(container).toBeEmptyDOMElement();
   });
 });

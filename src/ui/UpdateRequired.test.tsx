@@ -6,15 +6,20 @@ import { renderPage } from "./testRender";
 import { UpdateRequired } from "./UpdateRequired.native";
 
 vi.mock("expo-router", async () => (await import("./routerStub")).routerStub);
+vi.mock("../client/platformAppUpdate", () => ({
+  useAppUpdate: () => ({
+    updateReady: true,
+    applyUpdate: vi.fn<() => Promise<void>>(),
+    checkForUpdate: vi.fn<() => Promise<void>>(),
+  }),
+}));
 
 describe("UpdateRequired on native", () => {
-  // Pins that the store apps show the message with no button: pressing "Update now" there would
-  // reach the browser-only reload and throw.
-  it("tells the reader to install the latest version and offers no button", () => {
+  // Pins only the wiring: the store app's update state reaches the screen. The screen's own
+  // behaviour is tested in UpdateRequiredScreen.test.tsx.
+  it("shows the update screen with the store app's update state", () => {
     renderPage(<UpdateRequired />);
 
-    expect(screen.getByRole("heading", { name: "Update to continue" })).toBeInTheDocument();
-    expect(screen.getByText("Install the latest version of the app to carry on.")).toBeVisible();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update now" })).toBeVisible();
   });
 });

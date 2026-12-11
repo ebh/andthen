@@ -20,8 +20,12 @@ vi.mock("expo-router", async () => ({
     return <p>The routed page</p>;
   },
 }));
-vi.mock("../client/appUpdate", () => ({
-  useAppUpdate: () => ({ updateReady: false, applyUpdate }),
+vi.mock("../client/platformAppUpdate", () => ({
+  useAppUpdate: () => ({
+    updateReady: false,
+    applyUpdate,
+    checkForUpdate: vi.fn<() => Promise<void>>(),
+  }),
 }));
 
 afterEach(() => {

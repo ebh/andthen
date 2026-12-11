@@ -3,12 +3,14 @@ import { useSyncExternalStore } from "react";
 
 /** What a page needs to know about a newer version of the app, and how to switch to it. */
 export interface AppUpdate {
-  /** Registers the web app's service worker and starts looking for a newer version. */
+  /** Starts looking for a newer version, now and each time the app comes back into view. */
   start: () => Promise<void>;
+  /** Looks for a newer version once, now. Failures, such as being offline, are swallowed. */
+  checkForUpdate: () => Promise<void>;
   /**
-   * Switches to the newer version and reloads. With none waiting, or one that does not take over
-   * in time, it clears the service worker and its caches and reloads, so the page comes fresh from
-   * the network.
+   * Switches to the newer version and restarts. On the web, with none waiting or one that does not
+   * take over in time, it clears the service worker and its caches and reloads, so the page comes
+   * fresh from the network. In a store app, with none downloaded, it does nothing.
    */
   apply: () => Promise<void>;
   subscribe: (listener: () => void) => () => void;
@@ -118,6 +120,7 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
 
   return {
     start,
+    checkForUpdate,
     apply,
     subscribe(listener) {
       listeners.add(listener);
@@ -171,11 +174,15 @@ export function startAppUpdates(): Promise<void> {
 }
 
 /** Whether a newer version of the app is waiting, and the function that switches to it. */
-export function useAppUpdate(): { updateReady: boolean; applyUpdate: () => Promise<void> } {
+export function useAppUpdate(): {
+  updateReady: boolean;
+  applyUpdate: () => Promise<void>;
+  checkForUpdate: () => Promise<void>;
+} {
   const appUpdate = browserAppUpdate();
   const updateReady = useSyncExternalStore(appUpdate.subscribe, appUpdate.getSnapshot);
 
-  return { updateReady, applyUpdate: appUpdate.apply };
+  return { updateReady, applyUpdate: appUpdate.apply, checkForUpdate: appUpdate.checkForUpdate };
 }
 
 // Created on first use, because it reads `navigator`, which the test and server environments may lack.

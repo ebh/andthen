@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setClientOutdated } from "../client/clientOutdated";
 import { inTheme, renderPage } from "./testRender";
 import { UpdateReady } from "./UpdateReady";
-import { UpdateReady as NativeUpdateReady } from "./UpdateReady.native";
 
 const appUpdate = vi.hoisted(() => ({
   updateReady: false,
   applyUpdate: vi.fn<() => Promise<void>>(),
+  checkForUpdate: vi.fn<() => Promise<void>>(),
 }));
-vi.mock("../client/appUpdate", () => ({ useAppUpdate: () => appUpdate }));
+vi.mock("../client/platformAppUpdate", () => ({ useAppUpdate: () => appUpdate }));
 
 afterEach(() => {
   appUpdate.updateReady = false;
@@ -50,14 +50,5 @@ describe("UpdateReady", () => {
 
     expect(status).toBeEmptyDOMElement();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-});
-
-describe("UpdateReady on native", () => {
-  // Pins that the store apps show nothing: the web version calls browser-only APIs there.
-  it("renders nothing", () => {
-    const { container } = render(<NativeUpdateReady />);
-
-    expect(container).toBeEmptyDOMElement();
   });
 });

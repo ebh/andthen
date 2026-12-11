@@ -44,7 +44,7 @@ appId: page.andthen.app
       LABEL: Your passage
       TEXT: Then the lamps came on.
 - assertVisible: "23 / 280"
-- hideKeyboard
+# The keyboard stays up for the tap: the page keeps the button clear of it.
 - tapOn: "Add to the story"
 - extendedWaitUntil:
     visible: "It's ${output.beaName}'s turn"

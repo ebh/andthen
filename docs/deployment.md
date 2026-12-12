@@ -167,10 +167,10 @@ Every pull request also runs `expo export --platform ios` in the `check` job of 
 
 ### Ship an iOS build to TestFlight
 
-The Apple account, the App Store Connect app, the distribution certificate, the provisioning profile and an App Store Connect API key are set up on EAS, so neither command asks for an Apple login. The `production` environment sets `EXPO_PUBLIC_API_ORIGIN`.
+The Apple account, the App Store Connect app, the distribution certificate, the provisioning profile and an App Store Connect API key are set up on EAS, so neither the build nor the submission asks for an Apple login. The `production` environment sets `EXPO_PUBLIC_API_ORIGIN`.
 
-1. From an up-to-date `main`: `pnpm eas build -p ios --profile production`. It runs on Expo's servers, so it counts against the free monthly allowance, and took about 6 minutes (5 of them building). EAS raises the build number.
-2. Then `pnpm eas submit -p ios --latest`, or `--id <build id>` for a given build. It reads `submit.production.ios.ascAppId` from `eas.json` and uploads the build.
+1. Start the workflow from `main`: `gh workflow run testflight.yml --ref main`, or Actions, TestFlight, Run workflow in GitHub. `.github/workflows/testflight.yml` does nothing on any other branch, and a merge never starts it, because the build runs on Expo's servers and counts against the free monthly allowance. It took about 6 minutes in the hand builds (5 of them building). It reuses the `native-preview` environment for `EXPO_TOKEN`, so it needs no new secret.
+2. The job runs `eas build -p ios --profile production --auto-submit`. EAS raises the build number, waits for the build, then uploads it with `submit.production.ios.ascAppId` from `eas.json`. Two runs never overlap. Building by hand still works: `pnpm eas build -p ios --profile production`, then `pnpm eas submit -p ios --latest`.
 3. App Store Connect processes the upload, typically within half an hour (not timed here), and then lists it under TestFlight. A build shows to the "Internal testers" group once it is processed and any export-compliance question is answered.
 4. A tester sees it only if they are a user of the App Store Connect team (Users and Access) and on the "Internal testers" list (TestFlight tab, Internal Testing), and signs in to the TestFlight app with that Apple ID. A tester who is missing from the group sees no build.
 

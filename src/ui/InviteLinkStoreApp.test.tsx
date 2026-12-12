@@ -25,12 +25,12 @@ describe("InviteLink in a store app", () => {
     const share = vi
       .spyOn(Share, "share")
       .mockResolvedValue({ action: "sharedAction", activityType: undefined });
-    renderPage(<InviteLink url="https://app.andthen.page/abc12" />);
+    renderPage(<InviteLink url="andthen://abc12" />);
     const user = userEvent.setup();
 
     expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Share link" }));
-    expect(share).toHaveBeenCalledWith({ message: "https://app.andthen.page/abc12" });
+    expect(share).toHaveBeenCalledWith({ message: "andthen://abc12" });
     expect(screen.queryByText(/Couldn't/)).not.toBeInTheDocument();
 
     share.mockRejectedValueOnce(new Error("unavailable"));

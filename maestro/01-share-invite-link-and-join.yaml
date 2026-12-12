@@ -1,7 +1,6 @@
 appId: page.andthen.app
 ---
-# The phone joins by the app's andthen:// link, not the shared https invite link (no flow taps that
-# one: it needs universal links). Joining comes first so that a fresh simulator, whose user has no name yet, shows the name field.
+# The phone joins by the app's andthen:// link, the link the share sheet sends. Joining comes first so that a fresh simulator, whose user has no name yet, shows the name field.
 - runScript:
     file: scripts/new-writer.js
     env:
@@ -29,6 +28,8 @@ appId: page.andthen.app
 - tapOn: "Share link"
 # The iOS share sheet is a system view with no Close button; tapping the page above it cancels it.
 - assertVisible: "Copy"
+# The sheet previews the link it shares: the app's own, not the https one.
+- assertVisible: "andthen://.*"
 - tapOn:
     point: 50%,10%
 # The sheet takes a moment to slide away.

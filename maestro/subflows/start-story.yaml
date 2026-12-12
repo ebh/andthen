@@ -51,6 +51,6 @@ appId: page.andthen.app
 - tapOn: "Start the story"
 - assertVisible: "Waiting for someone to join"
 - copyTextFrom:
-    text: "https://.*"
+    text: "andthen://.*"
 - evalScript: ${output.storyId = maestro.copiedText.split("/").pop()}
 - runFlow: read-phone-name.yaml

@@ -1,5 +1,5 @@
 # The phone opens a story by the app's own link, andthen://<STORY_ID>, and joins it. Needs STORY_ID.
-# This is not the https invite link: tapping that link and landing in the app needs universal links.
+# It is the link the share sheet sends. The https link would open Safari until universal links land (#114).
 # Leaves the phone's name in output.phoneName. The name field only shows while the device user has
 # no name yet, and a fresh simulator has none until its first story.
 appId: page.andthen.app

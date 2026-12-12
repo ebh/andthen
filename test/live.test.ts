@@ -9,6 +9,7 @@ import {
   createStory,
   createTestApp,
   joinStory,
+  newDeviceToken,
   readError,
   readStory,
   T0,
@@ -235,6 +236,25 @@ describe("GET /api/stories/:storyId/live", () => {
       expect(response.headers.get("WWW-Authenticate")).toBe('Bearer error="invalid_token"');
       expect(rooms.upgrades).toEqual([]);
       warn.mockRestore();
+    });
+
+    it("accepts a token with no azp claim from a store app", async () => {
+      const { storyId } = await signedInStory("user_live_native");
+      const rooms = fakeRooms();
+      const noAzp = await signSessionToken("user_live_native", "http://localhost", {
+        omitAuthorizedParty: true,
+      });
+
+      const response = await newBrowser().get(`/api/stories/${storyId}/live`, {
+        headers: {
+          ...upgrade,
+          "X-Device-Token": newDeviceToken(),
+          "Sec-WebSocket-Protocol": `andthen-live, ${noAzp}`,
+        },
+        env: rooms.env,
+      });
+
+      expect(await response.text()).toBe("room");
     });
 
     it("refuses a token that names someone who is not in the story", async () => {

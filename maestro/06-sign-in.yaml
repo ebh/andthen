@@ -1,0 +1,66 @@
+# Signs in with a Clerk test address, whose code is always 424242 on the development instance
+# (https://clerk.com/docs/guides/development/testing/test-emails-and-phones). The first run on an
+# instance makes the account, which asks for a password; later runs find it and skip that step.
+appId: page.andthen.app
+env:
+  EMAIL: andthen-maestro+clerk_test@example.com
+---
+- launchApp:
+    stopApp: true
+- runFlow:
+    when:
+      visible: "Open in “andthen”?"
+    commands:
+      - tapOn: "Cancel"
+# The link sits under the wordmark once Clerk has loaded.
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 15000
+- tapOn: "Sign in"
+# The inputs carry no accessibility label or id (the Label is a separate element on native), so
+# a field is found by where it sits under its label.
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 10000
+- tapOn:
+    below: "Email"
+    index: 0
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: "Continue"
+- runFlow:
+    when:
+      visible: ".*Choose a password to make one\\."
+    commands:
+      - tapOn:
+          below: "Password"
+          index: 0
+      - inputText: "maestro-test-password-424242"
+      - hideKeyboard
+      - tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "We emailed a code to.*"
+    timeout: 15000
+- tapOn:
+    below: "Code"
+    index: 0
+- inputText: "424242"
+# The number pad has no return key for hideKeyboard to press, so a tap on the text closes it.
+- tapOn: "We emailed a code to.*"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: ${EMAIL}
+    timeout: 20000
+- assertVisible: "Sign out"
+# The email and "Sign out" come from Clerk alone, so also wait for the list to load: it needs the
+# Worker to accept the session token.
+- extendedWaitUntil:
+    notVisible: "Loading…"
+    timeout: 15000
+- assertNotVisible: "Couldn't load your stories."
+# Leave the phone signed out, so the flows after this one start from the anonymous device.
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 15000
+- assertNotVisible: ${EMAIL}

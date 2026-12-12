@@ -10,17 +10,17 @@ on:
 permissions:
   contents: read
 
-# Two runs at once would raise the build number twice and upload two builds.
-concurrency:
-  group: testflight
-  cancel-in-progress: false
-
 jobs:
   testflight:
     # A manual run can pick any branch; only `main` may spend a store build.
     if: github.ref == 'refs/heads/main'
+    # On the job, so a run that picks another branch and skips the job never joins the group.
+    # Two runs at once would raise the build number twice and upload two builds.
+    concurrency:
+      group: testflight
+      cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     # Reuses the environment that holds EXPO_TOKEN for native-build.yml, so no new secret is needed.
     environment: native-preview
     steps:

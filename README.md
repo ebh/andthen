@@ -71,7 +71,7 @@ Before you push: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:
 
 ## Native builds
 
-The iOS and Android apps are built with EAS. With an Expo account (`pnpm eas login`), `pnpm eas build --local --profile preview --platform ios` (or `android`) makes an iOS simulator build or an Android APK on your machine, with no Apple or Google developer account. A preview build of `main` starts on the iOS simulator and passes the Maestro flows; it has not run on a real iPhone or on Android. [docs/deployment.md](docs/deployment.md#native-builds) lists the profiles, the environment variables and the install steps.
+The iOS and Android apps are built with EAS. With an Expo account (`pnpm eas login`), `pnpm eas build --local --profile preview --platform ios` (or `android`) makes an iOS simulator build or an Android APK on your machine, with no Apple or Google developer account. A preview build of `main` starts on the iOS simulator and passes the Maestro flows; a production build installed from TestFlight opens and loads a story on one iPhone. Android has not run. [docs/deployment.md](docs/deployment.md#native-builds) lists the profiles, the environment variables and the install steps.
 
 ## Known limits
 

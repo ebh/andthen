@@ -1,7 +1,7 @@
-import { Link } from "expo-router";
-import { Anchor, H2, Paragraph, YStack } from "tamagui";
+import { H2, Paragraph, YStack } from "tamagui";
 
 import { SimplePage } from "./SimplePage";
+import { RouteLink } from "./RouteLink";
 
 interface NotFoundProps {
   message?: string;
@@ -16,9 +16,7 @@ export function NotFound({ message = "There's nothing at this address." }: NotFo
           Not found
         </H2>
         <Paragraph>{message}</Paragraph>
-        <Link href="/" asChild>
-          <Anchor>Start a new story</Anchor>
-        </Link>
+        <RouteLink href="/">Start a new story</RouteLink>
       </YStack>
     </SimplePage>
   );

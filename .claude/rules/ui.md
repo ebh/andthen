@@ -71,7 +71,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 
 - A link changes the route (the URL). A button does not: it submits, toggles or acts.
   - A button may move the route once its action finishes, such as a form that creates a story and then opens it. It is still a button.
-  - A link is a stock `Anchor` inside an Expo Router `Link` with `asChild`. A `Button` never takes an `href`.
+  - A link to a route is a `RouteLink` (`src/ui/RouteLink.tsx`): a stock `Anchor` inside an Expo Router `Link` with `asChild`. Never put a bare `Anchor` in a `Link`: in the store apps it would also open the route as a URL (`RouteLink.native.tsx` says why). A `Button` never takes an `href`.
 - A `Switch` is a setting that takes effect the moment it changes.
 - A `Checkbox` is an option sent with a form.
 - A stock Tamagui `Menu` lists actions on one item. A visible trigger opens it by press, such as an author's name.

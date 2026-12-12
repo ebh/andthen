@@ -1,12 +1,12 @@
-import { Link } from "expo-router";
 import { useState } from "react";
-import { Anchor, Button, H2, Paragraph, XStack, YStack } from "tamagui";
+import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
 import { rejoinStory } from "../client/api";
 import { joinOutcome } from "../client/joinOutcome";
 import { describeFailure } from "../client/messages";
 import { MAX_PARTICIPANTS } from "../shared/validation";
 import { Opening } from "./Opening";
+import { RouteLink } from "./RouteLink";
 
 interface RejoinProps {
   storyId: string;
@@ -65,9 +65,7 @@ export function Rejoin({
         <Button size="xl" theme="brand" disabled={rejoining || full} onPress={rejoin}>
           {rejoining ? "Rejoining…" : `Rejoin as ${displayName}`}
         </Button>
-        <Link href="/" asChild>
-          <Anchor>← Your stories</Anchor>
-        </Link>
+        <RouteLink href="/">← Your stories</RouteLink>
       </XStack>
     </YStack>
   );

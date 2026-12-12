@@ -1,10 +1,10 @@
 import { useAuth, useUser } from "@clerk/expo";
-import { Link } from "expo-router";
 import { useState } from "react";
-import { Anchor, Button, Paragraph, XStack, YStack } from "tamagui";
+import { Button, Paragraph, XStack, YStack } from "tamagui";
 
 import { announceSignedOut } from "../client/account";
 import { useTurnAlerts } from "../client/turnAlerts";
+import { RouteLink } from "./RouteLink";
 
 interface SignInStatusProps {
   /** Called after Clerk has signed out, so the page can reload what the account showed. */
@@ -30,9 +30,7 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
     return (
       <YStack mt="4" gap="2" items="flex-start">
         <Paragraph color="muted">Use your stories on all your devices</Paragraph>
-        <Link href="/sign-in" asChild>
-          <Anchor>Sign in</Anchor>
-        </Link>
+        <RouteLink href="/sign-in">Sign in</RouteLink>
       </YStack>
     );
   }

@@ -1,7 +1,7 @@
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { Anchor, Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
+import { Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
 
 import { createPassage, leaveStory, skipTurn } from "../client/api";
 import { inviteLinkUrl } from "../client/inviteLink";
@@ -31,6 +31,7 @@ import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
 import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
 import { TurnBanner } from "./TurnBanner";
 import { Wordmark } from "./Wordmark";
+import { RouteLink } from "./RouteLink";
 
 interface StoryBoardProps {
   storyId: string;
@@ -154,9 +155,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     <YStack gap={media.md ? "14" : "5"} items="flex-start">
       <YStack gap="1" items="flex-start">
         <Wordmark />
-        <Link href="/" asChild>
-          <Anchor>← Your stories</Anchor>
-        </Link>
+        <RouteLink href="/">← Your stories</RouteLink>
       </YStack>
       <YStack gap="4" items="flex-start">
         <TurnBanner view={view} now={now} skipping={skipping} onSkip={skip} />

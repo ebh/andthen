@@ -1,0 +1,39 @@
+import { useAuth } from "@clerk/expo";
+import { useRouter } from "expo-router";
+import { useEffect, type ReactNode } from "react";
+import { Paragraph } from "tamagui";
+
+import { addDeviceUserToAccount } from "../client/account";
+import { SimplePage } from "./SimplePage";
+
+/**
+ * `/sign-in`: holds the sign-in `form`, and once a session exists brings this device's stories
+ * into the account, then opens the home page.
+ */
+export function SignInPage({ form }: { form: ReactNode }) {
+  const router = useRouter();
+  const { isLoaded, isSignedIn } = useAuth();
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) {
+      return;
+    }
+
+    void (async () => {
+      await addDeviceUserToAccount();
+      router.replace("/");
+    })();
+  }, [isLoaded, isSignedIn, router]);
+
+  return (
+    <SimplePage>
+      {isSignedIn === true ? (
+        <Paragraph role="status" color="muted">
+          Signing you in…
+        </Paragraph>
+      ) : (
+        form
+      )}
+    </SimplePage>
+  );
+}

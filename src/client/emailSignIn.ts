@@ -1,0 +1,166 @@
+/** The Clerk instance sets this minimum; the form checks it first to spare a round trip. */
+export const MIN_PASSWORD_LENGTH = 15;
+
+export type SignInStart =
+  | { type: "code_sent" }
+  | { type: "no_account" }
+  | { type: "failed"; message: string };
+
+export type SignUpStart = { type: "code_sent" } | { type: "failed"; message: string };
+
+export type CodeResult = { type: "signed_in" } | { type: "failed"; message: string };
+
+/** Clerk's future API returns a failure as a value; it does not throw. */
+export interface ClerkFailure {
+  code: string;
+  message: string;
+  longMessage?: string | undefined;
+  errors?: readonly { code: string }[] | undefined;
+}
+
+type ClerkCall = Promise<{ error: ClerkFailure | null }>;
+
+export interface SignInAttempt {
+  create: (params: { identifier: string }) => ClerkCall;
+  emailCode: {
+    sendCode: () => ClerkCall;
+    verifyCode: (params: { code: string }) => ClerkCall;
+  };
+  finalize: () => ClerkCall;
+}
+
+export interface SignUpAttempt {
+  password: (params: { emailAddress: string; password: string }) => ClerkCall;
+  verifications: {
+    sendEmailCode: () => ClerkCall;
+    verifyEmailCode: (params: { code: string }) => ClerkCall;
+  };
+  finalize: () => ClerkCall;
+}
+
+export async function startSignIn(signIn: SignInAttempt, email: string): Promise<SignInStart> {
+  const created = await signIn.create({ identifier: email });
+  if (created.error !== null && hasCode(created.error, "form_identifier_not_found")) {
+    return { type: "no_account" };
+  }
+  if (created.error !== null) {
+    return failed(created.error);
+  }
+
+  const sent = await signIn.emailCode.sendCode();
+  if (sent.error !== null) {
+    return failed(sent.error);
+  }
+
+  return { type: "code_sent" };
+}
+
+export async function startSignUp(
+  signUp: SignUpAttempt,
+  email: string,
+  password: string,
+): Promise<SignUpStart> {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      type: "failed",
+      message: `The password needs at least ${MIN_PASSWORD_LENGTH.toString()} characters.`,
+    };
+  }
+
+  const created = await signUp.password({ emailAddress: email, password });
+  if (created.error !== null) {
+    return failed(created.error);
+  }
+
+  const sent = await signUp.verifications.sendEmailCode();
+  if (sent.error !== null) {
+    return failed(sent.error);
+  }
+
+  return { type: "code_sent" };
+}
+
+export async function finishSignIn(signIn: SignInAttempt, code: string): Promise<CodeResult> {
+  const verified = await signIn.emailCode.verifyCode({ code });
+  if (verified.error !== null) {
+    return failed(verified.error);
+  }
+
+  return activate(signIn);
+}
+
+export async function finishSignUp(signUp: SignUpAttempt, code: string): Promise<CodeResult> {
+  const verified = await signUp.verifications.verifyEmailCode({ code });
+  if (verified.error !== null) {
+    return failed(verified.error);
+  }
+
+  return activate(signUp);
+}
+
+async function activate(attempt: { finalize: () => ClerkCall }): Promise<CodeResult> {
+  const finalized = await attempt.finalize();
+
+  return finalized.error === null ? { type: "signed_in" } : failed(finalized.error);
+}
+
+function failed(error: ClerkFailure): { type: "failed"; message: string } {
+  return { type: "failed", message: error.longMessage ?? error.message };
+}
+
+function hasCode(error: ClerkFailure, code: string): boolean {
+  return error.code === code || (error.errors?.some((entry) => entry.code === code) ?? false);
+}
+
+export type EmailStep =
+  | { type: "email" }
+  | { type: "password" }
+  | { type: "code"; flow: "sign-in" | "sign-up" };
+
+export interface EmailFields {
+  email: string;
+  password: string;
+  code: string;
+}
+
+export interface StepOutcome {
+  /** The step to show next: the same one when the call failed. */
+  step: EmailStep;
+  error: string | null;
+}
+
+/** Makes the Clerk call that `step` asks for and says which step follows and what to tell the reader. */
+export async function submitStep(
+  step: EmailStep,
+  fields: EmailFields,
+  clerk: { signIn: SignInAttempt; signUp: SignUpAttempt },
+): Promise<StepOutcome> {
+  const email = fields.email.trim();
+  const code = fields.code.trim();
+
+  if (step.type === "email") {
+    const started = await startSignIn(clerk.signIn, email);
+    if (started.type === "code_sent") {
+      return { step: { type: "code", flow: "sign-in" }, error: null };
+    }
+
+    return started.type === "no_account"
+      ? { step: { type: "password" }, error: null }
+      : { step, error: started.message };
+  }
+
+  if (step.type === "password") {
+    const started = await startSignUp(clerk.signUp, email, fields.password);
+
+    return started.type === "code_sent"
+      ? { step: { type: "code", flow: "sign-up" }, error: null }
+      : { step, error: started.message };
+  }
+
+  const finished =
+    step.flow === "sign-in"
+      ? await finishSignIn(clerk.signIn, code)
+      : await finishSignUp(clerk.signUp, code);
+
+  return { step, error: finished.type === "failed" ? finished.message : null };
+}

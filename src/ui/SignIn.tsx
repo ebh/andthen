@@ -1,45 +1,21 @@
-import { useAuth } from "@clerk/expo";
 import { SignIn as ClerkSignIn } from "@clerk/expo/web";
-import { useRouter } from "expo-router";
-import { useEffect } from "react";
-import { Paragraph, useTheme } from "tamagui";
+import { useTheme } from "tamagui";
 
-import { addDeviceUserToAccount } from "../client/account";
-import { SimplePage } from "./SimplePage";
+import { SignInPage } from "./SignInPage";
 
 /**
- * `/sign-in`: Clerk's own sign-in and sign-up form. Once a session exists it brings this
- * device's stories into the account, then opens the home page.
- *
- * The web build uses Clerk's prebuilt component. A `SignIn.native.tsx` beside this file takes over on
- * the phone apps.
+ * `/sign-in` on the web: Clerk's own sign-in and sign-up form. `SignIn.native.tsx` beside this
+ * file takes over in the store apps.
  */
 export function SignIn() {
-  const router = useRouter();
-  const { isLoaded, isSignedIn } = useAuth();
   const appearance = useClerkAppearance();
 
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn) {
-      return;
-    }
-
-    void (async () => {
-      await addDeviceUserToAccount();
-      router.replace("/");
-    })();
-  }, [isLoaded, isSignedIn, router]);
-
   return (
-    <SimplePage>
-      {isSignedIn === true ? (
-        <Paragraph role="status" color="muted">
-          Signing you in…
-        </Paragraph>
-      ) : (
+    <SignInPage
+      form={
         <ClerkSignIn routing="hash" withSignUp fallbackRedirectUrl="/" appearance={appearance} />
-      )}
-    </SimplePage>
+      }
+    />
   );
 }
 

@@ -1,9 +1,7 @@
-import { Redirect } from "expo-router";
+import { EmailSignIn } from "./EmailSignIn";
+import { SignInPage } from "./SignInPage";
 
-/**
- * Clerk's prebuilt form is web-only, and the store apps have no sign-in until #79, so a deep link
- * to `/sign-in` lands on the home page.
- */
+/** The store apps' `/sign-in`: Clerk's prebuilt form is web-only, so it holds our email form. */
 export function SignIn() {
-  return <Redirect href="/" />;
+  return <SignInPage form={<EmailSignIn />} />;
 }

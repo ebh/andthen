@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { addDeviceUserToAccount } from "../client/account";
+import type { StartSSOFlow } from "../client/googleSignIn";
 import { clerk, resetClerk } from "./clerkStub";
 import { replace, routerStub } from "./routerStub";
 import { SignIn } from "./SignIn";
@@ -12,6 +13,7 @@ import { SignIn as NativeSignIn } from "./SignIn.native";
 import { inTheme, renderPage } from "./testRender";
 
 const clerkSignIn = vi.hoisted(() => vi.fn<(props: unknown) => void>());
+const startSSOFlow = vi.hoisted(() => vi.fn<StartSSOFlow>());
 
 vi.mock("@clerk/expo", async () => (await import("./clerkStub")).clerkModule);
 vi.mock("@clerk/expo/web", () => ({
@@ -21,6 +23,7 @@ vi.mock("@clerk/expo/web", () => ({
     return <div data-testid="clerk-sign-in" />;
   },
 }));
+vi.mock("@clerk/expo/experimental", () => ({ useSSO: () => ({ startSSOFlow }) }));
 vi.mock("expo-router", () => routerStub);
 vi.mock("../client/account", () => ({ addDeviceUserToAccount: vi.fn<() => Promise<void>>() }));
 
@@ -52,6 +55,7 @@ beforeEach(() => {
   resetClerk();
   replace.mockClear();
   clerkSignIn.mockClear();
+  startSSOFlow.mockReset();
   vi.mocked(addDeviceUserToAccount).mockReset().mockResolvedValue(undefined);
 });
 
@@ -151,5 +155,32 @@ describe("SignIn on native", () => {
     await waitFor(() => {
       expect(clerk.signUpAttempt.finalize).toHaveBeenCalledOnce();
     });
+  });
+});
+
+describe("Google on the store apps' sign-in", () => {
+  // Pins the button's wiring: it asks Clerk for Google, shows why a failed attempt failed, and
+  // says nothing when the writer closes the browser. The outcomes are tested in
+  // `googleSignIn.test.ts`.
+  it("asks Clerk for Google and shows a failure, but not a closed browser", async () => {
+    startSSOFlow
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockResolvedValueOnce({ createdSessionId: null, authSessionResult: { type: "dismiss" } });
+    const user = userEvent.setup();
+    renderPage(<NativeSignIn />);
+
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    expect(startSSOFlow).toHaveBeenCalledWith({ strategy: "oauth_google" });
+    await waitFor(() => {
+      expect(screen.getByText("Network down")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText("Network down")).not.toBeInTheDocument();
+    });
+    expect(startSSOFlow).toHaveBeenCalledTimes(2);
   });
 });

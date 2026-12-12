@@ -7,9 +7,9 @@ describe("legalPages", () => {
   const pages = legalPages();
   const files = pages.map((page) => page.file);
 
-  // Pins one file per version plus one current page per document: 9 versions and 3 current pages.
+  // Pins one file per version plus one current page per document: 10 versions and 3 current pages.
   it("lists every version and one current page per document", () => {
-    expect(files).toHaveLength(12);
+    expect(files).toHaveLength(13);
     expect(files).toEqual(
       expect.arrayContaining([
         "legal/terms-of-service/v1.html",
@@ -21,6 +21,7 @@ describe("legalPages", () => {
         "legal/privacy-policy/v4.html",
         "legal/privacy-policy/v5.html",
         "legal/privacy-policy/v6.html",
+        "legal/privacy-policy/v7.html",
         "legal/privacy-policy.html",
         "legal/copyright-terms/equal-shares/v1.html",
         "legal/copyright-terms/equal-shares.html",
@@ -35,7 +36,7 @@ describe("legalPages", () => {
   it("builds the current page from the newest version", () => {
     expect(pages.find((page) => page.file === "legal/privacy-policy.html")).toEqual({
       id: "privacy-policy",
-      version: 6,
+      version: 7,
       file: "legal/privacy-policy.html",
     });
   });
@@ -75,13 +76,16 @@ describe("renderLegalPage", () => {
       '<li><a href="/legal/privacy-policy/v5">Version 5, effective 2026-12-15</a></li>',
     );
     expect(page).toContain(
-      '<li><a href="/legal/privacy-policy/v6">Version 6 (current), effective 2026-12-15</a></li>',
+      '<li><a href="/legal/privacy-policy/v6">Version 6, effective 2026-12-15</a></li>',
+    );
+    expect(page).toContain(
+      '<li><a href="/legal/privacy-policy/v7">Version 7 (current), effective 2026-12-15</a></li>',
     );
   });
 
   it("marks the current version when it is the page shown", () => {
-    expect(renderLegalPage("privacy-policy", 6, "# x")).toContain(
-      "<li>Version 6 (current), effective 2026-12-15 (this page)</li>",
+    expect(renderLegalPage("privacy-policy", 7, "# x")).toContain(
+      "<li>Version 7 (current), effective 2026-12-15 (this page)</li>",
     );
   });
 

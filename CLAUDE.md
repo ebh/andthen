@@ -25,7 +25,7 @@ A group writes a story in turns. One Cloudflare Worker (Hono) serves `/api/*`, s
 
 `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage` must all pass. `pnpm build` produces `dist/`, which the Worker serves.
 
-Mutation testing is scoped to the branch: `pnpm stryker --mutate <files>`, comma-separated. List every source file the branch adds or changes in the folders `stryker.config.json` mutates, and every source file whose tests it changes or deletes. Leave out tests and the files that config excludes. A branch with no such file skips the run. A change to `stryker.config.json`, a Vitest config, Stryker or Vitest runs the whole `pnpm stryker` instead. Stryker breaks below an 80% mutation score. CI does not run it, so this is the only place it is enforced.
+Run `pnpm stryker:changed` with your changes committed. It mutates the source files the branch adds or changes, plus the source file beside each test it changes or deletes. A change to `stryker.config.json`, a Vitest config, Stryker or Vitest runs the whole `pnpm stryker`. A branch with nothing in scope skips the run. A project hook blocks `gh pr create` and `gh stack submit` until the run has passed. Stryker breaks below an 80% mutation score. CI does not run it, so this is the only place it is enforced.
 
 ## Background
 

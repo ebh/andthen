@@ -21,6 +21,7 @@
     "maestro": "node scripts/maestro.ts",
     "maestro:install": "node scripts/maestro.ts install",
     "stryker": "stryker run",
+    "stryker:changed": "node scripts/strykerChanged.ts",
     "legal:check": "node scripts/checkLegalVersions.ts",
     "icons": "node scripts/renderIcons.ts",
     "postinstall": "node scripts/renderIcons.ts",

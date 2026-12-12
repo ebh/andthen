@@ -1,0 +1,45 @@
+name: TestFlight
+
+# Builds the production iOS app on Expo's servers and submits it to App Store Connect, where it
+# appears under TestFlight. Started by hand: a production build uses the free monthly allowance of
+# EAS cloud builds (about 6 minutes each), so a merge must not start one. Run it from `main`:
+#   gh workflow run testflight.yml --ref main
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    # A manual run can pick any branch; only `main` may spend a store build.
+    if: github.ref == 'refs/heads/main'
+    # On the job, so a run that picks another branch and skips the job never joins the group.
+    # Two runs at once would raise the build number twice and upload two builds.
+    concurrency:
+      group: testflight
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Reuses the environment that holds EXPO_TOKEN for native-build.yml, so no new secret is needed.
+    environment: native-preview
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The App Store Connect API key and the `production` environment variables are stored on EAS.
+      # `--auto-submit` waits for the build, then submits it with `submit.production` from eas.json.
+      - name: Build and submit
+        run: pnpm eas build --platform ios --profile production --non-interactive --auto-submit
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

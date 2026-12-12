@@ -9,5 +9,5 @@ executionOrder:
     - 03-skip-the-turn
     - 04-my-stories-after-relaunch
     - 05-leave-and-rejoin
-    - 06-no-sign-in
+    - 06-sign-in
     - 07-keyboard-over-passage-box

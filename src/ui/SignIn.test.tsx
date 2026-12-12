@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -100,11 +101,55 @@ describe("SignIn", () => {
 });
 
 describe("SignIn on native", () => {
-  // Pins that `andthen://sign-in` does not open Clerk's web-only form in a store app.
-  it("sends the visitor to the home page without drawing the form", () => {
+  // Pins the store apps' wiring: our email form stands where Clerk's web form does, a failed step
+  // shows Clerk's message and can be retried, and the code step finishes the session. The merge
+  // and redirect once signed in belong to `SignInPage`, which the web test above covers. The
+  // branches of the flow are tested in `emailSignIn.test.ts`.
+  it("shows a failed step's message, then signs in with an emailed code", async () => {
+    vi.mocked(clerk.signInAttempt.create).mockResolvedValueOnce({
+      error: { code: "x", message: "m", longMessage: "That address is not valid." },
+    });
+    const user = userEvent.setup();
     renderPage(<NativeSignIn />);
 
-    expect(replace).toHaveBeenCalledWith("/");
-    expect(clerkSignIn).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("clerk-sign-in")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Email"), "nope");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That address is not valid.");
+
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "writer@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(await screen.findByLabelText("Code"), "424242");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(clerk.signInAttempt.finalize).toHaveBeenCalledOnce();
+    });
+    expect(clerk.signInAttempt.create).toHaveBeenLastCalledWith({
+      identifier: "writer@example.com",
+    });
+    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledWith({ code: "424242" });
+  });
+
+  it("asks a new address for a password, then a code", async () => {
+    vi.mocked(clerk.signInAttempt.create).mockResolvedValue({
+      error: { code: "form_identifier_not_found", message: "Not found" },
+    });
+    const user = userEvent.setup();
+    renderPage(<NativeSignIn />);
+
+    await user.type(screen.getByLabelText("Email"), "new@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(await screen.findByLabelText("Password"), "a-password-long-enough");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.type(await screen.findByLabelText("Code"), "424242");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(clerk.signUpAttempt.finalize).toHaveBeenCalledOnce();
+    });
   });
 });

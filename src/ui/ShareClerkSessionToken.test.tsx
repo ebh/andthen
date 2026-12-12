@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getSessionToken, setSessionSource } from "../client/sessionToken";
 import { clerk, resetClerk } from "./clerkStub";
 import { ShareClerkSessionToken } from "./ShareClerkSessionToken";
-import { ShareClerkSessionToken as NativeShareClerkSessionToken } from "./ShareClerkSessionToken.native";
 
 vi.mock("@clerk/expo", async () => (await import("./clerkStub")).clerkModule);
 
@@ -32,24 +31,5 @@ describe("ShareClerkSessionToken", () => {
     await getSessionToken({ fresh: true });
 
     expect(clerk.getToken).toHaveBeenLastCalledWith({ skipCache: true });
-  });
-});
-
-describe("ShareClerkSessionToken on native", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  // Pins that a store app never sends Clerk's token, even when a session exists from an earlier
-  // build, and that the first request does not wait for Clerk. The fake timers never advance, so a
-  // request held by the sign-in timeout would hang here.
-  it("answers at once with no token while Clerk reports a signed-in session", async () => {
-    vi.useFakeTimers();
-    clerk.isSignedIn = true;
-    vi.mocked(clerk.getToken).mockResolvedValue("dev-key-token");
-    render(<NativeShareClerkSessionToken />);
-
-    await expect(getSessionToken()).resolves.toBeNull();
-    expect(clerk.getToken).not.toHaveBeenCalled();
   });
 });

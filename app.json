@@ -34,7 +34,8 @@
           "imageWidth": 200,
           "backgroundColor": "#f6f1e7"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

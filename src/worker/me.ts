@@ -1,3 +1,4 @@
+import { DEVICE_TOKEN_HEADER } from "../shared/deviceToken";
 import { readOfferedSubprotocols } from "../shared/liveSubprotocol";
 import { hashBrowserToken, readDeviceToken, readOrIssueDeviceToken } from "./cookies";
 import {
@@ -95,7 +96,10 @@ async function verifiedSession(c: AppContext, deps: MeDeps): Promise<VerifiedSes
     return null;
   }
 
-  const verdict = await deps.sessionVerifier(c.env)(token, new URL(c.req.url).origin);
+  const verdict = await deps.sessionVerifier(c.env)(token, {
+    origin: new URL(c.req.url).origin,
+    fromStoreApp: c.req.header(DEVICE_TOKEN_HEADER) !== undefined,
+  });
   if (verdict.type === "rejected") {
     console.warn(`Session token rejected: ${verdict.reason}`);
     throw new ApiError("invalid_session_token");

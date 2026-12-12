@@ -8,36 +8,57 @@ import {
 import { selectSessionVerifier } from "./sessionToken";
 
 const ORIGIN = "http://localhost";
+const browserRequest = { origin: ORIGIN, fromStoreApp: false };
+const storeAppRequest = { origin: ORIGIN, fromStoreApp: true };
 
 describe("the session verifier", () => {
   const verify = selectSessionVerifier({ CLERK_JWT_KEY: TEST_JWT_KEY });
 
   it("returns the Clerk user id of a valid token", async () => {
-    const verdict = await verify(await signSessionToken("user_verified", ORIGIN), ORIGIN);
+    const verdict = await verify(await signSessionToken("user_verified", ORIGIN), browserRequest);
 
     expect(verdict).toEqual({ type: "valid", clerkUserId: "user_verified" });
   });
 
   it("rejects with a reason for the server log and never throws", async () => {
-    const verdict = await verify(await signSessionToken("user_x", "https://evil.example"), ORIGIN);
+    const verdict = await verify(
+      await signSessionToken("user_x", "https://evil.example"),
+      browserRequest,
+    );
 
     expect(verdict.type).toBe("rejected");
     expect(verdict.type === "rejected" ? verdict.reason.trim() : "").not.toBe("");
   });
 
-  // Clerk checks `azp` only when present, so a token without one would skip the origin check.
   it.each<[string, SessionTokenOptions]>([
-    ["has no azp claim", { omitAuthorizedParty: true }],
     ["has expired", { expiresInSeconds: -120 }],
     ["is signed with another key", { signWithOtherKey: true }],
   ])("rejects a token that %s", async (_name, options) => {
-    const verdict = await verify(await signSessionToken("user_x", ORIGIN, options), ORIGIN);
+    const verdict = await verify(await signSessionToken("user_x", ORIGIN, options), browserRequest);
 
     expect(verdict.type).toBe("rejected");
   });
 
+  it("rejects a token without azp unless the request is from a store app", async () => {
+    const token = await signSessionToken("user_native", ORIGIN, {
+      omitAuthorizedParty: true,
+    });
+
+    expect((await verify(token, browserRequest)).type).toBe("rejected");
+    expect(await verify(token, storeAppRequest)).toEqual({
+      type: "valid",
+      clerkUserId: "user_native",
+    });
+  });
+
+  it("still checks the origin of a token with azp when the request is from a store app", async () => {
+    const token = await signSessionToken("user_x", "https://evil.example");
+
+    expect((await verify(token, storeAppRequest)).type).toBe("rejected");
+  });
+
   it("rejects a token that is not a JWT", async () => {
-    const verdict = await verify("not-a-jwt", ORIGIN);
+    const verdict = await verify("not-a-jwt", browserRequest);
 
     expect(verdict.type).toBe("rejected");
   });
@@ -45,7 +66,7 @@ describe("the session verifier", () => {
   it("rejects every token when the key is not a public key", async () => {
     const badKey = selectSessionVerifier({ CLERK_JWT_KEY: "not-a-public-key" });
 
-    const verdict = await badKey(await signSessionToken("user_x", ORIGIN), ORIGIN);
+    const verdict = await badKey(await signSessionToken("user_x", ORIGIN), browserRequest);
 
     expect(verdict.type).toBe("rejected");
   });

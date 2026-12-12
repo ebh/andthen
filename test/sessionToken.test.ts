@@ -5,6 +5,7 @@ import { myStoriesResponseSchema } from "../src/shared/api";
 import { findUserByClerkUserId } from "../src/worker/db/userRepo";
 import {
   createBrowser,
+  createPhone,
   createStory,
   createTestApp,
   readError,
@@ -87,6 +88,44 @@ describe("session tokens", () => {
       anonymous.sessionToken = await signSessionToken("user_not_the_cookie", ORIGIN);
 
       expect(await storyIds(anonymous)).toEqual([]);
+    });
+  });
+
+  // Clerk leaves `azp` out of tokens issued to native apps. The rule itself is unit tested in
+  // src/worker/sessionToken.test.ts; this pins that the request's header reaches it.
+  describe("a token without azp", () => {
+    it("is accepted from a store app, which sends X-Device-Token", async () => {
+      const phone = createPhone(app, testEnv.env);
+      phone.sessionToken = await signSessionToken("user_native", ORIGIN, {
+        omitAuthorizedParty: true,
+      });
+
+      const storyId = await createStory(phone);
+
+      expect(await storyIds(phone)).toEqual([storyId]);
+      expect(await findUserByClerkUserId(testEnv.env.DB, "user_native")).not.toBeNull();
+    });
+
+    it("is refused from a browser, even one that sends no Origin", async () => {
+      const browser = await signedIn("user_browser_no_azp", { omitAuthorizedParty: true });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      const response = await browser.get("/api/stories");
+
+      expect(response.status).toBe(401);
+      expect(await readError(response)).toBe("invalid_session_token");
+      warn.mockRestore();
+    });
+
+    it("is refused from a store app when the token's azp names another origin", async () => {
+      const phone = createPhone(app, testEnv.env);
+      phone.sessionToken = await signSessionToken("user_x", "https://evil.example");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      const response = await phone.get("/api/stories");
+
+      expect(response.status).toBe(401);
+      warn.mockRestore();
     });
   });
 

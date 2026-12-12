@@ -86,7 +86,7 @@ What the tools and platforms force on the code, each with the file that carries 
 
 - **`@clerk/backend` `verifyToken` runs under workerd**, and with `jwtKey` it checks the signature with no network call (`src/worker/sessionToken.ts`, `test/storyRoom.workerd.test.ts`).
 - **`CLERK_JWT_KEY` must be an RSA-2048 public key in SPKI PEM form** (`-----BEGIN PUBLIC KEY-----`). `test/support/sessionToken.ts` makes one per test run.
-- **Clerk checks `authorizedParties` only when the token has an `azp` claim.** The Worker therefore rejects a token without one (`docs/api.md`).
+- **Clerk's origin check cannot serve both browsers and native apps.** With `authorizedParties` set, `verifyToken` rejects a token without `azp`; without it, `azp` is never compared. Native tokens carry no `azp`, so the Worker checks `azp` itself (`src/worker/sessionToken.ts`) and takes a token without one only from a request with `X-Device-Token` (`docs/api.md`).
 - **`@clerk/expo` works on web through `@clerk/expo/web`**, with `routing="hash"` and `withSignUp` (`src/ui/SignIn.tsx`). `tokenCache` is undefined on web.
 - **Clerk draws input and button borders as box-shadows at a fixed 11% opacity of `colorBorder`.** In dark mode a dark `colorBorder` disappears, so `colorBorder` maps to the theme's text colour.
 - **Google sign-in on web needs `expo-web-browser`**, which is not added. Clerk logs "expo-web-browser not available". Only email sign-in works.

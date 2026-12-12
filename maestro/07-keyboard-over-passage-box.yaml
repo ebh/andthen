@@ -1,0 +1,39 @@
+appId: page.andthen.app
+---
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The orchard gate was open again.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: bea
+      BASE: Bea
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: join
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.beaToken}
+      NAME: ${output.beaName}
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: write
+      STORY_ID: ${output.storyId}
+      DEVICE_TOKEN: ${output.beaToken}
+      TEXT: A ladder leaned against the tallest tree.
+- extendedWaitUntil:
+    visible: "It's your turn"
+    timeout: 15000
+- runFlow:
+    file: subflows/type-passage.yaml
+    env:
+      LABEL: Your passage
+      TEXT: I climbed it.
+- takeScreenshot: keyboard-over-passage-box
+# The button is tapped with the keyboard still up. The page moves it clear of the keyboard, so the passage is sent.
+- tapOn: "Add to the story"
+- extendedWaitUntil:
+    visible: "It's ${output.beaName}'s turn"
+    timeout: 10000

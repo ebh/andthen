@@ -1,0 +1,83 @@
+import type { RefObject } from "react";
+import { useContext, useEffect, useRef } from "react";
+import type { EventSubscription } from "react-native";
+import { Keyboard } from "react-native";
+
+import { PageScrollContext } from "./PageScrollContext";
+
+interface KeyboardScroller {
+  measureInWindow: (callback: (x: number, y: number) => void) => void;
+  scrollResponderScrollNativeHandleToKeyboard: (
+    node: unknown,
+    additionalOffset: number,
+    preventNegativeScrollOffset: boolean,
+  ) => void;
+}
+
+/**
+ * Returns handlers for a field's `onFocus` and `onBlur`. Once the keyboard is up, focus scrolls
+ * the page so the whole `target` (the field and the buttons under it) ends above the keyboard.
+ * The page's own `automaticallyAdjustKeyboardInsets` only brings the field itself into view, so a
+ * button below the field would stay behind the keyboard.
+ */
+export function useKeepAboveKeyboard(target: RefObject<unknown>): {
+  onFocus: () => void;
+  onBlur: () => void;
+} {
+  const page = useContext(PageScrollContext);
+  const waiting = useRef<EventSubscription | null>(null);
+
+  const stopWaiting = (): void => {
+    waiting.current?.remove();
+    waiting.current = null;
+  };
+
+  // A field that loses focus before the keyboard opens, or unmounts, must not scroll the page for
+  // the next field that opens it.
+  useEffect(() => {
+    const subscription = waiting;
+    return () => {
+      subscription.current?.remove();
+    };
+  }, []);
+
+  const scrollTargetIntoView = (): void => {
+    const scroller = page.current;
+    const node = target.current;
+    if (isKeyboardScroller(scroller) && node !== null) {
+      // React Native measures the target from the top of the scrolled content but compares it
+      // with the keyboard's position on screen, so it stops short by the height of what sits
+      // above the page: the status bar inset. That distance is passed in as the extra offset.
+      scroller.measureInWindow((_x, pageTop) => {
+        scroller.scrollResponderScrollNativeHandleToKeyboard(node, pageTop, true);
+      });
+    }
+  };
+
+  const onFocus = (): void => {
+    stopWaiting();
+
+    if (Keyboard.isVisible()) {
+      scrollTargetIntoView();
+      return;
+    }
+
+    waiting.current = Keyboard.addListener("keyboardDidShow", () => {
+      stopWaiting();
+      scrollTargetIntoView();
+    });
+  };
+
+  return { onFocus, onBlur: stopWaiting };
+}
+
+function isKeyboardScroller(value: unknown): value is KeyboardScroller {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "measureInWindow" in value &&
+    typeof value.measureInWindow === "function" &&
+    "scrollResponderScrollNativeHandleToKeyboard" in value &&
+    typeof value.scrollResponderScrollNativeHandleToKeyboard === "function"
+  );
+}

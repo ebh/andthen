@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import type { TextInputInstance } from "react-native";
 import {
   Button,
@@ -14,6 +14,7 @@ import {
 } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../shared/validation";
+import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
 
 interface ComposerProps {
   label: string;
@@ -48,9 +49,12 @@ export function Composer({
   const length = passageLength(value);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(value).ok && !submitting;
+  const form = useRef<unknown>(null);
+  const { onFocus, onBlur } = useKeepAboveKeyboard(form);
 
   return (
     <Form
+      ref={form}
       onSubmit={() => {
         if (canSubmit) {
           onSubmit();
@@ -67,6 +71,8 @@ export function Composer({
         fontFamily="story"
         value={value}
         onChangeText={onChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
         aria-describedby={counterId}
         aria-invalid={tooLong}
       />

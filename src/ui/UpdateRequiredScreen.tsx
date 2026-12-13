@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button, H2, Paragraph, YStack } from "tamagui";
 
 import { SimplePage } from "./SimplePage";
@@ -11,18 +11,22 @@ const RECHECK_INTERVAL_MS = 60_000;
 /**
  * The update screen of the store apps. An update published over the air that has been downloaded
  * fixes a refused build, so the screen offers that, and looks for one while it is shown. With none
- * waiting, only a newer store build helps, and this tells the reader to install it. It has no link
- * to the store yet, because the app has no store page to link to.
+ * waiting, only a newer store build helps, and this tells the reader to install it. Where the app
+ * has a store page to open (`openStore`), a button opens it.
  */
 export function UpdateRequiredScreen({
   updateReady,
   applyUpdate,
   checkForUpdate,
+  openStore,
 }: {
   updateReady: boolean;
   applyUpdate: () => Promise<void>;
   checkForUpdate: () => Promise<void>;
+  openStore?: (() => Promise<void>) | undefined;
 }) {
+  const [storeFailed, setStoreFailed] = useState(false);
+
   // An open app has not been backgrounded, so no foreground check will find the fix.
   useEffect(() => {
     void checkForUpdate();
@@ -51,7 +55,30 @@ export function UpdateRequiredScreen({
             Update now
           </Button>
         ) : (
-          <Paragraph>Install the latest version of the app to carry on.</Paragraph>
+          <>
+            <Paragraph>Install the latest version of the app to carry on.</Paragraph>
+            {openStore && (
+              <Button
+                size="xl"
+                theme="brand"
+                onPress={() => {
+                  setStoreFailed(false);
+                  openStore().catch(() => {
+                    setStoreFailed(true);
+                  });
+                }}
+              >
+                Open the App Store
+              </Button>
+            )}
+            {openStore && (
+              <Paragraph color="error" role="alert" minH="6">
+                {storeFailed
+                  ? "The App Store could not be opened. Open it and search for And then…"
+                  : ""}
+              </Paragraph>
+            )}
+          </>
         )}
       </YStack>
     </SimplePage>

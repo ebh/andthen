@@ -6,12 +6,14 @@ How the app's name is written, and where each form goes. Follow it in UI copy, s
 
 The app has two forms of its name. Each has a fixed job.
 
-| Form        | Where it goes                                                    | Examples                                                                                                            |
-| ----------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `And then…` | Where the name stands alone as a display, with nothing around it | the in-app wordmark (`src/ui/Wordmark.tsx`), the page `<title>`, the manifest `name`                                |
-| `And then`  | Inside a sentence, and in a label with little room               | "This version of And then is out of date.", the home-screen label (`name` in `app.json`), the manifest `short_name` |
+| Form        | Where it goes                                                  | Examples                                                                                                            |
+| ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `And then…` | Only these places, where the name is shown on its own          | the in-app wordmark (`src/ui/Wordmark.tsx`), the app's `<title>` (`public/index.html`), the manifest `name`         |
+| `And then`  | Everywhere else: inside a sentence, a heading or a short label | "This version of And then is out of date.", the home-screen label (`name` in `app.json`), the manifest `short_name` |
 
-- **The ellipsis belongs to the display form only.** It says the story carries on. Inside a sentence an ellipsis reads as missing words, so the sentence form drops it.
+- **The ellipsis belongs to the display form only.** It says the story carries on. Inside a sentence an ellipsis reads as missing words, so the sentence form drops it. A new place for the display form is added to the table first.
+- **Other pages' titles need not carry the name.** The legal pages' titles, such as "Privacy policy, version 2", are fine as they are.
+- **`name` in `app.json` also fills text iOS shows**, such as the "Open in “And then”?" prompt for an app link. The Maestro flows in `maestro/` assert that prompt, so change them with `name`.
 - **The ellipsis is one character, `…` (U+2026)**, never three full stops.
 - **Sentence case, always**: `And then`, never `And Then` or `AND THEN`. This holds in the store listings too.
 - **The App Store name is `And then: Write together`.** The part after the colon says what the app does, in sentence case.
@@ -19,7 +21,11 @@ The app has two forms of its name. Each has a fixed job.
 
 ## Names that are not the app's name
 
-- **`andthen.page` is the web address and the party in the legal documents** ("andthen.page ("we", "us")"). Use it for a link, an email address such as `support@andthen.page`, or the operator in legal text. Never use it as the app's name on screen.
+- **`andthen.page` is the web address, the service and its operator.** Use it in three places:
+  - a link, or an email address such as `support@andthen.page`
+  - the legal documents, where it names the service and the party running it throughout: "andthen.page ("we", "us")", "to use andthen.page"
+  - the project's name in repository docs for contributors, such as the `README.md` and `CLAUDE.md` titles, and in docs that describe the legal documents
+- **On the app's screens, in the store listings and in page titles, the name is `And then`**, never `andthen.page`.
 - **`andthen` is a technical identifier**: the Expo slug, the URL scheme, the package name and the repository. It never appears on screen. The bundle ID is `page.andthen.app`.
 
 ## Colours, fonts and the icon

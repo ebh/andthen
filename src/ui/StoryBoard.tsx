@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
 import { Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
 
@@ -54,6 +54,7 @@ interface YourTurnProps {
   onUndo: () => void;
   onUseSuggestion: (text: string) => void;
   onTurnLost: () => void;
+  fieldRef: RefObject<TextInputInstance | null>;
 }
 
 const CLOCK_TICK_MS = 10_000;
@@ -72,6 +73,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [skipping, setSkipping] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+
+  const field = useRef<TextInputInstance>(null);
 
   const setNotice = (text: string | null): void => {
     setRaised(text === null ? null : { text, turnVersion: view.turn.version });
@@ -152,25 +155,21 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       />
     </YStack>
   );
-  const rail = (
-    <YStack gap={media.md ? "14" : "5"} items="flex-start">
-      <YStack gap="1" items="flex-start">
-        <Wordmark />
-        <RouteLink href="/">← Your stories</RouteLink>
-      </YStack>
-      <YStack gap="4" items="flex-start">
-        <TurnBanner
-          view={view}
-          now={now}
-          skipping={skipping}
-          onSkip={skip}
-          turnOrder={<TurnOrder view={view} />}
-        />
-        <TurnAlertsSwitch />
-        <InstallButton />
-        <ContactLink />
-      </YStack>
+  const brand = (
+    <YStack gap="1" items="flex-start">
+      <Wordmark />
+      <RouteLink href="/">← Your stories</RouteLink>
     </YStack>
+  );
+  const settings = (
+    <YStack gap="4" items="flex-start">
+      <TurnAlertsSwitch />
+      <InstallButton />
+      <ContactLink />
+    </YStack>
+  );
+  const turnBanner = (turnOrder?: ReactNode) => (
+    <TurnBanner view={view} now={now} skipping={skipping} onSkip={skip} turnOrder={turnOrder} />
   );
   const main = (
     <YStack gap="8" items="stretch">
@@ -207,6 +206,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             setDraftState((state) => applySuggestion(state, text));
           }}
           onTurnLost={refetch}
+          fieldRef={field}
         />
       )}
       {view.turn.holderId === null && (
@@ -228,7 +228,13 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           borderRightWidth={1}
           borderColor="border-color"
         >
-          {rail}
+          <YStack gap="14" items="flex-start">
+            {brand}
+            <YStack gap="4" items="flex-start">
+              {turnBanner(<TurnOrder view={view} />)}
+              {settings}
+            </YStack>
+          </YStack>
           {invite}
         </YStack>
         <YStack flex={1} px="16" py="14">
@@ -242,10 +248,29 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   return (
     <YStack bg="background" grow={1}>
-      <YStack p="5" borderBottomWidth={1} borderColor="border-color">
-        {rail}
+      <YStack p="5" gap="4" items="flex-start" borderBottomWidth={1} borderColor="border-color">
+        <XStack w="100%" justify="space-between" items="center">
+          <Wordmark />
+          <RouteLink href="/">← Your stories</RouteLink>
+        </XStack>
+        {turnBanner()}
+        {isMyTurn(view) && (
+          <Button
+            size="xl"
+            variant="outlined"
+            onPress={() => {
+              field.current?.focus();
+            }}
+          >
+            Write your passage
+          </Button>
+        )}
       </YStack>
       <YStack p="5">{main}</YStack>
+      <YStack p="5" gap="4" items="flex-start" borderTopWidth={1} borderColor="border-color">
+        <TurnOrder view={view} />
+        {settings}
+      </YStack>
       <YStack p="5">{invite}</YStack>
     </YStack>
   );
@@ -254,16 +279,14 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 // Mounted only while it is the reader's turn, so suggestions asked for in one turn are gone by the next.
 function YourTurn(props: YourTurnProps) {
   const suggestions = useSuggestions(props.storyId, props.onTurnLost);
-  const field = useRef<TextInputInstance>(null);
-
   const chooseSuggestion = (text: string): void => {
     props.onUseSuggestion(text);
-    field.current?.focus();
+    props.fieldRef.current?.focus();
   };
 
   const undo = (): void => {
     props.onUndo();
-    field.current?.focus();
+    props.fieldRef.current?.focus();
   };
 
   return (
@@ -275,7 +298,7 @@ function YourTurn(props: YourTurnProps) {
         onSubmit={props.onSubmit}
         submitting={props.sending}
         submitLabel="Add to the story"
-        fieldRef={field}
+        fieldRef={props.fieldRef}
         newParagraph={{ checked: props.startsParagraph, onChange: props.onStartsParagraphChange }}
         extraAction={<SuggestButton control={suggestions} />}
       />

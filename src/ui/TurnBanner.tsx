@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, Paragraph, YStack, useMedia } from "tamagui";
+import { Button, Paragraph, YStack } from "tamagui";
 
 import { describeTimeLeft } from "../client/format";
 import { canSkipTurn, headline, isMyTurn, skipLabel, turnHolder } from "../client/storyRules";
@@ -10,13 +10,11 @@ interface TurnBannerProps {
   now: number;
   skipping: boolean;
   onSkip: () => void;
-  /** Shown between the time left and the skip button. */
   turnOrder?: ReactNode;
 }
 
-/** Whose turn it is, how long is left, the turn order, and a skip button when the server would accept one. */
+/** Whose turn it is, how long is left, and a skip button when the server would accept one. */
 export function TurnBanner({ view, now, skipping, onSkip, turnOrder }: TurnBannerProps) {
-  const media = useMedia();
   const holder = turnHolder(view);
 
   return (
@@ -25,8 +23,8 @@ export function TurnBanner({ view, now, skipping, onSkip, turnOrder }: TurnBanne
       <Paragraph
         role="status"
         fontFamily="story"
-        fontSize={media.md ? "3xl" : "xl"}
-        lineHeight={media.md ? "3xl" : "xl"}
+        fontSize="xl md:3xl"
+        lineHeight="xl md:3xl"
         fontWeight="600"
         color={isMyTurn(view) ? "primary" : "color"}
       >

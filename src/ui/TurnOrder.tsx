@@ -1,4 +1,4 @@
-import { Paragraph, YStack, useMedia } from "tamagui";
+import { Paragraph, YStack } from "tamagui";
 
 import type { StoryView } from "../shared/api";
 
@@ -7,16 +7,14 @@ interface TurnOrderProps {
 }
 
 export function TurnOrder({ view }: TurnOrderProps) {
-  const media = useMedia();
-
   return (
     <YStack
       role="list"
       aria-label="Turn order"
-      flexDirection={media.md ? "column" : "row"}
+      flexDirection="row md:column"
       flexWrap="wrap"
-      gap={media.md ? "1" : "2"}
-      mt={media.md ? "4" : undefined}
+      gap="2 md:1"
+      mt="md:4"
     >
       {view.participants.map((participant) => (
         <Paragraph

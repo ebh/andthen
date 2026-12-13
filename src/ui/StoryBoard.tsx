@@ -30,6 +30,7 @@ import { StoryText } from "./StoryText";
 import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
 import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
 import { TurnBanner } from "./TurnBanner";
+import { TurnOrder } from "./TurnOrder";
 import { Wordmark } from "./Wordmark";
 import { RouteLink } from "./RouteLink";
 
@@ -158,7 +159,13 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         <RouteLink href="/">← Your stories</RouteLink>
       </YStack>
       <YStack gap="4" items="flex-start">
-        <TurnBanner view={view} now={now} skipping={skipping} onSkip={skip} />
+        <TurnBanner
+          view={view}
+          now={now}
+          skipping={skipping}
+          onSkip={skip}
+          turnOrder={<TurnOrder view={view} />}
+        />
         <TurnAlertsSwitch />
         <InstallButton />
         <ContactLink />

@@ -7,7 +7,7 @@ import { setSessionSource } from "./sessionToken";
 // Every test starts as an anonymous page load whose Clerk has loaded, so no API call waits for it.
 beforeEach(() => {
   setSessionSource(null);
-  setSessionSource({ isLoaded: true, getToken: () => Promise.resolve(null) });
+  setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
 });
 
 afterEach(() => {

@@ -5,6 +5,7 @@ import { SIGN_IN_STATE_WAIT_MS, type SessionSource } from "./sessionToken";
 function source(overrides: Partial<SessionSource> = {}): SessionSource {
   return {
     isLoaded: true,
+    isSignedIn: false,
     getToken: vi.fn<SessionSource["getToken"]>(() => Promise.resolve("token-1")),
     ...overrides,
   };
@@ -125,5 +126,51 @@ describe("getSessionToken", () => {
 
     expect(await Promise.all(calls)).toEqual(["token-1", "token-1"]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// Pins when listeners hear of an identity change; without it the block list would keep the
+// contents it was fetched with after a sign-in that has no merge to announce it.
+describe("onSessionIdentityChange", () => {
+  it.each([
+    { title: "someone signs in", from: { isSignedIn: false }, to: { isSignedIn: true }, heard: 1 },
+    { title: "someone signs out", from: { isSignedIn: true }, to: { isSignedIn: false }, heard: 1 },
+    { title: "the same state is reported again", from: {}, to: {}, heard: 0 },
+    {
+      title: "Clerk loads before anyone waited for it too long",
+      from: { isLoaded: false },
+      to: { isLoaded: true },
+      heard: 0,
+    },
+  ])("hears $heard when $title", ({ from, to, heard }) => {
+    const listener = vi.fn<() => void>();
+    sessionToken.setSessionSource(source(from));
+    sessionToken.onSessionIdentityChange(listener);
+
+    sessionToken.setSessionSource(source(to));
+
+    expect(listener).toHaveBeenCalledTimes(heard);
+  });
+
+  it("hears Clerk finish loading after requests went out anonymous", async () => {
+    const listener = vi.fn<() => void>();
+    sessionToken.onSessionIdentityChange(listener);
+    const first = sessionToken.getSessionToken();
+    await vi.advanceTimersByTimeAsync(SIGN_IN_STATE_WAIT_MS);
+    await first;
+
+    sessionToken.setSessionSource(source({ isSignedIn: true }));
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops after the listener is removed", () => {
+    const listener = vi.fn<() => void>();
+    sessionToken.setSessionSource(source({ isSignedIn: false }));
+    sessionToken.onSessionIdentityChange(listener)();
+
+    sessionToken.setSessionSource(source({ isSignedIn: true }));
+
+    expect(listener).not.toHaveBeenCalled();
   });
 });

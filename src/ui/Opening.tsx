@@ -1,6 +1,6 @@
 import { OPENING_HIDDEN_LABEL } from "../client/blockMessages";
 import { isOpeningObscured } from "../client/blocks";
-import { useBlocks } from "../client/useBlocks";
+import { useAuthorsSeen, useBlocks } from "../client/useBlocks";
 import { ObscuredPassage } from "./ObscuredPassage";
 
 interface OpeningProps {
@@ -14,6 +14,7 @@ interface OpeningProps {
 /** A story's opening passage outside the story, or an obscured stand-in when its author is blocked. */
 export function Opening({ text, authorId, quoted = false }: OpeningProps) {
   const blocks = useBlocks();
+  useAuthorsSeen(blocks, authorId === undefined ? [] : [authorId]);
 
   if (isOpeningObscured(blocks, authorId)) {
     return <ObscuredPassage text={text} label={OPENING_HIDDEN_LABEL} />;

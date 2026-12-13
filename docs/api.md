@@ -83,9 +83,12 @@ A block is one user blocking another (`blocks`, one row per pair), so it holds i
 - **`DELETE`:** removes the block named in the path if the requesting user holds it, else 404 `not_found`, so a block of another user's is not revealed. A second delete is 404. Blocking again after an unblock makes a new block with a new ID.
 - **Push:** a "your turn" push quotes the start of the story's opening. When the user it goes to blocks the opening's author, the body is empty and the title stays "Your turn" (`turnPush.ts`), because a notification shows on a lock screen where the user cannot choose to reveal anything.
 - **Merge:** `mergeUserInto` moves the blocks the device user made and those against it to the account user. A block that would repeat one the account user holds, and a block between the two users, are deleted.
+- **When the client's list is stale:** a merge can change a blocked author's user ID with nothing sent to the readers who blocked them, so the client does not trust a list for an author it has not fetched the list after.
+  - **New author:** `BlocksProvider` (`src/client/useBlocks.tsx`) fetches the list again when a page shows an author ID it has not seen, and the page obscures that author until the reply arrives (`isObscured`'s `vouched`). Authors seen before a fetch started are the ones its reply vouches for.
+  - **Identity:** the list is dropped and fetched again when someone signs in or out while the page is open, or when Clerk finishes loading after `SIGN_IN_STATE_WAIT_MS` ran out and requests went out anonymous (`onSessionIdentityChange`). It is also fetched again when a device user is added to an account and after a sign-out.
+  - **Cost:** one more `GET` per page load, because the first fetch starts before any author is shown, and one per new author.
 - **Known limits:**
   - Another device shows a new block only after it reloads.
-  - A list that went stale when a blocked author's user ID changed (a sign-in or merge) is [#171](https://github.com/ebh/andthen/issues/171).
   - A merge that deletes either user between `POST`'s check that both exist and its insert makes the route answer 500 instead of 404 `not_found` ([#175](https://github.com/ebh/andthen/issues/175)).
   - Suggestions still see blocked passages ([#149](https://github.com/ebh/andthen/issues/149)).
   - The look of a failed or loading list is [#172](https://github.com/ebh/andthen/issues/172).

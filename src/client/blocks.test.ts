@@ -33,14 +33,31 @@ describe("isObscured", () => {
       status: "ready",
       blockId: null,
       own: false,
+      vouched: true,
       expected: false,
     },
-    { title: "hides a blocked author", status: "ready", blockId: "b1", own: false, expected: true },
+    {
+      title: "hides an author the list was not fetched after, even if the list is ready",
+      status: "ready",
+      blockId: null,
+      own: false,
+      vouched: false,
+      expected: true,
+    },
+    {
+      title: "hides a blocked author",
+      status: "ready",
+      blockId: "b1",
+      own: false,
+      vouched: true,
+      expected: true,
+    },
     {
       title: "hides everyone else while the list loads",
       status: "loading",
       blockId: null,
       own: false,
+      vouched: true,
       expected: true,
     },
     {
@@ -48,6 +65,7 @@ describe("isObscured", () => {
       status: "failed",
       blockId: null,
       own: false,
+      vouched: true,
       expected: true,
     },
     {
@@ -55,10 +73,11 @@ describe("isObscured", () => {
       status: "loading",
       blockId: null,
       own: true,
+      vouched: false,
       expected: false,
     },
-  ] as const)("$title", ({ status, blockId, own, expected }) => {
-    expect(isObscured(status, blockId, own)).toBe(expected);
+  ] as const)("$title", ({ status, blockId, own, vouched, expected }) => {
+    expect(isObscured(status, blockId, own, vouched)).toBe(expected);
   });
 });
 
@@ -66,6 +85,7 @@ describe("isOpeningObscured", () => {
   const blocks = {
     status: "ready" as const,
     blockIdFor: (userId: string) => (userId === "u2" ? "b1" : null),
+    vouchesFor: (userId: string) => userId !== "u7",
   };
 
   it.each([
@@ -80,6 +100,12 @@ describe("isOpeningObscured", () => {
       title: "hides an opening while the list loads",
       blocks: { ...blocks, status: "loading" as const },
       authorId: "u3",
+      expected: true,
+    },
+    {
+      title: "hides an opening by an author the list was not fetched after",
+      blocks,
+      authorId: "u7",
       expected: true,
     },
     {

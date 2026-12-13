@@ -91,29 +91,43 @@ export function isRevealKey(key: string): boolean {
  * blocked, so it fails closed.
  */
 export function isOpeningObscured(
-  blocks: { status: BlocksStatus; blockIdFor: (userId: string) => string | null },
+  blocks: {
+    status: BlocksStatus;
+    blockIdFor: (userId: string) => string | null;
+    vouchesFor: (userId: string) => boolean;
+  },
   openingAuthorId: string | undefined,
 ): boolean {
   if (openingAuthorId === undefined) {
     return true;
   }
 
-  return isObscured(blocks.status, blocks.blockIdFor(openingAuthorId), false);
+  return isObscured(
+    blocks.status,
+    blocks.blockIdFor(openingAuthorId),
+    false,
+    blocks.vouchesFor(openingAuthorId),
+  );
 }
 
 /**
  * Whether a passage by this author is shown as an obscured stand-in. It fails closed: until the
- * list has loaded, nobody else's passage is shown, so a blocked author's text never flashes. The
- * user's own passages are never hidden, because no one blocks themselves.
+ * list has loaded, and until it has been loaded again after the page first showed this author,
+ * nobody else's passage is shown, so a blocked author's text never flashes. The user's own
+ * passages are never hidden, because no one blocks themselves.
+ *
+ * `vouched` is whether the list was fetched after the page first showed the author. A merge can
+ * change a blocked author's user ID, and the list held before it names the old ID.
  */
 export function isObscured(
   status: BlocksStatus,
   blockId: string | null,
   authorIsUser: boolean,
+  vouched: boolean,
 ): boolean {
   if (authorIsUser) {
     return false;
   }
 
-  return status !== "ready" || blockId !== null;
+  return status !== "ready" || !vouched || blockId !== null;
 }

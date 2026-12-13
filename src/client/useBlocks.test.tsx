@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { addDeviceUserToAccount, announceSignedOut } from "./account";
 import { jsonResponse, noContentResponse } from "./testFixtures";
+import { setSessionSource } from "./sessionToken";
 import { BlocksProvider, useBlocks } from "./useBlocks";
 
 afterEach(() => {
@@ -202,5 +203,81 @@ describe("useBlocks", () => {
 
     expect(result.current.status).toBe("loading");
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe("an author the page shows", () => {
+  // Pins the rule for #171: a merge can change a blocked author's ID with no event on this
+  // client. Without it Ben's passages show in full under his account ID, and the menu offers
+  // "Block" again, until the page reloads.
+  it("is vouched for only by a list fetched after the page first showed them", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(listOf(ben))
+      .mockResolvedValueOnce(listOf(ben))
+      .mockResolvedValueOnce(listOf("u9"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useBlocks(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+
+    // Ben, anonymous, is shown and blocked.
+    act(() => {
+      result.current.authorsSeen([ben]);
+    });
+    await waitFor(() => {
+      expect(result.current.vouchesFor(ben)).toBe(true);
+    });
+    expect(result.current.blockIdFor(ben)).toBe("b1");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Ben signs in and the merge gives him the account's ID, which the list does not hold yet.
+    // Authors already vouched for do not cause another fetch.
+    act(() => {
+      result.current.authorsSeen([ben]);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    act(() => {
+      result.current.authorsSeen([ben, "u9"]);
+    });
+    expect(result.current.vouchesFor("u9")).toBe(false);
+    await waitFor(() => {
+      expect(result.current.vouchesFor("u9")).toBe(true);
+    });
+    expect(result.current.blockIdFor("u9")).toBe("b1");
+    expect(result.current.blockIdFor(ben)).toBeNull();
+  });
+
+  it("is no longer vouched for once the account changes", async () => {
+    const afterSignIn = Promise.withResolvers<Response>();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(listOf())
+        .mockResolvedValueOnce(listOf())
+        .mockReturnValueOnce(afterSignIn.promise),
+    );
+    setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
+    const { result } = renderHook(() => useBlocks(), { wrapper });
+    act(() => {
+      result.current.authorsSeen([ben]);
+    });
+    await waitFor(() => {
+      expect(result.current.vouchesFor(ben)).toBe(true);
+    });
+
+    act(() => {
+      setSessionSource({ isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("t") });
+    });
+
+    expect(result.current.status).toBe("loading");
+    expect(result.current.vouchesFor(ben)).toBe(false);
+    afterSignIn.resolve(listOf(ben));
+    await waitFor(() => {
+      expect(result.current.blockIdFor(ben)).toBe("b1");
+    });
+    expect(result.current.vouchesFor(ben)).toBe(true);
   });
 });

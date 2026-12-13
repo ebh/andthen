@@ -89,7 +89,11 @@ describe("useStoryLive socket", () => {
   });
 
   it("offers the session token after the live subprotocol when signed in", async () => {
-    setSessionSource({ isLoaded: true, getToken: () => Promise.resolve("tok-1") });
+    setSessionSource({
+      isLoaded: true,
+      isSignedIn: false,
+      getToken: () => Promise.resolve("tok-1"),
+    });
 
     await live();
 

@@ -39,7 +39,7 @@ export function UpdateRequiredScreen({
         <H2 fontFamily="story" fontSize="2xl" lineHeight="2xl" fontWeight="600">
           Update to continue
         </H2>
-        <Paragraph>This version of And then is out of date.</Paragraph>
+        <Paragraph>This version of the app is out of date.</Paragraph>
         {updateReady ? (
           <Button
             size="xl"

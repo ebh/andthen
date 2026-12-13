@@ -53,7 +53,7 @@ describe("UpdateGate", () => {
     expect(unmounted).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
     expect(screen.getByRole("heading", { level: 2, name: "Update to continue" })).toBeVisible();
-    expect(screen.getByText("This version of And then is out of date.")).toBeVisible();
+    expect(screen.getByText("This version of the app is out of date.")).toBeVisible();
     expect(screen.queryByRole("link", { name: /stor/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
 

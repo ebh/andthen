@@ -13,6 +13,7 @@
     "eslint.config.ts",
     "scripts",
     "src/shared/apiLevel.ts",
+    "src/client/apiOrigin.ts",
     "src/worker/vapidKeys.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",

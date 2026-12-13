@@ -2,16 +2,14 @@ import type { StoreAppConnection } from "./deviceTokenSource";
 import { storeAppConnection } from "./storeAppConnection";
 
 /**
- * The address a story is shared at. On the web it opens the story in a browser. A store app shares
- * the app's own `andthen://` link instead, because the https link opens Safari, whose device
- * identity is separate from the app's, so a story joined there never appears in the app.
- * Temporary: universal links (#114) let the https link open the app, and this goes.
+ * The address a story is shared at: the same https link everywhere. On iOS with the app installed,
+ * a universal link opens it in the app; otherwise it opens the web app in a browser.
  */
 export function inviteLinkUrl(
   storyId: string,
   connection: StoreAppConnection | null = storeAppConnection,
 ): string {
-  return connection === null ? `${window.location.origin}/${storyId}` : `andthen://${storyId}`;
+  return `${connection?.origin ?? window.location.origin}/${storyId}`;
 }
 
 /**

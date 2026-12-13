@@ -13,6 +13,7 @@ paths:
   - "wrangler.jsonc"
   - "package.json"
   - "app.json"
+  - "app.config.ts"
   - "src/worker/routes/**"
   - "src/worker/storyView.ts"
   - "src/worker/storySummaries.ts"

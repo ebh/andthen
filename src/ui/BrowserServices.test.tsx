@@ -8,11 +8,15 @@ const client = vi.hoisted(() => ({
   startAppInstall: vi.fn<() => void>(),
   startAppUpdates: vi.fn<() => Promise<void>>(() => Promise.resolve()),
   startTurnAlerts: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+  useOpenNotifiedStory: vi.fn<() => void>(),
 }));
 vi.mock("../client/appInstall", () => ({ startAppInstall: client.startAppInstall }));
 vi.mock("../client/appUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
 vi.mock("../client/platformAppUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
 vi.mock("../client/turnAlerts", () => ({ startTurnAlerts: client.startTurnAlerts }));
+vi.mock("../client/platformNotificationTap", () => ({
+  useOpenNotifiedStory: client.useOpenNotifiedStory,
+}));
 
 describe("BrowserServices", () => {
   // Pins the order the browser needs: the install listener is added when the module loads, before
@@ -34,16 +38,18 @@ describe("BrowserServices", () => {
     expect(client.startTurnAlerts).toHaveBeenCalledTimes(1);
   });
 
-  // Pins that a store app starts the update check once mounted and nothing else: the install
-  // prompt and Web Push throw there.
-  it("starts only the update check in a store app, and renders nothing", () => {
+  // Pins that a store app skips the browser-only install prompt, and starts the update check, the
+  // push token refresh and the listener for a tapped notification.
+  it("starts updates and turn alerts, and listens for a notification tap, in a store app", () => {
     client.startAppUpdates.mockClear();
     client.startTurnAlerts.mockClear();
+    client.useOpenNotifiedStory.mockClear();
 
     const { container } = render(<NativeBrowserServices />);
 
     expect(container).toBeEmptyDOMElement();
     expect(client.startAppUpdates).toHaveBeenCalledTimes(1);
-    expect(client.startTurnAlerts).not.toHaveBeenCalled();
+    expect(client.startTurnAlerts).toHaveBeenCalledTimes(1);
+    expect(client.useOpenNotifiedStory).toHaveBeenCalled();
   });
 });

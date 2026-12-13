@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { API_LEVEL } from "../shared/apiLevel";
+import { storeAppPushTokenIdOf } from "../shared/storeAppPushTokenId";
 import { pushSubscriptionIdOf } from "../shared/pushSubscriptionId";
 import { getClientOutdated, setClientOutdated } from "./clientOutdated";
 import {
@@ -17,7 +18,9 @@ import {
   leaveStory,
   listMyStories,
   rejoinStory,
+  removeStoreAppPushToken,
   removePushSubscription,
+  saveStoreAppPushToken,
   requestSuggestions,
   savePushSubscription,
   skipTurn,
@@ -425,6 +428,37 @@ describe("push subscription", () => {
       ok: false,
       failure: { type: "rejected", status: 403, code: "not_participant" },
     });
+  });
+});
+
+describe("store app push token calls", () => {
+  const token = "ExponentPushToken[abcdefghijklmnopqrstuv]";
+
+  it("puts the token as JSON at the path its hash names", async () => {
+    const fetchMock = stubFetch(noContentResponse());
+
+    expect(await saveStoreAppPushToken(token)).toEqual({ ok: true, value: null });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Api-Level": String(API_LEVEL) },
+        body: JSON.stringify({ token }),
+      },
+    );
+  });
+
+  it("deletes at the token's path with no body", async () => {
+    const fetchMock = stubFetch(noContentResponse());
+
+    expect(await removeStoreAppPushToken(token)).toEqual({ ok: true, value: null });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token)}`,
+      {
+        method: "DELETE",
+        headers: { "X-Api-Level": String(API_LEVEL) },
+      },
+    );
   });
 });
 

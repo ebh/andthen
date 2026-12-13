@@ -8,7 +8,7 @@ import { SignInStatus } from "./SignInStatus";
 import { clerk, resetClerk } from "./clerkStub";
 import { inTheme, renderPage } from "./testRender";
 
-const alerts = vi.hoisted(() => ({ turnOff: vi.fn<() => Promise<void>>() }));
+const alerts = vi.hoisted(() => ({ turnOff: vi.fn<() => Promise<boolean>>() }));
 
 vi.mock("@clerk/expo", async () => (await import("./clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("./routerStub")).routerStub);
@@ -22,7 +22,7 @@ vi.mock("../client/turnAlerts", () => ({
 
 beforeEach(() => {
   resetClerk();
-  alerts.turnOff.mockReset().mockResolvedValue(undefined);
+  alerts.turnOff.mockReset().mockResolvedValue(true);
 });
 
 // NewStory's tests reach the signed-out link and a successful sign-out through the page. What
@@ -56,7 +56,7 @@ describe("SignInStatus", () => {
     clerk.isSignedIn = true;
     clerk.userId = "user_1";
     const order: string[] = [];
-    const alertsOff = Promise.withResolvers<undefined>();
+    const alertsOff = Promise.withResolvers<boolean>();
     const secondSignOut = Promise.withResolvers<undefined>();
     alerts.turnOff
       .mockImplementationOnce(() => {
@@ -67,7 +67,7 @@ describe("SignInStatus", () => {
       .mockImplementation(() => {
         order.push("alerts off");
 
-        return Promise.resolve();
+        return Promise.resolve(true);
       });
     vi.mocked(clerk.signOut)
       .mockImplementationOnce(() => {
@@ -105,7 +105,7 @@ describe("SignInStatus", () => {
     expect(clerk.signOut).not.toHaveBeenCalled();
 
     // Clerk fails: the writer stays signed in, is told, and the page hears nothing.
-    alertsOff.resolve(undefined);
+    alertsOff.resolve(true);
     expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     expect(onSignedOut).not.toHaveBeenCalled();
@@ -129,5 +129,21 @@ describe("SignInStatus", () => {
     ]);
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     stopListening();
+  });
+
+  // Pins that a phone whose alerts could not be switched off stays signed in: signing out first
+  // would leave the Worker pushing the account's turns to a signed-out phone.
+  it("stays signed in, and says so, when alerts could not be turned off", async () => {
+    clerk.isSignedIn = true;
+    clerk.userId = "user_1";
+    alerts.turnOff.mockResolvedValue(false);
+    const onSignedOut = vi.fn<() => void>();
+    renderPage(<SignInStatus onSignedOut={onSignedOut} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument();
+    expect(clerk.signOut).not.toHaveBeenCalled();
+    expect(onSignedOut).not.toHaveBeenCalled();
   });
 });

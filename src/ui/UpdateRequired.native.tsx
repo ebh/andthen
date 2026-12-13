@@ -14,6 +14,6 @@ export function UpdateRequired() {
   return <UpdateRequiredScreen {...useAppUpdate()} openStore={openStore} />;
 }
 
-function openAppStore(): void {
-  void Linking.openURL(IOS_APP_STORE_URL);
+function openAppStore(): Promise<void> {
+  return Linking.openURL(IOS_APP_STORE_URL);
 }

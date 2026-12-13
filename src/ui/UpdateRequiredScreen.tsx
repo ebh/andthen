@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button, H2, Paragraph, YStack } from "tamagui";
 
 import { SimplePage } from "./SimplePage";
@@ -23,8 +23,10 @@ export function UpdateRequiredScreen({
   updateReady: boolean;
   applyUpdate: () => Promise<void>;
   checkForUpdate: () => Promise<void>;
-  openStore?: (() => void) | undefined;
+  openStore?: (() => Promise<void>) | undefined;
 }) {
+  const [storeFailed, setStoreFailed] = useState(false);
+
   // An open app has not been backgrounded, so no foreground check will find the fix.
   useEffect(() => {
     void checkForUpdate();
@@ -56,9 +58,25 @@ export function UpdateRequiredScreen({
           <>
             <Paragraph>Install the latest version of the app to carry on.</Paragraph>
             {openStore && (
-              <Button size="xl" theme="brand" onPress={openStore}>
+              <Button
+                size="xl"
+                theme="brand"
+                onPress={() => {
+                  setStoreFailed(false);
+                  openStore().catch(() => {
+                    setStoreFailed(true);
+                  });
+                }}
+              >
                 Open the App Store
               </Button>
+            )}
+            {openStore && (
+              <Paragraph color="error" role="alert" minH="6">
+                {storeFailed
+                  ? "The App Store could not be opened. Open it and search for And then…"
+                  : ""}
+              </Paragraph>
             )}
           </>
         )}

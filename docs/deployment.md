@@ -266,10 +266,11 @@ Installed app, after the production smoke test, on a real Android phone (Chrome)
 - [ ] After the next deploy, reopen the installed app: "A new version is ready." appears, "Update" reloads the app, and the notice does not return.
 - [ ] After a deploy that raises `MIN_API_LEVEL`, an app opened from before it shows the update screen, and "Update now" brings the new version.
 
-TestFlight build on a real iPhone, once `MIN_API_LEVEL` can be raised on a preview or test Worker:
+TestFlight build on a real iPhone, with the production Worker. This locks out every installed build below the new minimum, so run it while the only users are testers. `N` is the build's `API_LEVEL`:
 
-- [ ] With the app open, raise `MIN_API_LEVEL` above the build's level and deploy. The update screen shows and "Open the App Store" opens the app's App Store page. Before the app is public that page may show "not available"; the check is that the App Store app opens on the right app ID.
-- [ ] Publish an update to the channel the build was made for (`pnpm eas update --channel production --environment production --message "<note>"`). Within a minute the update screen shows "Update now", and pressing it restarts the app on the new bundle.
+- [ ] Raise both `API_LEVEL` and `MIN_API_LEVEL` in `src/shared/apiLevel.ts` to `N + 1` in one commit, and deploy the Worker from it. The update bundle must carry the new `API_LEVEL`, or the restarted app is refused again.
+- [ ] With the app open on the build, its next request shows the update screen with "Open the App Store". The button opens the app's App Store page, or the App Store app on the right app ID before the app is public.
+- [ ] From the same commit, publish an update to the build's channel (`pnpm eas update --channel production --environment production --message "<note>"`). Within a minute the update screen shows "Update now", and pressing it restarts the app on the new bundle, which loads a story.
 
 ## Trying the real model locally
 

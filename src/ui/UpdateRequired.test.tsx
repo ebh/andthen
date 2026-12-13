@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderPage } from "./testRender";
 import { UpdateRequired } from "./UpdateRequired.native";
@@ -9,6 +9,7 @@ import { UpdateRequired } from "./UpdateRequired.native";
 vi.mock("expo-router", async () => (await import("./routerStub")).routerStub);
 const platform = vi.hoisted(() => ({
   os: "ios",
+  updateReady: false,
   openURL: vi.fn<(url: string) => Promise<void>>(),
 }));
 vi.mock("react-native", async (importOriginal) => ({
@@ -22,24 +23,31 @@ vi.mock("react-native", async (importOriginal) => ({
 }));
 vi.mock("../client/platformAppUpdate", () => ({
   useAppUpdate: () => ({
-    updateReady: false,
+    updateReady: platform.updateReady,
     applyUpdate: vi.fn<() => Promise<void>>(),
     checkForUpdate: vi.fn<() => Promise<void>>(),
   }),
 }));
 
+afterEach(() => {
+  platform.os = "ios";
+  platform.updateReady = false;
+  platform.openURL.mockReset();
+});
+
 describe("UpdateRequired on native", () => {
   // Pins only the wiring: the store app's update state reaches the screen. The screen's own
   // behaviour is tested in UpdateRequiredScreen.test.tsx.
   it("shows the update screen with the store app's update state", () => {
+    platform.updateReady = true;
     renderPage(<UpdateRequired />);
 
-    expect(screen.getByText("Install the latest version of the app to carry on.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Update now" })).toBeVisible();
   });
 
   // Pins that the iPhone app opens its own App Store page, not a search or the web listing.
   it("opens the App Store page on iOS", async () => {
-    platform.os = "ios";
+    platform.openURL.mockResolvedValue();
     renderPage(<UpdateRequired />);
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Open the App Store" }));

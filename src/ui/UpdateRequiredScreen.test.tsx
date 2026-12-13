@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -34,23 +34,48 @@ describe("UpdateRequiredScreen", () => {
   // Pins that the App Store button shows only where there is a store page to open, and only while
   // no update is waiting: a waiting update fixes the build without a store visit.
   it("offers the store button only with a store page and no waiting update", async () => {
-    const openStore = vi.fn<() => void>();
-    const { unmount } = renderPage(<UpdateRequiredScreen {...appUpdate} />);
+    const openStore = vi.fn<() => Promise<void>>().mockResolvedValue();
+    const { rerender } = renderPage(<UpdateRequiredScreen {...appUpdate} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    unmount();
 
-    appUpdate.updateReady = true;
-    const { unmount: unmountReady } = renderPage(
-      <UpdateRequiredScreen {...appUpdate} openStore={openStore} />,
-    );
+    rerender(inTheme(<UpdateRequiredScreen {...appUpdate} updateReady openStore={openStore} />));
     expect(screen.queryByRole("button", { name: "Open the App Store" })).not.toBeInTheDocument();
-    unmountReady();
 
-    appUpdate.updateReady = false;
-    renderPage(<UpdateRequiredScreen {...appUpdate} openStore={openStore} />);
+    rerender(inTheme(<UpdateRequiredScreen {...appUpdate} openStore={openStore} />));
     await userEvent.setup().click(screen.getByRole("button", { name: "Open the App Store" }));
 
     expect(openStore).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  });
+
+  // Pins that a store page that will not open is reported next to the button. Without it the press
+  // does nothing visible, and the reader is stuck on a screen with no other way forward.
+  it("says so when the App Store cannot be opened", async () => {
+    const openStore = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("blocked"));
+    renderPage(<UpdateRequiredScreen {...appUpdate} openStore={openStore} />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the App Store" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The App Store could not be opened");
+  });
+
+  // Pins that a second press clears the earlier failure: a message left from the first try would
+  // contradict a store page that has opened.
+  it("clears the failure message when a later press succeeds", async () => {
+    const openStore = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("blocked"))
+      .mockResolvedValueOnce();
+    renderPage(<UpdateRequiredScreen {...appUpdate} openStore={openStore} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Open the App Store" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be opened");
+    await user.click(screen.getByRole("button", { name: "Open the App Store" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    });
   });
 
   // Pins that the screen asks for an update when it opens. An app left open when the minimum

@@ -66,7 +66,7 @@ function signedInAs(...tokens: string[]): SessionSource["getToken"] {
   for (const token of tokens) {
     getToken.mockResolvedValueOnce(token);
   }
-  setSessionSource({ isLoaded: true, getToken });
+  setSessionSource({ isLoaded: true, isSignedIn: false, getToken });
 
   return getToken;
 }
@@ -494,6 +494,7 @@ describe("the session token on API calls", () => {
   it("retries once with a fresh token when the Worker rejects the token", async () => {
     setSessionSource({
       isLoaded: true,
+      isSignedIn: false,
       getToken: (options) => Promise.resolve(options?.skipCache === true ? "fresh" : "stale"),
     });
     const fetchMock = stubReplies(rejected(), stories());
@@ -517,6 +518,7 @@ describe("the session token on API calls", () => {
   it("reports the rejection when Clerk has no fresh token to retry with", async () => {
     setSessionSource({
       isLoaded: true,
+      isSignedIn: false,
       getToken: (options) => Promise.resolve(options?.skipCache === true ? null : "stale"),
     });
     const fetchMock = stubReplies(rejected(), stories());

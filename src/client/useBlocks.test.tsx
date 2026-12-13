@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { addDeviceUserToAccount, announceSignedOut } from "./account";
 import { jsonResponse, noContentResponse } from "./testFixtures";
+import { setSessionSource } from "./sessionToken";
 import { BlocksProvider, useBlocks } from "./useBlocks";
 
 afterEach(() => {
@@ -202,5 +203,100 @@ describe("useBlocks", () => {
 
     expect(result.current.status).toBe("loading");
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe("an author the page shows", () => {
+  // Pins the rule: a merge can change a blocked author's ID with no event on this
+  // client. Without it Ben's passages show in full under his account ID, and the menu offers
+  // "Block" again, until the page reloads.
+  it("is vouched for only by a list fetched after the page first showed them", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(listOf(ben))
+      .mockResolvedValueOnce(listOf(ben))
+      .mockResolvedValueOnce(listOf("u9"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useBlocks(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+
+    // Ben, anonymous, is shown and blocked.
+    act(() => {
+      result.current.authorsSeen([ben]);
+    });
+    await waitFor(() => {
+      expect(result.current.vouchesFor(ben)).toBe(true);
+    });
+    expect(result.current.blockIdFor(ben)).toBe("b1");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Ben signs in and the merge gives him the account's ID, which the list does not hold yet.
+    // Authors already vouched for do not cause another fetch.
+    act(() => {
+      result.current.authorsSeen([ben]);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    act(() => {
+      result.current.authorsSeen([ben, "u9"]);
+    });
+    expect(result.current.vouchesFor("u9")).toBe(false);
+    await waitFor(() => {
+      expect(result.current.vouchesFor("u9")).toBe(true);
+    });
+    expect(result.current.blockIdFor("u9")).toBe("b1");
+    expect(result.current.blockIdFor(ben)).toBeNull();
+  });
+
+  it("is no longer vouched for once the account signs in, until the merge reloads the list", async () => {
+    const afterMerge = Promise.withResolvers<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(listOf())
+      .mockResolvedValueOnce(noContentResponse())
+      .mockReturnValueOnce(afterMerge.promise);
+    vi.stubGlobal("fetch", fetchMock);
+    setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
+    const { result } = renderHook(() => useBlocks(), { wrapper });
+    act(() => {
+      result.current.authorsSeen([ben]);
+    });
+    await waitFor(() => {
+      expect(result.current.vouchesFor(ben)).toBe(true);
+    });
+
+    act(() => {
+      setSessionSource({ isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("t") });
+    });
+
+    expect(result.current.status).toBe("loading");
+    expect(result.current.vouchesFor(ben)).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await addDeviceUserToAccount();
+    });
+    afterMerge.resolve(listOf(ben));
+    await waitFor(() => {
+      expect(result.current.blockIdFor(ben)).toBe("b1");
+    });
+    expect(result.current.vouchesFor(ben)).toBe(true);
+  });
+
+  it("fetches the list once for authors shown in the same commit", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(listOf());
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useBlocks(), { wrapper });
+
+    act(() => {
+      result.current.authorsSeen(["u1"]);
+      result.current.authorsSeen(["u2"]);
+    });
+    await waitFor(() => {
+      expect(result.current.vouchesFor("u2")).toBe(true);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.vouchesFor("u1")).toBe(true);
   });
 });

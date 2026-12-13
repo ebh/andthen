@@ -21,7 +21,7 @@ import {
 import { blocksNotice, hiddenPassageLabel } from "../client/blockMessages";
 import { isObscured, revealFor, type Reveal } from "../client/blocks";
 import { blockOffer } from "../client/storyRules";
-import { useBlocks, type BlocksValue } from "../client/useBlocks";
+import { useAuthorsSeen, useBlocks, type BlocksValue } from "../client/useBlocks";
 import type { PassageView } from "../shared/api";
 import { groupParagraphs } from "../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";
@@ -62,6 +62,10 @@ export function StoryText({ passages, myUserId }: StoryTextProps) {
   const media = useMedia();
   const toggleId = useId();
   const blocks = useBlocks();
+  useAuthorsSeen(
+    blocks,
+    passages.map((passage) => passage.authorId),
+  );
   const [showAuthors, setShowAuthors] = useState(false);
   const [previewed, setPreviewed] = useState<AuthorInParagraph | null>(null);
   const [pinned, setPinned] = useState<AuthorInParagraph | null>(null);
@@ -247,7 +251,13 @@ function Turn({
   return (
     <>
       {separated && " "}
-      {!shown && isObscured(blocks.status, blockId, turn.authorId === myUserId) ? (
+      {!shown &&
+      isObscured(
+        blocks.status,
+        blockId,
+        turn.authorId === myUserId,
+        blocks.vouchesFor(turn.authorId),
+      ) ? (
         <ObscuredPassage
           text={turn.text}
           label={hiddenPassageLabel(turn.authorName)}

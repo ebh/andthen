@@ -16,18 +16,27 @@ import {
   blockIdFor,
   blockRequest,
   nextBlocksLoad,
+  unvouchedAuthors,
   type BlockAction,
   type BlocksLoad,
   type BlocksStatus,
 } from "./blocks";
 import { describeBlockFailure, describeBlockProgress } from "./blockMessages";
 import { createLatestRequest } from "./latestRequest";
+import { onSignedIn } from "./sessionToken";
 
 export interface BlocksValue {
   /** Until it is `ready`, who is blocked is unknown, so a page must show other people's passages obscured. */
   status: BlocksStatus;
   /** The ID of the user's block on `userId`, or null. */
   blockIdFor: (userId: string) => string | null;
+  /**
+   * Whether the list was fetched after the page first showed this author. A merge can change a
+   * blocked author's user ID, so a list fetched before the page saw the ID may not name them.
+   */
+  vouchesFor: (userId: string) => boolean;
+  /** Tells the provider which authors a page shows. It fetches the list again for any it has not seen. */
+  authorsSeen: (userIds: readonly string[]) => void;
   /**
    * Blocks or unblocks the user, then reloads the list. Ignored while another change is out, and
    * for an unblock of a user the list holds no block on.
@@ -50,26 +59,69 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [latest] = useState(createLatestRequest);
+  const [vouched, setVouched] = useState<ReadonlySet<string>>(new Set());
   const changing = useRef(false);
+  const reloadQueued = useRef(false);
+  const seen = useRef(new Set<string>());
+  const vouchedRef = useRef<ReadonlySet<string>>(vouched);
 
   const reload = useCallback((): Promise<void> => {
     const isLatest = latest.start();
+    // Only authors shown before the request went out can be vouched for by its reply.
+    const shownBefore = new Set(seen.current);
 
     return (async () => {
       const result = await listBlocks();
       if (isLatest()) {
         setLoad((previous) => nextBlocksLoad(previous, result));
+        if (result.ok) {
+          vouchedRef.current = shownBefore;
+          setVouched(shownBefore);
+        }
       }
     })();
   }, [latest]);
 
+  // Every page effect of one commit reports its authors before this runs, so they share a fetch.
+  const reloadSoon = useCallback((): void => {
+    if (reloadQueued.current) {
+      return;
+    }
+
+    reloadQueued.current = true;
+    queueMicrotask(() => {
+      reloadQueued.current = false;
+      void reload();
+    });
+  }, [reload]);
+
+  const authorsSeen = useCallback(
+    (userIds: readonly string[]): void => {
+      const needsFetch = unvouchedAuthors(vouchedRef.current, userIds).length > 0;
+      for (const userId of userIds) {
+        seen.current.add(userId);
+      }
+      if (needsFetch) {
+        reloadSoon();
+      }
+    },
+    [reloadSoon],
+  );
+
+  // Dropped with the list, so the page fails closed until a list fetched afterwards arrives.
+  const dropList = useCallback((): void => {
+    setLoad(BLOCKS_LOADING);
+    vouchedRef.current = new Set();
+    setVouched(vouchedRef.current);
+  }, []);
+
   useEffect(() => {
-    void reload();
+    reloadSoon();
 
     return () => {
       latest.cancel();
     };
-  }, [latest, reload]);
+  }, [latest, reloadSoon]);
 
   // Joining an account merges the device user's blocks into the account's.
   useEffect(
@@ -85,11 +137,15 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onSignedOut(() => {
-        setLoad(BLOCKS_LOADING);
+        dropList();
         void reload();
       }),
-    [reload],
+    [dropList, reload],
   );
+
+  // A sign-in makes the list the anonymous user's. Drop it, so the page fails closed, and wait
+  // for the merge to reload it: a list fetched now would lack the device user's blocks.
+  useEffect(() => onSignedIn(dropList), [dropList]);
 
   const change = useCallback(
     (action: BlockAction, userId: string): void => {
@@ -119,11 +175,13 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
     () => ({
       status: load.status,
       blockIdFor: (userId) => blockIdFor(load.blocks, userId),
+      vouchesFor: (userId) => vouched.has(userId),
+      authorsSeen,
       change,
       working,
       error,
     }),
-    [load, working, error, change],
+    [load, vouched, working, error, change, authorsSeen],
   );
 
   return <BlocksContext.Provider value={value}>{children}</BlocksContext.Provider>;
@@ -137,4 +195,17 @@ export function useBlocks(): BlocksValue {
   }
 
   return value;
+}
+
+/** Reports the authors a page shows, so the list is fetched again if it predates seeing one. */
+export function useAuthorsSeen(
+  blocks: Pick<BlocksValue, "authorsSeen">,
+  authorIds: readonly string[],
+): void {
+  const { authorsSeen } = blocks;
+  const key = [...new Set(authorIds)].toSorted().join(",");
+
+  useEffect(() => {
+    authorsSeen(key === "" ? [] : key.split(","));
+  }, [authorsSeen, key]);
 }

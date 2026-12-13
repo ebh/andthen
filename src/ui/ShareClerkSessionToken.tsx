@@ -5,11 +5,11 @@ import { setSessionSource } from "../client/sessionToken";
 
 /** Hands Clerk's auth state to `src/client/api.ts`, which can't call hooks. Renders nothing. */
 export function ShareClerkSessionToken() {
-  const { isLoaded, getToken } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
 
   useEffect(() => {
-    setSessionSource({ isLoaded, getToken });
-  }, [isLoaded, getToken]);
+    setSessionSource({ isLoaded, isSignedIn, getToken });
+  }, [isLoaded, isSignedIn, getToken]);
 
   return null;
 }

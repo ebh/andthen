@@ -176,6 +176,21 @@ describe("StoryText", () => {
     expect(story().querySelector("img, b")).toBeNull();
   });
 
+  // Pins that the page reports each author it shows and obscures one the list was not fetched
+  // after, such as a blocked author whose ID a merge changed. Without it that author's passages
+  // would show in full until a reload.
+  it("reports its authors to the block list and obscures an author the list has not vouched for", () => {
+    const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
+    renderPage(
+      storyElement(),
+      fakeBlocks({ authorsSeen, vouchesFor: (userId) => userId !== "p2" }),
+    );
+
+    expect(authorsSeen).toHaveBeenCalledWith(["p1", "p2", "p3"]);
+    expect(screen.getByRole("button", { name: hiddenPassageLabel("Ben") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: hiddenPassageLabel("Cat") })).toBeNull();
+  });
+
   // Pins that a blocked author's passage reaches the page only as a stand-in, that the user can
   // show it by press or key, that a changed block hides it again, and that the author menu's
   // picked offer reaches change. The rules are unit tested in blocks.test.ts, blockMessages.test.ts

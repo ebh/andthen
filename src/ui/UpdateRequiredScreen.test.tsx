@@ -31,6 +31,28 @@ describe("UpdateRequiredScreen", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  // Pins that the App Store button shows only where there is a store page to open, and only while
+  // no update is waiting: a waiting update fixes the build without a store visit.
+  it("offers the store button only with a store page and no waiting update", async () => {
+    const openStore = vi.fn<() => void>();
+    const { unmount } = renderPage(<UpdateRequiredScreen {...appUpdate} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    unmount();
+
+    appUpdate.updateReady = true;
+    const { unmount: unmountReady } = renderPage(
+      <UpdateRequiredScreen {...appUpdate} openStore={openStore} />,
+    );
+    expect(screen.queryByRole("button", { name: "Open the App Store" })).not.toBeInTheDocument();
+    unmountReady();
+
+    appUpdate.updateReady = false;
+    renderPage(<UpdateRequiredScreen {...appUpdate} openStore={openStore} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the App Store" }));
+
+    expect(openStore).toHaveBeenCalledTimes(1);
+  });
+
   // Pins that the screen asks for an update when it opens. An app left open when the minimum
   // API level is raised never goes to the background, so no foreground check would find the fix.
   it("looks for an update when it opens", () => {

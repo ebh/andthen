@@ -1,14 +1,28 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderPage } from "./testRender";
 import { UpdateRequired } from "./UpdateRequired.native";
 
 vi.mock("expo-router", async () => (await import("./routerStub")).routerStub);
+const platform = vi.hoisted(() => ({
+  os: "ios",
+  openURL: vi.fn<(url: string) => Promise<void>>(),
+}));
+vi.mock("react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-native")>()),
+  Platform: {
+    get OS() {
+      return platform.os;
+    },
+  },
+  Linking: { openURL: platform.openURL },
+}));
 vi.mock("../client/platformAppUpdate", () => ({
   useAppUpdate: () => ({
-    updateReady: true,
+    updateReady: false,
     applyUpdate: vi.fn<() => Promise<void>>(),
     checkForUpdate: vi.fn<() => Promise<void>>(),
   }),
@@ -20,6 +34,24 @@ describe("UpdateRequired on native", () => {
   it("shows the update screen with the store app's update state", () => {
     renderPage(<UpdateRequired />);
 
-    expect(screen.getByRole("button", { name: "Update now" })).toBeVisible();
+    expect(screen.getByText("Install the latest version of the app to carry on.")).toBeVisible();
+  });
+
+  // Pins that the iPhone app opens its own App Store page, not a search or the web listing.
+  it("opens the App Store page on iOS", async () => {
+    platform.os = "ios";
+    renderPage(<UpdateRequired />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Open the App Store" }));
+
+    expect(platform.openURL).toHaveBeenCalledWith("https://apps.apple.com/app/id6846195400");
+  });
+
+  // Pins that Android gets no store button: its store page is not there yet (#121).
+  it("offers no store button on Android", () => {
+    platform.os = "android";
+    renderPage(<UpdateRequired />);
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

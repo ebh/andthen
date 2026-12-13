@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/requireMutationPass.ts\""
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/requireMutationPass.ts\""
           }
         ]
       }

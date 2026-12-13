@@ -27,10 +27,12 @@ import {
   type MyStoriesResponse,
   type PlainErrorCode,
   type VapidPublicKeyResponse,
+  type StoreAppPushTokenRequest,
   type PushSubscriptionRequest,
   type StoryView,
   type SuggestionsResponse,
 } from "../shared/api";
+import { storeAppPushTokenIdOf } from "../shared/storeAppPushTokenId";
 import { pushSubscriptionIdOf } from "../shared/pushSubscriptionId";
 import { setClientOutdated } from "./clientOutdated";
 import { storeAppConnection } from "./storeAppConnection";
@@ -122,6 +124,19 @@ export async function savePushSubscription(
 
 export async function removePushSubscription(endpoint: string): Promise<ApiResult<null>> {
   return call(await pushSubscriptionPath(endpoint), { method: "DELETE" }, noBodySchema);
+}
+
+/** Gives the Worker this install's push token, so it can send "your turn" to the app. */
+export async function saveStoreAppPushToken(token: string): Promise<ApiResult<null>> {
+  return call(
+    await storeAppPushTokenPath(token),
+    jsonRequest("PUT", { token } satisfies StoreAppPushTokenRequest),
+    noBodySchema,
+  );
+}
+
+export async function removeStoreAppPushToken(token: string): Promise<ApiResult<null>> {
+  return call(await storeAppPushTokenPath(token), { method: "DELETE" }, noBodySchema);
 }
 
 /** The users the requester has blocked, oldest block first. Empty for a requester with no user. */
@@ -247,6 +262,10 @@ function unrecognisedError(status: number, body: unknown): ApiFailure {
   }
 
   return { type: "unknown_code", status, code: parsed.data.error };
+}
+
+async function storeAppPushTokenPath(token: string): Promise<string> {
+  return `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token)}`;
 }
 
 async function pushSubscriptionPath(endpoint: string): Promise<string> {

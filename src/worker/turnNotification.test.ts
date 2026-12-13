@@ -26,6 +26,7 @@ describe("turnNotification", () => {
 
   it("is a declarative push that opens the story and replaces the story's earlier one", () => {
     expect(turnNotification(input)).toEqual({
+      storyId: "abc12",
       data: {
         web_push: 8030,
         notification: {

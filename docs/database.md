@@ -48,6 +48,11 @@ erDiagram
     TEXT auth
     INTEGER created_at
   }
+  store_app_push_tokens {
+    TEXT token PK
+    TEXT user_id FK
+    INTEGER created_at
+  }
   stories {
     TEXT id PK
     INTEGER created_at
@@ -78,6 +83,7 @@ erDiagram
   passages }o--|| users : "author_id"
   passages }o--|| stories : "story_id"
   push_subscriptions }o--|| users : "user_id"
+  store_app_push_tokens }o--|| users : "user_id"
   suggestion_requests }o--|| participants : "participant_id"
 ```
 
@@ -270,6 +276,38 @@ CREATE TABLE "push_subscriptions" (
   -- The browser's public key and authentication secret, base64url, used to encrypt each message.
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+)
+```
+
+</details>
+
+## store_app_push_tokens
+
+An installed app's push token, one per app install. It belongs to a user, not a story, and covers every story the user is in.
+
+### Columns
+
+| Column       | Type    | Required | Default | Description                                   |
+| ------------ | ------- | -------- | ------- | --------------------------------------------- |
+| `token`      | TEXT    | yes      |         | Expo push token of the installed app.         |
+| `user_id`    | TEXT    | yes      |         | The user the token belongs to.                |
+| `created_at` | INTEGER | yes      |         | When the token was first stored, in epoch ms. |
+
+### Indexes
+
+| Name                                       | Kind        | Columns | Condition |
+| ------------------------------------------ | ----------- | ------- | --------- |
+| `sqlite_autoindex_store_app_push_tokens_1` | primary key | token   |           |
+| `store_app_push_tokens_by_user`            | index       | user_id |           |
+
+<details>
+<summary>CREATE TABLE statement</summary>
+
+```sql
+CREATE TABLE store_app_push_tokens (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id),
   created_at INTEGER NOT NULL
 )
 ```

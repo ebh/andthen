@@ -32,6 +32,7 @@ export function turnNotification(input: TurnNotificationInput): PushMessage {
   const topic = `turn-${storyId}`;
 
   return {
+    storyId,
     data: {
       web_push: 8030,
       notification: {

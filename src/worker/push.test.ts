@@ -1,13 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PushSubscriptionRow } from "./db/rows";
-import { createWebPushSender, selectPushSender, type PushMessage } from "./push";
+import {
+  createStoreAppPushSender,
+  createWebPushSender,
+  selectPushSender,
+  type PushMessage,
+} from "./push";
 import { generateVapidKeys } from "./vapidKeys";
 
 const ECDSA_P256 = { name: "ECDSA", namedCurve: "P-256" } as const;
 const ENDPOINT = "https://push.example.test/send/abc123";
 
 const MESSAGE: PushMessage = {
+  storyId: "abc12",
   data: {
     web_push: 8030,
     notification: {
@@ -165,10 +171,27 @@ describe("selectPushSender", () => {
     expect(selectPushSender(env)).not.toBe(selectPushSender(await vapidEnv()));
   });
 
-  it("fails fast, naming the variable, when the private key is missing", async () => {
+  it("answers a browser push as failed, and logs why, when the private key is missing", async () => {
     const { VAPID_PRIVATE_KEY: _unset, ...withoutPrivateKey } = await vapidEnv();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const globalFetch = vi.spyOn(globalThis, "fetch");
 
-    expect(() => selectPushSender(withoutPrivateKey)).toThrow(/VAPID_PRIVATE_KEY/);
+    const outcome = await selectPushSender(withoutPrivateKey).send(await subscriptionOf(), MESSAGE);
+
+    expect(outcome).toBe("failed");
+    expect(logged).toHaveBeenCalledWith("Web Push is not configured", expect.any(Error));
+    expect(globalFetch).not.toHaveBeenCalled();
+  });
+
+  it("still reaches an installed app when the VAPID keys are missing", async () => {
+    const globalFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ data: { status: "ok", id: "ticket" } }));
+
+    const outcome = await selectPushSender({}).sendToStoreApp({ token: APP_TOKEN }, MESSAGE);
+
+    expect(outcome).toBe("delivered");
+    expect(globalFetch).toHaveBeenCalledWith(EXPO_URL, expect.objectContaining({ method: "POST" }));
   });
 
   it("posts through the global fetch", async () => {
@@ -181,6 +204,75 @@ describe("selectPushSender", () => {
 
     expect(outcome).toBe("delivered");
     expect(globalFetch).toHaveBeenCalledWith(ENDPOINT, expect.objectContaining({ method: "post" }));
+  });
+});
+
+const APP_TOKEN = "ExponentPushToken[abcdefghijklmnopqrstuv]";
+const EXPO_URL = "https://exp.host/--/api/v2/push/send";
+
+function appSenderAnswering(answer: Response | Error) {
+  const post = vi.fn<typeof fetch>(() =>
+    answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer),
+  );
+
+  return { post, sender: createStoreAppPushSender({ fetch: post }) };
+}
+
+describe("createStoreAppPushSender", () => {
+  it("posts the title, body, story and lifetime to Expo's push service", async () => {
+    const { post, sender } = appSenderAnswering(Response.json({ data: { status: "ok" } }));
+
+    const outcome = await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE);
+
+    expect(outcome).toBe("delivered");
+    const [url, init] = post.mock.calls[0] ?? [];
+    expect(url).toBe(EXPO_URL);
+    expect(init?.method).toBe("POST");
+    expect(typeof init?.body === "string" ? JSON.parse(init.body) : undefined).toEqual({
+      to: APP_TOKEN,
+      title: "Your turn",
+      body: "Once upon a time…",
+      data: { storyId: "abc12" },
+      collapseId: "turn-abc12",
+      ttl: 3600,
+      priority: "high",
+      sound: "default",
+    });
+  });
+
+  it("answers gone when Expo says the app is no longer registered", async () => {
+    const { sender } = appSenderAnswering(
+      Response.json({ data: { status: "error", details: { error: "DeviceNotRegistered" } } }),
+    );
+
+    expect(await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE)).toBe("gone");
+  });
+
+  it.each([
+    ["another error ticket", Response.json({ data: { status: "error", message: "no" } })],
+    [
+      "an error ticket with another reason",
+      Response.json({ data: { status: "error", details: { error: "MessageRateExceeded" } } }),
+    ],
+    ["a server error", new Response(null, { status: 503 })],
+    ["an unreadable ticket", Response.json({ unexpected: true })],
+    ["a body that is not JSON", new Response("<html>", { status: 200 })],
+    ["a network error", new Error("offline")],
+  ])("answers failed, and logs, on %s", async (_name, answer) => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sender } = appSenderAnswering(answer);
+
+    expect(await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE)).toBe("failed");
+    expect(logged).toHaveBeenCalled();
+  });
+
+  it("keeps the token out of its log lines", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sender } = appSenderAnswering(new Response(null, { status: 500 }));
+
+    await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE);
+
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(APP_TOKEN);
   });
 });
 

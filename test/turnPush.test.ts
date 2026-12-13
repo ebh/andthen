@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { TURN_WINDOW_MS } from "../src/shared/validation";
 import { createApp } from "../src/worker/app";
+import { loadStoreAppPushTokens } from "../src/worker/db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
 import type { PushSender } from "../src/worker/push";
 import { selectSessionVerifier } from "../src/worker/sessionToken";
@@ -17,6 +18,7 @@ import {
   type Clock,
   nameInTest,
 } from "./support/browser";
+import { putStoreAppPushToken } from "./support/storeAppPushTokens";
 import { putPushSubscription } from "./support/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "./support/fakePushSender";
 import { createTestEnv, type TestEnv } from "./support/testEnv";
@@ -72,6 +74,7 @@ describe("pushing the turn", () => {
   const newBrowser = () => createBrowser(app, env);
 
   const sentTo = () => sender.sent.map(({ subscription }) => subscription.endpoint);
+  const sentToStoreApps = () => sender.sentToStoreApps.map(({ appToken }) => appToken.token);
 
   // Ana (position 0) wrote the opening, Ben (1) holds the turn, Cy (2) is next. None subscribed.
   async function unsubscribedWriters(target: typeof app, origin = "http://localhost") {
@@ -124,6 +127,7 @@ describe("pushing the turn", () => {
           auth: AUTH,
         });
         expect(message).toEqual({
+          storyId,
           data: {
             web_push: 8030,
             notification: {
@@ -138,6 +142,31 @@ describe("pushing the turn", () => {
         });
       }
       expect(await holds(cy, storyId)).toBe(true);
+    });
+
+    it("sends the holder's app tokens the same push as their browsers, and no one else's", async () => {
+      const { ben, cy, storyId, endpoints } = await threeWriters();
+      const token = await registerApp(cy, "cy");
+      await registerApp(ben, "ben");
+
+      await contribute(ben, storyId);
+      await settle(ben);
+
+      expect(sentTo()).toEqual([endpoints.cy]);
+      expect(sentToStoreApps()).toEqual([token]);
+      expect(sender.sentToStoreApps[0]?.message).toEqual(sender.sent[0]?.message);
+    });
+
+    it("pushes a holder who has only an app token", async () => {
+      setUp();
+      const { ben, cy, storyId } = await unsubscribedWriters(app);
+      const token = await registerApp(cy, "cy-only");
+
+      await contribute(ben, storyId);
+      await settle(ben);
+
+      expect(sender.sent).toEqual([]);
+      expect(sentToStoreApps()).toEqual([token]);
     });
 
     // Pins that only the holder's own block of the opening's author silences the quote: other
@@ -173,9 +202,10 @@ describe("pushing the turn", () => {
     it("sends a joiner who starts a waiting story nothing, though their browser has subscriptions", async () => {
       setUp();
       const [ana, ben] = [newBrowser(), newBrowser()];
-      // Ben already has a subscription from another story he is in.
+      // Ben already has a subscription and an app token from another story he is in.
       await createStory(ben, nameInTest("Ben"));
       await subscribe(ben, "ben");
+      await registerApp(ben, "ben");
       const storyId = await createStory(ana);
 
       await joinStory(ben, storyId, nameInTest("Ben"));
@@ -183,6 +213,7 @@ describe("pushing the turn", () => {
 
       expect(await holds(ben, storyId)).toBe(true);
       expect(sender.sent).toEqual([]);
+      expect(sender.sentToStoreApps).toEqual([]);
     });
   });
 
@@ -195,6 +226,18 @@ describe("pushing the turn", () => {
       await settle(ana);
 
       expect(sentTo()).toEqual([endpoints.cy]);
+    });
+
+    it("sends no app push to the writer who skips, only to the next holder", async () => {
+      const { ana, ben, cy, storyId } = await threeWriters();
+      await registerApp(ana, "ana");
+      await registerApp(ben, "ben");
+      const token = await registerApp(cy, "cy");
+
+      await ana.post(`/api/stories/${storyId}/skip`, { turnVersion: await version(ana, storyId) });
+      await settle(ana);
+
+      expect(sentToStoreApps()).toEqual([token]);
     });
 
     it("pushes the next holder on a leave, and no one on the leaver's rejoin", async () => {
@@ -223,6 +266,64 @@ describe("pushing the turn", () => {
 
       const kept = await loadPushSubscriptions(testEnv.env.DB, await userIdOf(testEnv.env.DB, cy));
       expect(kept.map(({ endpoint }) => endpoint).toSorted()).toEqual([second, third].toSorted());
+    });
+
+    it("deletes an app token the push service reports gone and keeps the holder's subscription", async () => {
+      const { ben, cy, storyId, endpoints } = await threeWriters();
+      const gone = await registerApp(cy, "cy-gone");
+      const kept = await registerApp(cy, "cy-kept");
+      sender.outcomes.set(gone, "gone");
+
+      await contribute(ben, storyId);
+      await settle(ben);
+
+      const cyId = await userIdOf(testEnv.env.DB, cy);
+      expect(await loadStoreAppPushTokens(testEnv.env.DB, cyId)).toEqual([{ token: kept }]);
+      expect(
+        (await loadPushSubscriptions(testEnv.env.DB, cyId)).map((row) => row.endpoint),
+      ).toEqual([endpoints.cy]);
+    });
+
+    it("keeps the holder's app token when a subscription is reported gone", async () => {
+      const { ben, cy, storyId, endpoints } = await threeWriters();
+      const token = await registerApp(cy, "cy-stays");
+      sender.outcomes.set(endpoints.cy, "gone");
+
+      await contribute(ben, storyId);
+      await settle(ben);
+
+      const cyId = await userIdOf(testEnv.env.DB, cy);
+      expect(await loadPushSubscriptions(testEnv.env.DB, cyId)).toEqual([]);
+      expect(await loadStoreAppPushTokens(testEnv.env.DB, cyId)).toEqual([{ token }]);
+    });
+
+    it("keeps an app token whose send failed without being gone", async () => {
+      const { ben, cy, storyId } = await threeWriters();
+      const token = await registerApp(cy, "cy-failed");
+      sender.outcomes.set(token, "failed");
+
+      await contribute(ben, storyId);
+      await settle(ben);
+
+      expect(
+        await loadStoreAppPushTokens(testEnv.env.DB, await userIdOf(testEnv.env.DB, cy)),
+      ).toEqual([{ token }]);
+    });
+
+    it("sends the holder's other targets when an app token's send rejects", async () => {
+      const { ben, cy, storyId, endpoints } = await threeWriters();
+      const throwing = await registerApp(cy, "cy-throws");
+      const other = await registerApp(cy, "cy-other");
+      sender.throwing.add(throwing);
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      const response = await contribute(ben, storyId);
+      await settle(ben);
+
+      expect(response.status).toBe(201);
+      expect(sentTo()).toEqual([endpoints.cy]);
+      expect(sentToStoreApps().toSorted()).toEqual([throwing, other].toSorted());
+      expect(error).toHaveBeenCalledWith("Push to one installed app failed", expect.any(Error));
     });
 
     it("still answers the request, logs, and sends the rest when one send rejects", async () => {
@@ -315,6 +416,14 @@ async function contribute(browser: Browser, storyId: string): Promise<Response> 
     turnVersion: await version(browser, storyId),
     startsParagraph: false,
   });
+}
+
+async function registerApp(browser: Browser, name: string): Promise<string> {
+  const token = `ExponentPushToken[${name}]`;
+  const response = await putStoreAppPushToken(browser, { token });
+  expect(response.status).toBe(204);
+
+  return token;
 }
 
 async function block(browser: Browser, blockedUserId: string): Promise<void> {

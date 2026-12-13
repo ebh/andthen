@@ -1,4 +1,4 @@
-import type { PushSubscriptionRow } from "../../src/worker/db/rows";
+import type { StoreAppPushTokenRow, PushSubscriptionRow } from "../../src/worker/db/rows";
 import type { PushMessage, PushOutcome, PushSender } from "../../src/worker/push";
 
 export interface SentPush {
@@ -6,12 +6,19 @@ export interface SentPush {
   message: PushMessage;
 }
 
+export interface SentAppPush {
+  appToken: StoreAppPushTokenRow;
+  message: PushMessage;
+}
+
 export interface FakePushSender extends PushSender {
-  /** Every message sent, in order. */
+  /** Every message sent to a browser, in order. */
   sent: SentPush[];
-  /** What the push service answers for an endpoint; "delivered" when it isn't listed. */
+  /** Every message sent to an installed app, in order. */
+  sentToStoreApps: SentAppPush[];
+  /** What the push service answers for an endpoint or app token; "delivered" when it isn't listed. */
   outcomes: Map<string, PushOutcome>;
-  /** Endpoints whose send rejects, which a real sender never does. */
+  /** Endpoints and app tokens whose send rejects, which a real sender never does. */
   throwing: Set<string>;
 }
 
@@ -19,6 +26,7 @@ export interface FakePushSender extends PushSender {
 export function createFakePushSender(): FakePushSender {
   const fake: FakePushSender = {
     sent: [],
+    sentToStoreApps: [],
     outcomes: new Map(),
     throwing: new Set(),
     send: (subscription, message) => {
@@ -28,6 +36,14 @@ export function createFakePushSender(): FakePushSender {
       }
 
       return Promise.resolve(fake.outcomes.get(subscription.endpoint) ?? "delivered");
+    },
+    sendToStoreApp: (appToken, message) => {
+      fake.sentToStoreApps.push({ appToken, message });
+      if (fake.throwing.has(appToken.token)) {
+        return Promise.reject(new Error("push exploded"));
+      }
+
+      return Promise.resolve(fake.outcomes.get(appToken.token) ?? "delivered");
     },
   };
 

@@ -35,7 +35,8 @@
           "backgroundColor": "#f6f1e7"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-notifications"
     ],
     "extra": {
       "eas": {

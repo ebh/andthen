@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { pushSubscriptionSchema } from "../shared/api";
 import { fetchVapidPublicKey, removePushSubscription, savePushSubscription } from "./api";
 import { isAppleTouchDevice, isInstalled } from "./browserFacts";
+import { appTurnAlerts } from "./platformTurnAlerts";
 
 /** What a page needs to know about "your turn" alerts, and how to switch them on and off. */
 export interface TurnAlerts {
@@ -17,8 +18,11 @@ export interface TurnAlerts {
    * this does.
    */
   turnOn: () => Promise<void>;
-  /** Unsubscribes the browser and tells the Worker. */
-  turnOff: () => Promise<void>;
+  /**
+   * Unsubscribes the browser and tells the Worker. Resolves false when alerts could not be switched
+   * off, so a caller about to end the session can stop.
+   */
+  turnOff: () => Promise<boolean>;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => TurnAlertsState;
 }
@@ -153,14 +157,19 @@ export function createTurnAlerts(environment: TurnAlertsEnvironment): TurnAlerts
     setReady({ on, busy: false, failed: !on });
   }
 
-  async function turnOff(): Promise<void> {
-    if (state.type !== "ready" || state.busy) {
-      return;
+  async function turnOff(): Promise<boolean> {
+    if (state.type !== "ready") {
+      return true;
+    }
+    if (state.busy) {
+      return false;
     }
 
     setReady({ busy: true });
     const unsubscribed = await unsubscribeAndForget();
     setReady({ on: !unsubscribed, busy: false, failed: !unsubscribed });
+
+    return unsubscribed;
   }
 
   async function subscribeAndSave(): Promise<boolean> {
@@ -270,16 +279,16 @@ export function switchFlags(state: TurnAlertsState): {
   };
 }
 
-/** Re-checks the browser's subscription, in a production build of a browser that has the Push API. */
+/** Re-checks the browser's subscription, or the installed app's push token. */
 export function startTurnAlerts(): Promise<void> {
   return browserTurnAlerts().start();
 }
 
-/** The alerts state of this browser, and the functions that change it. */
+/** The alerts state of this browser or installed app, and the functions that change it. */
 export function useTurnAlerts(): {
   state: TurnAlertsState;
   turnOn: () => Promise<void>;
-  turnOff: () => Promise<void>;
+  turnOff: () => Promise<boolean>;
 } {
   const alerts = browserTurnAlerts();
   const state = useSyncExternalStore(alerts.subscribe, alerts.getSnapshot);
@@ -297,27 +306,16 @@ function initialState(environment: TurnAlertsEnvironment): TurnAlertsState {
     : { type: "ready", on: false, busy: false, failed: false };
 }
 
-// Created on first use, because it reads `navigator`, which the test and server environments may lack.
+// Created on first use, because the browser version reads `navigator`, which the test and server environments may lack.
 let browserInstance: TurnAlerts | undefined;
 
 function browserTurnAlerts(): TurnAlerts {
-  browserInstance ??= createTurnAlerts(browserEnvironment());
+  browserInstance ??= appTurnAlerts() ?? createTurnAlerts(browserEnvironment());
 
   return browserInstance;
 }
 
 function browserEnvironment(): TurnAlertsEnvironment {
-  // Push and the install state are browser features the store apps do not have, so the browser
-  // setup below must not run there.
-  if (navigator.product === "ReactNative") {
-    return {
-      availability: "unavailable",
-      permission: () => "default",
-      requestPermission: () => Promise.resolve("default"),
-      pushManager: () => Promise.reject(new Error("Web Push is not available in the store apps")),
-    };
-  }
-
   const hasPushApi =
     process.env.NODE_ENV === "production" &&
     "serviceWorker" in navigator &&

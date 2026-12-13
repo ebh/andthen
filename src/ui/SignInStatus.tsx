@@ -42,7 +42,9 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
     setFailed(false);
     void (async () => {
       try {
-        await turnOff();
+        if (!(await turnOff())) {
+          throw new Error("Turn notifications are still on");
+        }
         await signOut();
         announceSignedOut();
         onSignedOut();

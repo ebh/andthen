@@ -332,7 +332,7 @@ describe("turning off", () => {
     await alerts.start();
     expect(alerts.getSnapshot()).toMatchObject({ on: true });
 
-    await alerts.turnOff();
+    expect(await alerts.turnOff()).toBe(true);
 
     expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
     expect(api.removePushSubscription).toHaveBeenCalledExactlyOnceWith(ENDPOINT);
@@ -350,7 +350,8 @@ describe("turning off", () => {
     await vi.waitFor(() => {
       expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
     });
-    await alerts.turnOff();
+    // A second request while one runs reports that alerts are not yet off.
+    expect(await alerts.turnOff()).toBe(false);
     expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
 
     done.resolve(true);
@@ -373,7 +374,7 @@ describe("turning off", () => {
       const { alerts } = setUp({ permission: "granted", held: true, unsubscribeResult });
       await alerts.start();
 
-      await alerts.turnOff();
+      expect(await alerts.turnOff()).toBe(false);
 
       expect(api.removePushSubscription).not.toHaveBeenCalled();
       expect(alerts.getSnapshot()).toEqual({ type: "ready", on: true, busy: false, failed: true });
@@ -553,5 +554,11 @@ describe("switchFlags", () => {
     ["needing an install", { type: "needs_install" }, {}],
   ])("flags %s", (_name, state, expected) => {
     expect(switchFlags(state)).toEqual({ ...none, ...expected });
+  });
+
+  it("has nothing to turn off where alerts are unavailable", async () => {
+    const { alerts } = setUp({ availability: "unavailable" });
+
+    expect(await alerts.turnOff()).toBe(true);
   });
 });

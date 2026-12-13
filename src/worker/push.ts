@@ -1,8 +1,9 @@
 import { buildPushPayload } from "@block65/webcrypto-web-push";
+import { z } from "zod";
 
 import type { TurnPushPayload } from "../shared/api";
 import { parseVapidConfig, type VapidConfig } from "./config";
-import type { PushSubscriptionRow } from "./db/rows";
+import type { StoreAppPushTokenRow, PushSubscriptionRow } from "./db/rows";
 
 /**
  * What a push service did with a message. `gone` means the subscription no longer exists (404 or
@@ -15,6 +16,8 @@ export type PushOutcome = "delivered" | "gone" | "failed";
 export type PushData = TurnPushPayload;
 
 export interface PushMessage {
+  /** The story the notification is about; an installed app opens it on a tap. */
+  storyId: string;
   data: PushData;
   /** A push service keeps only the newest undelivered message with the same topic. */
   topic: string;
@@ -25,6 +28,8 @@ export interface PushMessage {
 export interface PushSender {
   /** Never throws: a failure is logged and answered as `failed`. */
   send: (subscription: PushSubscriptionRow, message: PushMessage) => Promise<PushOutcome>;
+  /** Pushes to an installed app through Expo's push service. Never throws, like `send`. */
+  sendToStoreApp: (token: StoreAppPushTokenRow, message: PushMessage) => Promise<PushOutcome>;
 }
 
 export interface WebPushSenderOptions {
@@ -32,26 +37,57 @@ export interface WebPushSenderOptions {
   fetch: typeof fetch;
 }
 
+export interface AppPushSenderOptions {
+  fetch: typeof fetch;
+}
+
+const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+
 const senders = new WeakMap<object, PushSender>();
 
-/** The sender for this `env`. Parses the VAPID keys once per `env`; a missing or bad key throws. */
+// Looked up on each call, so a test's spy on the global `fetch` reaches the senders built earlier.
+const globalFetch: typeof fetch = (input, init) => fetch(input, init);
+
+/**
+ * The sender for this `env`. The VAPID keys are parsed on the first browser push, not here, so an
+ * environment without them still reaches installed apps. A missing or bad key is logged as a
+ * failed push to that browser.
+ */
 export function selectPushSender(env: object): PushSender {
   const known = senders.get(env);
   if (known !== undefined) {
     return known;
   }
 
-  const sender = createWebPushSender({
-    vapid: parseVapidConfig(env),
-    fetch: (input, init) => fetch(input, init),
-  });
+  let web: Pick<PushSender, "send"> | undefined;
+  const app = createStoreAppPushSender({ fetch: globalFetch });
+  const sender: PushSender = {
+    send: async (subscription, message) => {
+      let browserSender: Pick<PushSender, "send">;
+      try {
+        browserSender = web ??= createWebPushSender({
+          vapid: parseVapidConfig(env),
+          fetch: globalFetch,
+        });
+      } catch (error) {
+        console.error("Web Push is not configured", error);
+        return "failed";
+      }
+
+      return browserSender.send(subscription, message);
+    },
+    sendToStoreApp: app.sendToStoreApp,
+  };
   senders.set(env, sender);
 
   return sender;
 }
 
 /** Encrypts each message for its browser (RFC 8291), signs it with VAPID (RFC 8292) and posts it. */
-export function createWebPushSender({ vapid, fetch: post }: WebPushSenderOptions): PushSender {
+export function createWebPushSender({
+  vapid,
+  fetch: post,
+}: WebPushSenderOptions): Pick<PushSender, "send"> {
   return {
     send: async (subscription, message) => {
       try {
@@ -72,6 +108,69 @@ export function createWebPushSender({ vapid, fetch: post }: WebPushSenderOptions
         return outcomeOf(response, subscription.endpoint);
       } catch (error) {
         console.error(`Push to ${hostOf(subscription.endpoint)} threw`, error);
+        return "failed";
+      }
+    },
+  };
+}
+
+// What Expo answers for one message: accepted, or an error whose `details.error` says why.
+const expoTicketSchema = z.object({
+  data: z.object({
+    status: z.enum(["ok", "error"]),
+    details: z.object({ error: z.string().optional() }).optional(),
+  }),
+});
+
+/**
+ * Posts each message to Expo's push service, which hands it to Apple. `delivered` means Expo
+ * accepted it, not that the phone has it: Expo reports Apple's answer later, in a receipt that is
+ * not read here. `DeviceNotRegistered` means the app was removed, so the token is `gone`.
+ */
+export function createStoreAppPushSender({
+  fetch: post,
+}: AppPushSenderOptions): Pick<PushSender, "sendToStoreApp"> {
+  return {
+    sendToStoreApp: async (appToken, message) => {
+      try {
+        const { title, body } = message.data.notification;
+        const response = await post(EXPO_PUSH_URL, {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to: appToken.token,
+            title,
+            body,
+            data: { storyId: message.storyId },
+            collapseId: message.topic,
+            ttl: message.ttlSeconds,
+            priority: "high",
+            sound: "default",
+          }),
+        });
+        if (!response.ok) {
+          console.error(`Push to Expo answered ${String(response.status)}`);
+          return "failed";
+        }
+
+        const ticket = expoTicketSchema.safeParse(await response.json());
+        if (!ticket.success) {
+          console.error("Push to Expo answered with an unreadable ticket");
+          return "failed";
+        }
+        if (ticket.data.data.status === "ok") {
+          return "delivered";
+        }
+        if (ticket.data.data.details?.error === "DeviceNotRegistered") {
+          return "gone";
+        }
+
+        console.error(
+          `Push to Expo was refused: ${ticket.data.data.details?.error ?? "no reason"}`,
+        );
+        return "failed";
+      } catch (error) {
+        console.error("Push to Expo threw", error);
         return "failed";
       }
     },

@@ -8,6 +8,7 @@ import {
   meResponseSchema,
   myStoriesResponseSchema,
 } from "../src/shared/api";
+import { loadStoreAppPushTokens } from "../src/worker/db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
 import { findUserByClerkUserId } from "../src/worker/db/userRepo";
 import {
@@ -22,6 +23,7 @@ import {
   type Clock,
   nameInTest,
 } from "./support/browser";
+import { putStoreAppPushToken } from "./support/storeAppPushTokens";
 import { deletePushSubscription, putPushSubscription } from "./support/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "./support/fakePushSender";
 import { signSessionToken, type SessionTokenOptions } from "./support/sessionToken";
@@ -304,13 +306,15 @@ describe("PUT /api/users/me/account", () => {
   });
 
   describe("a second device", () => {
-    it("moves the device's stories and push subscriptions to the account user", async () => {
+    it("moves the device's stories, push subscriptions and store app push tokens to the account user", async () => {
       setUp();
       const laptop = await account("user_merge");
       const laptopStory = await createStory(laptop, nameInTest("Ana"));
       const phone = anonymous();
       const phoneStory = await createStory(phone, nameInTest("Ana on phone"));
       const endpoint = await subscribe(phone, "phone-merge");
+      const appToken = "ExponentPushToken[phone-merge]";
+      expect((await putStoreAppPushToken(phone, { token: appToken })).status).toBe(204);
       const deviceUserId = await userIdOf(testEnv.env.DB, phone);
 
       const response = await signIn(phone, "user_merge");
@@ -321,6 +325,9 @@ describe("PUT /api/users/me/account", () => {
       const accountUser = await findUserByClerkUserId(testEnv.env.DB, "user_merge");
       expect(await loadPushSubscriptions(testEnv.env.DB, accountUser?.id ?? "")).toEqual([
         { endpoint, p256dh: P256DH, auth: AUTH },
+      ]);
+      expect(await loadStoreAppPushTokens(testEnv.env.DB, accountUser?.id ?? "")).toEqual([
+        { token: appToken },
       ]);
       const stillThere = await testEnv.env.DB.prepare("SELECT id FROM users WHERE id = ?")
         .bind(deviceUserId)

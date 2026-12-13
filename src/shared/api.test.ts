@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  storeAppPushTokenIdSchema,
+  storeAppPushTokenRequestSchema,
+  storeAppPushTokenSchema,
   blockUserRequestSchema,
   createPassageRequestSchema,
   createStoryRequestSchema,
@@ -461,6 +464,58 @@ describe("pushSubscriptionIdSchema", () => {
     ["an empty string", "", false],
   ])("on %s", (_name, id, accepted) => {
     expect(pushSubscriptionIdSchema.safeParse(id).success).toBe(accepted);
+  });
+});
+
+describe("storeAppPushTokenSchema", () => {
+  it.each([
+    "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
+    "ExpoPushToken[abc-DEF_123]",
+    `ExponentPushToken[${"a".repeat(81)}]`,
+  ])("accepts %s", (token) => {
+    expect(storeAppPushTokenSchema.safeParse(token).success).toBe(true);
+  });
+
+  it.each([
+    ["empty brackets", "ExponentPushToken[]"],
+    ["another prefix", "OtherPushToken[abc]"],
+    ["a trailing suffix", "ExponentPushToken[abc]x"],
+    ["a leading space", " ExponentPushToken[abc]"],
+    ["whitespace inside the brackets", "ExponentPushToken[a b]"],
+    ["a URL", "https://exp.host/ExponentPushToken[abc]"],
+    ["a token on another host-like string", "https://evil.example/?t=ExponentPushToken[abc]"],
+    ["an empty string", ""],
+    ["more than 100 characters", `ExponentPushToken[${"a".repeat(82)}]`],
+  ])("rejects %s", (_name, token) => {
+    expect(storeAppPushTokenSchema.safeParse(token).success).toBe(false);
+  });
+});
+
+describe("storeAppPushTokenRequestSchema", () => {
+  it("reads the token and ignores other fields", () => {
+    expect(
+      storeAppPushTokenRequestSchema.parse({ token: "ExponentPushToken[abc]", extra: 1 }),
+    ).toEqual({
+      token: "ExponentPushToken[abc]",
+    });
+  });
+
+  it.each([
+    ["no token", {}],
+    ["a bad token", { token: "nope" }],
+  ])("rejects %s", (_name, body) => {
+    expect(storeAppPushTokenRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("storeAppPushTokenIdSchema", () => {
+  it.each([
+    ["64 lowercase hex characters", "a".repeat(64), true],
+    ["uppercase hex", "A".repeat(64), false],
+    ["one character short", "a".repeat(63), false],
+    ["an empty string", "", false],
+  ])("on %s", (_name, id, accepted) => {
+    expect(storeAppPushTokenIdSchema.safeParse(id).success).toBe(accepted);
   });
 });
 

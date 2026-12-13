@@ -192,6 +192,7 @@ export const liveMessageSchema = z.object({ version: turnVersionSchema });
 export type LiveMessage = z.infer<typeof liveMessageSchema>;
 
 const MAX_PUSH_ENDPOINT_LENGTH = 2048;
+const MAX_STORE_APP_PUSH_TOKEN_LENGTH = 100;
 
 // Unpadded base64url, as a browser's `PushSubscription.toJSON()` writes it. A P-256 public key is
 // 65 bytes (87 characters) and the authentication secret is 16 bytes (22 characters).
@@ -235,8 +236,24 @@ export const pushSubscriptionSchema = z.object({
 });
 export type PushSubscriptionRequest = z.infer<typeof pushSubscriptionSchema>;
 
+/**
+ * An installed app's Expo push token, such as `ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]`. The
+ * Worker sends it only to Expo's push service, so it must not be able to carry anything else.
+ */
+export const storeAppPushTokenSchema = z
+  .string()
+  .max(MAX_STORE_APP_PUSH_TOKEN_LENGTH)
+  .regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/);
+
+/** The body of `PUT /api/store-app-push-tokens/:storeAppPushTokenId`. */
+export const storeAppPushTokenRequestSchema = z.object({ token: storeAppPushTokenSchema });
+export type StoreAppPushTokenRequest = z.infer<typeof storeAppPushTokenRequestSchema>;
+
 /** The shape of `pushSubscriptionIdOf`: a SHA-256 as 64 lowercase hex characters. */
 export const pushSubscriptionIdSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** The shape of `storeAppPushTokenIdOf`, the same as a push subscription's ID. */
+export const storeAppPushTokenIdSchema = pushSubscriptionIdSchema;
 
 /** The server's VAPID public key, which a browser passes to `pushManager.subscribe`. */
 export const vapidPublicKeyResponseSchema = z.object({ publicKey: z.string().min(1) });

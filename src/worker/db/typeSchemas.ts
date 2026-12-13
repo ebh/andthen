@@ -19,6 +19,7 @@ import {
   participantsTableSchema,
   passagesTableSchema,
   pushSubscriptionsTableSchema,
+  storeAppPushTokensTableSchema,
   storiesTableSchema,
   suggestionRequestsTableSchema,
   usersTableSchema,
@@ -141,6 +142,13 @@ const newPushSubscriptionSchema = pushSubscriptionsTableSchema.pick({
   createdAt: true,
 });
 export type NewPushSubscription = z.infer<typeof newPushSubscriptionSchema>;
+
+const newStoreAppPushTokenSchema = storeAppPushTokensTableSchema.pick({
+  token: true,
+  userId: true,
+  createdAt: true,
+});
+export type NewStoreAppPushToken = z.infer<typeof newStoreAppPushTokenSchema>;
 
 const newBlockSchema = blocksTableSchema.pick({
   id: true,

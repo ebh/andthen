@@ -127,6 +127,17 @@ export const pushSubscriptionsTableSchema = z
       "A browser's Web Push subscription, one per push service endpoint. It belongs to a user, not a story, and covers every story the user is in.",
   });
 
+export const storeAppPushTokensTableSchema = z
+  .object({
+    token: z.string().meta({ description: "Expo push token of the installed app." }),
+    userId: idSchema.meta({ description: "The user the token belongs to." }),
+    createdAt: countSchema.meta({ description: "When the token was first stored, in epoch ms." }),
+  })
+  .meta({
+    description:
+      "An installed app's push token, one per app install. It belongs to a user, not a story, and covers every story the user is in.",
+  });
+
 export const legalDocumentAcceptancesTableSchema = z
   .object({
     id: idSchema.meta({ description: "Opaque ID of the legal document acceptance." }),
@@ -171,6 +182,7 @@ export const TABLE_SCHEMAS = {
   suggestion_requests: suggestionRequestsTableSchema,
   users: usersTableSchema,
   push_subscriptions: pushSubscriptionsTableSchema,
+  store_app_push_tokens: storeAppPushTokensTableSchema,
   legal_document_acceptances: legalDocumentAcceptancesTableSchema,
   blocks: blocksTableSchema,
 };

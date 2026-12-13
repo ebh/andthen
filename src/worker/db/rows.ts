@@ -6,6 +6,7 @@ import {
   participantsTableSchema,
   passagesTableSchema,
   pushSubscriptionsTableSchema,
+  storeAppPushTokensTableSchema,
   storiesTableSchema,
   usersTableSchema,
 } from "./tableSchemas";
@@ -90,6 +91,10 @@ export const pushSubscriptionRowSchema = pushSubscriptionsTableSchema.pick({
   auth: true,
 });
 export type PushSubscriptionRow = z.infer<typeof pushSubscriptionRowSchema>;
+
+/** What a push needs to reach one installed app. */
+export const storeAppPushTokenRowSchema = storeAppPushTokensTableSchema.pick({ token: true });
+export type StoreAppPushTokenRow = z.infer<typeof storeAppPushTokenRowSchema>;
 
 /** Which version of which legal document a user has accepted. */
 export const legalDocumentAcceptanceRowSchema = legalDocumentAcceptancesTableSchema.pick({

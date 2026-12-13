@@ -185,6 +185,9 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(`UPDATE push_subscriptions SET user_id = ? WHERE user_id = ? AND ${nameAsRead}`)
       .bind(intoUserId, from.id, from.id, from.displayNameKey),
+    db
+      .prepare(`UPDATE store_app_push_tokens SET user_id = ? WHERE user_id = ? AND ${nameAsRead}`)
+      .bind(intoUserId, from.id, from.id, from.displayNameKey),
     // OR IGNORE skips a move that would duplicate a pair or make a user block itself. Those rows
     // still point at `from`, and the delete below removes them before the user row goes.
     db

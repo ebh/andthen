@@ -7,7 +7,7 @@ appId: page.andthen.app
     stopApp: true
 - runFlow:
     when:
-      visible: "Open in “andthen”?"
+      visible: "Open in “And then”?"
     commands:
       - tapOn: "Cancel"
 # The list of stories loads after the form is drawn and pushes it down, so wait for either the list

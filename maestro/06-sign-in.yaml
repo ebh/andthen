@@ -9,7 +9,7 @@ env:
     stopApp: true
 - runFlow:
     when:
-      visible: "Open in “andthen”?"
+      visible: "Open in “And then”?"
     commands:
       - tapOn: "Cancel"
 # The link sits under the wordmark once Clerk has loaded.

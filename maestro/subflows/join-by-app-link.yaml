@@ -9,7 +9,7 @@ appId: page.andthen.app
 - openLink: andthen://${STORY_ID}
 - runFlow:
     when:
-      visible: "Open in “andthen”?"
+      visible: "Open in “And then”?"
     commands:
       - tapOn: "Open"
 - extendedWaitUntil:

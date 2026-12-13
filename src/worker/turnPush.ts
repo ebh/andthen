@@ -1,7 +1,8 @@
 import { resolveTurn, turnEndsAt, turnPassedTo, type TurnState } from "../shared/turnOrder";
 import { blocksUser } from "./db/blockRepo";
+import { deleteStoreAppPushTokenByToken, loadStoreAppPushTokens } from "./db/storeAppPushTokenRepo";
 import { deletePushSubscriptionByEndpoint, loadPushSubscriptions } from "./db/pushRepo";
-import type { ParticipantRow, PushSubscriptionRow } from "./db/rows";
+import type { StoreAppPushTokenRow, ParticipantRow, PushSubscriptionRow } from "./db/rows";
 import { loadOpening, type Db } from "./db/storyRepo";
 import type { LoadedStory } from "./db/typeSchemas";
 import type { AppContext } from "./http";
@@ -114,11 +115,10 @@ export function turnPassedToSomeoneOtherThanRequester(
 }
 
 /**
- * Sends "your turn" to every subscription of the user who is the writer at `holderPosition`. A
+ * Sends "your turn" to every subscription and installed app of the user who is the writer at `holderPosition`. A
  * failure is logged and swallowed, never thrown.
  *
- * `buildSender` is called only once there is someone to send to, so an environment without VAPID
- * keys fails (logged) only for a user that subscribed.
+ * `buildSender` is called only once there is someone to send to.
  */
 export async function pushToHolder(
   db: Db,
@@ -131,8 +131,11 @@ export async function pushToHolder(
       throw new Error(`Story ${storyId} has no writer at position ${String(holderPosition)}`);
     }
 
-    const subscriptions = await loadPushSubscriptions(db, holder.userId);
-    if (subscriptions.length === 0) {
+    const [subscriptions, appTokens] = await Promise.all([
+      loadPushSubscriptions(db, holder.userId),
+      loadStoreAppPushTokens(db, holder.userId),
+    ]);
+    if (subscriptions.length === 0 && appTokens.length === 0) {
       return;
     }
 
@@ -144,9 +147,10 @@ export async function pushToHolder(
       now,
       turnEndsAt: endsAt,
     });
-    await Promise.all(
-      subscriptions.map((subscription) => sendAndForgetGone(db, sender, subscription, message)),
-    );
+    await Promise.all([
+      ...subscriptions.map((subscription) => sendAndForgetGone(db, sender, subscription, message)),
+      ...appTokens.map((appToken) => sendToStoreAppAndForgetGone(db, sender, appToken, message)),
+    ]);
   } catch (error) {
     console.error("Turn push failed", error);
   }
@@ -177,5 +181,20 @@ async function sendAndForgetGone(
     }
   } catch (error) {
     console.error("Push to one subscription failed", error);
+  }
+}
+
+async function sendToStoreAppAndForgetGone(
+  db: Db,
+  sender: PushSender,
+  appToken: StoreAppPushTokenRow,
+  message: PushMessage,
+): Promise<void> {
+  try {
+    if ((await sender.sendToStoreApp(appToken, message)) === "gone") {
+      await deleteStoreAppPushTokenByToken(db, appToken.token);
+    }
+  } catch (error) {
+    console.error("Push to one installed app failed", error);
   }
 }

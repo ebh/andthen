@@ -14,6 +14,7 @@ import {
   type Clock,
   nameInTest,
 } from "./support/browser";
+import { putStoreAppPushToken } from "./support/storeAppPushTokens";
 import { putPushSubscription } from "./support/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "./support/fakePushSender";
 import { createTestEnv, type TestEnv } from "./support/testEnv";
@@ -78,6 +79,20 @@ describe("passTimedOutTurn", () => {
     expect(sender.sent.map(({ subscription }) => subscription.endpoint)).toEqual([endpoint]);
     expect(sender.sent[0]?.message.data.notification.navigate).toBe(`${ORIGIN}/${storyId}`);
     expect(sender.sent[0]?.message.ttlSeconds).toBe((T0 + 2 * TURN_WINDOW_MS - LAPSED) / 1000);
+  });
+
+  it("pushes the installed app of the writer the expiry landed on", async () => {
+    const { cy, storyId, sender } = await story();
+    const token = "ExponentPushToken[timeout-cy]";
+    expect((await putStoreAppPushToken(cy, { token })).status).toBe(204);
+
+    await fire(storyId, sender, LAPSED);
+
+    expect(sender.sent).toEqual([]);
+    expect(sender.sentToStoreApps.map((sent) => sent.appToken.token)).toEqual([token]);
+    expect(sender.sentToStoreApps[0]?.message.ttlSeconds).toBe(
+      (T0 + 2 * TURN_WINDOW_MS - LAPSED) / 1000,
+    );
   });
 
   it("does nothing the second time it fires", async () => {
@@ -175,6 +190,17 @@ describe("passTimedOutTurn", () => {
       nextDeadline: T0 + 3 * TURN_WINDOW_MS,
     });
     expect(sender.sent).toEqual([]);
+  });
+
+  it("sends no app push when several lapsed windows bring the turn back to its holder", async () => {
+    const { ben, storyId, sender } = await story();
+    expect(
+      (await putStoreAppPushToken(ben, { token: "ExponentPushToken[timeout-ben]" })).status,
+    ).toBe(204);
+
+    await fire(storyId, sender, T0 + 2 * TURN_WINDOW_MS + 1000);
+
+    expect(sender.sentToStoreApps).toEqual([]);
   });
 });
 

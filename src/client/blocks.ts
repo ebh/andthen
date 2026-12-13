@@ -131,3 +131,11 @@ export function isObscured(
 
   return status !== "ready" || !vouched || blockId !== null;
 }
+
+/** The authors among `userIds` that no list fetched since the page first showed them has vouched for. */
+export function unvouchedAuthors(
+  vouched: ReadonlySet<string>,
+  userIds: readonly string[],
+): string[] {
+  return userIds.filter((userId) => !vouched.has(userId));
+}

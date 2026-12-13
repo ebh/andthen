@@ -194,7 +194,11 @@ describe("NewStory", () => {
       jsonResponse(200, { stories: [], nextCursor: null }),
     );
     api.queue("me", jsonResponse(200, { displayName: "Ana" }));
-    renderPage(<NewStory />, fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }] }));
+    const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
+    renderPage(
+      <NewStory />,
+      fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }], authorsSeen }),
+    );
     const user = userEvent.setup();
 
     const region = await screen.findByRole("region", { name: "Your stories" });
@@ -211,6 +215,8 @@ describe("NewStory", () => {
         name: OPENING_HIDDEN_LABEL,
       }),
     ).toBeInTheDocument();
+    // Each opening reports its author, so a list that predates seeing one is fetched again.
+    expect(authorsSeen).toHaveBeenCalledWith(["u2"]);
     expect(links[2]).toHaveTextContent("Waiting for someone to join");
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();

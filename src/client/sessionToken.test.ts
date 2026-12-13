@@ -129,45 +129,56 @@ describe("getSessionToken", () => {
   });
 });
 
-// Pins when listeners hear of an identity change; without it the block list would keep the
-// contents it was fetched with after a sign-in that has no merge to announce it.
-describe("onSessionIdentityChange", () => {
+// Pins when listeners hear of a sign-in; without it the block list would keep the contents it was
+// fetched with as the anonymous user after the account signs in.
+describe("onSignedIn", () => {
   it.each([
     { title: "someone signs in", from: { isSignedIn: false }, to: { isSignedIn: true }, heard: 1 },
-    { title: "someone signs out", from: { isSignedIn: true }, to: { isSignedIn: false }, heard: 1 },
-    { title: "the same state is reported again", from: {}, to: {}, heard: 0 },
+    { title: "someone signs out", from: { isSignedIn: true }, to: { isSignedIn: false }, heard: 0 },
     {
-      title: "Clerk loads before anyone waited for it too long",
+      title: "a signed-in state is reported again",
+      from: { isSignedIn: true },
+      to: { isSignedIn: true },
+      heard: 0,
+    },
+    {
+      title: "Clerk loads signed in before the wait ran out",
       from: { isLoaded: false },
-      to: { isLoaded: true },
+      to: { isSignedIn: true },
       heard: 0,
     },
   ])("hears $heard when $title", ({ from, to, heard }) => {
     const listener = vi.fn<() => void>();
     sessionToken.setSessionSource(source(from));
-    sessionToken.onSessionIdentityChange(listener);
+    sessionToken.onSignedIn(listener);
 
     sessionToken.setSessionSource(source(to));
 
     expect(listener).toHaveBeenCalledTimes(heard);
   });
 
-  it("hears Clerk finish loading after requests went out anonymous", async () => {
-    const listener = vi.fn<() => void>();
-    sessionToken.onSessionIdentityChange(listener);
-    const first = sessionToken.getSessionToken();
-    await vi.advanceTimersByTimeAsync(SIGN_IN_STATE_WAIT_MS);
-    await first;
+  it.each([
+    { title: "signed in", isSignedIn: true, heard: 1 },
+    { title: "signed out", isSignedIn: false, heard: 0 },
+  ])(
+    "hears $heard when Clerk loads $title after requests went out anonymous",
+    async ({ isSignedIn, heard }) => {
+      const listener = vi.fn<() => void>();
+      sessionToken.onSignedIn(listener);
+      const first = sessionToken.getSessionToken();
+      await vi.advanceTimersByTimeAsync(SIGN_IN_STATE_WAIT_MS);
+      await first;
 
-    sessionToken.setSessionSource(source({ isSignedIn: true }));
+      sessionToken.setSessionSource(source({ isSignedIn }));
 
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
+      expect(listener).toHaveBeenCalledTimes(heard);
+    },
+  );
 
   it("stops after the listener is removed", () => {
     const listener = vi.fn<() => void>();
     sessionToken.setSessionSource(source({ isSignedIn: false }));
-    sessionToken.onSessionIdentityChange(listener)();
+    sessionToken.onSignedIn(listener)();
 
     sessionToken.setSessionSource(source({ isSignedIn: true }));
 

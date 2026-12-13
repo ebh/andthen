@@ -207,7 +207,7 @@ describe("useBlocks", () => {
 });
 
 describe("an author the page shows", () => {
-  // Pins the rule for #171: a merge can change a blocked author's ID with no event on this
+  // Pins the rule: a merge can change a blocked author's ID with no event on this
   // client. Without it Ben's passages show in full under his account ID, and the menu offers
   // "Block" again, until the page reloads.
   it("is vouched for only by a list fetched after the page first showed them", async () => {
@@ -249,16 +249,14 @@ describe("an author the page shows", () => {
     expect(result.current.blockIdFor(ben)).toBeNull();
   });
 
-  it("is no longer vouched for once the account changes", async () => {
-    const afterSignIn = Promise.withResolvers<Response>();
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn<typeof fetch>()
-        .mockResolvedValueOnce(listOf())
-        .mockResolvedValueOnce(listOf())
-        .mockReturnValueOnce(afterSignIn.promise),
-    );
+  it("is no longer vouched for once the account signs in, until the merge reloads the list", async () => {
+    const afterMerge = Promise.withResolvers<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(listOf())
+      .mockResolvedValueOnce(noContentResponse())
+      .mockReturnValueOnce(afterMerge.promise);
+    vi.stubGlobal("fetch", fetchMock);
     setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
     const { result } = renderHook(() => useBlocks(), { wrapper });
     act(() => {
@@ -274,10 +272,31 @@ describe("an author the page shows", () => {
 
     expect(result.current.status).toBe("loading");
     expect(result.current.vouchesFor(ben)).toBe(false);
-    afterSignIn.resolve(listOf(ben));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await addDeviceUserToAccount();
+    });
+    afterMerge.resolve(listOf(ben));
     await waitFor(() => {
       expect(result.current.blockIdFor(ben)).toBe("b1");
     });
     expect(result.current.vouchesFor(ben)).toBe(true);
+  });
+
+  it("fetches the list once for authors shown in the same commit", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(listOf());
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useBlocks(), { wrapper });
+
+    act(() => {
+      result.current.authorsSeen(["u1"]);
+      result.current.authorsSeen(["u2"]);
+    });
+    await waitFor(() => {
+      expect(result.current.vouchesFor("u2")).toBe(true);
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.vouchesFor("u1")).toBe(true);
   });
 });

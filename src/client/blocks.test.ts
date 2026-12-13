@@ -9,6 +9,7 @@ import {
   isRevealKey,
   nextBlocksLoad,
   revealFor,
+  unvouchedAuthors,
 } from "./blocks";
 
 describe("blockIdFor", () => {
@@ -220,5 +221,25 @@ describe("isRevealKey", () => {
     { title: "does not show on another key", key: "a", expected: false },
   ])("$title", ({ key, expected }) => {
     expect(isRevealKey(key)).toBe(expected);
+  });
+});
+
+describe("unvouchedAuthors", () => {
+  it.each([
+    {
+      title: "keeps the authors no list vouched for",
+      vouched: ["u1"],
+      shown: ["u1", "u2"],
+      expected: ["u2"],
+    },
+    {
+      title: "is empty when every author is vouched for",
+      vouched: ["u1", "u2"],
+      shown: ["u2"],
+      expected: [],
+    },
+    { title: "is empty when no author is shown", vouched: [], shown: [], expected: [] },
+  ])("$title", ({ vouched, shown, expected }) => {
+    expect(unvouchedAuthors(new Set(vouched), shown)).toEqual(expected);
   });
 });

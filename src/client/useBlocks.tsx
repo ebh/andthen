@@ -16,13 +16,14 @@ import {
   blockIdFor,
   blockRequest,
   nextBlocksLoad,
+  unvouchedAuthors,
   type BlockAction,
   type BlocksLoad,
   type BlocksStatus,
 } from "./blocks";
 import { describeBlockFailure, describeBlockProgress } from "./blockMessages";
 import { createLatestRequest } from "./latestRequest";
-import { onSessionIdentityChange } from "./sessionToken";
+import { onSignedIn } from "./sessionToken";
 
 export interface BlocksValue {
   /** Until it is `ready`, who is blocked is unknown, so a page must show other people's passages obscured. */
@@ -60,6 +61,7 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
   const [latest] = useState(createLatestRequest);
   const [vouched, setVouched] = useState<ReadonlySet<string>>(new Set());
   const changing = useRef(false);
+  const reloadQueued = useRef(false);
   const seen = useRef(new Set<string>());
   const vouchedRef = useRef<ReadonlySet<string>>(vouched);
 
@@ -80,17 +82,30 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
     })();
   }, [latest]);
 
+  // Every page effect of one commit reports its authors before this runs, so they share a fetch.
+  const reloadSoon = useCallback((): void => {
+    if (reloadQueued.current) {
+      return;
+    }
+
+    reloadQueued.current = true;
+    queueMicrotask(() => {
+      reloadQueued.current = false;
+      void reload();
+    });
+  }, [reload]);
+
   const authorsSeen = useCallback(
     (userIds: readonly string[]): void => {
-      const unvouched = userIds.filter((userId) => !vouchedRef.current.has(userId));
+      const needsFetch = unvouchedAuthors(vouchedRef.current, userIds).length > 0;
       for (const userId of userIds) {
         seen.current.add(userId);
       }
-      if (unvouched.length > 0) {
-        void reload();
+      if (needsFetch) {
+        reloadSoon();
       }
     },
-    [reload],
+    [reloadSoon],
   );
 
   // Dropped with the list, so the page fails closed until a list fetched afterwards arrives.
@@ -101,12 +116,12 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void reload();
+    reloadSoon();
 
     return () => {
       latest.cancel();
     };
-  }, [latest, reload]);
+  }, [latest, reloadSoon]);
 
   // Joining an account merges the device user's blocks into the account's.
   useEffect(
@@ -128,17 +143,9 @@ export function BlocksProvider({ children }: { children: ReactNode }) {
     [dropList, reload],
   );
 
-  // The session's identity changed without a merge to announce it: a sign-in whose merge has not
-  // finished or failed, or Clerk loading after the first fetch gave up waiting and went out as
-  // anonymous. The list may belong to someone else.
-  useEffect(
-    () =>
-      onSessionIdentityChange(() => {
-        dropList();
-        void reload();
-      }),
-    [dropList, reload],
-  );
+  // A sign-in makes the list the anonymous user's. Drop it, so the page fails closed, and wait
+  // for the merge to reload it: a list fetched now would lack the device user's blocks.
+  useEffect(() => onSignedIn(dropList), [dropList]);
 
   const change = useCallback(
     (action: BlockAction, userId: string): void => {

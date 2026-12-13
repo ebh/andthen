@@ -14,14 +14,14 @@ export const SIGN_IN_STATE_WAIT_MS = 3000;
 let source: SessionSource | null = null;
 let gaveUpWaiting = false;
 const waiting = new Set<() => void>();
-const identityListeners = new Set<() => void>();
+const signedInListeners = new Set<() => void>();
 
 /** Called by the component inside `ClerkProvider` each time Clerk's auth state changes. */
 export function setSessionSource(next: SessionSource | null): void {
   const previous = source;
   source = next;
-  if (identityChanged(previous, next)) {
-    for (const listener of identityListeners) {
+  if (becameSignedIn(previous, next)) {
+    for (const listener of signedInListeners) {
       listener();
     }
   }
@@ -33,24 +33,24 @@ export function setSessionSource(next: SessionSource | null): void {
 }
 
 /**
- * Calls `listener` when the identity requests go out as may have changed since they were made:
- * someone signs in or out while the page is open, or Clerk finishes loading after the wait for it
- * ran out and requests went out anonymous.
+ * Calls `listener` when requests may start going out as a signed-in user after going out
+ * anonymous: someone signs in while the page is open, or Clerk finishes loading signed in after
+ * the wait for it ran out.
  */
-export function onSessionIdentityChange(listener: () => void): () => void {
-  identityListeners.add(listener);
+export function onSignedIn(listener: () => void): () => void {
+  signedInListeners.add(listener);
 
   return () => {
-    identityListeners.delete(listener);
+    signedInListeners.delete(listener);
   };
 }
 
-function identityChanged(previous: SessionSource | null, next: SessionSource | null): boolean {
-  if (next?.isLoaded !== true) {
+function becameSignedIn(previous: SessionSource | null, next: SessionSource | null): boolean {
+  if (next?.isLoaded !== true || next.isSignedIn !== true) {
     return false;
   }
 
-  return previous?.isLoaded === true ? previous.isSignedIn !== next.isSignedIn : gaveUpWaiting;
+  return previous?.isLoaded === true ? previous.isSignedIn !== true : gaveUpWaiting;
 }
 
 /**

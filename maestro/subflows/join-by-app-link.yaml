@@ -1,5 +1,6 @@
 # The phone opens a story by the app's own link, andthen://<STORY_ID>, and joins it. Needs STORY_ID.
-# It is the link the share sheet sends. The https link would open Safari until universal links land (#114).
+# The share sheet sends the https link, which opens the app through universal links. A flow can't
+# depend on Apple having fetched the association file, so it opens the app's own link instead.
 # Leaves the phone's name in output.phoneName. The name field only shows while the device user has
 # no name yet, and a fresh simulator has none until its first story.
 appId: page.andthen.app

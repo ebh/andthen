@@ -8,13 +8,13 @@ describe("inviteLinkUrl", () => {
     expect(inviteLinkUrl("abc12")).toBe(`${window.location.origin}/abc12`);
   });
 
-  it("is the app's own link in a store app, because the https link would open Safari", () => {
+  it("is the Worker's origin followed by the story ID in a store app, where there is no page origin", () => {
     const connection = {
       origin: "https://app.andthen.page",
       deviceToken: () => Promise.resolve(""),
     };
 
-    expect(inviteLinkUrl("abc12", connection)).toBe("andthen://abc12");
+    expect(inviteLinkUrl("abc12", connection)).toBe("https://app.andthen.page/abc12");
   });
 });
 

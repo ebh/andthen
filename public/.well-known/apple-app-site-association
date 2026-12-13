@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TVSP9Q7BNG.page.andthen.app"],
+        "components": [
+          { "/": "/api/*", "exclude": true },
+          { "/": "/legal/*", "exclude": true },
+          { "/": "/_expo*", "exclude": true },
+          { "/": "/sw.js", "exclude": true },
+          { "/": "/?????" }
+        ]
+      }
+    ]
+  }
+}

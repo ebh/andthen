@@ -17,6 +17,7 @@ import { useStoryLive } from "../client/useStoryLive";
 import { replace } from "./routerStub";
 import { StoryBoard } from "./StoryBoard";
 import { inTheme, renderPage } from "./testRender";
+import { setScreen } from "./testScreen";
 
 vi.mock("expo-router", async () => (await import("./routerStub")).routerStub);
 
@@ -92,6 +93,14 @@ describe("StoryBoard", () => {
       endsAt: someoneElsesTurn.turn.endsAt,
       refetch,
     });
+    // On a phone the story comes before the turn order, which sits outside the banner.
+    const turnOrder = screen.getByRole("list", { name: "Turn order" });
+    expect(
+      screen.getByRole("region", { name: "The story so far" }).compareDocumentPosition(turnOrder) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Turn" })).not.toContainElement(turnOrder);
+    expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nobody else has joined yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Suggest continuations" })).not.toBeInTheDocument();
@@ -106,6 +115,16 @@ describe("StoryBoard", () => {
       /Your passages stay in the story under your name\. You’ll drop out of the turn order\. You can rejoin from the invite link\./,
     );
     expect(dialog).not.toHaveTextContent("your turn now");
+  });
+
+  it("puts the turn order inside the banner and offers no jump to the composer on a wide screen", () => {
+    setScreen({ wide: true, hover: true });
+    renderBoard(myTurn);
+
+    expect(screen.getByRole("region", { name: "Turn" })).toContainElement(
+      screen.getByRole("list", { name: "Turn order" }),
+    );
+    expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
   });
 
   it("walks a writer through a turn: suggestions, a stale turn, a rejected passage, then sending", async () => {
@@ -130,6 +149,9 @@ describe("StoryBoard", () => {
     );
     const user = userEvent.setup();
     const field = screen.getByLabelText("Your passage");
+    expect(field).not.toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Write your passage" }));
+    expect(field).toHaveFocus();
     const send = screen.getByRole("button", { name: "Add to the story" });
     const newParagraph = screen.getByRole("checkbox", { name: "New paragraph" });
     expect(send).toBeDisabled();

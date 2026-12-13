@@ -67,7 +67,7 @@ export async function joinStory(page: Page, inviteLink: string, name: string): P
   await page.getByRole("button", { name: "Join" }).click();
 
   // The turn order lists the joiner as "<name> (you)" only once the join has gone through.
-  await expect(turnBanner(page)).toContainText(`${name} (you)`);
+  await expect(page.getByRole("list", { name: "Turn order" })).toContainText(`${name} (you)`);
 }
 
 /**

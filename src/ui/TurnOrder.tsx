@@ -1,0 +1,36 @@
+import { Paragraph, YStack } from "tamagui";
+
+import type { StoryView } from "../shared/api";
+
+interface TurnOrderProps {
+  view: StoryView;
+}
+
+export function TurnOrder({ view }: TurnOrderProps) {
+  return (
+    <YStack
+      role="list"
+      aria-label="Turn order"
+      flexDirection="row md:column"
+      flexWrap="wrap"
+      gap="2 md:1"
+      mt="md:4"
+    >
+      {view.participants.map((participant) => (
+        <Paragraph
+          key={participant.id}
+          role="listitem"
+          px="2.5"
+          py="1"
+          rounded="lg"
+          bg={participant.id === view.turn.holderId ? "highlight" : "background"}
+          fontWeight={participant.id === view.turn.holderId ? "600" : "400"}
+          color={participant.id === view.turn.holderId ? "color" : "muted"}
+        >
+          {participant.displayName}
+          {participant.id === view.me ? " (you)" : ""}
+        </Paragraph>
+      ))}
+    </YStack>
+  );
+}

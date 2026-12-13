@@ -35,9 +35,12 @@ The app exists to be read. Every visual decision serves the story text first.
 - A notice from the app (not from the page) sits in a bar under the `ScrollView`, in the page flow. It takes its space from the bottom, so the story text and controls never move or hide behind it.
 - A simple page (loading, error, not found, a lone form) is one centred column, at most `simplePage` wide, with the wordmark at its top-left.
 - A raised surface (a card, a side panel, a bar) is `theme="level2"` with the `background` fill and a `border-color` hairline.
-- The story page puts the story first. From `md` a rail sits beside it; below `md` the rail's contents stack above and below the story.
-  - The rail holds what is about the story but is not the story: the turn, settings for this user, the invite link, and leaving.
-  - Settings for this user sit under the turn banner. Leaving is the last thing in the rail.
+- The story page puts the story first. The rail holds what is about the story but is not the story: the turn, settings for this user, the invite link, and leaving. In the rail, settings sit under the turn banner and leaving is last. From `md` a rail sits beside it. Below `md` the page reads, top to bottom:
+  - a compact header: the wordmark and back link on one row, then the turn banner (headline, time left, skip). On the reader's turn the header ends with an outlined "Write your passage" button that focuses the composer.
+  - the story and the composer
+  - the turn order, the settings for this user and the contact link
+  - the invite link and leaving, last
+- A layout that changes at `md` uses a media condition in the style value first, such as `gap="2 md:1"` or `fontSize="xl md:3xl"`. A component branches on `useMedia` only where the tree itself must differ, such as the story page's two orders, which React Native has no style to express.
 
 ## Components
 

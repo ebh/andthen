@@ -1,4 +1,5 @@
-import { Button, Paragraph, YStack, useMedia } from "tamagui";
+import type { ReactNode } from "react";
+import { Button, Paragraph, YStack } from "tamagui";
 
 import { describeTimeLeft } from "../client/format";
 import { canSkipTurn, headline, isMyTurn, skipLabel, turnHolder } from "../client/storyRules";
@@ -9,11 +10,11 @@ interface TurnBannerProps {
   now: number;
   skipping: boolean;
   onSkip: () => void;
+  turnOrder?: ReactNode;
 }
 
-/** Whose turn it is, how long is left, the turn order, and a skip button when the server would accept one. */
-export function TurnBanner({ view, now, skipping, onSkip }: TurnBannerProps) {
-  const media = useMedia();
+/** Whose turn it is, how long is left, and a skip button when the server would accept one. */
+export function TurnBanner({ view, now, skipping, onSkip, turnOrder }: TurnBannerProps) {
   const holder = turnHolder(view);
 
   return (
@@ -22,8 +23,8 @@ export function TurnBanner({ view, now, skipping, onSkip }: TurnBannerProps) {
       <Paragraph
         role="status"
         fontFamily="story"
-        fontSize={media.md ? "3xl" : "xl"}
-        lineHeight={media.md ? "3xl" : "xl"}
+        fontSize="xl md:3xl"
+        lineHeight="xl md:3xl"
         fontWeight="600"
         color={isMyTurn(view) ? "primary" : "color"}
       >
@@ -32,30 +33,7 @@ export function TurnBanner({ view, now, skipping, onSkip }: TurnBannerProps) {
       {view.turn.endsAt !== null && (
         <Paragraph color="muted">{describeTimeLeft(view.turn.endsAt, now)}</Paragraph>
       )}
-      <YStack
-        role="list"
-        aria-label="Turn order"
-        flexDirection={media.md ? "column" : "row"}
-        flexWrap="wrap"
-        gap={media.md ? "1" : "2"}
-        mt={media.md ? "4" : undefined}
-      >
-        {view.participants.map((participant) => (
-          <Paragraph
-            key={participant.id}
-            role="listitem"
-            px="2.5"
-            py="1"
-            rounded="lg"
-            bg={participant.id === view.turn.holderId ? "highlight" : "background"}
-            fontWeight={participant.id === view.turn.holderId ? "600" : "400"}
-            color={participant.id === view.turn.holderId ? "color" : "muted"}
-          >
-            {participant.displayName}
-            {participant.id === view.me ? " (you)" : ""}
-          </Paragraph>
-        ))}
-      </YStack>
+      {turnOrder}
       {canSkipTurn(view) && (
         <Button size="xl" variant="outlined" disabled={skipping} onPress={onSkip}>
           {skipLabel(skipping, holder?.displayName ?? null)}

@@ -6,7 +6,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { PHONE, names, startStory, turnBanner } from "./writers.ts";
+import { PHONE, names, startStory, storyText, turnBanner } from "./writers.ts";
 
 // What these tests prove: the switch in the story rail, and the app's calls to the real Worker
 // (key, PUT, DELETE) with the real service worker registered. What they cannot prove: a push
@@ -89,7 +89,7 @@ function notifySwitch(page: Page) {
   return page.getByRole("switch", { name: SWITCH_LABEL });
 }
 
-/** The switch sits in the rail directly under the turn banner (and its turn order). */
+/** The switch sits in the rail directly under the turn banner. */
 async function expectUnderTurnBanner(page: Page): Promise<void> {
   const banner = await turnBanner(page).boundingBox();
   const toggle = await notifySwitch(page).boundingBox();
@@ -108,11 +108,15 @@ test("on a desktop screen the switch is in the rail under the turn banner", asyn
   expect(rail?.x ?? Infinity).toBeLessThan(320);
 });
 
-test("on a phone the switch is under the turn banner", async ({ browser }) => {
+test("on a phone the switch comes after the story", async ({ browser }) => {
   const page = await writerOn(browser, { viewport: PHONE });
 
   await expect(notifySwitch(page)).toBeVisible();
-  await expectUnderTurnBanner(page);
+  const story = await storyText(page).boundingBox();
+  const toggle = await notifySwitch(page).boundingBox();
+  expect(story).not.toBeNull();
+  expect(toggle).not.toBeNull();
+  expect(toggle?.y ?? 0).toBeGreaterThanOrEqual((story?.y ?? 0) + (story?.height ?? 0));
 });
 
 test("with a stand-in for the push service: on sends the subscription, a reload sends it again, off deletes it", async ({

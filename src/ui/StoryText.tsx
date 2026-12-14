@@ -84,7 +84,14 @@ export function StoryText({ passages, myUserId }: StoryTextProps) {
       {!media.md && (
         <XStack items="center" gap="3" self="flex-end">
           <Label htmlFor={toggleId}>Show authors</Label>
-          <Switch id={toggleId} size="xl" checked={showAuthors} onCheckedChange={changeShowAuthors}>
+          <Switch
+            id={toggleId}
+            size="xl"
+            native="mobile"
+            nativeProps={{ accessibilityLabel: "Show authors" }}
+            checked={showAuthors}
+            onCheckedChange={changeShowAuthors}
+          >
             <Switch.Thumb />
           </Switch>
         </XStack>

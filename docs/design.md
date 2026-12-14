@@ -27,7 +27,6 @@ A principle is a test a change can fail. Each carries its reason and its test.
 - **The current design has no special protection.** A UI change asks what the app would look like if it were designed from scratch with that change in it, and includes the restructuring when the answer differs. Keeping a screen as it is needs the same justification as changing it, and change for its own sake does not count.
 - **A redesign has to beat the current one on the principles, and its pull request says how.** The review looks at the whole app, not just the change, with before and after screenshots for each platform, size and theme. It may reject a change that is merely fine.
 - **Each milestone ends with a review of the whole screenshot gallery against the principles.** What has drifted becomes a refactor issue in the next milestone.
-- **Redesigns land in milestone-sized steps behind a release flag.** People build habits around where things are, so a reshuffle in every pull request would cost them more than it gives.
 - **People test a redesign before it replaces the current one.** A review cannot certify a design; people using it can. What they say feeds back into the principles. A clickable prototype at phone width is a cheap way to ask before building.
 
 ## Native and shared

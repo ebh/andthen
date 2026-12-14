@@ -37,4 +37,4 @@ export const NAME_FAILURE_MESSAGES: MessagesByCode = {
   bad_request: "Check your name and try again.",
 };
 
-const GENERIC_MESSAGE = "Something went wrong. Please try again.";
+const GENERIC_MESSAGE = "That didn’t work. Try again.";

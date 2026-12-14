@@ -103,7 +103,7 @@ describe("StoryBoard", () => {
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nobody else has joined yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Suggest continuations" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Get suggestions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "New paragraph" })).not.toBeInTheDocument();
 
     expect(screen.getByText(/Couldn’t refresh the story\./)).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe("StoryBoard", () => {
     expect(dialog).toHaveTextContent(
       /Your passages stay in the story under your name\. You’ll drop out of the turn order\. You can rejoin from the invite link\./,
     );
-    expect(dialog).not.toHaveTextContent("your turn now");
+    expect(dialog).not.toHaveTextContent("If you leave");
   });
 
   it("puts the turn order inside the banner and offers no jump to the composer on a wide screen", () => {
@@ -171,8 +171,8 @@ describe("StoryBoard", () => {
     await user.clear(field);
     await user.type(field, "My own words");
 
-    await user.click(screen.getByRole("button", { name: "Suggest continuations" }));
-    expect(screen.getByRole("button", { name: "Thinking…" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Get suggestions" }));
+    expect(screen.getByRole("button", { name: "Getting suggestions…" })).toBeDisabled();
     suggestionsRequest.finish(jsonResponse(200, { suggestions: [hostile, "Two.", "Three."] }));
     expect(await screen.findByRole("button", { name: hostile })).toBeInTheDocument();
     expect(container.querySelector("img, b")).toBeNull();
@@ -237,7 +237,7 @@ describe("StoryBoard", () => {
       }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Suggest continuations" }));
+    await user.click(screen.getByRole("button", { name: "Get suggestions" }));
     expect(await screen.findByText("It’s no longer your turn.")).toBeInTheDocument();
     expect(refetch).toHaveBeenCalledTimes(3);
   });
@@ -300,7 +300,7 @@ describe("StoryBoard", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(first.dialog).toBeInTheDocument();
       expect(first.dialog).toHaveTextContent(
-        "You’ll drop out of the turn order. It’s your turn now, so it passes to Kim.",
+        "You’ll drop out of the turn order. If you leave, the turn passes to Kim.",
       );
       expect(first.dialog).toHaveTextContent("You can rejoin from the invite link.");
 
@@ -359,7 +359,7 @@ describe("StoryBoard", () => {
       const reopened = await openDialog(user);
       expect(reopened.dialog).not.toHaveTextContent("Can’t reach the server");
       expect(reopened.dialog).toHaveTextContent(
-        "No one else can take it, so the story will wait for someone to join.",
+        "If you leave, no one else can take the turn, so the story will wait for someone to join.",
       );
       await user.click(within(reopened.dialog).getByRole("button", { name: "Leave story" }));
 

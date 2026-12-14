@@ -71,10 +71,10 @@ export function LeaveDialog({
 
 function describeTurn(turn: TurnAfterLeaving): string {
   if (turn.type === "passes_to") {
-    return `It’s your turn now, so it passes to ${turn.displayName}.`;
+    return `If you leave, the turn passes to ${turn.displayName}.`;
   }
   if (turn.type === "waits") {
-    return "It’s your turn now. No one else can take it, so the story will wait for someone to join.";
+    return "If you leave, no one else can take the turn, so the story will wait for someone to join.";
   }
 
   return "";

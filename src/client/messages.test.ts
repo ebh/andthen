@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { NAME_FAILURE_MESSAGES, describeFailure, describeNameProblem } from "./messages";
 
-const GENERIC = "Something went wrong. Please try again.";
+const GENERIC = "That didn’t work. Try again.";
 
 describe("describeFailure", () => {
   it("explains a network failure", () => {

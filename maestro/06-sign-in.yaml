@@ -39,14 +39,14 @@ env:
       - hideKeyboard
       - tapOn: "Create account"
 - extendedWaitUntil:
-    visible: "We emailed a code to.*"
+    visible: "Enter the code sent to.*"
     timeout: 15000
 - tapOn:
     below: "Code"
     index: 0
 - inputText: "424242"
 # The number pad has no return key for hideKeyboard to press, so a tap on the text closes it.
-- tapOn: "We emailed a code to.*"
+- tapOn: "Enter the code sent to.*"
 - tapOn: "Sign in"
 - extendedWaitUntil:
     visible: ${EMAIL}

@@ -140,7 +140,7 @@ test("a suggestion fills the composer but sends nothing", async ({ browser }) =>
   await joinStory(ben, inviteLink, names.ben);
   await expect(turnBanner(ben)).toContainText("It’s your turn");
 
-  await ben.getByRole("button", { name: "Suggest continuations" }).click();
+  await ben.getByRole("button", { name: "Get suggestions" }).click();
   const suggestion = ben
     .getByRole("region", { name: "Suggestions" })
     .getByRole("listitem")

@@ -12,7 +12,7 @@ import {
   undoSuggestion,
 } from "./storyBoard";
 
-const GENERIC = "Something went wrong. Please try again.";
+const GENERIC = "That didn’t work. Try again.";
 const OFFLINE = "Can’t reach the server. Check your connection and try again.";
 
 function rejected(code: Extract<ApiFailure, { type: "rejected" }>["code"]): ApiFailure {

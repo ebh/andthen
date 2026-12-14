@@ -67,7 +67,7 @@ export function EmailSignIn() {
       )}
       {step.type === "code" && (
         <YStack gap="2">
-          <Paragraph>We emailed a code to {email.trim()}.</Paragraph>
+          <Paragraph>Enter the code sent to {email.trim()}.</Paragraph>
           <Label htmlFor={codeId}>Code</Label>
           <Input
             id={codeId}
@@ -81,7 +81,7 @@ export function EmailSignIn() {
       )}
       <Form.Trigger asChild>
         <Button size="xl" theme="brand" disabled={busy}>
-          {busy ? "Working…" : BUTTON_LABELS[step.type]}
+          {busy ? BUSY_LABELS[step.type] : BUTTON_LABELS[step.type]}
         </Button>
       </Form.Trigger>
       <Paragraph role="alert" minH="6" color="error">
@@ -95,4 +95,10 @@ const BUTTON_LABELS = {
   email: "Continue",
   password: "Create account",
   code: "Sign in",
+} as const;
+
+const BUSY_LABELS = {
+  email: "Checking…",
+  password: "Creating account…",
+  code: "Signing in…",
 } as const;

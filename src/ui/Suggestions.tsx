@@ -46,7 +46,7 @@ export function SuggestButton({ control }: { control: SuggestionsControl }) {
       disabled={control.state.type === "loading"}
       onPress={control.ask}
     >
-      {control.state.type === "loading" ? "Thinking…" : "Suggest continuations"}
+      {control.state.type === "loading" ? "Getting suggestions…" : "Get suggestions"}
     </Button>
   );
 }

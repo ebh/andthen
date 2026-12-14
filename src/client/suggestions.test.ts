@@ -23,16 +23,16 @@ describe("suggestionsOutcome", () => {
     [
       "the AI being down",
       { type: "rejected", status: 503, code: "ai_unavailable" },
-      "aren't available right now",
+      "aren’t available right now",
       false,
     ],
     [
       "a lost turn",
       { type: "rejected", status: 403, code: "not_your_turn" },
-      "It's no longer your turn.",
+      "It’s no longer your turn.",
       true,
     ],
-    ["a network failure", { type: "network" }, "Can't reach the server", false],
+    ["a network failure", { type: "network" }, "Can’t reach the server", false],
   ])("fails with a message for %s", (_name, failure, text, turnLost) => {
     const outcome = suggestionsOutcome({ ok: false, failure });
 

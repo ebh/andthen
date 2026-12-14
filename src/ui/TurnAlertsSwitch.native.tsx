@@ -15,7 +15,7 @@ export function TurnAlertsSwitch() {
   return (
     <YStack gap="2" items="flex-start">
       <XStack items="center" gap="3">
-        <Label>Notify me when it&apos;s my turn</Label>
+        <Label>Notify me when it’s my turn</Label>
         <Switch
           size="xl"
           checked={on}
@@ -35,8 +35,8 @@ export function TurnAlertsSwitch() {
       {failed && (
         <Paragraph role="alert" color="error">
           {on
-            ? "Notifications couldn't be turned off. Check your connection and try again."
-            : "Notifications couldn't be turned on. Check your connection and try again."}
+            ? "Notifications couldn’t be turned off. Check your connection and try again."
+            : "Notifications couldn’t be turned on. Check your connection and try again."}
         </Paragraph>
       )}
     </YStack>

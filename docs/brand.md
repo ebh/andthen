@@ -1,6 +1,6 @@
 # Brand
 
-How the app's name is written, and where each form goes. Follow it in UI copy, store listings, app and web config, docs and code comments.
+How the app's name is written, where each form goes, and how the app's words sound. Follow the name rules in UI copy, store listings, app and web config, docs and code comments. The voice and tone rules cover every word a person sees in the app, its notifications and its store listings.
 
 ## The name
 
@@ -27,6 +27,57 @@ The app has two forms of its name. Each has a fixed job.
   - the project's name in repository docs for contributors, such as the `README.md` and `CLAUDE.md` titles, and in any text about the legal documents, such as a rule file or a glossary entry
 - **On the app's screens, in the store listings and in page titles, the name takes one of its two forms above**, never `andthen.page`.
 - **`andthen` is a technical identifier**: the Expo slug, the URL scheme, the package name and the repository. It never appears on screen. The bundle ID is `page.andthen.app`.
+
+## Voice and tone
+
+The app sounds like a quiet host: warm, plain and brief. It says what is happening, then gets out of the way, so the group's story does the talking. These rules cover every word the app shows: screens, notifications and the store listings. They never apply to what writers write.
+
+### How it sounds
+
+- **Use the words in `docs/domain.md`**: story, passage, turn, writer. No book metaphors such as "the pen passes", "a new chapter" or "turn the page". The layout and motion carry the feel of a book; a metaphor would be a second name for a thing that already has one.
+- **Speak to "you", never as "I" or "we".** Leave the subject out where you can: "Couldn’t sign out. Try again." "We" belongs only to the legal documents and the support email, where andthen.page is a party.
+- **Name people.** Use a writer's display name whenever the app knows it ("It’s Ada’s turn"), and "you" for the person reading. Never "a writer" or "someone" when the name is known.
+- **One even voice everywhere.** A key moment, such as your turn or a passage arriving, gets the fewest words, not warmer ones. Motion and haptics carry the feeling.
+- **No exclamation marks, emoji or jokes.** A joke wears thin by the tenth read; the moments are the delight.
+- **Errors say what failed, then what to do.** No blame, no "Oops", no "please", and never the word "error".
+- **A button starts with a verb and says what will happen**: "Start the story", "Copy link", "Leave story". Never "OK", "Submit" or "Yes".
+- **Name what a feature does, not how it is built, and never make a tool sound like a person.** Say "AI" where honesty needs it: the store listing and the privacy policy.
+
+### Mechanics
+
+- **Use contractions**: "can’t", "it’s", "you’re".
+- **Use the curly apostrophe `’` (U+2019) in shown text**, never `'`.
+- **End a label for work in progress with `…`**: "Sending…", "Leaving…".
+- **Spell in Australian English**: "colour", "organisation".
+- **Write at a Year 6 reading level**: short words, one idea per sentence.
+
+### Do and don't
+
+| Do                                                     | Don't                                                     | Why                                          |
+| ------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------- |
+| Couldn’t sign out. Try again.                          | Something went wrong. Please try again.                   | Say what failed; no "please".                |
+| Couldn’t reach the sign-in service. Try again.         | We couldn’t reach the sign-in service.                    | The app doesn’t speak as "we".               |
+| It’s Ada’s turn                                        | Ada holds the pen                                         | "Turn" is the domain word; no metaphors.     |
+| Rejoin as Ada                                          | Rejoin with your previous name                            | Name people.                                 |
+| Link copied.                                           | Link copied! 🎉                                           | No exclamation marks or emoji.               |
+| Start the story                                        | Submit                                                    | Buttons say what will happen.                |
+| Getting suggestions…                                   | Thinking…                                                 | Suggestions aren’t a person.                 |
+| Pick a name. Others will see it next to your passages. | Choose a display name that will be visible to other users | Plain words, short sentences, talk to "you". |
+
+### Notifications
+
+The title names the moment in two or three words. The body quotes the story, so the person knows which one. It is empty only when the person has blocked the author it would quote. Leave out the app's name, which the system already shows, and any call to act.
+
+- **Do**, as sent today: title "Your turn", body the start of the story's opening, cut at a word when it runs past 60 characters, such as "The lighthouse keeper had not seen a ship in forty years, so…".
+- **Don't**: "It’s your turn to write! Tap to add your passage to And then."
+
+### Store listings
+
+The listing uses the same voice and the same promise as the home page. Its first line is the home page's line, word for word:
+
+> Write it together, one turn at a time.
+
+No superlatives such as "the best way to…", and no exclamation marks.
 
 ## Colours, fonts and the icon
 

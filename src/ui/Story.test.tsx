@@ -52,7 +52,7 @@ describe("Story", () => {
     expect(screen.queryByLabelText("Invite link")).not.toBeInTheDocument();
 
     loading.fail(new TypeError("offline"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Can’t reach the server");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -70,7 +70,7 @@ describe("Story", () => {
     api.queue("story", jsonResponse(404, { error: "not_found" }));
     const { rerender } = renderPage(<Story />);
 
-    expect(await screen.findByText(/That story doesn't exist/)).toBeInTheDocument();
+    expect(await screen.findByText(/That story doesn’t exist/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
     expect(screen.getByRole("heading", { level: 2, name: "Not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start a new story" })).toHaveAttribute("href", "/");
@@ -79,8 +79,8 @@ describe("Story", () => {
     params["storyId"] = "nowhere";
     rerender(inTheme(<Story />));
 
-    expect(screen.getByText("There's nothing at this address.")).toBeInTheDocument();
-    expect(screen.queryByText(/That story doesn't exist/)).not.toBeInTheDocument();
+    expect(screen.getByText("There’s nothing at this address.")).toBeInTheDocument();
+    expect(screen.queryByText(/That story doesn’t exist/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start a new story" })).toHaveAttribute("href", "/");
     expect(api.urls("story")).toEqual(["/api/stories/abc12"]);
   });
@@ -159,7 +159,7 @@ describe("Story", () => {
     const user = userEvent.setup();
 
     // The name can't be checked: the writer is offered a retry and the join is held back.
-    expect(await screen.findByText("Couldn't check your name.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t check your name.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
@@ -241,7 +241,7 @@ describe("Story", () => {
     await user.click(await screen.findByRole("button", { name: "Rejoin as Ana" }));
 
     expect(
-      await screen.findByText("This story is full (50 writers), so you can't rejoin it."),
+      await screen.findByText("This story is full (50 writers), so you can’t rejoin it."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rejoin as Ana" })).toBeDisabled();
   });

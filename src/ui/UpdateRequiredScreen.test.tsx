@@ -56,7 +56,7 @@ describe("UpdateRequiredScreen", () => {
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Open the App Store" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("The App Store could not be opened");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t open the App Store");
   });
 
   // Pins that a second press clears the earlier failure: a message left from the first try would
@@ -70,7 +70,7 @@ describe("UpdateRequiredScreen", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Open the App Store" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("could not be opened");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t open the App Store");
     await user.click(screen.getByRole("button", { name: "Open the App Store" }));
 
     await waitFor(() => {

@@ -30,7 +30,7 @@ Run `pnpm stryker:changed` with your changes committed. It mutates the source fi
 ## Background
 
 - `docs/domain.md`: the app's terms, each with one meaning, and the words reserved for planned features. Read it before naming a concept, type, table, route or UI label.
-- `docs/brand.md`: how the app's name is written (`And then…` or `And then`), and what `andthen.page` and `andthen` name instead. Read it before writing the name in UI copy, config, a store listing or a doc.
+- `docs/brand.md`: how the app's name is written (`And then…` or `And then`), what `andthen.page` and `andthen` name instead, and the voice and tone of the app's words. Read it before writing the name anywhere, or any text a person sees: UI copy, a notification or a store listing.
 - `docs/api.md`: the story and account routes, error statuses, request guards, how a request is identified (session token or cookie), write guards and test helpers (`createApp`, `createBrowser`, `gateLoads`). Read it before adding a route or changing how writes are guarded.
 - `docs/database.md`: the generated diagram and per-table reference of the database, made from the table schemas and the migrated database. `pnpm db:docs` generates it; never edit it by hand. Read it before changing a table.
 - `docs/deployment.md`: local vs preview vs production, first-time Cloudflare setup, the domain, smoke tests, accepted risks, and what is proven only locally. Read it before changing `wrangler.jsonc`, `deploy.yml`, how an environment is built or how the service worker is served.

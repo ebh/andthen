@@ -74,7 +74,7 @@ export function UpdateRequiredScreen({
             {openStore && (
               <Paragraph color="error" role="alert" minH="6">
                 {storeFailed
-                  ? "The App Store could not be opened. Open it and search for And then…"
+                  ? "Couldn’t open the App Store. Open it yourself and search for And then."
                   : ""}
               </Paragraph>
             )}

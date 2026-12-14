@@ -106,7 +106,7 @@ describe("SignInStatus", () => {
 
     // Clerk fails: the writer stays signed in, is told, and the page hears nothing.
     alertsOff.resolve(true);
-    expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t sign out. Try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
     expect(onSignedOut).not.toHaveBeenCalled();
 
@@ -142,7 +142,7 @@ describe("SignInStatus", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
-    expect(await screen.findByText("Couldn't sign out. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t sign out. Try again.")).toBeInTheDocument();
     expect(clerk.signOut).not.toHaveBeenCalled();
     expect(onSignedOut).not.toHaveBeenCalled();
   });

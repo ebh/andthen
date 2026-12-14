@@ -10,7 +10,7 @@ export interface BlocksNotice {
 }
 
 /** Shown while the user's blocks are unknown, so passages by others stay obscured. */
-export const BLOCKS_LOAD_FAILED = "Couldn't load blocked users. Try again.";
+export const BLOCKS_LOAD_FAILED = "Couldn’t load blocked users. Try again.";
 
 /**
  * The line for the whole page: progress first, then the last change's failure, then a failed list
@@ -51,7 +51,7 @@ export function describeBlockProgress(action: BlockAction): string {
  * below never moves when it appears. That is why these skip the shared wording.
  */
 export function describeBlockFailure(action: BlockAction, failure: ApiFailure): string {
-  return `Couldn't ${action}. ${reason(failure)}`;
+  return `Couldn’t ${action}. ${reason(failure)}`;
 }
 
 function reason(failure: ApiFailure): string {
@@ -64,7 +64,7 @@ function reason(failure: ApiFailure): string {
   if (failure.type === "rejected") {
     switch (failure.code) {
       case "cannot_block_self":
-        return "That's you.";
+        return "That’s you.";
       case "not_found":
         return "Reload the page.";
     }

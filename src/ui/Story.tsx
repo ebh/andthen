@@ -36,7 +36,7 @@ function LoadedStory({ storyId }: { storyId: string }) {
     );
   }
   if (load.type === "not_found") {
-    return <NotFound message="That story doesn't exist. Check the link and try again." />;
+    return <NotFound message="That story doesn’t exist. Check the link and try again." />;
   }
   if (load.type === "not_joined") {
     return (

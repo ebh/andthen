@@ -33,5 +33,5 @@ appId: page.andthen.app
     timeout: 15000
 - tapOn: "Skip ${output.beaName}"
 - extendedWaitUntil:
-    visible: "It's ${output.cyName}'s turn"
+    visible: "It’s ${output.cyName}’s turn"
     timeout: 15000

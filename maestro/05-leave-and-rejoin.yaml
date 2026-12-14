@@ -18,7 +18,7 @@ appId: page.andthen.app
       NAME: ${output.beaName}
 # The live update moves the page, and a tap sent before it lands misses the button.
 - extendedWaitUntil:
-    visible: "It's ${output.beaName}'s turn"
+    visible: "It’s ${output.beaName}’s turn"
     timeout: 15000
 - tapOn: "Leave story"
 - extendedWaitUntil:

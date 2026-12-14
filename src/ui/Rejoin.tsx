@@ -72,6 +72,6 @@ export function Rejoin({
 }
 
 const FAILURE_MESSAGES = {
-  story_full: `This story is full (${MAX_PARTICIPANTS.toString()} writers), so you can't rejoin it.`,
+  story_full: `This story is full (${MAX_PARTICIPANTS.toString()} writers), so you can’t rejoin it.`,
   stale_turn: "The story just changed. Try again.",
 };

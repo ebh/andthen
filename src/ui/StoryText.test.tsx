@@ -235,13 +235,13 @@ describe("StoryText", () => {
         fakeBlocks({
           blocked: [{ id: "b2", blockedUserId: "p2" }],
           change,
-          error: "Couldn't block.",
+          error: "Couldn’t block.",
         }),
       ),
     );
     expect(screen.getByRole("status")).toBe(progress);
     expect(screen.getByRole("alert")).toBe(failure);
-    expect(failure).toHaveTextContent("Couldn't block.");
+    expect(failure).toHaveTextContent("Couldn’t block.");
 
     // The menu's picked offer reaches change, which is disabled while a change is out.
     await openMenu(user, "Ben");

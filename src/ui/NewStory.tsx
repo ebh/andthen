@@ -105,7 +105,7 @@ export function NewStory() {
           ))}
         {stories.type === "failed" && (
           <YStack role="alert" mt="8" gap="3" items="flex-start">
-            <Paragraph>Couldn&apos;t load your stories.</Paragraph>
+            <Paragraph>Couldn’t load your stories.</Paragraph>
             <Button size="xl" variant="outlined" onPress={reload}>
               Retry
             </Button>
@@ -180,7 +180,7 @@ function Pitch() {
           color="muted"
           maxW="narrow"
         >
-          One person starts a story. Everyone else adds a passage when it&apos;s their turn.
+          One person starts a story. Everyone else adds a passage when it’s their turn.
         </Paragraph>
       </YStack>
       {media.md && <HowItWorks />}

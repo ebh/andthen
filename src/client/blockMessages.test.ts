@@ -19,13 +19,13 @@ describe("blocksNotice", () => {
   it.each([
     {
       title: "announces progress before anything else",
-      blocks: { status: "failed", working: "Blocking…", error: "Couldn't block." },
+      blocks: { status: "failed", working: "Blocking…", error: "Couldn’t block." },
       notice: { progress: "Blocking…", failure: "" },
     },
     {
       title: "reports the last change's failure before a failed load",
-      blocks: { status: "failed", working: null, error: "Couldn't block. Try again." },
-      notice: { progress: "", failure: "Couldn't block. Try again." },
+      blocks: { status: "failed", working: null, error: "Couldn’t block. Try again." },
+      notice: { progress: "", failure: "Couldn’t block. Try again." },
     },
     {
       title: "reports a failed load",
@@ -64,19 +64,19 @@ describe("describeBlockProgress", () => {
 
 describe("describeBlockFailure", () => {
   it.each([
-    ["block", "cannot_block_self", "Couldn't block. That's you."],
-    ["unblock", "cannot_block_self", "Couldn't unblock. That's you."],
-    ["block", "not_found", "Couldn't block. Reload the page."],
-    ["unblock", "not_found", "Couldn't unblock. Reload the page."],
+    ["block", "cannot_block_self", "Couldn’t block. That’s you."],
+    ["unblock", "cannot_block_self", "Couldn’t unblock. That’s you."],
+    ["block", "not_found", "Couldn’t block. Reload the page."],
+    ["unblock", "not_found", "Couldn’t unblock. Reload the page."],
   ] as const)("says why a %s rejected with %s failed", (action, code, line) => {
     expect(describeBlockFailure(action, rejected(code))).toBe(line);
   });
 
   it.each([
-    [{ type: "network" }, "Couldn't block. Check your connection."],
-    [{ type: "client_outdated" }, "Couldn't block. Reload the page."],
-    [{ type: "unreadable", status: 502 }, "Couldn't block. Try again."],
-    [{ type: "rejected", status: 500, code: "internal_error" }, "Couldn't block. Try again."],
+    [{ type: "network" }, "Couldn’t block. Check your connection."],
+    [{ type: "client_outdated" }, "Couldn’t block. Reload the page."],
+    [{ type: "unreadable", status: 502 }, "Couldn’t block. Try again."],
+    [{ type: "rejected", status: 500, code: "internal_error" }, "Couldn’t block. Try again."],
   ] as const)("words the failure %j briefly", (failure, line) => {
     expect(describeBlockFailure("block", failure)).toBe(line);
   });

@@ -21,6 +21,10 @@ import { ShareClerkSessionToken } from "../ui/ShareClerkSessionToken";
 import { UpdateGate } from "../ui/UpdateGate";
 import { UpdateReady } from "../ui/UpdateReady";
 
+// Opens the story from a link or a tapped notification with the home page beneath it, so the
+// native back button has somewhere to go.
+export const unstable_settings = { anchor: "index" };
+
 const publishableKey = readPublishableKey();
 
 export default function Layout() {

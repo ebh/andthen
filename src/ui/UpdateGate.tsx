@@ -1,6 +1,5 @@
-import { Slot } from "expo-router";
-
 import { useClientOutdated } from "../client/clientOutdated";
+import { AppNavigator } from "./AppNavigator";
 import { UpdateRequired } from "./UpdateRequired";
 
 /**
@@ -9,5 +8,5 @@ import { UpdateRequired } from "./UpdateRequired";
  * that refuses this build.
  */
 export function UpdateGate() {
-  return useClientOutdated() ? <UpdateRequired /> : <Slot />;
+  return useClientOutdated() ? <UpdateRequired /> : <AppNavigator />;
 }

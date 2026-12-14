@@ -23,9 +23,9 @@ describe("SafeAreaFrame", () => {
     expect(container.firstElementChild).toBe(screen.getByText("page"));
   });
 
-  // Pins that the store apps pad the page by each inset, so the title clears the status bar and
-  // the last control clears the home indicator.
-  it("pads the page by each inset in a store app", () => {
+  // Pins that the store apps pad the page by the side and bottom insets, so the last control
+  // clears the home indicator, and leave the top to the native header.
+  it("pads the page by the side and bottom insets in a store app", () => {
     renderPage(
       <NativeSafeAreaFrame>
         <Text>page</Text>
@@ -35,10 +35,10 @@ describe("SafeAreaFrame", () => {
     const frame = screen.getByText("page").parentElement;
 
     expect(frame).toHaveStyle({
-      paddingTop: "47px",
       paddingRight: "3px",
       paddingBottom: "34px",
       paddingLeft: "5px",
     });
+    expect(frame).not.toHaveStyle({ paddingTop: "47px" });
   });
 });

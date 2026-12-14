@@ -187,4 +187,21 @@ describe("Google on the store apps' sign-in", () => {
     });
     expect(startSSOFlow).toHaveBeenCalledTimes(2);
   });
+
+  // Pins that the button names what it is doing and can't be pressed twice while Google's page is
+  // open. Without it a second tap would start a second flow.
+  it("says it is signing in, and is disabled, while Clerk's flow runs", async () => {
+    const flow = Promise.withResolvers<Awaited<ReturnType<StartSSOFlow>>>();
+    startSSOFlow.mockReturnValueOnce(flow.promise);
+    const user = userEvent.setup();
+    renderPage(<NativeSignIn />);
+
+    await user.click(screen.getByRole("button", { name: "Continue with Google" }));
+
+    expect(screen.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+
+    flow.resolve({ createdSessionId: null, authSessionResult: { type: "dismiss" } });
+
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeEnabled();
+  });
 });

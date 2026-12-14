@@ -34,7 +34,7 @@ describe("InstallButton", () => {
 
     appInstall.state = { type: "ready", busy: true };
     rerender(inTheme(<InstallButton />));
-    expect(screen.getByRole("button", { name: "Install the app" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Installing…" })).toBeDisabled();
   });
 });
 

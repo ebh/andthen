@@ -19,7 +19,7 @@ export function InstallButton() {
         void install();
       }}
     >
-      Install the app
+      {state.busy ? "Installing…" : "Install the app"}
     </Button>
   );
 }

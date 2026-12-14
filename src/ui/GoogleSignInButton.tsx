@@ -22,7 +22,7 @@ export function GoogleSignInButton() {
   return (
     <YStack gap="2" w="100%">
       <Button size="xl" disabled={busy} onPress={press}>
-        Continue with Google
+        {busy ? "Signing in…" : "Continue with Google"}
       </Button>
       <Paragraph role="alert" color="error" minH="6">
         {error ?? ""}

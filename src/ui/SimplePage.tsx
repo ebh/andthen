@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import { YStack } from "tamagui";
 
+import { PageScroll } from "./PageScroll";
 import { Wordmark } from "./Wordmark";
 
 /** A centred column under the wordmark, for pages with one short thing to say or do. */
 export function SimplePage({ children }: { children: ReactNode }) {
   return (
-    <YStack bg="background" grow={1} p="5">
-      <YStack gap="8" maxW="simplePage" w="100%" self="center">
-        <Wordmark />
-        <YStack gap="4">{children}</YStack>
+    <PageScroll>
+      <YStack bg="background" grow={1} p="5">
+        <YStack gap="8" maxW="simplePage" w="100%" self="center">
+          <Wordmark />
+          <YStack gap="4">{children}</YStack>
+        </YStack>
       </YStack>
-    </YStack>
+    </PageScroll>
   );
 }

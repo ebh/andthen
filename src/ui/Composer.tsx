@@ -1,17 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { useId, useRef } from "react";
 import type { TextInputInstance } from "react-native";
-import {
-  Button,
-  Checkbox,
-  Form,
-  Label,
-  Paragraph,
-  TextArea,
-  XStack,
-  YStack,
-  useMedia,
-} from "tamagui";
+import { Button, Checkbox, Form, Label, Paragraph, TextArea, XStack, YStack } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../shared/validation";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
@@ -42,7 +32,6 @@ export function Composer({
   newParagraph,
   extraAction,
 }: ComposerProps) {
-  const media = useMedia();
   const fieldId = useId();
   const counterId = useId();
   const newParagraphId = useId();
@@ -97,11 +86,7 @@ export function Composer({
           {length} / {MAX_PASSAGE_LENGTH}
           {tooLong ? " (too long)" : ""}
         </Paragraph>
-        <YStack
-          gap="2"
-          w={media.md ? undefined : "100%"}
-          flexDirection={media.md ? "row" : "column"}
-        >
+        <YStack gap="2" w="100% md:auto" flexDirection="column md:row">
           {extraAction}
           <Form.Trigger asChild>
             <Button size="xl" theme="brand" disabled={!canSubmit}>

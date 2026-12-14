@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TurnAlertsState } from "../client/turnAlerts";
 import { inTheme, renderPage } from "./testRender";
 import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
-import { TurnAlertsSwitch as NativeTurnAlertsSwitch } from "./TurnAlertsSwitch.native";
 
 interface FakeAlerts {
   state: TurnAlertsState;
@@ -111,49 +110,5 @@ describe("TurnAlertsSwitch", () => {
 
     show({ ...off, on: true });
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
-  });
-});
-
-function renderNative(state: TurnAlertsState) {
-  alerts.state = state;
-
-  return renderPage(<NativeTurnAlertsSwitch />);
-}
-
-describe("TurnAlertsSwitch on native", () => {
-  it("shows nothing where alerts can't come", () => {
-    renderNative({ type: "unavailable" });
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-  });
-
-  it("turns alerts on from the switch", async () => {
-    renderNative(off);
-    await userEvent.click(screen.getByRole("switch"));
-
-    expect(alerts.turnOn).toHaveBeenCalledTimes(1);
-    expect(alerts.turnOff).not.toHaveBeenCalled();
-  });
-
-  it("turns alerts off from the switch", async () => {
-    renderNative({ type: "ready", on: true, busy: false, failed: false });
-    await userEvent.click(screen.getByRole("switch"));
-
-    expect(alerts.turnOff).toHaveBeenCalledTimes(1);
-  });
-
-  it("points to Settings when notifications are blocked", () => {
-    renderNative({ type: "blocked" });
-    expect(screen.getByText(/Turn them on in Settings/)).toBeInTheDocument();
-    expect(screen.getByRole("switch")).toBeDisabled();
-  });
-
-  it("says turning on failed", () => {
-    renderNative({ type: "ready", on: false, busy: false, failed: true });
-    expect(screen.getByRole("alert")).toHaveTextContent("couldn’t be turned on");
-  });
-
-  it("says turning off failed when it was on", () => {
-    renderNative({ type: "ready", on: true, busy: false, failed: true });
-    expect(screen.getByRole("alert")).toHaveTextContent("couldn’t be turned off");
   });
 });

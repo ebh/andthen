@@ -25,17 +25,17 @@ test("two writers take turns and each sees the other's passage live", async ({ b
   await tagPage(ben);
 
   // Ana's open page learns of the join over the live socket; she never reloads.
-  await expect(turnBanner(ana)).toContainText(`It's ${names.ben}'s turn`);
-  await expect(turnBanner(ben)).toContainText("It's your turn");
+  await expect(turnBanner(ana)).toContainText(`It’s ${names.ben}’s turn`);
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
 
   await addPassage(ben, "A boat drifted in with no one aboard.");
   await expect(storyText(ana)).toContainText("A boat drifted in with no one aboard.");
-  await expect(turnBanner(ana)).toContainText("It's your turn");
-  await expect(turnBanner(ben)).toContainText(`It's ${names.ana}'s turn`);
+  await expect(turnBanner(ana)).toContainText("It’s your turn");
+  await expect(turnBanner(ben)).toContainText(`It’s ${names.ana}’s turn`);
 
   await addPassage(ana, "Its lantern was still warm.");
   await expect(storyText(ben)).toContainText("Its lantern was still warm.");
-  await expect(turnBanner(ben)).toContainText("It's your turn");
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
 
   await expectPageNotReloaded(ana);
   await expectPageNotReloaded(ben);
@@ -48,13 +48,13 @@ test("a reload keeps the story and the writer's place in it", async ({ browser }
   const inviteLink = await startStory(ana, names.ana, "Rain fell on the empty market.");
   await joinStory(ben, inviteLink, names.ben);
   await addPassage(ben, "A single stall was still lit.");
-  await expect(turnBanner(ana)).toContainText("It's your turn");
+  await expect(turnBanner(ana)).toContainText("It’s your turn");
 
   await ana.reload();
 
   await expect(storyText(ana)).toContainText("Rain fell on the empty market.");
   await expect(storyText(ana)).toContainText("A single stall was still lit.");
-  await expect(turnBanner(ana)).toContainText("It's your turn");
+  await expect(turnBanner(ana)).toContainText("It’s your turn");
 });
 
 test("with three writers, someone else can skip the writer whose turn it is", async ({
@@ -67,18 +67,18 @@ test("with three writers, someone else can skip the writer whose turn it is", as
   const inviteLink = await startStory(ana, names.ana, "The train stopped between stations.");
   await joinStory(ben, inviteLink, names.ben);
   await joinStory(cy, inviteLink, names.cy);
-  await expect(turnBanner(cy)).toContainText(`It's ${names.ben}'s turn`);
+  await expect(turnBanner(cy)).toContainText(`It’s ${names.ben}’s turn`);
 
   // The writer holding the turn gets no skip button. Wait until Ben's page shows it is his turn,
   // so the button is absent because of the rule and not because the page hasn't loaded.
-  await expect(turnBanner(ben)).toContainText("It's your turn");
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
   await expect(ben.getByRole("button", { name: /^Skip/ })).toHaveCount(0);
 
   await cy.getByRole("button", { name: `Skip ${names.ben}` }).click();
 
-  await expect(turnBanner(cy)).toContainText("It's your turn");
-  await expect(turnBanner(ben)).toContainText(`It's ${names.cy}'s turn`);
-  await expect(turnBanner(ana)).toContainText(`It's ${names.cy}'s turn`);
+  await expect(turnBanner(cy)).toContainText("It’s your turn");
+  await expect(turnBanner(ben)).toContainText(`It’s ${names.cy}’s turn`);
+  await expect(turnBanner(ana)).toContainText(`It’s ${names.cy}’s turn`);
 });
 
 test("authors sit in a margin on wide screens and behind a toggle on phones", async ({
@@ -138,7 +138,7 @@ test("a suggestion fills the composer but sends nothing", async ({ browser }) =>
 
   const inviteLink = await startStory(ana, names.ana, "The door had no handle.");
   await joinStory(ben, inviteLink, names.ben);
-  await expect(turnBanner(ben)).toContainText("It's your turn");
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
 
   await ben.getByRole("button", { name: "Suggest continuations" }).click();
   const suggestion = ben
@@ -157,7 +157,7 @@ test("a suggestion fills the composer but sends nothing", async ({ browser }) =>
   await expect(storyText(ana)).toContainText("The door had no handle.");
   await expect(storyText(ben)).not.toContainText(suggestionText);
   await expect(storyText(ana)).not.toContainText(suggestionText);
-  await expect(turnBanner(ben)).toContainText("It's your turn");
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
 });
 
 test("a second writer opens the invite link, joins by name and sees the story page", async ({

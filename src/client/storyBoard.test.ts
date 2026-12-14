@@ -13,7 +13,7 @@ import {
 } from "./storyBoard";
 
 const GENERIC = "Something went wrong. Please try again.";
-const OFFLINE = "Can't reach the server. Check your connection and try again.";
+const OFFLINE = "Can’t reach the server. Check your connection and try again.";
 
 function rejected(code: Extract<ApiFailure, { type: "rejected" }>["code"]): ApiFailure {
   return { type: "rejected", status: 409, code };
@@ -58,19 +58,19 @@ describe("sendOutcome", () => {
       "not_your_turn",
       rejected("not_your_turn"),
       true,
-      "It's no longer your turn. Your text is kept in case the turn comes back to you.",
+      "It’s no longer your turn. Your text is kept in case the turn comes back to you.",
     ],
     [
       "not_participant",
       rejected("not_participant"),
       true,
-      "You're not part of this story. Join it to write.",
+      "You’re not part of this story. Join it to write.",
     ],
     [
       "invalid_passage",
       rejected("invalid_passage"),
       false,
-      "That passage can't be sent. Check that it isn't empty or too long.",
+      "That passage can’t be sent. Check that it isn’t empty or too long.",
     ],
     ["a rejected code with no message of its own", rejected("story_full"), false, GENERIC],
     ["a network failure", { type: "network" }, false, OFFLINE],
@@ -97,13 +97,13 @@ describe("skipOutcome", () => {
       rejected("stale_turn"),
       "The turn had already moved on, so nothing was skipped.",
     ],
-    ["no_one_to_skip_to", rejected("no_one_to_skip_to"), "There's no one else to take the turn."],
+    ["no_one_to_skip_to", rejected("no_one_to_skip_to"), "There’s no one else to take the turn."],
     [
       "not_participant",
       rejected("not_participant"),
-      "You're not part of this story. Join it to write.",
+      "You’re not part of this story. Join it to write.",
     ],
-    ["cannot_skip_self", rejected("cannot_skip_self"), "You can't skip your own turn."],
+    ["cannot_skip_self", rejected("cannot_skip_self"), "You can’t skip your own turn."],
     ["a rejected code with no message of its own", rejected("story_full"), GENERIC],
     ["a network failure", { type: "network" }, OFFLINE],
   ])("explains %s", (_name, failure, notice) => {
@@ -123,7 +123,7 @@ describe("leaveOutcome", () => {
       true,
       "The story changed just now. Check who has the turn, then try again.",
     ],
-    ["not_participant", rejected("not_participant"), true, "You're not part of this story."],
+    ["not_participant", rejected("not_participant"), true, "You’re not part of this story."],
     ["a rejected code with no message of its own", rejected("story_full"), false, GENERIC],
     ["a network failure", { type: "network" }, false, OFFLINE],
     [

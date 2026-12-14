@@ -56,7 +56,7 @@ describe("StoryBoard", () => {
     expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
     expect(screen.getByText(/Nobody else has joined yet/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Couldn't refresh/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t refresh/)).not.toBeInTheDocument();
 
     const invite = `${window.location.origin}/abc12`;
     const field = screen.getByLabelText("Invite link");
@@ -64,7 +64,7 @@ describe("StoryBoard", () => {
     expect(field).toHaveAttribute("readonly");
 
     expect(screen.queryByText("Link copied.")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Couldn't copy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t copy/)).not.toBeInTheDocument();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValueOnce();
     await user.click(screen.getByRole("button", { name: "Copy link" }));
     expect(await screen.findByText("Link copied.")).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("StoryBoard", () => {
 
     writeText.mockRejectedValueOnce(new Error("denied"));
     await user.click(screen.getByRole("button", { name: "Copy link" }));
-    expect(await screen.findByText(/Couldn't copy/)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn’t copy/)).toBeInTheDocument();
     expect(screen.queryByText("Link copied.")).not.toBeInTheDocument();
   });
 
@@ -80,7 +80,7 @@ describe("StoryBoard", () => {
     const refetch = renderBoard(someoneElsesTurn, true);
     const user = userEvent.setup();
 
-    expect(screen.getByRole("region", { name: "Turn" })).toHaveTextContent("It's Sam's turn");
+    expect(screen.getByRole("region", { name: "Turn" })).toHaveTextContent("It’s Sam’s turn");
     // The wording is describeTimeLeft's. `endsAt` and `now` come from separate clocks, so the minutes can vary.
     expect(screen.getByText(/m left$/)).toBeInTheDocument();
     expect(
@@ -106,7 +106,7 @@ describe("StoryBoard", () => {
     expect(screen.queryByRole("button", { name: "Suggest continuations" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "New paragraph" })).not.toBeInTheDocument();
 
-    expect(screen.getByText(/Couldn't refresh the story\./)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn’t refresh the story\./)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(refetch).toHaveBeenCalledOnce();
 
@@ -203,7 +203,7 @@ describe("StoryBoard", () => {
     expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
     expect(screen.queryByText(/The story changed while you were writing/)).not.toBeInTheDocument();
     rejectedSend.finish(jsonResponse(400, { error: "invalid_passage" }));
-    expect(await screen.findByText(/That passage can't be sent/)).toBeInTheDocument();
+    expect(await screen.findByText(/That passage can’t be sent/)).toBeInTheDocument();
     expect(refetch).toHaveBeenCalledOnce();
 
     const newer = storyView({
@@ -219,7 +219,7 @@ describe("StoryBoard", () => {
         </StrictMode>,
       ),
     );
-    expect(screen.queryByText(/That passage can't be sent/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/That passage can’t be sent/)).not.toBeInTheDocument();
     expect(field).toHaveValue("My own words");
 
     await user.click(send);
@@ -238,7 +238,7 @@ describe("StoryBoard", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Suggest continuations" }));
-    expect(await screen.findByText("It's no longer your turn.")).toBeInTheDocument();
+    expect(await screen.findByText("It’s no longer your turn.")).toBeInTheDocument();
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 
@@ -330,7 +330,7 @@ describe("StoryBoard", () => {
       offlineLeave.fail(new TypeError("offline"));
       await waitFor(() => {
         expect(within(third.dialog).getByRole("alert")).toHaveTextContent(
-          "Can't reach the server.",
+          "Can’t reach the server.",
         );
       });
       expect(refetch).toHaveBeenCalledOnce();
@@ -357,7 +357,7 @@ describe("StoryBoard", () => {
       );
 
       const reopened = await openDialog(user);
-      expect(reopened.dialog).not.toHaveTextContent("Can't reach the server");
+      expect(reopened.dialog).not.toHaveTextContent("Can’t reach the server");
       expect(reopened.dialog).toHaveTextContent(
         "No one else can take it, so the story will wait for someone to join.",
       );

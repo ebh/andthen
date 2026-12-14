@@ -26,7 +26,7 @@ export function EmailSignIn() {
         setStep(outcome.step);
         setError(outcome.error);
       } catch {
-        setError("Couldn't reach the sign-in service. Try again.");
+        setError("Couldn’t reach the sign-in service. Try again.");
       }
       setBusy(false);
     })();

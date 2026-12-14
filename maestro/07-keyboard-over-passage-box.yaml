@@ -24,7 +24,7 @@ appId: page.andthen.app
       DEVICE_TOKEN: ${output.beaToken}
       TEXT: A ladder leaned against the tallest tree.
 - extendedWaitUntil:
-    visible: "It's your turn"
+    visible: "It’s your turn"
     timeout: 15000
 - runFlow:
     file: subflows/type-passage.yaml
@@ -35,5 +35,5 @@ appId: page.andthen.app
 # The button is tapped with the keyboard still up. The page moves it clear of the keyboard, so the passage is sent.
 - tapOn: "Add to the story"
 - extendedWaitUntil:
-    visible: "It's ${output.beaName}'s turn"
+    visible: "It’s ${output.beaName}’s turn"
     timeout: 10000

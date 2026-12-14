@@ -26,7 +26,7 @@ vi.mock("../client/turnAlerts", async (importOriginal) => ({
 }));
 
 const off: TurnAlertsState = { type: "ready", on: false, busy: false, failed: false };
-const SWITCH = { name: "Notify me when it's my turn" };
+const SWITCH = { name: "Notify me when it’s my turn" };
 
 // The hook is the browser's push state; a test moves it on and renders again, as a state change would.
 function renderAlerts(state: TurnAlertsState) {
@@ -61,7 +61,7 @@ describe("TurnAlertsSwitch", () => {
     show({ type: "blocked" });
     expect(screen.getByRole("switch", SWITCH)).toBeDisabled();
     expect(screen.getByRole("switch", SWITCH)).not.toBeChecked();
-    expect(screen.getByText(/blocked in this browser's settings/)).toBeInTheDocument();
+    expect(screen.getByText(/blocked in this browser’s settings/)).toBeInTheDocument();
     expect(screen.queryByText(/Home Screen/)).not.toBeInTheDocument();
   });
 
@@ -97,14 +97,14 @@ describe("TurnAlertsSwitch", () => {
   it("says in an alert when turning on or off failed, and leaves the switch usable", () => {
     const show = renderAlerts({ ...off, failed: true });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Notifications couldn't be turned on in this browser.",
+      "Notifications couldn’t be turned on in this browser.",
     );
     expect(screen.getByRole("switch", SWITCH)).not.toBeChecked();
     expect(screen.getByRole("switch", SWITCH)).toBeEnabled();
 
     show({ ...off, on: true, failed: true });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Notifications couldn't be turned off in this browser.",
+      "Notifications couldn’t be turned off in this browser.",
     );
     expect(screen.getByRole("switch", SWITCH)).toBeChecked();
     expect(screen.getByRole("switch", SWITCH)).toBeEnabled();
@@ -149,11 +149,11 @@ describe("TurnAlertsSwitch on native", () => {
 
   it("says turning on failed", () => {
     renderNative({ type: "ready", on: false, busy: false, failed: true });
-    expect(screen.getByRole("alert")).toHaveTextContent("couldn't be turned on");
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn’t be turned on");
   });
 
   it("says turning off failed when it was on", () => {
     renderNative({ type: "ready", on: true, busy: false, failed: true });
-    expect(screen.getByRole("alert")).toHaveTextContent("couldn't be turned off");
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn’t be turned off");
   });
 });

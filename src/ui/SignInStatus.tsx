@@ -66,7 +66,7 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
         </Button>
       </XStack>
       <Paragraph role="alert" minH="6" color="error">
-        {failed ? "Couldn't sign out. Try again." : null}
+        {failed ? "Couldn’t sign out. Try again." : null}
       </Paragraph>
     </YStack>
   );

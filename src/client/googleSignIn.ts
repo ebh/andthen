@@ -22,14 +22,14 @@ export async function signInWithGoogle(startSSOFlow: StartSSOFlow): Promise<Goog
   }
 
   if (result.authSessionResult === null) {
-    return { type: "failed", message: "Sign-in isn't ready yet. Try again in a moment." };
+    return { type: "failed", message: "Sign-in isn’t ready yet. Try again in a moment." };
   }
   if (result.authSessionResult.type !== "success") {
     return { type: "cancelled" };
   }
 
   return result.createdSessionId === null
-    ? { type: "failed", message: "Google didn't finish signing you in. Try again." }
+    ? { type: "failed", message: "Google didn’t finish signing you in. Try again." }
     : { type: "signed_in" };
 }
 
@@ -43,5 +43,5 @@ function failureMessage(error: unknown): string {
     }
   }
 
-  return "Couldn't sign in with Google. Try again.";
+  return "Couldn’t sign in with Google. Try again.";
 }

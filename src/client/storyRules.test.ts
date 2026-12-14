@@ -84,13 +84,13 @@ describe("headline", () => {
   it("tells the holder it is their turn", () => {
     const view = storyView({ participants: [ME, OTHER, THIRD], holderId: ME, lastWriterId: OTHER });
 
-    expect(headline(view, "Me")).toBe("It's your turn");
+    expect(headline(view, "Me")).toBe("It’s your turn");
   });
 
   it("names another holder", () => {
     const view = storyView({ participants: [ME, OTHER, THIRD], holderId: OTHER, lastWriterId: ME });
 
-    expect(headline(view, "Sam")).toBe("It's Sam's turn");
+    expect(headline(view, "Sam")).toBe("It’s Sam’s turn");
   });
 });
 

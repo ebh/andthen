@@ -31,19 +31,19 @@ describe("InviteLink in a store app", () => {
     expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Share link" }));
     expect(share).toHaveBeenCalledWith({ message: "https://app.andthen.page/abc12" });
-    expect(screen.queryByText(/Couldn't/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t/)).not.toBeInTheDocument();
 
     share.mockRejectedValueOnce(new Error("unavailable"));
     await user.click(screen.getByRole("button", { name: "Share link" }));
     expect(
-      await screen.findByText("Couldn't open the share sheet. Try again."),
+      await screen.findByText("Couldn’t open the share sheet. Try again."),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Share link" }));
-    expect(screen.queryByText(/Couldn't/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t/)).not.toBeInTheDocument();
 
     share.mockResolvedValueOnce({ action: "dismissedAction", activityType: undefined });
     await user.click(screen.getByRole("button", { name: "Share link" }));
-    expect(screen.queryByText(/Couldn't/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t/)).not.toBeInTheDocument();
   });
 });

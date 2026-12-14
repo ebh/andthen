@@ -57,7 +57,7 @@ env:
 - extendedWaitUntil:
     notVisible: "Loading…"
     timeout: 15000
-- assertNotVisible: "Couldn't load your stories."
+- assertNotVisible: "Couldn’t load your stories."
 # Leave the phone signed out, so the flows after this one start from the anonymous device.
 - tapOn: "Sign out"
 - extendedWaitUntil:

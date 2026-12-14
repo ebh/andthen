@@ -8,7 +8,7 @@ interface NotFoundProps {
 }
 
 /** The page for any URL the app has no page for, or a story that doesn't exist. */
-export function NotFound({ message = "There's nothing at this address." }: NotFoundProps) {
+export function NotFound({ message = "There’s nothing at this address." }: NotFoundProps) {
   return (
     <SimplePage>
       <YStack gap="3" items="flex-start">

@@ -51,7 +51,7 @@ describe("startSignIn", () => {
     vi.mocked(clerk.signInAttempt.create).mockResolvedValue({
       error: {
         code: "api_response_error",
-        message: "Couldn't find your account.",
+        message: "Couldn’t find your account.",
         errors: [{ code: "form_identifier_not_found" }],
       },
     });

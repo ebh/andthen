@@ -19,7 +19,7 @@ appId: page.andthen.app
       DEVICE_TOKEN: ${output.beaToken}
       NAME: ${output.beaName}
 - extendedWaitUntil:
-    visible: "It's ${output.beaName}'s turn"
+    visible: "It’s ${output.beaName}’s turn"
     timeout: 15000
 
 # Bea writes, so the turn comes to the phone and her passage appears on its own.
@@ -31,7 +31,7 @@ appId: page.andthen.app
       DEVICE_TOKEN: ${output.beaToken}
       TEXT: Nobody on board seemed to mind.
 - extendedWaitUntil:
-    visible: "It's your turn"
+    visible: "It’s your turn"
     timeout: 15000
 # The story is one text element, so a passage is matched inside it.
 - assertVisible: ".*Nobody on board seemed to mind\\."
@@ -47,6 +47,6 @@ appId: page.andthen.app
 # The keyboard stays up for the tap: the page keeps the button clear of it.
 - tapOn: "Add to the story"
 - extendedWaitUntil:
-    visible: "It's ${output.beaName}'s turn"
+    visible: "It’s ${output.beaName}’s turn"
     timeout: 15000
 - assertVisible: ".*Then the lamps came on\\."

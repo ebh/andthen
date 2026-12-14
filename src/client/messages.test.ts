@@ -7,7 +7,7 @@ const GENERIC = "Something went wrong. Please try again.";
 describe("describeFailure", () => {
   it("explains a network failure", () => {
     expect(describeFailure({ type: "network" })).toBe(
-      "Can't reach the server. Check your connection and try again.",
+      "Can’t reach the server. Check your connection and try again.",
     );
   });
 

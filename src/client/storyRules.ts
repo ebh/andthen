@@ -48,7 +48,7 @@ export function headline(view: StoryView, holderName: string | null): string {
     return "Waiting for someone to join";
   }
 
-  return isMyTurn(view) ? "It's your turn" : `It's ${holderName}'s turn`;
+  return isMyTurn(view) ? "It’s your turn" : `It’s ${holderName}’s turn`;
 }
 
 /** The skip button's label: in progress, or naming whose turn it would skip. */

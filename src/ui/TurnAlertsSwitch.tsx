@@ -25,7 +25,7 @@ export function TurnAlertsSwitch() {
   return (
     <YStack gap="2" items="flex-start">
       <XStack items="center" gap="3">
-        <Label htmlFor={switchId}>Notify me when it&apos;s my turn</Label>
+        <Label htmlFor={switchId}>Notify me when it’s my turn</Label>
         <Switch
           id={switchId}
           size="xl"
@@ -39,15 +39,13 @@ export function TurnAlertsSwitch() {
         </Switch>
       </XStack>
       {blocked && (
-        <Paragraph color="muted">
-          Notifications are blocked in this browser&apos;s settings.
-        </Paragraph>
+        <Paragraph color="muted">Notifications are blocked in this browser’s settings.</Paragraph>
       )}
       {failed && (
         <Paragraph role="alert" color="error">
           {on
-            ? "Notifications couldn't be turned off in this browser."
-            : "Notifications couldn't be turned on in this browser."}
+            ? "Notifications couldn’t be turned off in this browser."
+            : "Notifications couldn’t be turned on in this browser."}
         </Paragraph>
       )}
     </YStack>

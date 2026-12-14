@@ -178,9 +178,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           {notice !== null && <Paragraph>{notice}</Paragraph>}
           {refreshFailed && (
             <>
-              <Paragraph>
-                Couldn&apos;t refresh the story. What you see may be out of date.
-              </Paragraph>
+              <Paragraph>Couldn’t refresh the story. What you see may be out of date.</Paragraph>
               <Button size="xl" variant="outlined" onPress={refetch}>
                 Retry
               </Button>

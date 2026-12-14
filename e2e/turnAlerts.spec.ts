@@ -15,7 +15,7 @@ import { PHONE, names, startStory, storyText, turnBanner } from "./writers.ts";
 // allows push therefore replace `Notification` and `PushManager` with a stand-in (see
 // `standInForPushService`); they say so in their names.
 
-const SWITCH_LABEL = "Notify me when it's my turn";
+const SWITCH_LABEL = "Notify me when it’s my turn";
 const DESKTOP = { width: 1280, height: 800 };
 // The stand-in's endpoint hashed with SHA-256, worked out outside the app so the test pins the ID.
 const SUBSCRIPTION_URL =

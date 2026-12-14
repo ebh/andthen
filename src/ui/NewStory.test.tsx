@@ -102,7 +102,7 @@ describe("NewStory", () => {
     offline.fail(new TypeError("offline"));
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Can't reach the server. Check your connection and try again.",
+        "Can’t reach the server. Check your connection and try again.",
       );
     });
     expect(start).toBeEnabled();
@@ -282,7 +282,7 @@ describe("NewStory", () => {
     const { unmount } = renderPage(<NewStory />);
     const user = userEvent.setup();
 
-    expect(await screen.findByText("Couldn't load your stories.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn’t load your stories.")).toBeInTheDocument();
     expect(screen.getByText("You left the story.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
@@ -291,7 +291,7 @@ describe("NewStory", () => {
 
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("region", { name: "Your stories" })).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load your stories.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn’t load your stories.")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();
     expect(api.sent("stories")).toHaveLength(2);
     unmount();

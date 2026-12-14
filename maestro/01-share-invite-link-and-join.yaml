@@ -37,4 +37,4 @@ appId: page.andthen.app
     notVisible: "Copy"
     timeout: 5000
 - assertVisible: "Share link"
-- assertNotVisible: "Couldn't open the share sheet. Try again."
+- assertNotVisible: "Couldn’t open the share sheet. Try again."

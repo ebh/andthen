@@ -28,7 +28,7 @@ describe("signInWithGoogle", () => {
 
     expect(await signInWithGoogle(start)).toEqual({
       type: "failed",
-      message: "Google didn't finish signing you in. Try again.",
+      message: "Google didn’t finish signing you in. Try again.",
     });
   });
 
@@ -37,14 +37,14 @@ describe("signInWithGoogle", () => {
 
     expect(await signInWithGoogle(start)).toEqual({
       type: "failed",
-      message: "Sign-in isn't ready yet. Try again in a moment.",
+      message: "Sign-in isn’t ready yet. Try again in a moment.",
     });
   });
 
   it.each([
     ["a Clerk error's long message", { message: "short", longMessage: "Long form." }, "Long form."],
     ["an Error's message", new Error("Network down"), "Network down"],
-    ["anything else", "boom", "Couldn't sign in with Google. Try again."],
+    ["anything else", "boom", "Couldn’t sign in with Google. Try again."],
   ])("reports %s when the flow throws", async (_name, thrown, message) => {
     const start = vi.fn<StartSSOFlow>().mockRejectedValue(thrown);
 

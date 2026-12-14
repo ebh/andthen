@@ -40,7 +40,7 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   const inviteLink = await startStory(ana, names.ana, "The train stopped between stations.");
   await joinStory(ben, inviteLink, names.ben);
   await joinStory(cy, inviteLink, names.cy);
-  await expect(turnBanner(ben)).toContainText("It's your turn");
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
   await tagPage(cy);
 
   await ben.getByRole("button", { name: "Leave story" }).click();
@@ -51,8 +51,8 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   await expect(ben).toHaveURL("/");
   await expect(ben.getByText("You left the story.")).toBeVisible();
   await expect(ben.getByRole("region", { name: "Your stories" })).toHaveCount(0);
-  await expect(turnBanner(cy)).toContainText("It's your turn");
-  await expect(turnBanner(ana)).toContainText(`It's ${names.cy}'s turn`);
+  await expect(turnBanner(cy)).toContainText("It’s your turn");
+  await expect(turnBanner(ana)).toContainText(`It’s ${names.cy}’s turn`);
   await expect(turnBanner(cy)).not.toContainText(names.ben);
   await expectPageNotReloaded(cy);
 

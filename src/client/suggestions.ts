@@ -27,7 +27,7 @@ export function suggestionsOutcome(result: ApiResult<SuggestionsResponse>): {
 
 const FAILURE_MESSAGES = {
   ai_rate_limited:
-    "You've used your suggestions for this hour. Try again later, or write your own passage.",
-  ai_unavailable: "Suggestions aren't available right now. You can still write your own passage.",
-  not_your_turn: "It's no longer your turn.",
+    "You’ve used your suggestions for this hour. Try again later, or write your own passage.",
+  ai_unavailable: "Suggestions aren’t available right now. You can still write your own passage.",
+  not_your_turn: "It’s no longer your turn.",
 };

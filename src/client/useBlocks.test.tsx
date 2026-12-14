@@ -103,7 +103,7 @@ describe("useBlocks", () => {
       result.current.change("block", ben);
     });
     await waitFor(() => {
-      expect(result.current.error).toBe("Couldn't block. Reload the page.");
+      expect(result.current.error).toBe("Couldn’t block. Reload the page.");
     });
     expect(result.current.status).toBe("ready");
     act(() => {

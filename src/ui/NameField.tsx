@@ -28,7 +28,7 @@ export function NameField({ load, reload, value, onChange }: NameFieldProps) {
   if (step === "failed") {
     return (
       <YStack role="alert" gap="3" items="flex-start">
-        <Paragraph>Couldn&apos;t check your name.</Paragraph>
+        <Paragraph>Couldn’t check your name.</Paragraph>
         <Button size="xl" variant="outlined" onPress={reload}>
           Retry
         </Button>

@@ -44,8 +44,8 @@ export function TurnAlertsSwitch() {
       <Paragraph role="alert" color="error" minH="6">
         {failed
           ? on
-            ? "Notifications couldn’t be turned off in this browser."
-            : "Notifications couldn’t be turned on in this browser."
+            ? "Notifications couldn’t be turned off in this browser. Try again."
+            : "Notifications couldn’t be turned on in this browser. Try again."
           : ""}
       </Paragraph>
     </YStack>

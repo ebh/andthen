@@ -97,14 +97,14 @@ describe("TurnAlertsSwitch", () => {
   it("says in an alert when turning on or off failed, and leaves the switch usable", () => {
     const show = renderAlerts({ ...off, failed: true });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Notifications couldn’t be turned on in this browser.",
+      "Notifications couldn’t be turned on in this browser. Try again.",
     );
     expect(screen.getByRole("switch", SWITCH)).not.toBeChecked();
     expect(screen.getByRole("switch", SWITCH)).toBeEnabled();
 
     show({ ...off, on: true, failed: true });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Notifications couldn’t be turned off in this browser.",
+      "Notifications couldn’t be turned off in this browser. Try again.",
     );
     expect(screen.getByRole("switch", SWITCH)).toBeChecked();
     expect(screen.getByRole("switch", SWITCH)).toBeEnabled();

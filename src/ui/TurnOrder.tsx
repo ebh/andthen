@@ -17,19 +17,19 @@ export function TurnOrder({ view }: TurnOrderProps) {
       mt="md:4"
     >
       {view.participants.map((participant) => (
-        <Paragraph
-          key={participant.id}
-          role="listitem"
-          px="2.5"
-          py="1"
-          rounded="lg"
-          bg={participant.id === view.turn.holderId ? "highlight" : "background"}
-          fontWeight={participant.id === view.turn.holderId ? "600" : "400"}
-          color={participant.id === view.turn.holderId ? "color" : "muted"}
-        >
-          {participant.displayName}
-          {participant.id === view.me ? " (you)" : ""}
-        </Paragraph>
+        <YStack key={participant.id} role="listitem">
+          <Paragraph
+            px="2.5"
+            py="1"
+            rounded="lg"
+            bg={participant.id === view.turn.holderId ? "highlight" : "background"}
+            fontWeight={participant.id === view.turn.holderId ? "600" : "400"}
+            color={participant.id === view.turn.holderId ? "color" : "muted"}
+          >
+            {participant.displayName}
+            {participant.id === view.me ? " (you)" : ""}
+          </Paragraph>
+        </YStack>
       ))}
     </YStack>
   );

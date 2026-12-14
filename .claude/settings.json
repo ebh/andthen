@@ -7,6 +7,19 @@
           {
             "type": "command",
             "command": "node \"$(git rev-parse --show-toplevel)/scripts/requireMutationPass.ts\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/customUiComponentGuard.ts\""
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/customUiComponentGuard.ts\""
           }
         ]
       }

@@ -1,0 +1,8 @@
+{
+  "components": [
+    {
+      "file": "ObscuredPassage.tsx",
+      "why": "No stock pressable wraps inline with the surrounding paragraph. Tamagui's Button (@tamagui/button 3.1.10, src/Button.tsx lines 8-17) is a flex row rendered as a <button>, so it stays one box and cannot break across lines. Text does wrap inline, so this component builds on Text and adds the press and key handling."
+    }
+  ]
+}

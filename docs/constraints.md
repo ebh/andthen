@@ -79,6 +79,7 @@ What the tools and platforms force on the code, each with the file that carries 
   - It renders in jsdom under the component-test setup, and opens on a plain `user.click`.
   - **The stock menu has no look of its own.** `Menu.Content` and the items draw nothing until given documented style props: a `background` fill and a `border-color` hairline on the content, and `bg="hover:highlight focus:highlight"` on each item. Without them the menu is invisible text over the page.
   - **A pseudo state is a clause in the value string**, as in the v6 note below: `focusStyle` and `hoverStyle` are not props.
+  - **In the apps, menu items must be direct children of `Menu.Content`.** The native adapter finds `Menu.Item` and `Menu.CheckboxItem` by their `displayName`, so an item inside a wrapper component is dropped and the menu is empty. Each item also takes a `key`, which the adapter uses as the item's id; without one React warns that two children share the key `null`.
   - **A disabled item shows `data-disabled`**, not the `disabled` attribute.
 - **Blur is the documented `filter` style prop** (`filter="blur(4px)"`, one of the typed presets). It works on web and needs no `expo-blur`. Native blur was not checked: `expo export` for web builds with it, and the store apps have not been run.
 - **The blur sits on a child, not on the pressable span.** A filter on the element blurs its own focus ring.

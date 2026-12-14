@@ -19,10 +19,6 @@ interface AuthorMenuProps {
   onTogglePin: () => void;
 }
 
-type MenuItemProps =
-  | { children: string; checked: boolean; onCheckedChange: () => void }
-  | { children: string; disabled: boolean; onSelect: () => void };
-
 /** An author's name; pressing it opens a menu to pin their highlight and to block or unblock them. */
 export function AuthorMenu({
   name,
@@ -74,18 +70,28 @@ export function AuthorMenu({
           rounded="lg"
           p="2"
         >
-          <MenuItem checked={pinned} onCheckedChange={onTogglePin}>
-            Highlight passages
-          </MenuItem>
+          <Menu.CheckboxItem
+            key="pin"
+            {...itemStyle}
+            checked={pinned}
+            onCheckedChange={onTogglePin}
+          >
+            <Menu.ItemIndicator>
+              <Text aria-hidden>✓</Text>
+            </Menu.ItemIndicator>
+            <Menu.ItemTitle>Highlight passages</Menu.ItemTitle>
+          </Menu.CheckboxItem>
           {offer.type !== "none" && (
-            <MenuItem
+            <Menu.Item
+              key="block"
+              {...itemStyle}
               disabled={busy}
               onSelect={() => {
                 onBlockChange(offer.type);
               }}
             >
-              {offer.label}
-            </MenuItem>
+              <Menu.ItemTitle>{offer.label}</Menu.ItemTitle>
+            </Menu.Item>
           )}
         </Menu.Content>
       </Menu.Portal>
@@ -93,32 +99,20 @@ export function AuthorMenu({
   );
 }
 
-function MenuItem(props: MenuItemProps) {
-  const style = {
-    flexDirection: "row",
-    items: "center",
-    gap: "2",
-    px: "3",
-    py: "2",
-    rounded: "md",
-    cursor: "pointer",
-    bg: "hover:highlight focus:highlight",
-  } as const;
-
-  if ("checked" in props) {
-    return (
-      <Menu.CheckboxItem {...style} checked={props.checked} onCheckedChange={props.onCheckedChange}>
-        <Menu.ItemIndicator>
-          <Text aria-hidden>✓</Text>
-        </Menu.ItemIndicator>
-        <Menu.ItemTitle>{props.children}</Menu.ItemTitle>
-      </Menu.CheckboxItem>
-    );
-  }
-
-  return (
-    <Menu.Item {...style} disabled={props.disabled} onSelect={props.onSelect}>
-      <Menu.ItemTitle>{props.children}</Menu.ItemTitle>
-    </Menu.Item>
-  );
-}
+// Menu items are direct children of `Menu.Content`: the native menu finds them by name, and a
+// wrapper component around one would be dropped, leaving the menu empty. Each item also takes a
+// `key`: the native menu reads it as the item's id, and without one React warns that two children
+// share the key `null`.
+const itemStyle = {
+  flexDirection: "row",
+  items: "center",
+  gap: "2",
+  px: "3",
+  py: "2",
+  rounded: "md",
+  cursor: "pointer",
+  bg: "hover:highlight focus:highlight",
+  outlineColor: "focus:primary",
+  outlineWidth: "focus:2",
+  outlineStyle: "focus:solid",
+} as const;

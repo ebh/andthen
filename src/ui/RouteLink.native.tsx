@@ -12,7 +12,8 @@ import type { RouteLinkProps } from "./RouteLink";
 export function RouteLink({ href, ...anchorProps }: RouteLinkProps) {
   return (
     <Link href={href} asChild>
-      <AnchorWithoutHref {...anchorProps} />
+      {/* `py="3"` lifts the 20px line to 44pt, the iOS minimum touch target. */}
+      <AnchorWithoutHref py="3" {...anchorProps} />
     </Link>
   );
 }

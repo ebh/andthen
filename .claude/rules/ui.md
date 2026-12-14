@@ -7,7 +7,7 @@ paths:
 
 # UI rules
 
-These are the rules every new page and control follows. The code shows what exists; this file says how to build the next thing. To change a theme, palette or font, read `.claude/rules/design-system.md`.
+These are the rules every new page and control follows. The code shows what exists; this file says how to build the next thing. `docs/design.md` is the standard a UI change is judged against: read it before designing a screen or a component. To change a theme, palette or font, read `.claude/rules/design-system.md`.
 
 The app exists to be read. Every visual decision serves the story text first.
 
@@ -19,32 +19,34 @@ The app exists to be read. Every visual decision serves the story text first.
   - Below `md` there is no room for a margin, so authors hide behind a switch that is off by default. Show less where there is less space.
   - Pressing an author's name opens a menu: "Highlight passages" (a checkable item), and "Block <name>" or "Unblock <name>". The author button carries no `aria-pressed`; the pin is the menu's checkable item. Hover and keyboard focus still preview the highlight.
 - Hover is for wide screens; its phone equivalent is tap. Anything hover reveals, a tap or keyboard focus reveals too.
+- A gesture nobody is told about is never the only way to reach something. People who don't find it, and people on a screen reader or keyboard, would never reach it.
+- Colour never carries a meaning alone. The current writer, an author and a limit each also show in text or shape.
 - Paragraphs sit bare on the page, separated by space alone, so they read as one continuous text.
 
 ## Layout
 
 - Build pages from `YStack` and `XStack` and their documented style props.
-- Spacing uses the space tokens. Widths use the content-width tokens: `simplePage` 672px, `narrow` 448px, `story` 796px, `passage` 620px. A page needs no other pixel value. Two exceptions: the obscured stand-in's `blur(4px)`, because Tamagui has no blur token, and the safe-area insets in `SafeAreaFrame`, which the device gives as pixel values.
+- Spacing uses the space tokens. Widths use the content-width tokens: `simplePage` 672px, `narrow` 448px, `story` 796px, `passage` 620px. A page needs no other pixel value. Exceptions: the one-pixel hairline (`borderWidth={1}`, as Tamagui's own controls use), the obscured stand-in's `blur(4px)`, because Tamagui has no blur token, and the safe-area insets in `SafeAreaFrame`, which the device gives as pixel values. A fixed width that is not a text column, such as the story page's rail, uses a size token.
 - Design for a 375px-wide phone first, then widen. `md` (768px) is the only breakpoint a layout changes at.
-- Page padding is `5` on a phone. Sections of a page are `8` apart; the parts inside a section are `2` to `4` apart.
+- Set values that differ by size with media conditions, such as `gap="2 md:1"`, so one tree serves every size. Branch on `useMedia` only where the tree itself differs.
+- Page padding is `5` on a phone. On a phone, sections of a page are `8` apart and the parts inside a section are `2` to `4` apart.
 - Text lines stay readable: prose is at most `passage` wide, and a short intro or form at most `narrow`.
 - The root layout wraps every page in one `ScrollView`. A page's root fills a short screen with `grow={1}`, never `flex={1}`: its zero basis clamps the page to the screen height while the content overflows.
-- The `Composer` scrolls itself clear of the on-screen keyboard in the iOS app with `useKeepAboveKeyboard`, called with its `onFocus` and `onBlur`. The root `ScrollView` only brings the focused field into view, so a button under the field would stay behind the keyboard. Android is not covered ([#213](https://github.com/ebh/andthen/issues/213)).
+- The `Composer` scrolls itself clear of the on-screen keyboard in the iOS app with `useKeepAboveKeyboard`, called with its `onFocus` and `onBlur`. The root `ScrollView` only brings the focused field into view, so a button under the field would stay behind the keyboard. Android is not covered.
 - The root layout wraps the page in `SafeAreaFrame`, which pads it by the device's insets in the store apps and adds nothing on the web. A page never pads for the status bar itself.
-- Browser-only code stays off the store apps in one of two ways. A part only the browser needs (`InstallButton`, `UpdateReady`) gets a `.native.tsx` file that renders nothing; `BrowserServices.native.tsx` starts the app's own services and `TurnAlertsSwitch.native.tsx` is the app's own switch; `UpdateRequired.native.tsx` instead offers a downloaded update, and on iOS a button to the App Store page. The store apps share `SignInStatus`, `ShareClerkSessionToken` and `AddDeviceUserOnLoad` with the web; only `SignIn.native.tsx` differs, holding our email form where the web holds Clerk's. A client hook that a shared component needs, such as `useTurnAlerts`, picks its platform's version through a `platform*.ts` file with a `.native.ts` twin, so the browser setup never runs in a store app.
+- Browser-only code stays off the store apps. `InstallButton.native.tsx` renders nothing, and `BrowserServices.native.tsx` runs the store apps' own services instead (update check, push token, notification tap). Wording and behaviour that differ by platform sit in a `platform*.ts` pair in `src/client`, so a domain component or screen has no platform twin for them. The UI components that differ because the platform's UI does (`SafeAreaFrame`, `RouteLink`, the sign-in form) have a `.native.tsx`, and `useKeepAboveKeyboard` has a `.native.ts`. A client hook that a shared component needs stays in both bundles and picks its platform through its `platform*.ts` pair.
 - A notice from the app (not from the page) sits in a bar under the `ScrollView`, in the page flow. It takes its space from the bottom, so the story text and controls never move or hide behind it.
 - A simple page (loading, error, not found, a lone form) is one centred column, at most `simplePage` wide, with the wordmark at its top-left.
-- A raised surface (a card, a side panel, a bar) is `theme="level2"` with the `background` fill and a `border-color` hairline.
-- The story page puts the story first. The rail holds what is about the story but is not the story: the turn, settings for this user, the invite link, and leaving. In the rail, settings sit under the turn banner and leaving is last. From `md` a rail sits beside it. Below `md` the page reads, top to bottom:
-  - a compact header: the wordmark and back link on one row, then the turn banner (headline, time left, skip). On the reader's turn the header ends with an outlined "Write your passage" button that focuses the composer.
-  - the story and the composer
-  - the turn order, the settings for this user and the contact link
-  - the invite link and leaving, last
-- A layout that changes at `md` uses a media condition in the style value first, such as `gap="2 md:1"` or `fontSize="xl md:3xl"`. A component branches on `useMedia` only where the tree itself must differ, such as the story page's two orders, which React Native has no style to express.
+- The page is flat, like a printed page: a region is set apart by a `border-color` hairline or a tint, never by a shadow or elevation.
+- A region on the page may take the `level2` tint, such as the join card, the home page's panel and the update bar. Only what floats over the page, such as a dialog, a menu or a sheet, is raised: `theme="level2"` with the `background` fill and a `border-color` hairline.
+- A layout becomes a pattern for other screens only once a second screen needs it. The home page's two-column wide layout is its own and is not copied.
+- The story page puts the story first. From `md` a rail sits beside it; below `md` the rail's contents stack above and below the story.
+  - The rail holds what is about the story but is not the story: the turn, settings for this user, the invite link, and leaving.
+  - From `md`, settings for this user sit under the turn banner. Leaving is the last thing in the rail.
 
 ## Components
 
-The kit is Tamagui. Its components are used as they come, doing what its docs say they can do and nothing more. Only the theme is ours. Where a stock component looks or behaves differently from what we would draw, the stock component wins.
+The kit is Tamagui. Its components are used as they come, doing what its docs say they can do and nothing more. Only the theme is ours. `docs/design.md` names the three layers a screen is built from; a UI component has no story words in it.
 
 - Allowed, because the docs describe it:
   - theme tokens and the Tamagui config
@@ -58,10 +60,10 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - a handler that works around a bug in a stock component, such as restoring focus that a `Dialog` drops when it closes. Our own behaviour built with documented methods, such as `focus()` on a `TextInput`, is allowed.
   - a wrapper that adds behaviour, a patched package, or a hand-built replacement for a component Tamagui has
 - A bug in a stock component is filed as a GitHub issue, not fixed in our code. A test that has to avoid the bug links the issue.
-- Custom UI code is limited to the story text layout: paragraphs, the authors' margin, and the obscured stand-in for a blocked author's passage.
+- Custom UI code is limited to the story text layout: paragraphs, the authors' margin, and the obscured stand-in for a blocked author's passage. Any other custom UI component needs a stock one to be unable to do the job, and a comment on it says why.
 - One exception: the web sign-in page (`src/ui/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
-- One exception: the obscured stand-in (`src/ui/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets them.
-- Each page has one level-1 heading, the wordmark, and a level-2 heading for its own title where it has one.
+- One exception: the obscured stand-in (`src/ui/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
+- Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title.
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
 
 ### Colour
@@ -85,7 +87,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 
 ### Buttons
 
-A plain `Button` takes the stock raised fill. Every button states its rank, and every button is `size="xl"`.
+Every button states its rank, and every button is `size="xl"`.
 
 - Primary: `theme="brand"`, a solid fill. A screen has at most one, for its main action.
 - Secondary: `variant="outlined"`. This is the default for any action that is not the main one.
@@ -103,18 +105,20 @@ Every switch is built the same way:
 ### States
 
 - **Working:** while a request is in flight, its control is disabled. A button's text changes to the action in progress, ending in "…", such as "Leaving…".
-- **Failed:** a failed action shows an `error` `Paragraph` with `role="alert"`, next to the control that failed. It has `minH="6"`, so the space is held before any error shows and nothing jumps.
+- **Failed action:** a failed action shows an `error` `Paragraph` with `role="alert"`, next to the control that failed. It has `minH="6"`, so the space is held before any error shows and nothing jumps.
+- **Failed screen:** a screen that can't load shows its error in the screen's main area, with `role="alert"`. The words say what failed, then what to do ([voice and tone](../../docs/brand.md#voice-and-tone)), and a "Try again" button retries. Every button that reloads a screen that failed to load is labelled "Try again".
 - **Unavailable:** when this browser can't offer a feature at all, its control is absent.
 - **Needs a step first:** when the user can make it available, a `muted` line says how in place of the control, such as installing the app.
 - **Blocked:** when the user has turned it off outside the app, such as in browser settings, the control is disabled and a `muted` line says why.
+- **Not ready:** an action that can't run yet is disabled, and it looks disabled. The reason sits on what limits it, such as the field.
 - **Obscured:** content the user chose not to see, such as a passage by a blocked author.
   - It shows a blurred stand-in the same length as the text. The page holds no real text until the user presses it.
   - Screen readers get a label, never the text: "Passage by <name>, hidden because you blocked them", or "Opening passage, hidden because you blocked its author" where it cannot be pressed.
   - Blur means obscured and nothing else. Never use it for loading.
-- **Loading a value:** one value still arriving beside a label that is known. Show "…" or "Loading…" in `muted` with `role="status"`. No screen uses it yet.
-  - A `Spinner` is for a whole screen, dialog, card or block, not one value. No skeleton bars.
-  - Obscured is blurred and carries words that say why. Loading a value is short `muted` text and is never blurred.
-- **Loading or changing:** text that announces a change without an error uses `role="status"`.
+- **Loading a screen:** Tamagui's `Spinner` in the `primary` colour, in a `role="status"` region named for what loads. No skeleton bars: they imitate content we can't predict.
+- **Loading a value:** one value still arriving beside a label that is known. Show "…" or "Loading…" in `muted` with `role="status"`. The spinner is for a whole screen, dialog, card or block, not one value.
+- **Holding the height:** where the height of what is loading is known, the page holds it, so nothing shifts when it arrives. Where it is not known, the loading block sits where the content will go.
+- **Changing:** text that announces a change without an error uses `role="status"`.
 
 ## Touch
 
@@ -140,13 +144,14 @@ Tests find elements by role, accessible name, label and visible text, so those a
 
 Every region a test needs to find has an `aria-label` or a heading. Every control has an accessible name from its visible text or its `Label`.
 
-Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog Close" ([#26](https://github.com/ebh/andthen/issues/26)). Tests find it by its visible text scoped to the dialog. A plain `Button` inside the dialog keeps its own name, so tests find it by role.
+Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog Close". Tests find it by its visible text scoped to the dialog. A plain `Button` inside the dialog keeps its own name, so tests find it by role.
 
 ## Done
 
 A UI change is done when:
 
-- you have looked at every changed page in `light` and `dark` (set `prefers-color-scheme`), at 375px and at desktop width
+- you have looked at every changed page in `light` and `dark` (set `prefers-color-scheme`), at 375px and at desktop width, on the web and on the iOS and Android simulators
+- the pull request names the principles in `docs/design.md` the change serves and, for a redesign, says how it beats the current design, with before and after screenshots for each platform
 - every component use fits the "Components" section
 - every control that changes the route is a link, and every other control is a button
 - the checks in `CLAUDE.md` pass, and so does `pnpm e2e`

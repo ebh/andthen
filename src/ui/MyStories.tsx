@@ -70,7 +70,7 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
             {moreStatus === "loading" ? "Loading…" : "Show more"}
           </Button>
           <Paragraph role="alert" minH="6" color="error">
-            {moreStatus === "failed" ? "Couldn’t load more stories." : ""}
+            {moreStatus === "failed" ? "Couldn’t load more stories. Try again." : ""}
           </Paragraph>
         </YStack>
       )}

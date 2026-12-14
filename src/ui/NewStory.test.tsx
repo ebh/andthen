@@ -230,7 +230,9 @@ describe("NewStory", () => {
     expect(within(region).getByRole("button", { name: "Loading…" })).toBeDisabled();
     expect(within(region).getByRole("alert")).toHaveTextContent(/^$/);
     failedPage.finish(jsonResponse(500, { error: "internal_error" }));
-    expect(await within(region).findByText("Couldn’t load more stories.")).toBeInTheDocument();
+    expect(
+      await within(region).findByText("Couldn’t load more stories. Try again."),
+    ).toBeInTheDocument();
     expect(within(region).getAllByRole("link")).toHaveLength(3);
 
     // Tried again, the next page joins the list and the button and the message go.
@@ -239,7 +241,9 @@ describe("NewStory", () => {
       expect(within(region).getAllByRole("link")).toHaveLength(4);
     });
     expect(within(region).queryByRole("button")).not.toBeInTheDocument();
-    expect(within(region).queryByText("Couldn’t load more stories.")).not.toBeInTheDocument();
+    expect(
+      within(region).queryByText("Couldn’t load more stories. Try again."),
+    ).not.toBeInTheDocument();
     expect(api.sent("stories").map((request) => request.url)).toEqual([
       "/api/stories",
       "/api/stories?cursor=c1",

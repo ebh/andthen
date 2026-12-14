@@ -107,7 +107,7 @@ describe("StoryBoard", () => {
     expect(screen.queryByRole("checkbox", { name: "New paragraph" })).not.toBeInTheDocument();
 
     expect(screen.getByText(/Couldn’t refresh the story\./)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
 
     const { dialog } = await openDialog(user);

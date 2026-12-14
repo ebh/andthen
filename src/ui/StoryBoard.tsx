@@ -180,7 +180,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             <>
               <Paragraph>Couldn’t refresh the story. What you see may be out of date.</Paragraph>
               <Button size="xl" variant="outlined" onPress={refetch}>
-                Retry
+                Try again
               </Button>
             </>
           )}

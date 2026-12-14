@@ -143,16 +143,16 @@ const tree = {
 
 const themes = createThemes<Tokens, typeof tree, Theme>({ color: colorTokens }, tree, { getTheme });
 
-const sizes = { 1: 12, 2: 14, 3: 16, 4: 20, 5: 25, 6: 30 };
-const lineHeights = { 1: 18, 2: 20, 3: 24, 4: 32, 5: 40, 6: 44 };
-
+// `withTailwindTypeScale` adds the named sizes the app uses, so `size` and `lineHeight` stay empty.
+// `createFont` gives each named size the weight of the key before it, so a numeric size key here
+// would pass its weight on to every named size and make all text semibold.
 // `face` maps weights to the names expo-font registers; web uses `family` plus the same @font-face names.
 const story = createFont(
   withTailwindTypeScale({
     family: "SourceSerif4_400Regular",
-    size: sizes,
-    lineHeight: lineHeights,
-    weight: { 4: "400", 6: "600" },
+    size: {},
+    lineHeight: {},
+    weight: { 4: "400" },
     letterSpacing: { 4: 0 },
     face: {
       400: { normal: "SourceSerif4_400Regular" },
@@ -164,9 +164,9 @@ const story = createFont(
 const body = createFont(
   withTailwindTypeScale({
     family: "Inter_400Regular",
-    size: sizes,
-    lineHeight: lineHeights,
-    weight: { 4: "400", 6: "600" },
+    size: {},
+    lineHeight: {},
+    weight: { 4: "400" },
     letterSpacing: { 4: 0 },
     face: {
       400: { normal: "Inter_400Regular" },

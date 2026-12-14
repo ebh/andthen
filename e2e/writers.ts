@@ -66,8 +66,10 @@ export async function joinStory(page: Page, inviteLink: string, name: string): P
   await fillNameIfAsked(page, name, page.getByRole("heading", { name: "Join this story" }));
   await page.getByRole("button", { name: "Join" }).click();
 
-  // The turn order lists the joiner as "<name> (you)" only once the join has gone through.
-  await expect(page.getByRole("list", { name: "Turn order" })).toContainText(`${name} (you)`);
+  // The turn order marks the joiner "(you)", or "(you have the turn)", only once the join has gone through.
+  await expect(page.getByRole("list", { name: "Turn order" })).toContainText(
+    new RegExp(`${name} \\(you( have the turn)?\\)`),
+  );
 }
 
 /**

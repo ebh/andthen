@@ -27,10 +27,21 @@ export function TurnOrder({ view }: TurnOrderProps) {
             color={participant.id === view.turn.holderId ? "color" : "muted"}
           >
             {participant.displayName}
-            {participant.id === view.me ? " (you)" : ""}
+            {turnOrderNote(participant.id === view.me, participant.id === view.turn.holderId)}
           </Paragraph>
         </YStack>
       ))}
     </YStack>
   );
+}
+
+/** Colour alone must not say who writes, so the holder also gets words after their name. */
+function turnOrderNote(isMe: boolean, hasTurn: boolean): string {
+  if (isMe && hasTurn) {
+    return " (you have the turn)";
+  }
+  if (isMe) {
+    return " (you)";
+  }
+  return hasTurn ? " (has the turn)" : "";
 }

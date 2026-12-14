@@ -87,7 +87,7 @@ describe("StoryBoard", () => {
       within(screen.getByRole("list", { name: "Turn order" }))
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Me (you)", "Sam", "Kim"]);
+    ).toEqual(["Me (you)", "Sam (has the turn)", "Kim"]);
     expect(useStoryLive).toHaveBeenCalledWith({
       storyId: "abc12",
       endsAt: someoneElsesTurn.turn.endsAt,
@@ -124,6 +124,9 @@ describe("StoryBoard", () => {
     expect(screen.getByRole("region", { name: "Turn" })).toContainElement(
       screen.getByRole("list", { name: "Turn order" }),
     );
+    expect(
+      within(screen.getByRole("list", { name: "Turn order" })).getByText("Me (you have the turn)"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
   });
 

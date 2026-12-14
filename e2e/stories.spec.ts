@@ -45,7 +45,7 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
 
   await ben.getByRole("button", { name: "Leave story" }).click();
   const dialog = ben.getByRole("alertdialog", { name: "Leave this story?" });
-  await expect(dialog).toContainText(`it passes to ${names.cy}`);
+  await expect(dialog).toContainText(`If you leave, the turn passes to ${names.cy}`);
   await dialog.getByRole("button", { name: "Leave story" }).click();
 
   await expect(ben).toHaveURL("/");

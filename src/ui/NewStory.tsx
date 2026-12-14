@@ -107,7 +107,7 @@ export function NewStory() {
           <YStack role="alert" mt="8" gap="3" items="flex-start">
             <Paragraph>Couldn’t load your stories.</Paragraph>
             <Button size="xl" variant="outlined" onPress={reload}>
-              Retry
+              Try again
             </Button>
           </YStack>
         )}

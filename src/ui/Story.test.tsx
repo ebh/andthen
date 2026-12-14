@@ -161,7 +161,7 @@ describe("Story", () => {
     // The name can't be checked: the writer is offered a retry and the join is held back.
     expect(await screen.findByText("Couldn’t check your name.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     // A known name needs no field, and goes out as no name.
     const join = await screen.findByRole("button", { name: "Join" });

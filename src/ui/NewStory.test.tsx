@@ -289,7 +289,7 @@ describe("NewStory", () => {
     expect(await screen.findByLabelText("Your name")).toBeInTheDocument();
     expect(screen.getByLabelText("Opening passage")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("region", { name: "Your stories" })).toBeInTheDocument();
     expect(screen.queryByText("Couldn’t load your stories.")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();

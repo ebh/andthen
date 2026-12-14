@@ -41,6 +41,22 @@ export default defineConfig(
       "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
     },
   },
+  // The store apps' Hermes has no Array.prototype.toSorted; see docs/constraints.md. The Worker runs on V8.
+  // TODO(#360): a systematic answer to built-ins Hermes lacks may replace this rule.
+  {
+    files: ["src/{app,client,shared,ui}/**/*.{ts,tsx}", "src/entry*.ts"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='toSorted']",
+          message:
+            "Hermes has no Array.prototype.toSorted. Sort a copy with [...items].sort() and disable unicorn/no-array-sort on that line.",
+        },
+      ],
+    },
+  },
   // oxlint has no no-restricted-syntax, so the database shape rules live here.
   {
     files: ["src/worker/db/**/*.ts"],

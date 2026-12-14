@@ -203,7 +203,10 @@ export function useAuthorsSeen(
   authorIds: readonly string[],
 ): void {
   const { authorsSeen } = blocks;
-  const key = [...new Set(authorIds)].toSorted().join(",");
+  // The spread is a fresh array, so sorting it in place changes nothing else. Hermes has no toSorted.
+  // TODO(#360): a systematic answer to built-ins Hermes lacks may replace this workaround.
+  // oxlint-disable-next-line unicorn/no-array-sort
+  const key = [...new Set(authorIds)].sort().join(",");
 
   useEffect(() => {
     authorsSeen(key === "" ? [] : key.split(","));

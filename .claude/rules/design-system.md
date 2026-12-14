@@ -2,16 +2,18 @@
 paths:
   - "tamagui.config.ts"
   - "tamagui.build.ts"
+  - "src/ui/textStyles.ts"
 ---
 
 # Design system rules
 
 ## Type
 
-- Source Serif 4 carries prose: story passages, the composer, suggestions, and page headings including the wordmark. The interface carries everything else: Inter on the web, and the system font in the store apps, so controls and text match the platform. `src/client/platformInterfaceFont.ts` and its `.native.ts` pair choose it for the `body` font in the Tamagui config.
-- Source Serif 4 and Inter are loaded with `expo-font` and bundled into the build, so rendering matches on every device and no request leaves the origin.
-- The headings take one of three styles from `src/ui/textStyles.ts`, spread onto the heading and never repeated as `fontFamily`, `fontSize`, `lineHeight` and `fontWeight`: `wordmarkStyle` (20px), `sectionTitleStyle` (24px) and `pageTitleStyle` (30px). Each is at least 4px above the one below, so the wordmark never ties with a title.
-- Font sizes are Tamagui's named sizes (`xl`, `2xl`). The font config has no numeric `size` or `lineHeight`: a numeric key would pass its weight on to every named size and make all text semibold. Body text is weight 400, and only headings and buttons are 600.
+- Source Serif 4 carries prose: story passages, the composer, suggestions, and page headings including the wordmark. The interface carries everything else: Inter on the web, and the system font in the store apps, so controls and text match the platform. The `body` font in the Tamagui config chooses it with `isWeb`, not a `.native` file pair, because Node loads that file without Metro's platform resolution.
+- Source Serif 4 and Inter are loaded with `expo-font` and bundled into the build, so no request leaves the origin. The store apps still bundle Inter although they draw the system font.
+- The headings take one of four styles from `src/ui/textStyles.ts`, spread onto the heading and never repeated as `fontFamily`, `fontSize`, `lineHeight` and `fontWeight`: `wordmarkStyle` (20px), `sectionTitleStyle` (24px) `pageTitleStyle` (30px) and `landingHeadlineStyle` (36px, 60px from `md`, the home page's opening line). The wordmark, section title and page title are at least 4px apart, so the wordmark never ties with a title. Story text and a caption style are not defined yet: the story's type is set by #317.
+- A heading that names what a screen, or one pane of a two-pane screen, is for is a page title, even when a card wraps it (the join card). A title for one part inside a screen that already has a page title, and the title of a dialog, is a section title. A screen has no other level-2 heading.
+- Font sizes are Tamagui's named sizes (`xl`, `2xl`). The font config has no numeric `size` or `lineHeight`: a numeric key would pass its weight on to every named size and make all text semibold. Body text defaults to weight 400, and 600 is set explicitly where wanted.
 
 ## Colour
 
@@ -28,12 +30,13 @@ paths:
 
 ## Native controls
 
-- `brandSeed` in `tamagui.config.ts` holds the fill and label colour that `Host`'s `seedColor` takes, one pair per scheme, because one tint is both text on the page and a fill under a label.
+- `Host` is not wired yet: `src/ui` does not read `brandSeed` until the component library (#314) does. Both schemes still share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label.
 
 | Scheme | Fill                | As text on the page | Label on the fill                 |
 | ------ | ------------------- | ------------------- | --------------------------------- |
 | light  | brand 600 `#1f5c4d` | 6.9:1 on `#f6f1e7`  | brand 50 `#eaf6f3`, 7.0:1         |
 | dark   | brand 300 `#7fc4a8` | 8.7:1 on `#171a18`  | surface-dark 950 `#171a18`, 8.7:1 |
 
-- A single seed fails: brand 600 is 2.25:1 as text on the dark page, and white on brand 300 is 2.03:1. A dark fill therefore takes a dark label.
-- `src/ui/themeContrast.test.ts` computes these ratios and the text, primary and fill pairs of every theme, so a palette change that breaks AA fails a test.
+- Android's dynamic colour, which blends the wallpaper into the scheme, is to stay off, so the brand seed decides the colours there (`docs/design.md`, "Native and shared"). Nothing sets it yet: Android is not built (#326).
+- A single seed fails: brand 600 is 2.25:1 as text on the dark page, and white on brand 300 is 2.03:1. A dark fill therefore takes a dark label. Whether `@expo/ui` lets the filled button's label colour be set is unconfirmed; #314 must check it.
+- `src/ui/themeContrast.test.ts` computes these ratios and, at rest, the text pair of the light, dark, `level2`, `brand` and `destructive` themes and the `primary` pair of light, dark and `level2`. Hover and press fills and `muted` are not tested.

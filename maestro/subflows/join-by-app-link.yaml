@@ -28,9 +28,7 @@ appId: page.andthen.app
     when:
       visible: "Your name"
     commands:
-      - tapOn:
-          below: "Your name"
-          index: 0
+      - tapOn: "Your name"
       - inputText: ${output.phoneName}
       - hideKeyboard
 - tapOn: "Join"

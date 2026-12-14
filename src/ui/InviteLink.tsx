@@ -17,7 +17,14 @@ export function InviteLink({ url }: InviteLinkProps) {
   return (
     <YStack gap="2" w="100%">
       <Label htmlFor={fieldId}>Invite link</Label>
-      <Input id={fieldId} size="md" readOnly selectTextOnFocus value={url} />
+      <Input
+        id={fieldId}
+        size="lg"
+        aria-label="Invite link"
+        readOnly
+        selectTextOnFocus
+        value={url}
+      />
       <ShareLinkButton url={url} />
     </YStack>
   );

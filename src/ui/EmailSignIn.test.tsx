@@ -36,7 +36,7 @@ describe("EmailSignIn", () => {
     );
     renderPage(<EmailSignIn />);
 
-    await user.type(screen.getByLabelText("Email"), "ana@example.com");
+    await user.type(screen.getByRole("textbox", { name: "Email" }), "ana@example.com");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("button", { name: "Checking…" })).toBeDisabled();
     pending.shift()?.resolve({ step: { type: "password" }, error: null });

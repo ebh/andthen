@@ -156,7 +156,13 @@ export function NewStory() {
             <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
             <YStack gap="2">
               <Label htmlFor={openingId}>Opening passage</Label>
-              <TextArea id={openingId} size="xl" value={opening} onChangeText={setOpening} />
+              <TextArea
+                id={openingId}
+                size="xl"
+                aria-label="Opening passage"
+                value={opening}
+                onChangeText={setOpening}
+              />
             </YStack>
             <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">
               <Paragraph color={tooLong ? "error" : "muted"}>

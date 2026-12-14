@@ -32,13 +32,10 @@ appId: page.andthen.app
     when:
       visible: "Your name"
     commands:
-      - tapOn:
-          below: "Your name"
-          index: 0
+      - tapOn: "Your name"
       - inputText: ${output.phoneName}
       - hideKeyboard
-# The inputs carry no accessibility label or id (the Label is a separate element on native), so
-# a field is found by where it sits under its label.
+# The field's accessible name is its visible label, so it is found by that name.
 - runFlow:
     file: type-passage.yaml
     env:

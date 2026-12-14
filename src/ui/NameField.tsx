@@ -42,7 +42,14 @@ export function NameField({ load, reload, value, onChange }: NameFieldProps) {
   return (
     <YStack gap="2">
       <Label htmlFor={nameId}>Your name</Label>
-      <Input id={nameId} size="xl" autoComplete="nickname" value={value} onChangeText={onChange} />
+      <Input
+        id={nameId}
+        size="xl"
+        aria-label="Your name"
+        autoComplete="nickname"
+        value={value}
+        onChangeText={onChange}
+      />
     </YStack>
   );
 }

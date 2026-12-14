@@ -61,6 +61,7 @@ export function Composer({
         ref={fieldRef}
         id={fieldId}
         size="xl"
+        aria-label={label}
         fontFamily="story"
         value={value}
         onChangeText={onChange}

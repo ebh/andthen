@@ -57,7 +57,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
     - `aria-pressed` on `Button`, from react-native-web's [accessibility props](https://necolas.github.io/react-native-web/docs/accessibility/), which every View accepts.
   - a component's parts composed in the structure its docs show, such as `AlertDialog`'s `Trigger`, `Portal`, `Overlay`, `Content`, `Title`, `Description` and `Cancel`.
 - Not allowed:
-  - a prop that none of those docs list for that component, such as an `aria-label` or `role` override that changes what a component exposes
+  - a prop that none of those docs list for that component, such as a `role` override that changes what a component exposes. `aria-label` is documented by React Native and allowed: an `aria-label` equal to the visible label, on a field whose `Label` cannot reach it on native. A text box takes `aria-label` too, never `accessibilityLabel`, which React Native Web passes to the page as an invalid attribute
   - a handler that works around a bug in a stock component, such as restoring focus that a `Dialog` drops when it closes. Our own behaviour built with documented methods, such as `focus()` on a `TextInput`, is allowed.
   - a wrapper that adds behaviour, a patched package, or a hand-built replacement for a component Tamagui has
   - a wrapper that only renames, fixes a default, picks a variant or bundles stock components: it is a custom UI component, covered below

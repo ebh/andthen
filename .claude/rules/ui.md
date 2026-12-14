@@ -85,7 +85,8 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - A link to a route is a `RouteLink` (`src/ui/RouteLink.tsx`): a stock `Anchor` inside an Expo Router `Link` with `asChild`. Never put a bare `Anchor` in a `Link`: in the store apps it would also open the route as a URL (`RouteLink.native.tsx` says why). A `Button` never takes an `href`.
   - `RouteLink` and `RouteLink.native.tsx` are an existing wrapper outside `src/ui/custom-ui-components/`, kept until they are removed or listed there. The native file works around a bug in `Anchor`, which the rules above otherwise forbid. Do not copy either.
 - A `Switch` is a setting that takes effect the moment it changes.
-- A `Checkbox` is an option sent with a form.
+- A `Checkbox` is an option sent with a form. It is `Checkbox` inside `Host`, both from `@expo/ui`, because Tamagui's `Checkbox` draws a typed glyph and not the platform's mark. `Host` takes `seedColor={theme.primary.val}`.
+  - Each platform draws it its own way. On the web it is an 18px box with an SVG tick over a hidden `input`, in the system font, because it takes no style or font props; its row is 20px tall, and that is the accepted web look. On iOS it is a SwiftUI `Toggle`, which is a switch, the platform's own control, so iOS has no check box. Only the switch itself toggles there: pressing the label text does nothing, and no stock prop changes that. On Android it is a Material check box.
 - A stock Tamagui `Menu` lists actions on one item. A visible trigger opens it by press, such as an author's name.
   - Never `ContextMenu`: it hides its actions behind right-click or long-press, which reviewers and most people never try, and long-press is how a phone selects text.
   - A menu item that applies at once needs no confirm dialog when one tap undoes it, such as Block and Unblock.
@@ -106,7 +107,9 @@ Every button states its rank, and every button is `size="xl"`.
 Every switch is built the same way:
 
 - an `XStack items="center" gap="3"`
-- holding a `Label` with `htmlFor`, then a stock `Switch` at `size="xl"` with `Switch.Thumb`
+- holding a `Label` with `htmlFor`, then a stock `Switch` at `size="xl"` with `native="mobile"` and `Switch.Thumb`
+- the switch is named through `nativeProps={{ accessibilityLabel: <the label text> }}`, because on iOS and Android the `Label` does not reach it. React Native passes `nativeProps` straight to the native switch, which reads `accessibilityLabel` and ignores `aria-label`
+- a disabled switch also passes `disabled` inside `nativeProps`, because the native branch drops the top-level `disabled`
 - the `Label` text says what turning it on does, as a statement: "Show authors", not "Authors?"
 
 ### States
@@ -134,7 +137,9 @@ Every switch is built the same way:
   - Or it has enough spacing: a 24px-diameter circle centred on it overlaps no other target and no other target's circle.
 - A link inside a sentence of text is exempt.
 - Size comes from Tamagui's documented `size` prop and the size tokens, never from a pixel value on one element.
-- Measured: `Switch` and `Checkbox` at `size="xl"` are 28px tall, `Button` at `size="xl"` is 50px, and `Anchor` links are 20px. A link therefore needs the spacing exception.
+- Measured on the web: `Switch` at `size="xl"` is 28px tall, `Button` at `size="xl"` is 50px, and `Anchor` links are 20px. A link therefore needs the spacing exception.
+  - `Checkbox` has no `size` prop: on the web its box is 18px in a 20px row, and on iOS and Android its size is the platform's.
+  - On iOS and Android the native `Switch` ignores `size` once it has `native="mobile"`.
 - A stock component that meets neither the size nor the spacing is left as it is and filed as an issue.
 - Everything a user needs is visible, or reachable by tap and keyboard.
 - Every interactive element shows a focus ring. Tamagui draws it; check it in both themes.

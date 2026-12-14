@@ -82,6 +82,12 @@ What the tools and platforms force on the code, each with the file that carries 
 - **`focusVisibleStyle` and `userSelect` are not accepted on `Text`.** The stand-in keeps the browser's own focus ring, which shows in both themes.
 - **In the v6 config, tokens take no `$` prefix and only shorthands are allowed.** Media conditions go inside value strings, and unitless numbers inside those strings are silently ignored.
 
+## @expo/ui
+
+- **`Host`'s `seedColor` is the only brand input the universal components take.** On iOS it is the SwiftUI tint, on the web a generated colour scale, on Android a Material 3 scheme.
+  - **One seed cannot serve both schemes on iOS.** A tint is used as text on the page (outlined buttons, the picker, a collapsible's title) and as a fill under white text. Brand 600 (`#1f5c4d`) is 6.9:1 on the light page and 7.8:1 under white text, but only 2.25:1 on the dark page. Brand 300 (`#7fc4a8`) is 8.7:1 on the dark page, but white text on it is 2.0:1. Pass a seed per scheme, and check the filled button's label in dark: it needs its own colour or a mid step.
+- **SwiftUI text names a font by its PostScript name.** `fontFamily: "SourceSerif4_400Regular"`, the name `expo-font` registers, fell back to the system font on iOS; `"SourceSerif4-Regular"` drew the serif. The web takes the registered name.
+
 ## Clerk
 
 - **`@clerk/backend` `verifyToken` runs under workerd**, and with `jwtKey` it checks the signature with no network call (`src/worker/sessionToken.ts`, `test/storyRoom.workerd.test.ts`).

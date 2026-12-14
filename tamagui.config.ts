@@ -79,6 +79,16 @@ const palettes = {
   ],
 } as const;
 
+/**
+ * The colours the native controls take through `Host`'s `seedColor`, which can't serve both
+ * schemes: the tint is both text on the page and a fill under a label. Brand 600 is 2.25:1 on the
+ * dark page and white on brand 300 is 2.03:1, so each scheme gets its own fill and label.
+ */
+export const brandSeed = {
+  light: { fill: palettes.brand[6], label: palettes.brand[0] },
+  dark: { fill: palettes.brand[3], label: palettes["surface-dark"][10] },
+} as const;
+
 // Only these colours become tokens: the full stock set would add hundreds of unused CSS variables.
 const colorTokens = {
   white: stockTokens.color.white,

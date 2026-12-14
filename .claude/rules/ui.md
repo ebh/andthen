@@ -63,7 +63,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 - Custom UI code is limited to the story text layout: paragraphs, the authors' margin, and the obscured stand-in for a blocked author's passage. Any other custom UI component needs a stock one to be unable to do the job, and a comment on it says why.
 - One exception: the web sign-in page (`src/ui/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
 - One exception: the obscured stand-in (`src/ui/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
-- Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title.
+- Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/textStyles.ts` (`.claude/rules/design-system.md`).
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
 
 ### Colour

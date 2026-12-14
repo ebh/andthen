@@ -93,9 +93,12 @@ export function AuthorMenu({
   );
 }
 
+// The store apps have no `HTMLElement`, and referencing it there would throw.
 function isKeyboardFocus(event: FocusEvent): boolean {
   return (
-    event.currentTarget instanceof HTMLElement && event.currentTarget.matches(":focus-visible")
+    typeof HTMLElement !== "undefined" &&
+    event.currentTarget instanceof HTMLElement &&
+    event.currentTarget.matches(":focus-visible")
   );
 }
 

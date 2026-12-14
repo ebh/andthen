@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, H2, Paragraph, YStack } from "tamagui";
 
 import { SimplePage } from "./SimplePage";
+import { pageTitleStyle } from "./textStyles";
 
 // Updates are meant to be published minutes after the Worker deploys (#110), so a raised minimum
 // reaches open apps before its fix does. A minute finds the fix soon after it appears and costs one
@@ -40,9 +41,7 @@ export function UpdateRequiredScreen({
   return (
     <SimplePage>
       <YStack gap="3" items="flex-start">
-        <H2 fontFamily="story" fontSize="2xl" lineHeight="2xl" fontWeight="600">
-          Update to continue
-        </H2>
+        <H2 {...pageTitleStyle}>Update to continue</H2>
         <Paragraph>This version of the app is out of date.</Paragraph>
         {updateReady ? (
           <Button

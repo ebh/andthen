@@ -26,6 +26,7 @@ import { ContactLink } from "./ContactLink";
 import { SignInStatus } from "./SignInStatus";
 import { MyStories } from "./MyStories";
 import { Wordmark } from "./Wordmark";
+import { landingHeadlineStyle, pageTitleStyle } from "./textStyles";
 
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
@@ -127,9 +128,7 @@ export function NewStory() {
         justify="center"
       >
         <Form onSubmit={start} gap="4" maxW="narrow" w="100%">
-          <H2 fontFamily="story" fontSize="3xl" lineHeight="3xl" fontWeight="600">
-            {hasStories ? "Start a new story" : "Start a story"}
-          </H2>
+          <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
           <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
           <YStack gap="2">
             <Label htmlFor={openingId}>Opening passage</Label>
@@ -161,9 +160,7 @@ function Pitch() {
   return (
     <YStack mt="10 md:28">
       <YStack gap="5" items="flex-start">
-        <H2 fontFamily="story" fontSize="4xl md:6xl" lineHeight="4xl md:6xl" fontWeight="600">
-          Write it together, one turn at a time.
-        </H2>
+        <H2 {...landingHeadlineStyle}>Write it together, one turn at a time.</H2>
         <Paragraph
           fontFamily="story"
           fontSize="lg md:xl"

@@ -6,6 +6,7 @@ import { useNow } from "../client/useNow";
 import type { StorySummary } from "../shared/api";
 import { Opening } from "./Opening";
 import { RouteLink } from "./RouteLink";
+import { pageTitleStyle } from "./textStyles";
 
 interface MyStoriesProps {
   /** The stories to list, in the order to show them. */
@@ -24,9 +25,7 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
 
   return (
     <YStack role="region" aria-label="Your stories" gap="6 md:10">
-      <H2 fontFamily="story" fontSize="3xl" lineHeight="3xl" fontWeight="600">
-        Your stories
-      </H2>
+      <H2 {...pageTitleStyle}>Your stories</H2>
       <YStack role="list" borderTopWidth={1} borderColor="border-color">
         {stories.map((story) => (
           <YStack key={story.id} role="listitem" borderBottomWidth={1} borderColor="border-color">

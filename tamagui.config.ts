@@ -11,7 +11,7 @@ import {
   type ThemeDefinitionContext,
   type ShadowName,
 } from "@tamagui/config/v6-builder";
-import { createFont, createTamagui } from "tamagui";
+import { createFont, createTamagui, isWeb } from "tamagui";
 
 /*
  * Palettes: eleven steps from 50 (palest) to 950 (deepest). The stock theme scales pick steps by
@@ -79,6 +79,16 @@ const palettes = {
   ],
 } as const;
 
+/**
+ * The colours the native controls take through `Host`'s `seedColor`, which can't serve both
+ * schemes: the tint is both text on the page and a fill under a label. Brand 600 is 2.25:1 on the
+ * dark page and white on brand 300 is 2.03:1, so each scheme gets its own fill and label.
+ */
+export const brandSeed = {
+  light: { fill: palettes.brand[6], label: palettes.brand[0] },
+  dark: { fill: palettes.brand[3], label: palettes["surface-dark"][10] },
+} as const;
+
 // Only these colours become tokens: the full stock set would add hundreds of unused CSS variables.
 const colorTokens = {
   white: stockTokens.color.white,
@@ -143,16 +153,16 @@ const tree = {
 
 const themes = createThemes<Tokens, typeof tree, Theme>({ color: colorTokens }, tree, { getTheme });
 
-const sizes = { 1: 12, 2: 14, 3: 16, 4: 20, 5: 25, 6: 30 };
-const lineHeights = { 1: 18, 2: 20, 3: 24, 4: 32, 5: 40, 6: 44 };
-
+// `withTailwindTypeScale` adds the named sizes the app uses, so `size` and `lineHeight` stay empty.
+// `createFont` gives each named size the weight of the key before it, so a numeric size key here
+// would pass its weight on to every named size and make all text semibold.
 // `face` maps weights to the names expo-font registers; web uses `family` plus the same @font-face names.
 const story = createFont(
   withTailwindTypeScale({
     family: "SourceSerif4_400Regular",
-    size: sizes,
-    lineHeight: lineHeights,
-    weight: { 4: "400", 6: "600" },
+    size: {},
+    lineHeight: {},
+    weight: { 4: "400" },
     letterSpacing: { 4: 0 },
     face: {
       400: { normal: "SourceSerif4_400Regular" },
@@ -161,17 +171,27 @@ const story = createFont(
   }),
 );
 
+// The web bundles Inter. The store apps use the system font ("System" is San Francisco on iOS), so
+// controls match the platform; it takes no `face`, because a weight reaches it as `fontWeight`.
+// `isWeb` and not a `.native` file pair, because Node loads this file
+// without Metro's platform resolution (`scripts/strykerStylePropIgnorer.ts`).
+const interfaceFont = isWeb
+  ? {
+      family: "Inter_400Regular",
+      face: {
+        400: { normal: "Inter_400Regular" },
+        600: { normal: "Inter_600SemiBold" },
+      },
+    }
+  : { family: "System" };
+
 const body = createFont(
   withTailwindTypeScale({
-    family: "Inter_400Regular",
-    size: sizes,
-    lineHeight: lineHeights,
-    weight: { 4: "400", 6: "600" },
+    ...interfaceFont,
+    size: {},
+    lineHeight: {},
+    weight: { 4: "400" },
     letterSpacing: { 4: 0 },
-    face: {
-      400: { normal: "Inter_400Regular" },
-      600: { normal: "Inter_600SemiBold" },
-    },
   }),
 );
 

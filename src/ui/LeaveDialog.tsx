@@ -1,6 +1,7 @@
 import { AlertDialog, Button, Paragraph, XStack } from "tamagui";
 
 import type { TurnAfterLeaving } from "../client/storyRules";
+import { sectionTitleStyle } from "./textStyles";
 
 interface LeaveDialogProps {
   turnAfterLeaving: TurnAfterLeaving;
@@ -41,9 +42,7 @@ export function LeaveDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay theme="scrim" />
         <AlertDialog.Content gap="3" maxW="narrow" mx="5">
-          <AlertDialog.Title fontFamily="story" fontSize="2xl" lineHeight="2xl" fontWeight="600">
-            Leave this story?
-          </AlertDialog.Title>
+          <AlertDialog.Title {...sectionTitleStyle}>Leave this story?</AlertDialog.Title>
           <AlertDialog.Description>
             Your passages stay in the story under your name. You’ll drop out of the turn order.{" "}
             {describeTurn(turnAfterLeaving)}

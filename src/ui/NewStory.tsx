@@ -29,7 +29,6 @@ import { Wordmark } from "./Wordmark";
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
   const router = useRouter();
-  const media = useMedia();
   const openingId = useId();
   const { load: userName, reload: reloadUserName } = useUserName();
   const [name, setName] = useState("");
@@ -77,12 +76,8 @@ export function NewStory() {
   };
 
   return (
-    <XStack bg="background" grow={1} flexDirection={media.md ? "row" : "column"}>
-      <YStack
-        flex={media.md ? 1.1 : undefined}
-        px={media.md ? "16" : "5"}
-        py={media.md ? "12" : "5"}
-      >
+    <XStack bg="background" grow={1} flexDirection="column md:row">
+      <YStack flex="md:1.1" px="5 md:16" py="5 md:12">
         <Wordmark />
         <SignInStatus onSignedOut={reloadAfterSignOut} />
         {leftAStory && (
@@ -94,7 +89,7 @@ export function NewStory() {
           (stories.stories.length === 0 ? (
             <Pitch />
           ) : (
-            <YStack mt={media.md ? "24" : "8"}>
+            <YStack mt="8 md:24">
               <MyStories
                 stories={stories.stories}
                 hasMore={stories.nextCursor !== null}
@@ -111,17 +106,17 @@ export function NewStory() {
             </Button>
           </YStack>
         )}
-        <YStack mt={media.md ? "24" : "10"}>
+        <YStack mt="10 md:24">
           <ContactLink />
         </YStack>
       </YStack>
       <YStack
-        flex={media.md ? 1 : undefined}
+        flex="md:1"
         grow={1}
         theme="level2"
         bg="background"
-        px={media.md ? "16" : "5"}
-        py={media.md ? "16" : "10"}
+        px="5 md:16"
+        py="10 md:16"
         items="center"
         justify="center"
       >
@@ -140,12 +135,7 @@ export function NewStory() {
               {tooLong ? " (too long)" : ""}
             </Paragraph>
             <Form.Trigger asChild>
-              <Button
-                size="xl"
-                theme="brand"
-                disabled={!canSubmit}
-                w={media.md ? undefined : "100%"}
-              >
+              <Button size="xl" theme="brand" disabled={!canSubmit} w="100% md:auto">
                 {submitting ? "Sending…" : "Start the story"}
               </Button>
             </Form.Trigger>
@@ -163,20 +153,15 @@ function Pitch() {
   const media = useMedia();
 
   return (
-    <YStack mt={media.md ? "28" : "10"}>
+    <YStack mt="10 md:28">
       <YStack gap="5" items="flex-start">
-        <H2
-          fontFamily="story"
-          fontSize={media.md ? "6xl" : "4xl"}
-          lineHeight={media.md ? "6xl" : "4xl"}
-          fontWeight="600"
-        >
+        <H2 fontFamily="story" fontSize="4xl md:6xl" lineHeight="4xl md:6xl" fontWeight="600">
           Write it together, one turn at a time.
         </H2>
         <Paragraph
           fontFamily="story"
-          fontSize={media.md ? "xl" : "lg"}
-          lineHeight={media.md ? "xl" : "lg"}
+          fontSize="lg md:xl"
+          lineHeight="lg md:xl"
           color="muted"
           maxW="narrow"
         >

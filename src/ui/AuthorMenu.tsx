@@ -1,7 +1,7 @@
-import type { FocusEvent } from "react";
 import { Button, Menu, Text } from "tamagui";
 
 import type { BlockAction } from "../client/blocks";
+import { isKeyboardFocus } from "../client/platformKeyboardFocus";
 import type { BlockOffer } from "../client/storyRules";
 
 interface AuthorMenuProps {
@@ -90,15 +90,6 @@ export function AuthorMenu({
         </Menu.Content>
       </Menu.Portal>
     </Menu>
-  );
-}
-
-// The store apps have no `HTMLElement`, and referencing it there would throw.
-function isKeyboardFocus(event: FocusEvent): boolean {
-  return (
-    typeof HTMLElement !== "undefined" &&
-    event.currentTarget instanceof HTMLElement &&
-    event.currentTarget.matches(":focus-visible")
   );
 }
 

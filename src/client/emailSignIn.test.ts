@@ -17,7 +17,9 @@ const rejected = (code: string, longMessage?: string): Promise<{ error: ClerkFai
   Promise.resolve({ error: { code, message: "short message", longMessage } });
 
 const longPassword = "p".repeat(MIN_PASSWORD_LENGTH);
-const refuse = () => rejected("x", "Nope.");
+// A mapped code, so a message hard-coded in place of the mapping would not match.
+const refuse = () => rejected("too_many_requests", "Clerk’s own text.");
+const REFUSED = "Too many attempts. Wait a moment, then try again.";
 
 describe("startSignIn", () => {
   it("emails a code to an address that has an account", async () => {
@@ -61,22 +63,26 @@ describe("startSignIn", () => {
     });
   });
 
-  it("shows Clerk's long message when the address is refused, else its short one", async () => {
+  it("says what to do when the address is refused, and never shows Clerk's own text", async () => {
     resetClerk();
-    vi.mocked(clerk.signInAttempt.create).mockImplementation(() =>
-      rejected("form_param_format_invalid", "That address is not valid."),
-    );
+    vi.mocked(clerk.signInAttempt.create).mockResolvedValue({
+      error: {
+        code: "api_response_error",
+        message: "That address is not valid.",
+        errors: [{ code: "form_param_format_invalid", meta: { paramName: "identifier" } }],
+      },
+    });
 
     await expect(startSignIn(clerk.signInAttempt, "nope")).resolves.toEqual({
       type: "failed",
-      message: "That address is not valid.",
+      message: "That email address doesn’t look right. Check it and try again.",
     });
 
     vi.mocked(clerk.signInAttempt.create).mockImplementation(() => rejected("other"));
 
     await expect(startSignIn(clerk.signInAttempt, "nope")).resolves.toEqual({
       type: "failed",
-      message: "short message",
+      message: "Couldn’t sign in. Try again.",
     });
   });
 
@@ -88,7 +94,7 @@ describe("startSignIn", () => {
 
     await expect(startSignIn(clerk.signInAttempt, "a@example.com")).resolves.toEqual({
       type: "failed",
-      message: "Too many tries.",
+      message: "Too many attempts. Wait a moment, then try again.",
     });
   });
 });
@@ -120,6 +126,16 @@ describe("startSignUp", () => {
     expect(clerk.signUpAttempt.password).not.toHaveBeenCalled();
   });
 
+  it("says the account could not be made when the failure has no sentence of its own", async () => {
+    resetClerk();
+    vi.mocked(clerk.signUpAttempt.password).mockImplementation(() => rejected("other"));
+
+    await expect(startSignUp(clerk.signUpAttempt, "a@example.com", longPassword)).resolves.toEqual({
+      type: "failed",
+      message: "Couldn’t create your account. Try again.",
+    });
+  });
+
   it("fails when Clerk refuses the account or the code", async () => {
     resetClerk();
     vi.mocked(clerk.signUpAttempt.password).mockImplementation(() =>
@@ -128,7 +144,7 @@ describe("startSignUp", () => {
 
     await expect(startSignUp(clerk.signUpAttempt, "a@example.com", longPassword)).resolves.toEqual({
       type: "failed",
-      message: "That password has leaked.",
+      message: "That password has appeared in a data breach. Choose a different one.",
     });
 
     resetClerk();
@@ -138,7 +154,7 @@ describe("startSignUp", () => {
 
     await expect(startSignUp(clerk.signUpAttempt, "a@example.com", longPassword)).resolves.toEqual({
       type: "failed",
-      message: "Too many tries.",
+      message: "Too many attempts. Wait a moment, then try again.",
     });
   });
 });
@@ -174,25 +190,47 @@ describe("finishSignIn and finishSignUp", () => {
 
     await expect(finishSignIn(clerk.signInAttempt, "000000")).resolves.toEqual({
       type: "failed",
-      message: "Incorrect code.",
+      message: "That code isn’t right. Check it and try again.",
     });
     await expect(finishSignUp(clerk.signUpAttempt, "000000")).resolves.toEqual({
       type: "failed",
-      message: "Incorrect code.",
+      message: "That code isn’t right. Check it and try again.",
     });
     expect(clerk.signInAttempt.finalize).not.toHaveBeenCalled();
     expect(clerk.signUpAttempt.finalize).not.toHaveBeenCalled();
   });
 
-  it("fail when Clerk can't make the session active", async () => {
+  it("fail when Clerk can't make the session active, in the words of the flow", async () => {
+    resetClerk();
+    vi.mocked(clerk.signInAttempt.finalize).mockImplementation(() => rejected("other"));
+    vi.mocked(clerk.signUpAttempt.finalize).mockImplementation(() => rejected("other"));
+
+    await expect(finishSignIn(clerk.signInAttempt, "424242")).resolves.toEqual({
+      type: "failed",
+      message: "Couldn’t sign in. Try again.",
+    });
+    await expect(finishSignUp(clerk.signUpAttempt, "424242")).resolves.toEqual({
+      type: "failed",
+      message: "Couldn’t create your account. Try again.",
+    });
+  });
+
+  // Pins that a session which already exists counts as signed in. Without it the reader, who is
+  // signed in, would be told the sign-in failed.
+  it("treat a session that already exists as signed in", async () => {
     resetClerk();
     vi.mocked(clerk.signInAttempt.finalize).mockImplementation(() =>
       rejected("session_exists", "Already signed in."),
     );
+    vi.mocked(clerk.signUpAttempt.finalize).mockImplementation(() =>
+      rejected("session_exists", "Already signed in."),
+    );
 
     await expect(finishSignIn(clerk.signInAttempt, "424242")).resolves.toEqual({
-      type: "failed",
-      message: "Already signed in.",
+      type: "signed_in",
+    });
+    await expect(finishSignUp(clerk.signUpAttempt, "424242")).resolves.toEqual({
+      type: "signed_in",
     });
   });
 });
@@ -209,18 +247,18 @@ describe("submitStep", () => {
   const signInCode: EmailStep = { type: "code", flow: "sign-in" };
   const signUpCode: EmailStep = { type: "code", flow: "sign-up" };
 
-  // Pins each step's way forward and, on a failure, that the step stays and shows Clerk's message.
+  // Pins each step's way forward and, on a failure, that the step stays and shows our own message.
   // Without it a failed call could move the reader on, or leave them with no message.
   it.each([
     ["an address with an account", emailStep, "sign-in code", signInCode, null],
     ["an address with no account", emailStep, "no account", passwordStep, null],
-    ["a failed address", emailStep, "email failed", emailStep, "Nope."],
+    ["a failed address", emailStep, "email failed", emailStep, REFUSED],
     ["a good password", passwordStep, "ok", signUpCode, null],
-    ["a refused password", passwordStep, "password failed", passwordStep, "Nope."],
+    ["a refused password", passwordStep, "password failed", passwordStep, REFUSED],
     ["a right sign-in code", signInCode, "ok", signInCode, null],
-    ["a wrong sign-in code", signInCode, "code failed", signInCode, "Nope."],
+    ["a wrong sign-in code", signInCode, "code failed", signInCode, REFUSED],
     ["a right sign-up code", signUpCode, "ok", signUpCode, null],
-    ["a wrong sign-up code", signUpCode, "code failed", signUpCode, "Nope."],
+    ["a wrong sign-up code", signUpCode, "code failed", signUpCode, REFUSED],
   ] as const)("moves on from %s as expected", async (_name, step, setup, expectedStep, error) => {
     resetClerk();
     if (setup === "no account") {

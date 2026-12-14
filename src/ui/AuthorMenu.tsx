@@ -1,7 +1,7 @@
-import type { FocusEvent } from "react";
 import { Button, Menu, Text } from "tamagui";
 
 import type { BlockAction } from "../client/blocks";
+import { isKeyboardFocus } from "../client/platformKeyboardFocus";
 import type { BlockOffer } from "../client/storyRules";
 
 interface AuthorMenuProps {
@@ -90,12 +90,6 @@ export function AuthorMenu({
         </Menu.Content>
       </Menu.Portal>
     </Menu>
-  );
-}
-
-function isKeyboardFocus(event: FocusEvent): boolean {
-  return (
-    event.currentTarget instanceof HTMLElement && event.currentTarget.matches(":focus-visible")
   );
 }
 

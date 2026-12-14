@@ -1,4 +1,4 @@
-import { Button, H2, Paragraph, YStack, useMedia } from "tamagui";
+import { Button, H2, Paragraph, YStack } from "tamagui";
 
 import { describeStatus } from "../client/format";
 import type { MoreStoriesStatus } from "../client/useMyStories";
@@ -21,10 +21,9 @@ const CLOCK_TICK_MS = 10_000;
 /** The stories this browser is in, each a link to its page, with whose turn it is. */
 export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStoriesProps) {
   const now = useNow(CLOCK_TICK_MS);
-  const media = useMedia();
 
   return (
-    <YStack role="region" aria-label="Your stories" gap={media.md ? "10" : "6"}>
+    <YStack role="region" aria-label="Your stories" gap="6 md:10">
       <H2 fontFamily="story" fontSize="3xl" lineHeight="3xl" fontWeight="600">
         Your stories
       </H2>
@@ -41,8 +40,8 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
             >
               <Paragraph
                 fontFamily="story"
-                fontSize={media.md ? "2xl" : "lg"}
-                lineHeight={media.md ? "2xl" : "lg"}
+                fontSize="lg md:2xl"
+                lineHeight="lg md:2xl"
                 numberOfLines={2}
               >
                 <Opening text={story.opening} authorId={story.openingAuthorId} />
@@ -70,7 +69,7 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
             {moreStatus === "loading" ? "Loading…" : "Show more"}
           </Button>
           <Paragraph role="alert" minH="6" color="error">
-            {moreStatus === "failed" ? "Couldn’t load more stories." : ""}
+            {moreStatus === "failed" ? "Couldn’t load more stories. Try again." : ""}
           </Paragraph>
         </YStack>
       )}

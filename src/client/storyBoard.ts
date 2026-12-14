@@ -24,8 +24,12 @@ export interface DraftState {
   replacedDraft: string | null;
 }
 
+/** Where a notice shows: by the composer's button, by the skip button, or above the story. */
+export type NoticePlace = "composer" | "skip" | "page";
+
 export interface RaisedNotice {
   text: string;
+  place: NoticePlace;
   turnVersion: number;
 }
 

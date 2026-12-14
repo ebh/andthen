@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Label, Paragraph, Switch, XStack, YStack } from "tamagui";
 
+import { turnAlertsMessages } from "../client/platformTurnAlertsMessages";
 import { switchFlags, useTurnAlerts } from "../client/turnAlerts";
 
 /** The reader's switch for "your turn" notifications, or the reason there is none. */
@@ -12,11 +13,8 @@ export function TurnAlertsSwitch() {
     return null;
   }
   if (state.type === "needs_install") {
-    return (
-      <Paragraph color="muted">
-        To get notified, add this app to your Home Screen: tap Share (under ⋯ on newer iPhones),
-        then Add to Home Screen.
-      </Paragraph>
+    return turnAlertsMessages.needsInstall === null ? null : (
+      <Paragraph color="muted">{turnAlertsMessages.needsInstall}</Paragraph>
     );
   }
 
@@ -38,16 +36,10 @@ export function TurnAlertsSwitch() {
           <Switch.Thumb />
         </Switch>
       </XStack>
-      {blocked && (
-        <Paragraph color="muted">Notifications are blocked in this browser’s settings.</Paragraph>
-      )}
-      {failed && (
-        <Paragraph role="alert" color="error">
-          {on
-            ? "Notifications couldn’t be turned off in this browser."
-            : "Notifications couldn’t be turned on in this browser."}
-        </Paragraph>
-      )}
+      {blocked && <Paragraph color="muted">{turnAlertsMessages.blocked}</Paragraph>}
+      <Paragraph role="alert" color="error" minH="6">
+        {failed ? (on ? turnAlertsMessages.turnOffFailed : turnAlertsMessages.turnOnFailed) : ""}
+      </Paragraph>
     </YStack>
   );
 }

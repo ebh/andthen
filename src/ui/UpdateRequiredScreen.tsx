@@ -9,9 +9,9 @@ import { SimplePage } from "./SimplePage";
 const RECHECK_INTERVAL_MS = 60_000;
 
 /**
- * The update screen of the store apps. An update published over the air that has been downloaded
- * fixes a refused build, so the screen offers that, and looks for one while it is shown. With none
- * waiting, only a newer store build helps, and this tells the reader to install it. Where the app
+ * The update screen, shown on both platforms. An update that has been downloaded fixes a refused
+ * build, so the screen offers that, and looks for one while it is shown. With none waiting, only a
+ * newer store build helps in a store app, and this tells the reader to install it. Where the app
  * has a store page to open (`openStore`), a button opens it.
  */
 export function UpdateRequiredScreen({

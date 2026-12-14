@@ -1,5 +1,10 @@
+import { clerkFailureCodes, clerkFailureMessage } from "./clerkFailureMessage";
+
 /** The Clerk instance sets this minimum; the form checks it first to spare a round trip. */
 export const MIN_PASSWORD_LENGTH = 15;
+
+const SIGN_IN_FALLBACK = "Couldn’t sign in. Try again.";
+const SIGN_UP_FALLBACK = "Couldn’t create your account. Try again.";
 
 export type SignInStart =
   | { type: "code_sent" }
@@ -15,7 +20,9 @@ export interface ClerkFailure {
   code: string;
   message: string;
   longMessage?: string | undefined;
-  errors?: readonly { code: string }[] | undefined;
+  errors?:
+    | readonly { code: string; meta?: { paramName?: string | undefined } | undefined }[]
+    | undefined;
 }
 
 type ClerkCall = Promise<{ error: ClerkFailure | null }>;
@@ -44,12 +51,12 @@ export async function startSignIn(signIn: SignInAttempt, email: string): Promise
     return { type: "no_account" };
   }
   if (created.error !== null) {
-    return failed(created.error);
+    return failed(created.error, SIGN_IN_FALLBACK);
   }
 
   const sent = await signIn.emailCode.sendCode();
   if (sent.error !== null) {
-    return failed(sent.error);
+    return failed(sent.error, SIGN_IN_FALLBACK);
   }
 
   return { type: "code_sent" };
@@ -69,12 +76,12 @@ export async function startSignUp(
 
   const created = await signUp.password({ emailAddress: email, password });
   if (created.error !== null) {
-    return failed(created.error);
+    return failed(created.error, SIGN_UP_FALLBACK);
   }
 
   const sent = await signUp.verifications.sendEmailCode();
   if (sent.error !== null) {
-    return failed(sent.error);
+    return failed(sent.error, SIGN_UP_FALLBACK);
   }
 
   return { type: "code_sent" };
@@ -83,33 +90,40 @@ export async function startSignUp(
 export async function finishSignIn(signIn: SignInAttempt, code: string): Promise<CodeResult> {
   const verified = await signIn.emailCode.verifyCode({ code });
   if (verified.error !== null) {
-    return failed(verified.error);
+    return failed(verified.error, SIGN_IN_FALLBACK);
   }
 
-  return activate(signIn);
+  return activate(signIn, SIGN_IN_FALLBACK);
 }
 
 export async function finishSignUp(signUp: SignUpAttempt, code: string): Promise<CodeResult> {
   const verified = await signUp.verifications.verifyEmailCode({ code });
   if (verified.error !== null) {
-    return failed(verified.error);
+    return failed(verified.error, SIGN_UP_FALLBACK);
   }
 
-  return activate(signUp);
+  return activate(signUp, SIGN_UP_FALLBACK);
 }
 
-async function activate(attempt: { finalize: () => ClerkCall }): Promise<CodeResult> {
+// A session that already exists is the outcome the reader wanted, so it is not a failure.
+async function activate(
+  attempt: { finalize: () => ClerkCall },
+  fallback: string,
+): Promise<CodeResult> {
   const finalized = await attempt.finalize();
+  if (finalized.error === null || hasCode(finalized.error, "session_exists")) {
+    return { type: "signed_in" };
+  }
 
-  return finalized.error === null ? { type: "signed_in" } : failed(finalized.error);
+  return failed(finalized.error, fallback);
 }
 
-function failed(error: ClerkFailure): { type: "failed"; message: string } {
-  return { type: "failed", message: error.longMessage ?? error.message };
+function failed(error: ClerkFailure, fallback: string): { type: "failed"; message: string } {
+  return { type: "failed", message: clerkFailureMessage(error, fallback) };
 }
 
 function hasCode(error: ClerkFailure, code: string): boolean {
-  return error.code === code || (error.errors?.some((entry) => entry.code === code) ?? false);
+  return clerkFailureCodes(error).includes(code);
 }
 
 export type EmailStep =

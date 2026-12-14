@@ -1,9 +1,10 @@
-# Reads the phone's name from its entry in the turn order ("<name> (you)") into output.phoneName.
+# Reads the phone's name from its entry in the turn order ("<name> (you)", or "<name> (you have the turn)"
+# when the phone is the one writing) into output.phoneName.
 appId: page.andthen.app
 ---
 - extendedWaitUntil:
-    visible: ".* \\(you\\)"
+    visible: ".* \\(you( have the turn)?\\)"
     timeout: 15000
 - copyTextFrom:
-    text: ".* \\(you\\)"
-- evalScript: ${output.phoneName = maestro.copiedText.replace(" (you)", "")}
+    text: ".* \\(you( have the turn)?\\)"
+- evalScript: ${output.phoneName = maestro.copiedText.replace(/ \(you( have the turn)?\)$/, "")}

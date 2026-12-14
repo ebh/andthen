@@ -140,21 +140,17 @@ function ParagraphView({
   onPreview,
   onTogglePin,
 }: ParagraphViewProps) {
-  // Tamagui tracks only the media keys a component reads, so read both here, not inside the author branch.
-  const { md, hoverable } = useMedia();
+  // Read here, not inside the author branch, because Tamagui tracks only the media keys a component reads.
+  const { hoverable } = useMedia();
 
   return (
-    <YStack
-      flexDirection={md ? "row" : "column-reverse"}
-      gap={md ? "8" : "2"}
-      items={md ? "flex-start" : "stretch"}
-    >
+    <YStack flexDirection="column-reverse md:row" gap="2 md:8" items="stretch md:flex-start">
       <StoryParagraph
-        flex={md ? 3 : undefined}
-        maxW={md ? "passage" : undefined}
+        flex="md:3"
+        maxW="md:passage"
         fontFamily="story"
-        fontSize={md ? "2xl" : "xl"}
-        lineHeight={md ? "2xl" : "xl"}
+        fontSize="xl md:2xl"
+        lineHeight="xl md:2xl"
         whiteSpace="pre-wrap"
       >
         {turns.map((turn, index) => (
@@ -171,12 +167,12 @@ function ParagraphView({
       {showAuthors && (
         <YStack
           role="list"
-          flex={md ? 1 : undefined}
-          maxW={md ? "36" : undefined}
-          flexDirection={md ? "column" : "row"}
+          flex="md:1"
+          maxW="md:36"
+          flexDirection="row md:column"
           flexWrap="wrap"
           columnGap="4"
-          borderTopWidth={md ? 1 : 0}
+          borderTopWidth="0 md:1"
           borderColor="border-color"
         >
           {uniqueAuthors(turns).map(({ authorId, authorName }) => {

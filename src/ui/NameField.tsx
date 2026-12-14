@@ -30,7 +30,7 @@ export function NameField({ load, reload, value, onChange }: NameFieldProps) {
       <YStack role="alert" gap="3" items="flex-start">
         <Paragraph>Couldn’t check your name.</Paragraph>
         <Button size="xl" variant="outlined" onPress={reload}>
-          Retry
+          Try again
         </Button>
       </YStack>
     );

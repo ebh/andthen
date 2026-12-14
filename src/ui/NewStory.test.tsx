@@ -61,7 +61,13 @@ describe("NewStory", () => {
     expect(screen.getByText("0 / 280")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    expect(
+      within(screen.getByRole("status", { name: "Loading your stories" })).getByRole(
+        "progressbar",
+        { name: "Loading your stories" },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toHaveAttribute("role", "status");
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     await user.type(opening, "  It began. ");
     expect(start).toBeDisabled();
@@ -71,6 +77,7 @@ describe("NewStory", () => {
     me.finish(jsonResponse(200, { displayName: null }));
     const name = await screen.findByLabelText("Your name");
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading your stories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "How it works" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
@@ -230,7 +237,9 @@ describe("NewStory", () => {
     expect(within(region).getByRole("button", { name: "Loading…" })).toBeDisabled();
     expect(within(region).getByRole("alert")).toHaveTextContent(/^$/);
     failedPage.finish(jsonResponse(500, { error: "internal_error" }));
-    expect(await within(region).findByText("Couldn’t load more stories.")).toBeInTheDocument();
+    expect(
+      await within(region).findByText("Couldn’t load more stories. Try again."),
+    ).toBeInTheDocument();
     expect(within(region).getAllByRole("link")).toHaveLength(3);
 
     // Tried again, the next page joins the list and the button and the message go.
@@ -239,7 +248,9 @@ describe("NewStory", () => {
       expect(within(region).getAllByRole("link")).toHaveLength(4);
     });
     expect(within(region).queryByRole("button")).not.toBeInTheDocument();
-    expect(within(region).queryByText("Couldn’t load more stories.")).not.toBeInTheDocument();
+    expect(
+      within(region).queryByText("Couldn’t load more stories. Try again."),
+    ).not.toBeInTheDocument();
     expect(api.sent("stories").map((request) => request.url)).toEqual([
       "/api/stories",
       "/api/stories?cursor=c1",
@@ -289,7 +300,7 @@ describe("NewStory", () => {
     expect(await screen.findByLabelText("Your name")).toBeInTheDocument();
     expect(screen.getByLabelText("Opening passage")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("region", { name: "Your stories" })).toBeInTheDocument();
     expect(screen.queryByText("Couldn’t load your stories.")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();

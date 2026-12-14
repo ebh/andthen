@@ -18,7 +18,7 @@ test("a writer finds and switches between their stories without remembering a li
   const firstLink = await startStory(ana, names.ana, "The lighthouse went dark at noon.");
   const secondLink = await startStory(ana, names.ana, "Rain fell on the empty market.");
 
-  await ana.getByRole("link", { name: "← Your stories" }).click();
+  await ana.getByRole("link", { name: "Your stories", exact: true }).click();
   const stories = ana.getByRole("region", { name: "Your stories" });
   await expect(stories.getByRole("link")).toHaveCount(2);
 
@@ -26,7 +26,7 @@ test("a writer finds and switches between their stories without remembering a li
   await expect(ana).toHaveURL(firstLink);
   await expect(storyText(ana)).toContainText("The lighthouse went dark at noon.");
 
-  await ana.getByRole("link", { name: "← Your stories" }).click();
+  await ana.getByRole("link", { name: "Your stories", exact: true }).click();
   await stories.getByRole("link", { name: /empty market/ }).click();
   await expect(ana).toHaveURL(secondLink);
 });

@@ -29,6 +29,7 @@ Run `pnpm stryker:changed` with your changes committed. It mutates the source fi
 
 ## Background
 
+- `docs/design.md`: the principles every UI change is judged against, what each platform owns, the three layers (UI component, domain component, screen) and the component library. Read it before designing or changing any screen or UI component.
 - `docs/domain.md`: the app's terms, each with one meaning, and the words reserved for planned features. Read it before naming a concept, type, table, route or UI label.
 - `docs/brand.md`: how the app's name is written (`And then…` or `And then`), what `andthen.page` and `andthen` name instead, and the voice and tone of the app's words. Read it before writing the name anywhere, or any text a person sees: UI copy, a notification or a store listing.
 - `docs/api.md`: the story and account routes, error statuses, request guards, how a request is identified (session token or cookie), write guards and test helpers (`createApp`, `createBrowser`, `gateLoads`). Read it before adding a route or changing how writes are guarded.

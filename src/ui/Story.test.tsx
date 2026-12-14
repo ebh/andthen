@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,7 +48,11 @@ describe("Story", () => {
     const user = userEvent.setup();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the story…");
+    expect(
+      within(screen.getByRole("status", { name: "Loading the story" })).getByRole("progressbar", {
+        name: "Loading the story",
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Invite link")).not.toBeInTheDocument();
 
     loading.fail(new TypeError("offline"));
@@ -58,8 +62,22 @@ describe("Story", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByLabelText("Invite link")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    for (const alert of screen.getAllByRole("alert")) {
+      expect(alert).toBeEmptyDOMElement();
+    }
     expect(api.urls("story")).toEqual(["/api/stories/abc12", "/api/stories/abc12"]);
+  });
+
+  // Pins that a load the server rejects names what failed, where the generic message would not.
+  it("says the story couldn’t load when the server fails the request", async () => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(500, { error: "internal_error" }));
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t load the story. Try again.",
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   // Pins both not-found pages in one session: a story the server doesn't know, and an address
@@ -161,7 +179,7 @@ describe("Story", () => {
     // The name can't be checked: the writer is offered a retry and the join is held back.
     expect(await screen.findByText("Couldn’t check your name.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     // A known name needs no field, and goes out as no name.
     const join = await screen.findByRole("button", { name: "Join" });
@@ -206,7 +224,7 @@ describe("Story", () => {
     expect(await screen.findByRole("heading", { name: "You left this story" })).toBeInTheDocument();
     expect(screen.getByText("“The bell rang once.”")).toBeInTheDocument();
     expect(screen.getByText(/Rejoin as Ana\. You’ll take the last place/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Your stories" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
 
     // A blocked opening author keeps the opening out of the page; blocks.test.ts has the variants.
     const blocked = fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }] });

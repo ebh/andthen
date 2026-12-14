@@ -1,7 +1,7 @@
 import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
 import { useEffect, type ReactNode } from "react";
-import { Paragraph } from "tamagui";
+import { Spinner, YStack } from "tamagui";
 
 import { addDeviceUserToAccount } from "../client/account";
 import { SimplePage } from "./SimplePage";
@@ -28,9 +28,9 @@ export function SignInPage({ form }: { form: ReactNode }) {
   return (
     <SimplePage>
       {isSignedIn === true ? (
-        <Paragraph role="status" color="muted">
-          Signing you in…
-        </Paragraph>
+        <YStack role="status" aria-label="Signing you in" items="flex-start">
+          <Spinner color="primary" aria-label="Signing you in" />
+        </YStack>
       ) : (
         form
       )}

@@ -1,17 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { useId, useRef } from "react";
 import type { TextInputInstance } from "react-native";
-import {
-  Button,
-  Checkbox,
-  Form,
-  Label,
-  Paragraph,
-  TextArea,
-  XStack,
-  YStack,
-  useMedia,
-} from "tamagui";
+import { Button, Checkbox, Form, Label, Paragraph, TextArea, XStack, YStack } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../shared/validation";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
@@ -28,6 +18,8 @@ interface ComposerProps {
   newParagraph: { checked: boolean; onChange: (checked: boolean) => void };
   /** A secondary action, placed beside the submit button. */
   extraAction: ReactNode;
+  /** Why the last send failed, or null. It sits inside the form so it scrolls into view with the field. */
+  error: string | null;
 }
 
 /** A passage editor with a live grapheme counter. The parent owns the text so it survives a failed submit. */
@@ -41,8 +33,8 @@ export function Composer({
   fieldRef,
   newParagraph,
   extraAction,
+  error,
 }: ComposerProps) {
-  const media = useMedia();
   const fieldId = useId();
   const counterId = useId();
   const newParagraphId = useId();
@@ -97,11 +89,7 @@ export function Composer({
           {length} / {MAX_PASSAGE_LENGTH}
           {tooLong ? " (too long)" : ""}
         </Paragraph>
-        <YStack
-          gap="2"
-          w={media.md ? undefined : "100%"}
-          flexDirection={media.md ? "row" : "column"}
-        >
+        <YStack gap="2" w="100% md:auto" flexDirection="column md:row">
           {extraAction}
           <Form.Trigger asChild>
             <Button size="xl" theme="brand" disabled={!canSubmit}>
@@ -110,6 +98,9 @@ export function Composer({
           </Form.Trigger>
         </YStack>
       </XStack>
+      <Paragraph role="alert" minH="6" color="error">
+        {error}
+      </Paragraph>
     </Form>
   );
 }

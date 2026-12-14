@@ -1,8 +1,9 @@
 /** WCAG 2.x contrast ratio of two `#rrggbb` colours, from 1 (identical) to 21 (black on white). */
 export function contrastRatio(first: string, second: string): number {
-  const [lighter = 0, darker = 0] = [relativeLuminance(first), relativeLuminance(second)].toSorted(
-    (a, b) => b - a,
-  );
+  const firstLuminance = relativeLuminance(first);
+  const secondLuminance = relativeLuminance(second);
+  const lighter = Math.max(firstLuminance, secondLuminance);
+  const darker = Math.min(firstLuminance, secondLuminance);
 
   return (lighter + 0.05) / (darker + 0.05);
 }

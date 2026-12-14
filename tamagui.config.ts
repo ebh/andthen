@@ -11,7 +11,7 @@ import {
   type ThemeDefinitionContext,
   type ShadowName,
 } from "@tamagui/config/v6-builder";
-import { createFont, createTamagui } from "tamagui";
+import { createFont, createTamagui, isWeb } from "tamagui";
 
 /*
  * Palettes: eleven steps from 50 (palest) to 950 (deepest). The stock theme scales pick steps by
@@ -161,17 +161,27 @@ const story = createFont(
   }),
 );
 
+// The web bundles Inter. The store apps use the system font ("System" is San Francisco on iOS), so
+// controls match the platform; it takes no `face`, because a weight reaches it as `fontWeight`.
+// `isWeb` and not a `.native` file pair, because Node loads this file
+// without Metro's platform resolution (`scripts/strykerStylePropIgnorer.ts`).
+const interfaceFont = isWeb
+  ? {
+      family: "Inter_400Regular",
+      face: {
+        400: { normal: "Inter_400Regular" },
+        600: { normal: "Inter_600SemiBold" },
+      },
+    }
+  : { family: "System" };
+
 const body = createFont(
   withTailwindTypeScale({
-    family: "Inter_400Regular",
+    ...interfaceFont,
     size: {},
     lineHeight: {},
     weight: { 4: "400" },
     letterSpacing: { 4: 0 },
-    face: {
-      400: { normal: "Inter_400Regular" },
-      600: { normal: "Inter_600SemiBold" },
-    },
   }),
 );
 

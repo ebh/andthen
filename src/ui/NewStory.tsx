@@ -6,6 +6,7 @@ import {
   H2,
   Label,
   Paragraph,
+  Spinner,
   Text,
   TextArea,
   useMedia,
@@ -84,6 +85,11 @@ export function NewStory() {
           <Paragraph role="status" color="muted" mt="8">
             You left the story.
           </Paragraph>
+        )}
+        {stories.type === "loading" && (
+          <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
+            <Spinner color="primary" aria-label="Loading your stories" />
+          </YStack>
         )}
         {stories.type === "loaded" &&
           (stories.stories.length === 0 ? (

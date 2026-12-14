@@ -61,7 +61,13 @@ describe("NewStory", () => {
     expect(screen.getByText("0 / 280")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    expect(
+      within(screen.getByRole("status", { name: "Loading your stories" })).getByRole(
+        "progressbar",
+        { name: "Loading your stories" },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toHaveAttribute("role", "status");
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     await user.type(opening, "  It began. ");
     expect(start).toBeDisabled();
@@ -71,6 +77,7 @@ describe("NewStory", () => {
     me.finish(jsonResponse(200, { displayName: null }));
     const name = await screen.findByLabelText("Your name");
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading your stories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "How it works" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");

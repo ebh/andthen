@@ -57,7 +57,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
     - `aria-pressed` on `Button`, from react-native-web's [accessibility props](https://necolas.github.io/react-native-web/docs/accessibility/), which every View accepts.
   - a component's parts composed in the structure its docs show, such as `AlertDialog`'s `Trigger`, `Portal`, `Overlay`, `Content`, `Title`, `Description` and `Cancel`.
 - Not allowed:
-  - a prop that none of those docs list for that component, such as a `role` override that changes what a component exposes. `aria-label` is documented by React Native and allowed: an `aria-label` equal to the visible label, on a field whose `Label` cannot reach it on native. A text box takes `aria-label` too, never `accessibilityLabel`, which React Native Web passes to the page as an invalid attribute
+  - a prop that none of those docs list for that component, such as a `role` override that changes what a component exposes. `aria-label` is documented by React Native and allowed: an `aria-label` equal to the visible label, on a field whose `Label` cannot reach it on native, or on a dialog's Cancel and Destructive parts, whose stock name is fixed. A text box takes `aria-label` too, never `accessibilityLabel`, which React Native Web passes to the page as an invalid attribute
   - a handler that works around a bug in a stock component, such as restoring focus that a `Dialog` drops when it closes. Our own behaviour built with documented methods, such as `focus()` on a `TextInput`, is allowed.
   - a wrapper that adds behaviour, a patched package, or a hand-built replacement for a component Tamagui has
   - a wrapper that only renames, fixes a default, picks a variant or bundles stock components: it is a custom UI component, covered below
@@ -91,8 +91,9 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - On iOS and Android it is the platform's own menu: `src/entry.native.ts` imports `@tamagui/native/setup-expo-ui-menu` to register Tamagui's native adapter once; the web keeps Tamagui's popover. Items are direct children of `Menu.Content`, with no wrapper component around one.
   - Never `ContextMenu`: it hides its actions behind right-click or long-press, which reviewers and most people never try, and long-press is how a phone selects text.
   - A menu item that applies at once needs no confirm dialog when one tap undoes it, such as Block and Unblock.
-- An `AlertDialog` confirms an action that can't be undone in one tap. Its overlay is `theme="scrim"`. Its `Content` takes only layout props, with `mx="5"` so it never runs flush to a phone's edges.
-  - The confirming button is a plain `Button`, not `AlertDialog.Action`, when a failure must keep the dialog open: `Action` always closes it.
+- An `AlertDialog` confirms an action that can't be undone in one tap. It is `native`, so the iOS and Android apps show the platform's own alert. Its overlay is `theme="scrim"`. Its `Content` takes only layout props, with `mx="5"` so it never runs flush to a phone's edges.
+  - The alert reads its title, description and buttons from the parts. The description is one string child, and the confirming button is `AlertDialog.Destructive`: a plain `Button` is not read into the alert.
+  - Every button closes the dialog. A failure shows as an `error` `Paragraph` under the trigger, outside the dialog.
 
 ### Buttons
 
@@ -115,7 +116,7 @@ Every switch is built the same way:
 
 ### States
 
-- **Working:** while a request is in flight, its control is disabled. A button's text changes to the action in progress, ending in "…", such as "Leaving…".
+- **Working:** while a request is in flight, its control is disabled. A dialog's trigger is the exception: it stays enabled with `aria-busy`, because the dialog returns focus to it, and a disabled button would drop focus to the page. A button's text changes to the action in progress, ending in "…", such as "Leaving…".
 - **Failed action:** a failed action shows an `error` `Paragraph` with `role="alert"`, next to the control that failed. It has `minH="6"`, so the space is held before any error shows and nothing jumps.
 - **Failed screen:** a screen that can't load shows its error in the screen's main area, with `role="alert"`. The words say what failed, then what to do ([voice and tone](../../docs/brand.md#voice-and-tone)), and a "Try again" button retries. Every button that reloads a screen that failed to load is labelled "Try again".
 - **Unavailable:** when this browser can't offer a feature at all, its control is absent.
@@ -157,7 +158,7 @@ Tests find elements by role, accessible name, label and visible text, so those a
 
 Every region a test needs to find has an `aria-label` or a heading. Every control has an accessible name from its visible text or its `Label`.
 
-Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog Close". Tests find it by its visible text scoped to the dialog. A plain `Button` inside the dialog keeps its own name, so tests find it by role.
+Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog Close" unless it takes an `aria-label` equal to its text, as `AlertDialog.Cancel` and `AlertDialog.Destructive` do. Tests find those by role and name, scoped to the dialog.
 
 ## Done
 

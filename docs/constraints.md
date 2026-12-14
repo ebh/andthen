@@ -70,7 +70,7 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## Tamagui
 
-- **Components are used stock; only the theme is ours.** The rule and its limits are in `.claude/rules/ui.md`. A bug in a stock component is filed, not worked around: [#26](https://github.com/ebh/andthen/issues/26) (every `Dialog.Close` is named "Dialog Close"), [#27](https://github.com/ebh/andthen/issues/27) (focus lands on `body` after a backdrop click) and [#28](https://github.com/ebh/andthen/issues/28) (the page behind a dialog stays exposed to screen readers).
+- **Components are used stock; only the theme is ours.** The rule and its limits are in `.claude/rules/ui.md`. A bug in a stock component is filed, not worked around, except one: every `Dialog.Close` is named "Dialog Close", so `AlertDialog.Cancel` and `AlertDialog.Destructive` take an `aria-label` equal to their text. The others are [#27](https://github.com/ebh/andthen/issues/27) (focus lands on `body` after a backdrop click) and [#28](https://github.com/ebh/andthen/issues/28) (the page behind a dialog stays exposed to screen readers).
 - **The Metro plugin turns components into class names but never writes their CSS.** Only `tamagui build` does, so a plain `expo export` is unstyled. `pnpm build` wraps the export; see `docs/deployment.md`. `tamagui.build.ts` turns the compiler off in dev, so dev styles come from the `tamagui.generated.css` of the last build.
 - **`tamagui build` rewrites sources in place and restores them afterwards.** The restore was checked after normal and failing runs, not after a hard kill.
 - **The Tamagui docs are stale in two places.** `disableExtraction` is ignored by the Metro plugin, and the zero-runtime mode fails with "509 forbidden Tamagui module(s)".

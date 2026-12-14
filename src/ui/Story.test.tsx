@@ -224,7 +224,7 @@ describe("Story", () => {
     expect(await screen.findByRole("heading", { name: "You left this story" })).toBeInTheDocument();
     expect(screen.getByText("“The bell rang once.”")).toBeInTheDocument();
     expect(screen.getByText(/Rejoin as Ana\. You’ll take the last place/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Your stories" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
 
     // A blocked opening author keeps the opening out of the page; blocks.test.ts has the variants.
     const blocked = fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }] });

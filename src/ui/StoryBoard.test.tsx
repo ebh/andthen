@@ -45,7 +45,7 @@ describe("StoryBoard", () => {
     const user = userEvent.setup();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.getByRole("link", { name: /Your stories/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
       "href",
       "mailto:support@andthen.page",

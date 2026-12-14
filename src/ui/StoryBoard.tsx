@@ -33,7 +33,7 @@ import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
 import { TurnBanner } from "./TurnBanner";
 import { TurnOrder } from "./TurnOrder";
 import { Wordmark } from "./Wordmark";
-import { RouteLink } from "./RouteLink";
+import { YourStoriesLink } from "./YourStoriesLink";
 
 interface StoryBoardProps {
   storyId: string;
@@ -163,7 +163,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const brand = (
     <YStack gap="1" items="flex-start">
       <Wordmark />
-      <RouteLink href="/">← Your stories</RouteLink>
+      <YourStoriesLink />
     </YStack>
   );
   const settings = (
@@ -261,7 +261,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       <YStack p="5" gap="4" items="flex-start" borderBottomWidth={1} borderColor="border-color">
         <XStack w="100%" justify="space-between" items="center">
           <Wordmark />
-          <RouteLink href="/">← Your stories</RouteLink>
+          <YourStoriesLink />
         </XStack>
         {turnBanner()}
         {isMyTurn(view) && (

@@ -110,12 +110,17 @@ describe("SignIn", () => {
 
 describe("SignIn on native", () => {
   // Pins the store apps' wiring: our email form stands where Clerk's web form does, a failed step
-  // shows Clerk's message and can be retried, and the code step finishes the session. The merge
+  // shows our sentence for it and can be retried, and the code step finishes the session. The merge
   // and redirect once signed in belong to `SignInPage`, which the web test above covers. The
   // branches of the flow are tested in `emailSignIn.test.ts`.
   it("shows a failed step's message, then signs in with an emailed code", async () => {
     vi.mocked(clerk.signInAttempt.create).mockResolvedValueOnce({
-      error: { code: "x", message: "m", longMessage: "That address is not valid." },
+      error: {
+        code: "api_response_error",
+        message: "m",
+        longMessage: "Clerk’s own text.",
+        errors: [{ code: "form_param_format_invalid", meta: { paramName: "identifier" } }],
+      },
     });
     const user = userEvent.setup();
     renderPage(<NativeSignIn />);
@@ -125,7 +130,9 @@ describe("SignIn on native", () => {
     await user.type(screen.getByLabelText("Email"), "nope");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText("That address is not valid.")).toHaveAttribute("role", "alert");
+    expect(
+      await screen.findByText("That email address doesn’t look right. Check it and try again."),
+    ).toHaveAttribute("role", "alert");
 
     await user.clear(screen.getByLabelText("Email"));
     await user.type(screen.getByLabelText("Email"), "writer@example.com");
@@ -177,13 +184,15 @@ describe("Google on the store apps' sign-in", () => {
 
     expect(startSSOFlow).toHaveBeenCalledWith({ strategy: "oauth_google" });
     await waitFor(() => {
-      expect(screen.getByText("Network down")).toBeInTheDocument();
+      expect(screen.getByText("Couldn’t sign in with Google. Try again.")).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole("button", { name: "Continue with Google" }));
 
     await waitFor(() => {
-      expect(screen.queryByText("Network down")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText("Couldn’t sign in with Google. Try again."),
+      ).not.toBeInTheDocument();
     });
     expect(startSSOFlow).toHaveBeenCalledTimes(2);
   });

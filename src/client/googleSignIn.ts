@@ -1,3 +1,5 @@
+import { clerkFailureMessage } from "./clerkFailureMessage";
+
 export type GoogleSignInOutcome =
   | { type: "signed_in" }
   | { type: "cancelled" }
@@ -18,7 +20,10 @@ export async function signInWithGoogle(startSSOFlow: StartSSOFlow): Promise<Goog
   try {
     result = await startSSOFlow({ strategy: "oauth_google" });
   } catch (error) {
-    return { type: "failed", message: failureMessage(error) };
+    return {
+      type: "failed",
+      message: clerkFailureMessage(error, "Couldn’t sign in with Google. Try again."),
+    };
   }
 
   if (result.authSessionResult === null) {
@@ -31,17 +36,4 @@ export async function signInWithGoogle(startSSOFlow: StartSSOFlow): Promise<Goog
   return result.createdSessionId === null
     ? { type: "failed", message: "Google didn’t finish signing you in. Try again." }
     : { type: "signed_in" };
-}
-
-function failureMessage(error: unknown): string {
-  if (typeof error === "object" && error !== null) {
-    if ("longMessage" in error && typeof error.longMessage === "string") {
-      return error.longMessage;
-    }
-    if ("message" in error && typeof error.message === "string") {
-      return error.message;
-    }
-  }
-
-  return "Couldn’t sign in with Google. Try again.";
 }

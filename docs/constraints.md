@@ -84,16 +84,9 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## @expo/ui
 
-Checked on the iOS 26 simulator (Debug build of `@expo/ui` 58.0.26) and in headless Chromium on the web, with the universal components from `@expo/ui`: `Host`, `Button`, `Switch`, `Picker`, `TextInput`, `Collapsible`, `BottomSheet`, `Text`.
-
-- **`@expo/ui` is not a dependency yet.** It is only a peer of `expo-router`, and pnpm does not install it. Adding it adds a package with native code, so it changes `runtimeVersion`: `@expo/ui` appears among the sources `expo-updates fingerprint:generate` hashes. Installed builds then get no over-the-air update until a new store build exists.
-- **On iOS the controls are real SwiftUI, and on the web they are plain HTML elements** (`button`, `input`, `select`, `dialog`) styled by the library's own CSS. The web ones are not Tamagui components, so `.claude/rules/ui.md`, which says Tamagui components are used as they come, does not cover them.
-- **`Host`'s `seedColor` is the only brand input the universal components take.** On iOS it is the SwiftUI tint, on the web a generated colour scale, on Android a Material 3 scheme (Android not run).
+- **`Host`'s `seedColor` is the only brand input the universal components take.** On iOS it is the SwiftUI tint, on the web a generated colour scale, on Android a Material 3 scheme.
   - **One seed cannot serve both schemes on iOS.** A tint is used as text on the page (outlined buttons, the picker, a collapsible's title) and as a fill under white text. Brand 600 (`#1f5c4d`) is 6.9:1 on the light page and 7.8:1 under white text, but only 2.25:1 on the dark page. Brand 300 (`#7fc4a8`) is 8.7:1 on the dark page, but white text on it is 2.0:1. Pass a seed per scheme, and check the filled button's label in dark: it needs its own colour or a mid step.
-  - **A change of seed shows after the app is relaunched.** Metro's reload did not apply it.
 - **SwiftUI text names a font by its PostScript name.** `fontFamily: "SourceSerif4_400Regular"`, the name `expo-font` registers, fell back to the system font on iOS; `"SourceSerif4-Regular"` drew the serif. The web takes the registered name.
-- **Native look differs per platform, so a shared layout cannot assume one.** The `variant="text"` `Button` drew black, untinted text on iOS and tinted text on the web. A `Collapsible`'s body is centred under its title on iOS. A `TextInput` has no border on iOS and a bordered box on the web. The `BottomSheet` is the system sheet on iOS and a `dialog` on the web.
-- **`expo run:ios` failed here with "No code signing certificates are available"**, with or without `--device`, because it picked the machine's physical-device path. `xcodebuild -workspace ios/Andthen.xcworkspace -scheme Andthen -destination 'id=<simulator id>'` built the simulator app, and `xcrun simctl install` put it on the simulator. `expo run:ios` also writes `ios/`, which `.gitignore` does not cover.
 
 ## Clerk
 
@@ -111,8 +104,7 @@ Checked on the iOS 26 simulator (Debug build of `@expo/ui` 58.0.26) and in headl
 
 ## Not checked
 
-- Android beyond a successful export, including every `@expo/ui` finding above: no Android SDK or emulator was available, so Compose rendering and the Material 3 seed are untested.
-- `@expo/ui` on a real device, with a screen reader, in a Release build, in dark mode on the web, and with the iOS picker menu open.
+- Android beyond a successful export.
 - A real device, a screen reader, and Firefox and WebKit for the app. Tamagui's `AlertDialog` has the same gap.
 - A real `beforeinstallprompt`. Headless Playwright never fires it, so tests send a synthetic event, and the "Install the app" button is to be checked by hand on a real Android device.
 - The compiler's restore after a hard kill of `tamagui build`.

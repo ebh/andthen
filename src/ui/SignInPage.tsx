@@ -21,7 +21,7 @@ export function SignInPage({ form }: { form: ReactNode }) {
 
     void (async () => {
       await addDeviceUserToAccount();
-      router.replace("/");
+      router.dismissTo("/");
     })();
   }, [isLoaded, isSignedIn, router]);
 

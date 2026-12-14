@@ -7,7 +7,7 @@ import { z } from "zod";
 import { addDeviceUserToAccount } from "../client/account";
 import type { StartSSOFlow } from "../client/googleSignIn";
 import { clerk, resetClerk } from "./clerkStub";
-import { replace, routerStub } from "./routerStub";
+import { dismissTo, routerStub } from "./routerStub";
 import { SignIn } from "./SignIn";
 import { SignIn as NativeSignIn } from "./SignIn.native";
 import { inTheme, renderPage } from "./testRender";
@@ -53,7 +53,7 @@ const clerkProps = z.strictObject({
 
 beforeEach(() => {
   resetClerk();
-  replace.mockClear();
+  dismissTo.mockClear();
   clerkSignIn.mockClear();
   startSSOFlow.mockReset();
   vi.mocked(addDeviceUserToAccount).mockReset().mockResolvedValue(undefined);
@@ -74,7 +74,7 @@ describe("SignIn", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(() => clerkProps.parse(clerkSignIn.mock.lastCall?.[0])).not.toThrow();
     expect(addDeviceUserToAccount).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
+    expect(dismissTo).not.toHaveBeenCalled();
 
     // A session shows before Clerk reports itself loaded: the writer sees the status line, but
     // nothing is merged or opened until Clerk has loaded.
@@ -97,12 +97,12 @@ describe("SignIn", () => {
     rerender(inTheme(<SignIn />));
 
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
-    expect(replace).not.toHaveBeenCalled();
+    expect(dismissTo).not.toHaveBeenCalled();
 
     added.resolve(undefined);
 
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith("/");
+      expect(dismissTo).toHaveBeenCalledWith("/");
     });
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
   });

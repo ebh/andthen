@@ -14,7 +14,7 @@ import {
   storyView,
 } from "../client/testFixtures";
 import { useStoryLive } from "../client/useStoryLive";
-import { replace } from "./routerStub";
+import { dismissTo } from "./routerStub";
 import { StoryBoard } from "./StoryBoard";
 import { inTheme, renderPage } from "./testRender";
 import { setScreen } from "./testScreen";
@@ -326,7 +326,7 @@ describe("StoryBoard", () => {
 
   describe("leaving the story", () => {
     beforeEach(() => {
-      replace.mockClear();
+      dismissTo.mockClear();
       takeLeftStoryNote();
     });
 
@@ -374,7 +374,7 @@ describe("StoryBoard", () => {
       });
       expect(within(third.dialog).getByRole("button", { name: "Leave story" })).toBeEnabled();
       expect(refetch).toHaveBeenCalledOnce();
-      expect(replace).not.toHaveBeenCalled();
+      expect(dismissTo).not.toHaveBeenCalled();
 
       await user.click(within(third.dialog).getByRole("button", { name: "Leave story" }));
       expect(await within(third.dialog).findByRole("button", { name: "Leaving…" })).toBeDisabled();
@@ -416,7 +416,7 @@ describe("StoryBoard", () => {
       await user.click(within(reopened.dialog).getByRole("button", { name: "Leave story" }));
 
       await waitFor(() => {
-        expect(replace).toHaveBeenCalledWith("/");
+        expect(dismissTo).toHaveBeenCalledWith("/");
       });
       expect(takeLeftStoryNote()).toBe(true);
       expect(fetchMock).toHaveBeenNthCalledWith(

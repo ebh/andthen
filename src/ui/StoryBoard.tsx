@@ -27,6 +27,7 @@ import { ContactLink } from "./ContactLink";
 import { InstallButton } from "./InstallButton";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
+import { PageScroll } from "./PageScroll";
 import { StoryText } from "./StoryText";
 import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
 import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
@@ -135,7 +136,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       const outcome = leaveOutcome(result);
       if (outcome.type === "left") {
         setLeftStoryNote();
-        router.replace("/");
+        router.dismissTo("/");
         return;
       }
       setLeaving(false);
@@ -230,59 +231,63 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   if (media.md) {
     return (
-      <XStack bg="background" grow={1}>
-        <YStack
-          w="80"
-          p="8"
-          justify="space-between"
-          borderRightWidth={1}
-          borderColor="border-color"
-        >
-          <YStack gap="14" items="flex-start">
-            {brand}
-            <YStack gap="4" items="flex-start">
-              {turnBanner(<TurnOrder view={view} />)}
-              {settings}
+      <PageScroll>
+        <XStack bg="background" grow={1}>
+          <YStack
+            w="80"
+            p="8"
+            justify="space-between"
+            borderRightWidth={1}
+            borderColor="border-color"
+          >
+            <YStack gap="14" items="flex-start">
+              {brand}
+              <YStack gap="4" items="flex-start">
+                {turnBanner(<TurnOrder view={view} />)}
+                {settings}
+              </YStack>
+            </YStack>
+            {invite}
+          </YStack>
+          <YStack flex={1} px="16" py="14">
+            <YStack maxW="story" w="100%">
+              {main}
             </YStack>
           </YStack>
-          {invite}
-        </YStack>
-        <YStack flex={1} px="16" py="14">
-          <YStack maxW="story" w="100%">
-            {main}
-          </YStack>
-        </YStack>
-      </XStack>
+        </XStack>
+      </PageScroll>
     );
   }
 
   return (
-    <YStack bg="background" grow={1}>
-      <YStack p="5" gap="4" items="flex-start" borderBottomWidth={1} borderColor="border-color">
-        <XStack w="100%" justify="space-between" items="center">
-          <Wordmark />
-          <YourStoriesLink />
-        </XStack>
-        {turnBanner()}
-        {isMyTurn(view) && (
-          <Button
-            size="xl"
-            variant="outlined"
-            onPress={() => {
-              field.current?.focus();
-            }}
-          >
-            Write your passage
-          </Button>
-        )}
+    <PageScroll>
+      <YStack bg="background" grow={1}>
+        <YStack p="5" gap="4" items="flex-start" borderBottomWidth={1} borderColor="border-color">
+          <XStack w="100%" justify="space-between" items="center">
+            <Wordmark />
+            <YourStoriesLink />
+          </XStack>
+          {turnBanner()}
+          {isMyTurn(view) && (
+            <Button
+              size="xl"
+              variant="outlined"
+              onPress={() => {
+                field.current?.focus();
+              }}
+            >
+              Write your passage
+            </Button>
+          )}
+        </YStack>
+        <YStack p="5">{main}</YStack>
+        <YStack p="5" gap="4" items="flex-start" borderTopWidth={1} borderColor="border-color">
+          <TurnOrder view={view} />
+          {settings}
+        </YStack>
+        <YStack p="5">{invite}</YStack>
       </YStack>
-      <YStack p="5">{main}</YStack>
-      <YStack p="5" gap="4" items="flex-start" borderTopWidth={1} borderColor="border-color">
-        <TurnOrder view={view} />
-        {settings}
-      </YStack>
-      <YStack p="5">{invite}</YStack>
-    </YStack>
+    </PageScroll>
   );
 }
 

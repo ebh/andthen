@@ -1,0 +1,18 @@
+appId: page.andthen.app
+---
+# The iOS native stack gives the story a back button and swipe back, with the home page beneath it.
+- evalScript: ${output.stamp = Date.now().toString(36)}
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The lamp went out one page early ${output.stamp}.
+- swipe:
+    start: 1%, 50%
+    end: 80%, 50%
+- extendedWaitUntil:
+    visible: "Start a new story|Start a story"
+    timeout: 10000
+- assertNotVisible: "Waiting for someone to join"
+# The home page stays mounted under the story, so it must come back reloaded, with no stuck button.
+- assertNotVisible: "Sending…"
+- assertVisible: "Your stories"

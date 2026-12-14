@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 import { names } from "./writers.ts";
 
-test("a writer starts a story and the Worker creates it", async ({ page }) => {
+test("a writer starts a story, the Worker creates it, and the browser's back button returns to the start page", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByLabel("Your name").fill(names.ana);
   await page.getByLabel("Opening passage").fill("The lighthouse went dark at noon.");
@@ -15,4 +17,9 @@ test("a writer starts a story and the Worker creates it", async ({ page }) => {
   expect((await created).status()).toBe(201);
   await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);
   await expect(page.getByLabel("Invite link")).toBeVisible();
+
+  await page.goBack();
+
+  await expect(page).toHaveURL("/");
+  await expect(page.getByLabel("Opening passage")).toBeVisible();
 });

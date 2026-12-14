@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useId, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Button,
   Form,
@@ -25,6 +25,7 @@ import { NameField } from "./NameField";
 import { ContactLink } from "./ContactLink";
 import { SignInStatus } from "./SignInStatus";
 import { MyStories } from "./MyStories";
+import { PageScroll } from "./PageScroll";
 import { Wordmark } from "./Wordmark";
 import { landingHeadlineStyle, pageTitleStyle } from "./textStyles";
 
@@ -38,11 +39,31 @@ export function NewStory() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { load: stories, reload, loadMore, moreStatus } = useMyStories();
-  const [leftAStory] = useState(takeLeftStoryNote);
+  const [leftAStory, setLeftAStory] = useState(takeLeftStoryNote);
+  const onRefocus = useRef(() => {});
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(opening).ok && !submitting && nameIsSettled(userName);
+
+  // The native stack keeps this page mounted under a story, so coming back shows what it held
+  // when the story opened. Reload what the story may have changed.
+  useEffect(() => {
+    onRefocus.current = () => {
+      setLeftAStory(takeLeftStoryNote());
+      reload();
+      reloadUserName();
+    };
+  });
+  const hasFocused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (hasFocused.current) {
+        onRefocus.current();
+      }
+      hasFocused.current = true;
+    }, []),
+  );
 
   const start = (): void => {
     const toSend = nameToSend(userName, name);
@@ -61,6 +82,8 @@ export function NewStory() {
       const result = await createStory({ ...toSend.request, opening: checkedOpening.value });
       if (result.ok) {
         router.push(`/${result.value.storyId}`);
+        setSubmitting(false);
+        setOpening("");
         return;
       }
       setSubmitting(false);
@@ -78,79 +101,81 @@ export function NewStory() {
   };
 
   return (
-    <XStack bg="background" grow={1} flexDirection="column md:row">
-      <YStack flex="md:1.1" px="5 md:16" py="5 md:12">
-        <Wordmark />
-        <SignInStatus onSignedOut={reloadAfterSignOut} />
-        {leftAStory && (
-          <Paragraph role="status" color="muted" mt="8">
-            You left the story.
-          </Paragraph>
-        )}
-        {stories.type === "loading" && (
-          <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
-            <Spinner color="primary" aria-label="Loading your stories" />
-          </YStack>
-        )}
-        {stories.type === "loaded" &&
-          (stories.stories.length === 0 ? (
-            <Pitch />
-          ) : (
-            <YStack mt="8 md:24">
-              <MyStories
-                stories={stories.stories}
-                hasMore={stories.nextCursor !== null}
-                moreStatus={moreStatus}
-                onShowMore={loadMore}
-              />
-            </YStack>
-          ))}
-        {stories.type === "failed" && (
-          <YStack role="alert" mt="8" gap="3" items="flex-start">
-            <Paragraph>Couldn’t load your stories.</Paragraph>
-            <Button size="xl" variant="outlined" onPress={reload}>
-              Try again
-            </Button>
-          </YStack>
-        )}
-        <YStack mt="10 md:24">
-          <ContactLink />
-        </YStack>
-      </YStack>
-      <YStack
-        flex="md:1"
-        grow={1}
-        theme="level2"
-        bg="background"
-        px="5 md:16"
-        py="10 md:16"
-        items="center"
-        justify="center"
-      >
-        <Form onSubmit={start} gap="4" maxW="narrow" w="100%">
-          <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
-          <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
-          <YStack gap="2">
-            <Label htmlFor={openingId}>Opening passage</Label>
-            <TextArea id={openingId} size="xl" value={opening} onChangeText={setOpening} />
-          </YStack>
-          <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">
-            <Paragraph color={tooLong ? "error" : "muted"}>
-              {length} / {MAX_PASSAGE_LENGTH}
-              {tooLong ? " (too long)" : ""}
+    <PageScroll>
+      <XStack bg="background" grow={1} flexDirection="column md:row">
+        <YStack flex="md:1.1" px="5 md:16" py="5 md:12">
+          <Wordmark />
+          <SignInStatus onSignedOut={reloadAfterSignOut} />
+          {leftAStory && (
+            <Paragraph role="status" color="muted" mt="8">
+              You left the story.
             </Paragraph>
-            <Form.Trigger asChild>
-              <Button size="xl" theme="brand" disabled={!canSubmit} w="100% md:auto">
-                {submitting ? "Sending…" : "Start the story"}
+          )}
+          {stories.type === "loading" && (
+            <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
+              <Spinner color="primary" aria-label="Loading your stories" />
+            </YStack>
+          )}
+          {stories.type === "loaded" &&
+            (stories.stories.length === 0 ? (
+              <Pitch />
+            ) : (
+              <YStack mt="8 md:24">
+                <MyStories
+                  stories={stories.stories}
+                  hasMore={stories.nextCursor !== null}
+                  moreStatus={moreStatus}
+                  onShowMore={loadMore}
+                />
+              </YStack>
+            ))}
+          {stories.type === "failed" && (
+            <YStack role="alert" mt="8" gap="3" items="flex-start">
+              <Paragraph>Couldn’t load your stories.</Paragraph>
+              <Button size="xl" variant="outlined" onPress={reload}>
+                Try again
               </Button>
-            </Form.Trigger>
-          </XStack>
-          <Paragraph role="alert" minH="6" color="error">
-            {error}
-          </Paragraph>
-        </Form>
-      </YStack>
-    </XStack>
+            </YStack>
+          )}
+          <YStack mt="10 md:24">
+            <ContactLink />
+          </YStack>
+        </YStack>
+        <YStack
+          flex="md:1"
+          grow={1}
+          theme="level2"
+          bg="background"
+          px="5 md:16"
+          py="10 md:16"
+          items="center"
+          justify="center"
+        >
+          <Form onSubmit={start} gap="4" maxW="narrow" w="100%">
+            <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
+            <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
+            <YStack gap="2">
+              <Label htmlFor={openingId}>Opening passage</Label>
+              <TextArea id={openingId} size="xl" value={opening} onChangeText={setOpening} />
+            </YStack>
+            <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">
+              <Paragraph color={tooLong ? "error" : "muted"}>
+                {length} / {MAX_PASSAGE_LENGTH}
+                {tooLong ? " (too long)" : ""}
+              </Paragraph>
+              <Form.Trigger asChild>
+                <Button size="xl" theme="brand" disabled={!canSubmit} w="100% md:auto">
+                  {submitting ? "Sending…" : "Start the story"}
+                </Button>
+              </Form.Trigger>
+            </XStack>
+            <Paragraph role="alert" minH="6" color="error">
+              {error}
+            </Paragraph>
+          </Form>
+        </YStack>
+      </XStack>
+    </PageScroll>
   );
 }
 

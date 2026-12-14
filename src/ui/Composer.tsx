@@ -18,6 +18,8 @@ interface ComposerProps {
   newParagraph: { checked: boolean; onChange: (checked: boolean) => void };
   /** A secondary action, placed beside the submit button. */
   extraAction: ReactNode;
+  /** Why the last send failed, or null. It sits inside the form so it scrolls into view with the field. */
+  error: string | null;
 }
 
 /** A passage editor with a live grapheme counter. The parent owns the text so it survives a failed submit. */
@@ -31,6 +33,7 @@ export function Composer({
   fieldRef,
   newParagraph,
   extraAction,
+  error,
 }: ComposerProps) {
   const fieldId = useId();
   const counterId = useId();
@@ -95,6 +98,9 @@ export function Composer({
           </Form.Trigger>
         </YStack>
       </XStack>
+      <Paragraph role="alert" minH="6" color="error">
+        {error}
+      </Paragraph>
     </Form>
   );
 }

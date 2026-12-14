@@ -15,6 +15,7 @@ import {
   skipOutcome,
   undoSuggestion,
   type DraftState,
+  type NoticePlace,
   type RaisedNotice,
 } from "../client/storyBoard";
 import { isMyTurn, myUserId, turnAfterLeaving } from "../client/storyRules";
@@ -54,10 +55,12 @@ interface YourTurnProps {
   onUndo: () => void;
   onUseSuggestion: (text: string) => void;
   onTurnLost: () => void;
+  sendError: string | null;
   fieldRef: RefObject<TextInputInstance | null>;
 }
 
 const CLOCK_TICK_MS = 10_000;
+const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of date.";
 
 /** A joined participant's page: the rail beside the story, with the invite link last. */
 export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoardProps) {
@@ -68,7 +71,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [{ draft, replacedDraft }, setDraftState] = useState<DraftState>(editDraft(""));
   const [startsParagraph, setStartsParagraph] = useState(false);
   const [raised, setRaised] = useState<RaisedNotice | null>(null);
-  const notice = shownNotice(raised, view.turn.version);
+  const shown = shownNotice(raised, view.turn.version);
+  const noticeAt = (place: NoticePlace): string | null => (raised?.place === place ? shown : null);
   const [sending, setSending] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -76,8 +80,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   const field = useRef<TextInputInstance>(null);
 
-  const setNotice = (text: string | null): void => {
-    setRaised(text === null ? null : { text, turnVersion: view.turn.version });
+  const raise = (text: string, place: NoticePlace): void => {
+    setRaised({ text, place, turnVersion: view.turn.version });
   };
 
   const edit = (text: string): void => {
@@ -86,7 +90,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   const send = (): void => {
     setSending(true);
-    setNotice(null);
+    setRaised(null);
     void (async () => {
       const result = await createPassage(storyId, {
         text: draft,
@@ -104,20 +108,21 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       if (outcome.refetch) {
         refetch();
       }
-      setNotice(outcome.notice);
+      // A failure that reloads the story takes the composer away, so only the page can say it.
+      raise(outcome.notice, outcome.refetch ? "page" : "composer");
     })();
   };
 
   const skip = (): void => {
     setSkipping(true);
-    setNotice(null);
+    setRaised(null);
     void (async () => {
       const result = await skipTurn(storyId, view.turn.version);
       setSkipping(false);
       refetch();
       const { notice: skipNotice } = skipOutcome(result);
       if (skipNotice !== null) {
-        setNotice(skipNotice);
+        raise(skipNotice, "skip");
       }
     })();
   };
@@ -169,24 +174,30 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     </YStack>
   );
   const turnBanner = (turnOrder?: ReactNode) => (
-    <TurnBanner view={view} now={now} skipping={skipping} onSkip={skip} turnOrder={turnOrder} />
+    <TurnBanner
+      view={view}
+      now={now}
+      skipping={skipping}
+      skipError={noticeAt("skip")}
+      onSkip={skip}
+      turnOrder={turnOrder}
+    />
   );
   const main = (
     <YStack gap="8" items="stretch">
-      {(notice !== null || refreshFailed) && (
-        <YStack role="status" gap="2" items="flex-start">
-          {notice !== null && <Paragraph>{notice}</Paragraph>}
-          {refreshFailed && (
-            <>
-              <Paragraph>Couldn’t refresh the story. What you see may be out of date.</Paragraph>
-              <Button size="xl" variant="outlined" onPress={refetch}>
-                Try again
-              </Button>
-            </>
-          )}
-        </YStack>
-      )}
-      <StoryText passages={view.passages} myUserId={myUserId(view)} />
+      <YStack gap="2">
+        <Paragraph role="alert" minH="6" color="error">
+          {[noticeAt("page"), refreshFailed ? REFRESH_FAILED : null]
+            .filter((text) => text !== null)
+            .join(" ")}
+        </Paragraph>
+        {refreshFailed && (
+          <Button size="xl" variant="outlined" self="flex-start" onPress={refetch}>
+            Try again
+          </Button>
+        )}
+        <StoryText passages={view.passages} myUserId={myUserId(view)} />
+      </YStack>
       {isMyTurn(view) && (
         <YourTurn
           storyId={storyId}
@@ -204,6 +215,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             setDraftState((state) => applySuggestion(state, text));
           }}
           onTurnLost={refetch}
+          sendError={noticeAt("composer")}
           fieldRef={field}
         />
       )}
@@ -299,6 +311,7 @@ function YourTurn(props: YourTurnProps) {
         fieldRef={props.fieldRef}
         newParagraph={{ checked: props.startsParagraph, onChange: props.onStartsParagraphChange }}
         extraAction={<SuggestButton control={suggestions} />}
+        error={props.sendError}
       />
       {props.replacedDraft !== null && (
         <XStack items="center" gap="2">

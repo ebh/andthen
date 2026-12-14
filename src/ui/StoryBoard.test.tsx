@@ -106,7 +106,7 @@ describe("StoryBoard", () => {
     expect(screen.queryByRole("button", { name: "Get suggestions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "New paragraph" })).not.toBeInTheDocument();
 
-    expect(screen.getByText(/Couldn’t refresh the story\./)).toBeInTheDocument();
+    expect(screen.getByText(/Couldn’t refresh the story\./)).toHaveAttribute("role", "alert");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
 
@@ -197,7 +197,13 @@ describe("StoryBoard", () => {
     await user.click(send);
     expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
     staleSend.finish(jsonResponse(409, { error: "stale_turn" }));
-    expect(await screen.findByText(/The story changed while you were writing/)).toBeInTheDocument();
+    // The story changed, so the composer is about to go: the page says so, above the story.
+    const pageAlert = await screen.findByText(/The story changed while you were writing/);
+    expect(pageAlert).toHaveAttribute("role", "alert");
+    expect(
+      pageAlert.compareDocumentPosition(screen.getByRole("region", { name: "The story so far" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(field).toHaveValue("My own words");
     expect(newParagraph).toBeChecked();
     expect(refetch).toHaveBeenCalledOnce();
@@ -206,7 +212,12 @@ describe("StoryBoard", () => {
     expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
     expect(screen.queryByText(/The story changed while you were writing/)).not.toBeInTheDocument();
     rejectedSend.finish(jsonResponse(400, { error: "invalid_passage" }));
-    expect(await screen.findByText(/That passage can’t be sent/)).toBeInTheDocument();
+    // The composer stays, so the failure sits under its button.
+    const composerAlert = await screen.findByText(/That passage can’t be sent/);
+    expect(composerAlert).toHaveAttribute("role", "alert");
+    expect(
+      send.compareDocumentPosition(composerAlert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(refetch).toHaveBeenCalledOnce();
 
     const newer = storyView({
@@ -247,6 +258,37 @@ describe("StoryBoard", () => {
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 
+  it("shows a send that failed on the network inside the composer, under its buttons", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("offline")));
+    renderBoard(myTurn);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Your passage"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+    const alert = await screen.findByText(/Can’t reach the server/);
+    expect(alert).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText("Your passage").closest("form")).toContainElement(alert);
+    expect(screen.getByRole("button", { name: "Add to the story" })).toBeEnabled();
+  });
+
+  it("joins a page notice and a failed refresh in the one page alert", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(409, { error: "stale_turn" })),
+    );
+    renderBoard(myTurn, true);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText("Your passage"), "Hello");
+    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+    const alert = await screen.findByText(/The story changed while you were writing/);
+    expect(alert).toHaveAttribute("role", "alert");
+    expect(alert).toHaveTextContent(/Couldn’t refresh the story\./);
+    expect(screen.getAllByText(/Couldn’t refresh the story\./)).toHaveLength(1);
+  });
+
   it("skips a holder, and says nothing was skipped when the turn had moved on", async () => {
     const staleSkip = inFlight();
     const fetchMock = vi
@@ -260,7 +302,12 @@ describe("StoryBoard", () => {
     await user.click(screen.getByRole("button", { name: "Skip Sam" }));
     expect(await screen.findByRole("button", { name: "Skipping…" })).toBeDisabled();
     staleSkip.finish(jsonResponse(409, { error: "stale_turn" }));
-    expect(await screen.findByText(/nothing was skipped/)).toBeInTheDocument();
+    const skipAlert = await screen.findByText(/nothing was skipped/);
+    expect(skipAlert).toHaveAttribute("role", "alert");
+    expect(
+      screen.getByRole("button", { name: "Skip Sam" }).compareDocumentPosition(skipAlert) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(refetch).toHaveBeenCalledOnce();
 
     await user.click(screen.getByRole("button", { name: "Skip Sam" }));

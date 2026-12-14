@@ -9,17 +9,19 @@ interface TurnBannerProps {
   view: StoryView;
   now: number;
   skipping: boolean;
+  /** Why the last skip failed, shown under the skip button. */
+  skipError: string | null;
   onSkip: () => void;
   turnOrder?: ReactNode;
 }
 
 /** Whose turn it is, how long is left, and a skip button when the server would accept one. */
-export function TurnBanner({ view, now, skipping, onSkip, turnOrder }: TurnBannerProps) {
+export function TurnBanner({ view, now, skipping, skipError, onSkip, turnOrder }: TurnBannerProps) {
   const holder = turnHolder(view);
 
   return (
     <YStack role="region" aria-label="Turn" gap="2" items="flex-start">
-      {/* The only live region here: it changes when the turn moves, not every minute. */}
+      {/* The only status region here: it changes when the turn moves, not every minute. */}
       <Paragraph
         role="status"
         fontFamily="story"
@@ -35,9 +37,14 @@ export function TurnBanner({ view, now, skipping, onSkip, turnOrder }: TurnBanne
       )}
       {turnOrder}
       {canSkipTurn(view) && (
-        <Button size="xl" variant="outlined" disabled={skipping} onPress={onSkip}>
-          {skipLabel(skipping, holder?.displayName ?? null)}
-        </Button>
+        <>
+          <Button size="xl" variant="outlined" disabled={skipping} onPress={onSkip}>
+            {skipLabel(skipping, holder?.displayName ?? null)}
+          </Button>
+          <Paragraph role="alert" minH="6" color="error">
+            {skipError}
+          </Paragraph>
+        </>
       )}
     </YStack>
   );

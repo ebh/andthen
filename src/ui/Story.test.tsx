@@ -58,7 +58,9 @@ describe("Story", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByLabelText("Invite link")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    for (const alert of screen.getAllByRole("alert")) {
+      expect(alert).toBeEmptyDOMElement();
+    }
     expect(api.urls("story")).toEqual(["/api/stories/abc12", "/api/stories/abc12"]);
   });
 

@@ -80,7 +80,7 @@ What the tools and platforms force on the code, each with the file that carries 
 - **Blur is the documented `filter` style prop** (`filter="blur(4px)"`, one of the typed presets). It works on web and needs no `expo-blur`. Native blur was not checked: `expo export` for web builds with it, and the store apps have not been run.
 - **The blur sits on a child, not on the pressable span.** A filter on the element blurs its own focus ring.
 - **`focusVisibleStyle` and `userSelect` are not accepted on `Text`.** The stand-in keeps the browser's own focus ring, which shows in both themes.
-- **In the v6 config, tokens take no `$` prefix and only shorthands are allowed.** Media conditions go inside value strings, and unitless numbers inside those strings are silently ignored.
+- **In the v6 config, tokens take no `$` prefix and only shorthands are allowed.** Media conditions go inside value strings. Unitless numbers inside those strings work on the web; they are not verified on the store apps.
 
 ## @expo/ui
 

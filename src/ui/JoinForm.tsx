@@ -8,6 +8,7 @@ import { nameIsSettled, nameStep, nameToSend, nameWasStale } from "../client/use
 import { useUserName } from "../client/useUserName";
 import { MAX_PARTICIPANTS } from "../shared/validation";
 import { NameField } from "./NameField";
+import { pageTitleStyle } from "./textStyles";
 
 interface JoinFormProps {
   storyId: string;
@@ -65,9 +66,7 @@ export function JoinForm({ storyId, onJoined }: JoinFormProps) {
       borderWidth={1}
       borderColor="border-color"
     >
-      <H2 fontFamily="story" fontSize="2xl" lineHeight="2xl" fontWeight="600">
-        Join this story
-      </H2>
+      <H2 {...pageTitleStyle}>Join this story</H2>
       {step === "ask" && (
         <Paragraph>Pick a name. Others will see it next to your passages.</Paragraph>
       )}

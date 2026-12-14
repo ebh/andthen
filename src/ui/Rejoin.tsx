@@ -6,6 +6,7 @@ import { joinOutcome } from "../client/joinOutcome";
 import { describeFailure } from "../client/messages";
 import { MAX_PARTICIPANTS } from "../shared/validation";
 import { Opening } from "./Opening";
+import { pageTitleStyle } from "./textStyles";
 import { YourStoriesLink } from "./YourStoriesLink";
 
 interface RejoinProps {
@@ -51,9 +52,7 @@ export function Rejoin({
 
   return (
     <YStack gap="3" items="flex-start">
-      <H2 fontFamily="story" fontSize="2xl" lineHeight="2xl" fontWeight="600">
-        You left this story
-      </H2>
+      <H2 {...pageTitleStyle}>You left this story</H2>
       <Paragraph fontFamily="story" fontSize="lg" lineHeight="lg" color="muted" numberOfLines={3}>
         <Opening text={opening} authorId={openingAuthorId} quoted />
       </Paragraph>

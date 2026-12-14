@@ -13,7 +13,8 @@ interface SignInStatusProps {
 
 /**
  * Where the home page offers sign-in, or shows who is signed in with a quiet way to sign out.
- * Shows nothing until Clerk has loaded, since until then it can't tell the two apart.
+ * Until Clerk has loaded it can't tell the two apart, so it holds the signed-out height and shows
+ * nothing, which keeps the page below from shifting when the answer arrives.
  */
 export function SignInStatus({ onSignedOut }: SignInStatusProps) {
   const { isLoaded, isSignedIn, signOut } = useAuth();
@@ -23,7 +24,7 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
   const [failed, setFailed] = useState(false);
 
   if (!isLoaded) {
-    return null;
+    return <YStack mt="4" minH="12" />;
   }
 
   if (!isSignedIn) {

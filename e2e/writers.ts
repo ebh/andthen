@@ -93,7 +93,8 @@ export async function addPassage(
 ): Promise<void> {
   await page.getByLabel("Your passage").fill(text);
   if (newParagraph) {
-    await page.getByLabel("New paragraph").check();
+    await page.getByText("New paragraph", { exact: true }).click();
+    await expect(page.getByRole("checkbox", { name: "New paragraph" })).toBeChecked();
   }
   await page.getByRole("button", { name: "Add to the story" }).click();
 

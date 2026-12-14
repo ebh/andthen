@@ -189,11 +189,13 @@ describe("StoryBoard", () => {
     expect(field).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
 
-    await user.click(newParagraph);
+    // On the web the check box is a drawn box over a hidden input the pointer cannot reach, so the visible label is pressed.
+    const newParagraphLabel = screen.getByText("New paragraph");
+    await user.click(newParagraphLabel);
     expect(newParagraph).toBeChecked();
-    await user.click(newParagraph);
+    await user.click(newParagraphLabel);
     expect(newParagraph).not.toBeChecked();
-    await user.click(newParagraph);
+    await user.click(newParagraphLabel);
     await user.click(send);
     expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
     staleSend.finish(jsonResponse(409, { error: "stale_turn" }));

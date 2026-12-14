@@ -1,4 +1,4 @@
-import { cloneElement } from "react";
+import { cloneElement, useEffect } from "react";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
 
@@ -7,6 +7,18 @@ export const push = vi.fn<(path: string) => void>();
 
 /** Records the page a route is swapped for. */
 export const replace = vi.fn<(path: string) => void>();
+
+/** Records the page a route is dismissed back to. */
+export const dismissTo = vi.fn<(path: string) => void>();
+
+const focusCallbacks = new Set<() => void>();
+
+/** Focuses every mounted screen again, as going back to it in the native stack does. */
+export function refocus(): void {
+  for (const callback of focusCallbacks) {
+    callback();
+  }
+}
 
 /** What `useLocalSearchParams` returns; a test sets the route's parameters here. */
 export const params: { [name: string]: string } = {};
@@ -24,6 +36,17 @@ export const routerStub = {
 
     return null;
   },
-  useRouter: () => ({ push, replace }),
+  useRouter: () => ({ push, replace, dismissTo }),
+  /** Runs the callback when the screen mounts, as a focused screen does; `refocus` runs it again. */
+  useFocusEffect: (callback: () => void) => {
+    useEffect(() => {
+      focusCallbacks.add(callback);
+      callback();
+
+      return () => {
+        focusCallbacks.delete(callback);
+      };
+    }, [callback]);
+  },
   useLocalSearchParams: () => params,
 };

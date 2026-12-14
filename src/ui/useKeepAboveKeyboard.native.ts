@@ -47,7 +47,7 @@ export function useKeepAboveKeyboard(target: RefObject<unknown>): {
     if (isKeyboardScroller(scroller) && node !== null) {
       // React Native measures the target from the top of the scrolled content but compares it
       // with the keyboard's position on screen, so it stops short by the height of what sits
-      // above the page: the status bar inset. That distance is passed in as the extra offset.
+      // above the page: the status bar and the native header. That distance is passed in as the extra offset.
       scroller.measureInWindow((_x, pageTop) => {
         scroller.scrollResponderScrollNativeHandleToKeyboard(node, pageTop, true);
       });

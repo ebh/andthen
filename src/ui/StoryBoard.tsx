@@ -136,7 +136,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       const outcome = leaveOutcome(result);
       if (outcome.type === "left") {
         setLeftStoryNote();
-        router.replace("/");
+        router.dismissTo("/");
         return;
       }
       setLeaving(false);

@@ -4,7 +4,7 @@ import { YStack } from "tamagui";
 import { PageScroll } from "./PageScroll";
 import { Wordmark } from "./Wordmark";
 
-/** A centred column under the wordmark, for pages with one short thing to say or do. */
+/** A centred column for pages with one short thing to say or do. The web puts the wordmark above it. */
 export function SimplePage({ children }: { children: ReactNode }) {
   return (
     <PageScroll>

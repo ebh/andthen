@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +9,7 @@ import { jsonResponse } from "../client/testFixtures";
 import type { StorySummary } from "../shared/api";
 import { clerk, resetClerk } from "./clerkStub";
 import { NewStory } from "./NewStory";
-import { push } from "./routerStub";
+import { push, refocus } from "./routerStub";
 import { fakeBlocks, renderPage } from "./testRender";
 import { setScreen } from "./testScreen";
 
@@ -310,6 +310,15 @@ describe("NewStory", () => {
     renderPage(<NewStory />);
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
     expect(screen.queryByText("You left the story.")).not.toBeInTheDocument();
+
+    // The native stack keeps this page under a story. Coming back after leaving the story shows
+    // the note and reloads the list, which the leaving has changed.
+    setLeftStoryNote();
+    act(() => {
+      refocus();
+    });
+    expect(await screen.findByText("You left the story.")).toBeInTheDocument();
+    expect(api.sent("stories")).toHaveLength(4);
   });
 });
 

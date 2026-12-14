@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useId, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Button,
   Form,
@@ -39,11 +39,31 @@ export function NewStory() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { load: stories, reload, loadMore, moreStatus } = useMyStories();
-  const [leftAStory] = useState(takeLeftStoryNote);
+  const [leftAStory, setLeftAStory] = useState(takeLeftStoryNote);
+  const onRefocus = useRef(() => {});
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(opening).ok && !submitting && nameIsSettled(userName);
+
+  // The native stack keeps this page mounted under a story, so coming back shows what it held
+  // when the story opened. Reload what the story may have changed.
+  useEffect(() => {
+    onRefocus.current = () => {
+      setLeftAStory(takeLeftStoryNote());
+      reload();
+      reloadUserName();
+    };
+  });
+  const hasFocused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (hasFocused.current) {
+        onRefocus.current();
+      }
+      hasFocused.current = true;
+    }, []),
+  );
 
   const start = (): void => {
     const toSend = nameToSend(userName, name);
@@ -62,6 +82,8 @@ export function NewStory() {
       const result = await createStory({ ...toSend.request, opening: checkedOpening.value });
       if (result.ok) {
         router.push(`/${result.value.storyId}`);
+        setSubmitting(false);
+        setOpening("");
         return;
       }
       setSubmitting(false);

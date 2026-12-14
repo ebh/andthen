@@ -47,7 +47,7 @@ The app exists to be read. Every visual decision serves the story text first.
 
 ## Components
 
-The kit is Tamagui. Its components are used as they come, doing what its docs say they can do and nothing more. Only the theme is ours. `docs/design.md` names the three layers a screen is built from; a UI component has no story words in it.
+The kit is Tamagui. Its components are used as they come, doing what its docs say they can do and nothing more. Only the theme is ours. Stock components (Tamagui, `@expo/ui`, React Native) win over any component we write. `docs/design.md` names the three layers a screen is built from; a UI component has no story words in it.
 
 - Allowed, because the docs describe it:
   - theme tokens and the Tamagui config
@@ -60,10 +60,15 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - a prop that none of those docs list for that component, such as an `aria-label` or `role` override that changes what a component exposes
   - a handler that works around a bug in a stock component, such as restoring focus that a `Dialog` drops when it closes. Our own behaviour built with documented methods, such as `focus()` on a `TextInput`, is allowed.
   - a wrapper that adds behaviour, a patched package, or a hand-built replacement for a component Tamagui has
+  - a wrapper that only renames, fixes a default, picks a variant or bundles stock components: it is a custom UI component, covered below
 - A bug in a stock component is filed as a GitHub issue, not fixed in our code. A test that has to avoid the bug links the issue.
-- Custom UI code is limited to the story text layout: paragraphs, the authors' margin, and the obscured stand-in for a blocked author's passage. Any other custom UI component needs a stock one to be unable to do the job, and a comment on it says why.
+- A UI component we write ourselves is the exception, and it is allowed only when no stock component can do the job.
+  - It lives only in `src/ui/custom-ui-components/`. A hook asks the owner before a file is created there or a shell command that can write there runs, and every file needs an entry in `allowed.json` with the reason.
+  - The proof is the library's source: the stock components tried, the prop or behaviour missing, and the file and line. A comment of ours is not proof.
+  - A look we dislike, such as a pale focus ring or low contrast, is a theme matter or a library bug filed as an issue, not a reason.
+  - The folder is a short list of exceptions, not examples to copy. Adding to it is rare.
 - One exception: the web sign-in page (`src/ui/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
-- One exception: the obscured stand-in (`src/ui/custom-ui-components/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
+- The obscured stand-in (`src/ui/custom-ui-components/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
 - Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/textStyles.ts` (`.claude/rules/design-system.md`).
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
 
@@ -78,6 +83,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 - A link changes the route (the URL). A button does not: it submits, toggles or acts.
   - A button may move the route once its action finishes, such as a form that creates a story and then opens it. It is still a button.
   - A link to a route is a `RouteLink` (`src/ui/RouteLink.tsx`): a stock `Anchor` inside an Expo Router `Link` with `asChild`. Never put a bare `Anchor` in a `Link`: in the store apps it would also open the route as a URL (`RouteLink.native.tsx` says why). A `Button` never takes an `href`.
+  - `RouteLink` and `RouteLink.native.tsx` are an existing wrapper outside `src/ui/custom-ui-components/`, kept until they are removed or listed there. The native file works around a bug in `Anchor`, which the rules above otherwise forbid. Do not copy either.
 - A `Switch` is a setting that takes effect the moment it changes.
 - A `Checkbox` is an option sent with a form.
 - A stock Tamagui `Menu` lists actions on one item. A visible trigger opens it by press, such as an author's name.

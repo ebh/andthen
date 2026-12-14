@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,7 +48,11 @@ describe("Story", () => {
     const user = userEvent.setup();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the story…");
+    expect(
+      within(screen.getByRole("status", { name: "Loading the story" })).getByRole("progressbar", {
+        name: "Loading the story",
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Invite link")).not.toBeInTheDocument();
 
     loading.fail(new TypeError("offline"));

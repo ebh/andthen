@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -81,7 +81,11 @@ describe("SignIn", () => {
     clerk.isSignedIn = true;
     rerender(inTheme(<SignIn />));
 
-    expect(screen.getByRole("status")).toHaveTextContent("Signing you in…");
+    expect(
+      within(screen.getByRole("status", { name: "Signing you in" })).getByRole("progressbar", {
+        name: "Signing you in",
+      }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-sign-in")).not.toBeInTheDocument();
     expect(addDeviceUserToAccount).not.toHaveBeenCalled();
 

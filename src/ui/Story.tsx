@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import { Button, Paragraph } from "tamagui";
+import { Button, Paragraph, Spinner, YStack } from "tamagui";
 import { z } from "zod";
 
 import type { ApiFailure } from "../client/api";
@@ -32,7 +32,9 @@ function LoadedStory({ storyId }: { storyId: string }) {
   if (load.type === "loading") {
     return (
       <SimplePage>
-        <Paragraph role="status">Loading the story…</Paragraph>
+        <YStack role="status" aria-label="Loading the story" items="flex-start">
+          <Spinner color="primary" aria-label="Loading the story" />
+        </YStack>
       </SimplePage>
     );
   }

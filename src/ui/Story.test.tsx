@@ -62,6 +62,18 @@ describe("Story", () => {
     expect(api.urls("story")).toEqual(["/api/stories/abc12", "/api/stories/abc12"]);
   });
 
+  // Pins that a load the server rejects names what failed, where the generic message would not.
+  it("says the story couldn’t load when the server fails the request", async () => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(500, { error: "internal_error" }));
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t load the story. Try again.",
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   // Pins both not-found pages in one session: a story the server doesn't know, and an address
   // that is no story ID at all, which must not reach the server. This is also the page the
   // `+not-found` route shows. Without it a bad link would show a blank page or a server error.

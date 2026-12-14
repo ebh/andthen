@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Button, Paragraph } from "tamagui";
 import { z } from "zod";
 
+import type { ApiFailure } from "../client/api";
 import { describeFailure } from "../client/messages";
 import { useStory } from "../client/useStory";
 import { normaliseStoryId } from "../shared/validation";
@@ -61,7 +62,7 @@ function LoadedStory({ storyId }: { storyId: string }) {
   if (load.type === "failed") {
     return (
       <SimplePage>
-        <Paragraph role="alert">{describeFailure(load.failure)}</Paragraph>
+        <Paragraph role="alert">{describeLoadFailure(load.failure)}</Paragraph>
         <Button size="xl" theme="brand" onPress={refetch}>
           Try again
         </Button>
@@ -77,4 +78,11 @@ function LoadedStory({ storyId }: { storyId: string }) {
       refetch={refetch}
     />
   );
+}
+
+// The generic message names nothing, so only a network failure, which already says what to do, keeps its own.
+function describeLoadFailure(failure: ApiFailure): string {
+  return failure.type === "network"
+    ? describeFailure(failure)
+    : "Couldn’t load the story. Try again.";
 }

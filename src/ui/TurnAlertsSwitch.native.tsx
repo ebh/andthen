@@ -32,13 +32,13 @@ export function TurnAlertsSwitch() {
           Notifications are off for this app. Turn them on in Settings, under Notifications.
         </Paragraph>
       )}
-      {failed && (
-        <Paragraph role="alert" color="error">
-          {on
+      <Paragraph role="alert" color="error" minH="6">
+        {failed
+          ? on
             ? "Notifications couldn’t be turned off. Check your connection and try again."
-            : "Notifications couldn’t be turned on. Check your connection and try again."}
-        </Paragraph>
-      )}
+            : "Notifications couldn’t be turned on. Check your connection and try again."
+          : ""}
+      </Paragraph>
     </YStack>
   );
 }

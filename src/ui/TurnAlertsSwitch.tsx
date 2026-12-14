@@ -41,13 +41,13 @@ export function TurnAlertsSwitch() {
       {blocked && (
         <Paragraph color="muted">Notifications are blocked in this browser’s settings.</Paragraph>
       )}
-      {failed && (
-        <Paragraph role="alert" color="error">
-          {on
+      <Paragraph role="alert" color="error" minH="6">
+        {failed
+          ? on
             ? "Notifications couldn’t be turned off in this browser."
-            : "Notifications couldn’t be turned on in this browser."}
-        </Paragraph>
-      )}
+            : "Notifications couldn’t be turned on in this browser."
+          : ""}
+      </Paragraph>
     </YStack>
   );
 }

@@ -125,7 +125,7 @@ describe("SignIn on native", () => {
     await user.type(screen.getByLabelText("Email"), "nope");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("That address is not valid.");
+    expect(await screen.findByText("That address is not valid.")).toHaveAttribute("role", "alert");
 
     await user.clear(screen.getByLabelText("Email"));
     await user.type(screen.getByLabelText("Email"), "writer@example.com");

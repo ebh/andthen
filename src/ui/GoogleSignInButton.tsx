@@ -24,11 +24,9 @@ export function GoogleSignInButton() {
       <Button size="xl" disabled={busy} onPress={press}>
         Continue with Google
       </Button>
-      {error !== null && (
-        <Paragraph role="alert" color="error">
-          {error}
-        </Paragraph>
-      )}
+      <Paragraph role="alert" color="error" minH="6">
+        {error ?? ""}
+      </Paragraph>
     </YStack>
   );
 }

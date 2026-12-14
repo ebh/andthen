@@ -70,7 +70,7 @@ describe("TurnAlertsSwitch", () => {
     const show = renderAlerts(off);
     expect(screen.getByRole("switch", SWITCH)).not.toBeChecked();
     expect(screen.getByRole("switch", SWITCH)).toBeEnabled();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     expect(screen.queryByText(/blocked/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("switch", SWITCH));
@@ -110,7 +110,7 @@ describe("TurnAlertsSwitch", () => {
     expect(screen.getByRole("switch", SWITCH)).toBeEnabled();
 
     show({ ...off, on: true });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 });
 

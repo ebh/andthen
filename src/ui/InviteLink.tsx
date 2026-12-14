@@ -46,13 +46,16 @@ export function InviteLink({ url }: InviteLinkProps) {
       >
         {storeAppConnection === null ? "Copy link" : "Share link"}
       </Button>
-      <Paragraph role="status" minH="6">
-        {copyState === "copied" && "Link copied."}
-        {copyState === "failed" &&
-          (storeAppConnection === null
-            ? "Couldn’t copy. Select the link and copy it yourself."
-            : "Couldn’t open the share sheet. Try again.")}
-      </Paragraph>
+      <YStack minH="6">
+        <Paragraph role="status">{copyState === "copied" ? "Link copied." : ""}</Paragraph>
+        <Paragraph role="alert" color="error">
+          {copyState === "failed"
+            ? storeAppConnection === null
+              ? "Couldn’t copy. Select the link and copy it yourself."
+              : "Couldn’t open the share sheet. Try again."
+            : ""}
+        </Paragraph>
+      </YStack>
     </YStack>
   );
 }

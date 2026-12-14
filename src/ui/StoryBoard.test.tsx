@@ -238,7 +238,9 @@ describe("StoryBoard", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Get suggestions" }));
-    expect(await screen.findByText("It’s no longer your turn.")).toBeInTheDocument();
+    expect(
+      await within(screen.getByRole("region", { name: "Suggestions" })).findByRole("alert"),
+    ).toHaveTextContent("It’s no longer your turn.");
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 

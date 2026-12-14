@@ -56,7 +56,7 @@ export function SuggestionList({ control, onUse }: SuggestionListProps) {
 
   return (
     <YStack role="region" aria-label="Suggestions" gap="2">
-      <Paragraph role="status" color="error" minH="6">
+      <Paragraph role="alert" color="error" minH="6">
         {state.type === "failed" && state.message}
       </Paragraph>
       {state.type === "shown" && (

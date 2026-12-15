@@ -8,6 +8,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "page.andthen.app",
+      "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
       }

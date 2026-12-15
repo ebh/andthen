@@ -168,10 +168,11 @@ describe("StoryText", () => {
 
     const paragraphs = story().querySelectorAll("p");
     expect(paragraphs).toHaveLength(3);
-    expect(paragraphs[0]).toHaveTextContent(
+    // Exact text: toHaveTextContent trims, so it would miss a space before the first turn.
+    expect(paragraphs[0]?.textContent).toBe(
       "A fox found a key. It opened nothing. Or so it seemed.",
     );
-    expect(paragraphs[1]).toHaveTextContent("Morning came.");
+    expect(paragraphs[1]?.textContent).toBe("Morning came.");
     expect(within(story()).getByText(hostile)).toBeInTheDocument();
     expect(story().querySelector("img, b")).toBeNull();
   });

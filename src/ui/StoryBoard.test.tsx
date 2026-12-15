@@ -49,7 +49,7 @@ describe("StoryBoard", () => {
     expect(screen.getByRole("region", { name: "Turn" })).toHaveTextContent(
       "Waiting for someone to join",
     );
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar", { hidden: true })).not.toBeInTheDocument();
     expect(screen.getByText(/Nobody else has joined yet/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
     expect(screen.queryByText(/Couldn’t refresh/)).not.toBeInTheDocument();
@@ -84,16 +84,14 @@ describe("StoryBoard", () => {
     const user = userEvent.setup();
 
     expect(screen.getByRole("region", { name: "Turn" })).toHaveTextContent("It’s Sam’s turn");
-    // The wording is describeTimeLeft's. `endsAt` and `now` come from separate clocks, so the minutes can vary.
-    expect(screen.getByRole("progressbar", { name: "Time left" })).toHaveAttribute(
-      "aria-valuetext",
-      expect.stringMatching(/m left$/),
-    );
     // The row starts with the holder, so the next writer sits beside them.
     expect(
       within(screen.getByRole("region", { name: "Turn" })).getByRole("button").textContent,
     ).toBe("SKMIt’s Sam’s turn");
+    // Decorative in the row, since the sheet says how long is left, but it must be there for sighted users.
+    expect(screen.getByRole("progressbar", { hidden: true })).toBeInTheDocument();
     await openSheet(user);
+    // The wording is describeTimeLeft's. `endsAt` and `now` come from separate clocks, so the minutes can vary.
     expect(screen.getByText(/m left$/)).toBeInTheDocument();
     expect(
       within(screen.getByRole("list", { name: "Turn order" }))

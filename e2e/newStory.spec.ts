@@ -7,7 +7,9 @@ test("a writer starts a story, the Worker creates it, and the browser's back but
 }) => {
   await page.goto("/");
   await page.getByLabel("Your name").fill(names.ana);
-  await page.getByLabel("Opening passage").fill("The lighthouse went dark at noon.");
+  await page
+    .getByLabel("Opening passage", { exact: true })
+    .fill("The lighthouse went dark at noon.");
 
   const created = page.waitForResponse(
     (response) => response.url().endsWith("/api/stories") && response.request().method() === "POST",
@@ -21,5 +23,5 @@ test("a writer starts a story, the Worker creates it, and the browser's back but
   await page.goBack();
 
   await expect(page).toHaveURL("/");
-  await expect(page.getByLabel("Opening passage")).toBeVisible();
+  await expect(page.getByLabel("Opening passage", { exact: true })).toBeVisible();
 });

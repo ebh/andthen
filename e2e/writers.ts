@@ -51,8 +51,8 @@ function namesForTest(): WriterNames {
 /** Starts a story and returns its invite link. */
 export async function startStory(page: Page, name: string, opening: string): Promise<string> {
   await page.goto("/");
-  await fillNameIfAsked(page, name, page.getByLabel("Opening passage"));
-  await page.getByLabel("Opening passage").fill(opening);
+  await fillNameIfAsked(page, name, page.getByLabel("Opening passage", { exact: true }));
+  await page.getByLabel("Opening passage", { exact: true }).fill(opening);
   await page.getByRole("button", { name: "Start the story" }).click();
 
   await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);

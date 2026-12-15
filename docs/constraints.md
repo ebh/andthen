@@ -70,7 +70,7 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## Tamagui
 
-- **Components are used stock; only the theme is ours.** The rule and its limits are in `.claude/rules/ui.md`. A bug in a stock component is filed, not worked around: [#26](https://github.com/ebh/andthen/issues/26) (every `Dialog.Close` is named "Dialog Close"), [#27](https://github.com/ebh/andthen/issues/27) (focus lands on `body` after a backdrop click) and [#28](https://github.com/ebh/andthen/issues/28) (the page behind a dialog stays exposed to screen readers).
+- **Components are used stock; only the theme is ours.** The rule and its limits are in `.claude/rules/ui.md`. A bug in a stock component is filed, not worked around, except one: every `Dialog.Close` is named "Dialog Close", so `AlertDialog.Cancel` and `AlertDialog.Destructive` take an `aria-label` equal to their text. The others are [#27](https://github.com/ebh/andthen/issues/27) (focus lands on `body` after a backdrop click) and [#28](https://github.com/ebh/andthen/issues/28) (the page behind a dialog stays exposed to screen readers).
 - **The Metro plugin turns components into class names but never writes their CSS.** Only `tamagui build` does, so a plain `expo export` is unstyled. `pnpm build` wraps the export; see `docs/deployment.md`. `tamagui.build.ts` turns the compiler off in dev, so dev styles come from the `tamagui.generated.css` of the last build.
 - **`tamagui build` rewrites sources in place and restores them afterwards.** The restore was checked after normal and failing runs, not after a hard kill.
 - **The Tamagui docs are stale in two places.** `disableExtraction` is ignored by the Metro plugin, and the zero-runtime mode fails with "509 forbidden Tamagui module(s)".
@@ -79,6 +79,7 @@ What the tools and platforms force on the code, each with the file that carries 
   - It renders in jsdom under the component-test setup, and opens on a plain `user.click`.
   - **The stock menu has no look of its own.** `Menu.Content` and the items draw nothing until given documented style props: a `background` fill and a `border-color` hairline on the content, and `bg="hover:highlight focus:highlight"` on each item. Without them the menu is invisible text over the page.
   - **A pseudo state is a clause in the value string**, as in the v6 note below: `focusStyle` and `hoverStyle` are not props.
+  - **In the apps, menu items must be direct children of `Menu.Content`.** The native adapter finds `Menu.Item` and `Menu.CheckboxItem` by their `displayName`, so an item inside a wrapper component is dropped and the menu is empty. Each item also takes a `key`, which the adapter uses as the item's id; without one React warns that two children share the key `null`.
   - **A disabled item shows `data-disabled`**, not the `disabled` attribute.
 - **Blur is the documented `filter` style prop** (`filter="blur(4px)"`, one of the typed presets). It works on web and needs no `expo-blur`. Native blur was not checked: `expo export` for web builds with it, and the store apps have not been run.
 - **The blur sits on a child, not on the pressable span.** A filter on the element blurs its own focus ring.
@@ -90,6 +91,7 @@ What the tools and platforms force on the code, each with the file that carries 
 - **`Host`'s `seedColor` is the only brand input the universal components take.** On iOS it is the SwiftUI tint, on the web a generated colour scale, on Android a Material 3 scheme.
   - **One seed cannot serve both schemes on iOS.** A tint is used as text on the page (outlined buttons, the picker, a collapsible's title) and as a fill under white text. Brand 600 (`#1f5c4d`) is 6.9:1 on the light page and 7.8:1 under white text, but only 2.25:1 on the dark page. Brand 300 (`#7fc4a8`) is 8.7:1 on the dark page, but white text on it is 2.0:1. Pass a seed per scheme, and check the filled button's label in dark: it needs its own colour or a mid step.
 - **SwiftUI text names a font by its PostScript name.** `fontFamily: "SourceSerif4_400Regular"`, the name `expo-font` registers, fell back to the system font on iOS; `"SourceSerif4-Regular"` drew the serif. The web takes the registered name.
+- **Adding or upgrading a native package such as `@expo/ui` changes the native fingerprint.** Installed builds take no over-the-air update until a new store build ships.
 
 ## Clerk
 

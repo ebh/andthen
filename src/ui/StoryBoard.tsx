@@ -129,6 +129,10 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   };
 
   const confirmLeave = (): void => {
+    if (leaving) {
+      return;
+    }
+
     setLeaving(true);
     setLeaveError(null);
     void (async () => {

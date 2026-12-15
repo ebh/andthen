@@ -189,11 +189,13 @@ describe("StoryBoard", () => {
     expect(field).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
 
-    await user.click(newParagraph);
+    // On the web the check box is a drawn box over a hidden input the pointer cannot reach, so the visible label is pressed.
+    const newParagraphLabel = screen.getByText("New paragraph");
+    await user.click(newParagraphLabel);
     expect(newParagraph).toBeChecked();
-    await user.click(newParagraph);
+    await user.click(newParagraphLabel);
     expect(newParagraph).not.toBeChecked();
-    await user.click(newParagraph);
+    await user.click(newParagraphLabel);
     await user.click(send);
     expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
     staleSend.finish(jsonResponse(409, { error: "stale_turn" }));
@@ -330,7 +332,7 @@ describe("StoryBoard", () => {
       takeLeftStoryNote();
     });
 
-    it("asks first, keeps the story on a failure, then leaves and goes home", async () => {
+    it("asks first, shows a failure under the button, then leaves and goes home", async () => {
       const failedLeave = inFlight();
       const offlineLeave = inFlight();
       const fetchMock = vi
@@ -359,36 +361,48 @@ describe("StoryBoard", () => {
       await user.keyboard("{Escape}");
       await expectClosed();
       const second = await openDialog(user);
-      await user.click(within(second.dialog).getByText("Cancel"));
+      await user.click(within(second.dialog).getByRole("button", { name: "Cancel" }));
       await expectClosed();
       expect(fetchMock).not.toHaveBeenCalled();
 
+      // Confirming from the keyboard leaves focus on the trigger, which stays enabled so it can hold it.
       const third = await openDialog(user);
-      await user.click(within(third.dialog).getByRole("button", { name: "Leave story" }));
-      expect(await within(third.dialog).findByRole("button", { name: "Leaving…" })).toBeDisabled();
+      within(third.dialog).getByRole("button", { name: "Leave story" }).focus();
+      await user.keyboard("{Enter}");
+      await expectClosed();
+      const leavingButton = await screen.findByRole("button", { name: "Leaving…" });
+      expect(leavingButton).toHaveAttribute("aria-busy", "true");
+      expect(leavingButton).toBeEnabled();
+      expect(leavingButton).toHaveFocus();
+
+      // A second confirm while the first request is in flight sends nothing.
+      const whileLeaving = await openDialog(user, "Leaving…");
+      await user.click(within(whileLeaving.dialog).getByRole("button", { name: "Leave story" }));
+      await expectClosed();
+      expect(fetchMock).toHaveBeenCalledOnce();
+
       failedLeave.finish(jsonResponse(409, { error: "stale_turn" }));
-      await waitFor(() => {
-        expect(within(third.dialog).getByRole("alert")).toHaveTextContent(
-          "The story changed just now.",
-        );
-      });
-      expect(within(third.dialog).getByRole("button", { name: "Leave story" })).toBeEnabled();
+      const failure = await screen.findByText(/The story changed just now\./);
+      expect(failure).toHaveAttribute("role", "alert");
+      expect(
+        screen.getByRole("button", { name: "Leave story" }).compareDocumentPosition(failure) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Leave story" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Leave story" })).toHaveFocus();
       expect(refetch).toHaveBeenCalledOnce();
       expect(dismissTo).not.toHaveBeenCalled();
 
-      await user.click(within(third.dialog).getByRole("button", { name: "Leave story" }));
-      expect(await within(third.dialog).findByRole("button", { name: "Leaving…" })).toBeDisabled();
-      expect(within(third.dialog).getByRole("alert")).toHaveTextContent(/^$/);
+      // Opening the dialog again forgets the failure it showed.
+      const fourth = await openDialog(user);
+      expect(screen.queryByText(/The story changed just now\./)).not.toBeInTheDocument();
+      await user.click(within(fourth.dialog).getByRole("button", { name: "Leave story" }));
+      await expectClosed();
+      expect(await screen.findByRole("button", { name: "Leaving…" })).toHaveFocus();
       offlineLeave.fail(new TypeError("offline"));
-      await waitFor(() => {
-        expect(within(third.dialog).getByRole("alert")).toHaveTextContent(
-          "Can’t reach the server.",
-        );
-      });
+      expect(await screen.findByText(/Can’t reach the server\./)).toHaveAttribute("role", "alert");
       expect(refetch).toHaveBeenCalledOnce();
 
-      await user.click(within(third.dialog).getByText("Cancel"));
-      await expectClosed();
       // The reload brought a story in which nobody else can take the turn.
       rerender(
         inTheme(
@@ -409,7 +423,7 @@ describe("StoryBoard", () => {
       );
 
       const reopened = await openDialog(user);
-      expect(reopened.dialog).not.toHaveTextContent("Can’t reach the server");
+      expect(screen.queryByText(/Can’t reach the server\./)).not.toBeInTheDocument();
       expect(reopened.dialog).toHaveTextContent(
         "If you leave, no one else can take the turn, so the story will wait for someone to join.",
       );
@@ -447,10 +461,10 @@ function inFlight() {
   return { response: promise, finish: resolve, fail: reject };
 }
 
-// Tamagui's `DialogClose` names every close button "Dialog Close" (#26), so the dialog's Cancel is
-// found by its visible text. The plain "Leave story" button inside the dialog keeps its own name.
-async function openDialog(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "Leave story" }));
+// The dialog's Cancel and Destructive parts carry an `aria-label` equal to their text, because
+// Tamagui's `DialogClose` would otherwise name them "Dialog Close" (#26).
+async function openDialog(user: ReturnType<typeof userEvent.setup>, trigger = "Leave story") {
+  await user.click(screen.getByRole("button", { name: trigger }));
 
   return { dialog: await screen.findByRole("alertdialog", { name: "Leave this story?" }) };
 }

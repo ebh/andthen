@@ -147,7 +147,8 @@
           "**/*.css",
           "@testing-library/jest-dom/vitest",
           "@formatjs/intl-segmenter/polyfill.js",
-          "expo-router/entry"
+          "expo-router/entry",
+          "@tamagui/native/setup-expo-ui-menu"
         ]
       }
     ]

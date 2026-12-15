@@ -213,12 +213,11 @@ async function send<T>(
         ...(sessionToken !== null && { Authorization: `Bearer ${sessionToken}` }),
       },
     });
-  } catch (error) {
-    // fetch rejects with a TypeError when the network fails; anything else is a bug here.
-    if (error instanceof TypeError) {
-      return { ok: false, failure: { type: "network" } };
-    }
-    throw error;
+  } catch {
+    // React Native's fetch rejects with a plain Error ("Network request failed" or the
+    // system's own message), not the TypeError a browser throws, so any rejection means the
+    // request never got a response. Nothing here aborts a request.
+    return { ok: false, failure: { type: "network" } };
   }
 
   const body: unknown = await response.json().catch(() => null);

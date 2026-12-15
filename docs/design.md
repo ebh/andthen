@@ -38,13 +38,13 @@ Someone on an iPhone should think this is an iOS app, someone on Android an Andr
 - **The brand colour feeds each platform's own theme.** A native control takes the colour through the theme, so it follows the system's own look without being restyled.
   - Both schemes share the brand ramp, and contrast is checked per scheme to WCAG AA. `.claude/rules/design-system.md` holds the values.
   - The brand colour wins over the wallpaper's colours on Android, so two people comparing phones still see And then.
-- **Platform differences live in UI components and in `platform*.ts` pairs in `src/client`.** A domain component or screen has no platform twin, so one tree serves every platform. The sign-in form is the one place a screen differs: Clerk draws it on the web and the apps draw their own.
+- **Platform differences come from the stock components, which draw each platform's own control, from the few `.native.tsx` files already in `src/ui`, and from `platform*.ts` pairs in `src/client`.** A domain component or screen has no platform twin, so one tree serves every platform. The sign-in form is the one place a screen differs: Clerk draws it on the web and the apps draw their own.
 
 ## Layers
 
 Three layers, each built from the one before:
 
-- **UI component:** reusable and unaware of the story. A switch, a button, a sheet. It has no story words in it, so each platform can draw it its own way.
+- **UI component:** a stock control (Tamagui, `@expo/ui` or React Native) used directly, such as a switch, a button or a sheet. It is unaware of the story and has no story words in it, so each platform can draw it its own way.
 - **Domain component:** knows about stories, writers, turns or passages, and is built from UI components. It carries no platform branch of its own.
 - **Screen:** a page put together from both, with a route.
 
@@ -52,7 +52,7 @@ A responsive screen sets values with media conditions and branches on `useMedia`
 
 ## Component library
 
-The library lists the kinds of UI component the app uses. A custom one exists only where a stock one cannot do the job, and a comment on it says why, because a stock component follows its platform for free.
+The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. The Main action row names a placement, which a screen builds from stock components for each platform. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/custom-ui-components/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
 
 An entry holds four things:
 
@@ -63,18 +63,18 @@ An entry holds four things:
 
 The table gives the first two for each UI component. The other two are written with the component, because they describe what exists.
 
-| UI component   | For                                                                                                                                                         | Not for                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Main action    | The one thing a screen is for, shown the platform's way: a bottom toolbar button on iOS, a floating action button on Android, a prominent button on the web | A second action on the same screen                                               |
-| Button         | An action that submits or changes something, ranked primary, secondary or quiet                                                                             | Moving to another route; use a link                                              |
-| Link           | Moving to another route                                                                                                                                     | An action that changes something                                                 |
-| Switch         | A setting that takes effect the moment it changes                                                                                                           | An option sent later with a form                                                 |
-| Checkbox       | An option sent with a form                                                                                                                                  | A setting that applies at once                                                   |
-| Menu           | The actions on one item, opened by a visible trigger                                                                                                        | Actions hidden behind a long-press or a right-click, which most people never try |
-| Sheet          | Detail about the current screen that is not the screen's own content                                                                                        | Content the screen is for, or a confirmation                                     |
-| Confirm dialog | An action that cannot be undone in one tap                                                                                                                  | An action one tap undoes                                                         |
-| List           | A run of like items                                                                                                                                         | One item, or a layout                                                            |
-| Text input     | Words a person types                                                                                                                                        | The story's own writing, which is a domain component                             |
+| UI component   | For                                                                                                                                                                         | Not for                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Main action    | The one thing a screen is for, shown the platform's way: a bottom toolbar button on iOS, a floating action button on Android, a prominent button on the web                 | A second action on the same screen                                               |
+| Button         | An action that submits or changes something, ranked primary, secondary or quiet                                                                                             | Moving to another route; use a link                                              |
+| Link           | Moving to another route                                                                                                                                                     | An action that changes something                                                 |
+| Switch         | A setting that takes effect the moment it changes (Tamagui `Switch`, `native="mobile"`)                                                                                     | An option sent later with a form                                                 |
+| Checkbox       | An option sent with a form (`@expo/ui` `Checkbox` inside `Host`: a box on the web and Android, the platform switch on iOS, where only the switch toggles and not its label) | A setting that applies at once                                                   |
+| Menu           | The actions on one item, opened by a visible trigger (Tamagui `Menu`; the platform's own menu in the apps)                                                                  | Actions hidden behind a long-press or a right-click, which most people never try |
+| Sheet          | Detail about the current screen that is not the screen's own content                                                                                                        | Content the screen is for, or a confirmation                                     |
+| Confirm dialog | An action that cannot be undone in one tap                                                                                                                                  | An action one tap undoes                                                         |
+| List           | A run of like items                                                                                                                                                         | One item, or a layout                                                            |
+| Text input     | Words a person types (Tamagui `Input` or `TextArea`, named by `aria-label` or `accessibilityLabel`)                                                                         | The story's own writing, which is a domain component                             |
 
 ## Motion and haptics
 

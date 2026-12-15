@@ -25,7 +25,7 @@ import { useAuthorsSeen, useBlocks, type BlocksValue } from "../client/useBlocks
 import type { PassageView } from "../shared/api";
 import { groupParagraphs } from "../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";
-import { ObscuredPassage } from "./ObscuredPassage";
+import { ObscuredPassage } from "./custom-ui-components/ObscuredPassage";
 
 interface StoryTextProps {
   passages: readonly PassageView[];
@@ -84,7 +84,14 @@ export function StoryText({ passages, myUserId }: StoryTextProps) {
       {!media.md && (
         <XStack items="center" gap="3" self="flex-end">
           <Label htmlFor={toggleId}>Show authors</Label>
-          <Switch id={toggleId} size="xl" checked={showAuthors} onCheckedChange={changeShowAuthors}>
+          <Switch
+            id={toggleId}
+            size="xl"
+            native="mobile"
+            nativeProps={{ accessibilityLabel: "Show authors" }}
+            checked={showAuthors}
+            onCheckedChange={changeShowAuthors}
+          >
             <Switch.Thumb />
           </Switch>
         </XStack>

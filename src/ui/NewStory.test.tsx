@@ -75,7 +75,7 @@ describe("NewStory", () => {
     // Loaded with nothing to list: the pitch, the sign-in offer and the name field.
     stories.finish(jsonResponse(200, { stories: [], nextCursor: null }));
     me.finish(jsonResponse(200, { displayName: null }));
-    const name = await screen.findByLabelText("Your name");
+    const name = await screen.findByRole("textbox", { name: "Your name" });
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Loading your stories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "How it works" })).not.toBeInTheDocument();

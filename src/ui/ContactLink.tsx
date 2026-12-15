@@ -8,7 +8,9 @@ export function ContactLink() {
   return (
     <YStack gap="1" items="flex-start">
       <Paragraph color="muted">Questions or feedback?</Paragraph>
-      <Anchor href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</Anchor>
+      <Anchor href={`mailto:${CONTACT_EMAIL}`} py="native:3">
+        {CONTACT_EMAIL}
+      </Anchor>
     </YStack>
   );
 }

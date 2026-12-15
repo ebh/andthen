@@ -61,7 +61,7 @@ describe("Story", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByLabelText("Invite link")).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "Invite link" })).toBeInTheDocument();
     for (const alert of screen.getAllByRole("alert")) {
       expect(alert).toBeEmptyDOMElement();
     }

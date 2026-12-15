@@ -47,7 +47,7 @@ The app exists to be read. Every visual decision serves the story text first.
 
 ## Components
 
-The kit is Tamagui. Its components are used as they come, doing what its docs say they can do and nothing more. Only the theme is ours. `docs/design.md` names the three layers a screen is built from; a UI component has no story words in it.
+The kit is Tamagui. Its components are used as they come, doing what its docs say they can do and nothing more. Only the theme is ours. Stock components (Tamagui, `@expo/ui`, React Native) win over any component we write. `docs/design.md` names the three layers a screen is built from; a UI component has no story words in it.
 
 - Allowed, because the docs describe it:
   - theme tokens and the Tamagui config
@@ -57,13 +57,18 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
     - `aria-pressed` on `Button`, from react-native-web's [accessibility props](https://necolas.github.io/react-native-web/docs/accessibility/), which every View accepts.
   - a component's parts composed in the structure its docs show, such as `AlertDialog`'s `Trigger`, `Portal`, `Overlay`, `Content`, `Title`, `Description` and `Cancel`.
 - Not allowed:
-  - a prop that none of those docs list for that component, such as an `aria-label` or `role` override that changes what a component exposes
+  - a prop that none of those docs list for that component, such as a `role` override that changes what a component exposes. `aria-label` is documented by React Native and allowed: an `aria-label` equal to the visible label, on a field whose `Label` cannot reach it on native, or on a dialog's Cancel and Destructive parts, whose stock name is fixed. A text box takes `aria-label` too, never `accessibilityLabel`, which React Native Web passes to the page as an invalid attribute
   - a handler that works around a bug in a stock component, such as restoring focus that a `Dialog` drops when it closes. Our own behaviour built with documented methods, such as `focus()` on a `TextInput`, is allowed.
   - a wrapper that adds behaviour, a patched package, or a hand-built replacement for a component Tamagui has
+  - a wrapper that only renames, fixes a default, picks a variant or bundles stock components: it is a custom UI component, covered below
 - A bug in a stock component is filed as a GitHub issue, not fixed in our code. A test that has to avoid the bug links the issue.
-- Custom UI code is limited to the story text layout: paragraphs, the authors' margin, and the obscured stand-in for a blocked author's passage. Any other custom UI component needs a stock one to be unable to do the job, and a comment on it says why.
+- A UI component we write ourselves is the exception, and it is allowed only when no stock component can do the job.
+  - It lives only in `src/ui/custom-ui-components/`. A hook asks the owner before a file is created there or a shell command that can write there runs, and every file needs an entry in `allowed.json` with the reason.
+  - The proof is the library's source: the stock components tried, the prop or behaviour missing, and the file and line. A comment of ours is not proof.
+  - A look we dislike, such as a pale focus ring or low contrast, is a theme matter or a library bug filed as an issue, not a reason.
+  - The folder is a short list of exceptions, not examples to copy. Adding to it is rare.
 - One exception: the web sign-in page (`src/ui/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
-- One exception: the obscured stand-in (`src/ui/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
+- The obscured stand-in (`src/ui/custom-ui-components/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
 - Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/textStyles.ts` (`.claude/rules/design-system.md`).
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
 
@@ -78,13 +83,17 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 - A link changes the route (the URL). A button does not: it submits, toggles or acts.
   - A button may move the route once its action finishes, such as a form that creates a story and then opens it. It is still a button.
   - A link to a route is a `RouteLink` (`src/ui/RouteLink.tsx`): a stock `Anchor` inside an Expo Router `Link` with `asChild`. Never put a bare `Anchor` in a `Link`: in the store apps it would also open the route as a URL (`RouteLink.native.tsx` says why). A `Button` never takes an `href`.
+  - `RouteLink` and `RouteLink.native.tsx` are an existing wrapper outside `src/ui/custom-ui-components/`, kept until they are removed or listed there. The native file works around a bug in `Anchor`, which the rules above otherwise forbid. Do not copy either.
 - A `Switch` is a setting that takes effect the moment it changes.
-- A `Checkbox` is an option sent with a form.
+- A `Checkbox` is an option sent with a form. It is `Checkbox` inside `Host`, both from `@expo/ui`, because Tamagui's `Checkbox` draws a typed glyph and not the platform's mark. `Host` takes `seedColor={theme.primary.val}`.
+  - Each platform draws it its own way. On the web it is an 18px box with an SVG tick over a hidden `input`, in the system font, because it takes no style or font props; its row is 20px tall, and that is the accepted web look. On iOS it is a SwiftUI `Toggle`, which is a switch, the platform's own control, so iOS has no check box. Only the switch itself toggles there: pressing the label text does nothing, and no stock prop changes that. On Android it is a Material check box.
 - A stock Tamagui `Menu` lists actions on one item. A visible trigger opens it by press, such as an author's name.
+  - On iOS and Android it is the platform's own menu: `src/entry.native.ts` imports `@tamagui/native/setup-expo-ui-menu` to register Tamagui's native adapter once; the web keeps Tamagui's popover. Items are direct children of `Menu.Content`, with no wrapper component around one.
   - Never `ContextMenu`: it hides its actions behind right-click or long-press, which reviewers and most people never try, and long-press is how a phone selects text.
   - A menu item that applies at once needs no confirm dialog when one tap undoes it, such as Block and Unblock.
-- An `AlertDialog` confirms an action that can't be undone in one tap. Its overlay is `theme="scrim"`. Its `Content` takes only layout props, with `mx="5"` so it never runs flush to a phone's edges.
-  - The confirming button is a plain `Button`, not `AlertDialog.Action`, when a failure must keep the dialog open: `Action` always closes it.
+- An `AlertDialog` confirms an action that can't be undone in one tap. It is `native`, so the iOS and Android apps show the platform's own alert. Its overlay is `theme="scrim"`. Its `Content` takes only layout props, with `mx="5"` so it never runs flush to a phone's edges.
+  - The alert reads its title, description and buttons from the parts. The description is one string child, and the confirming button is `AlertDialog.Destructive`: a plain `Button` is not read into the alert.
+  - Every button closes the dialog. A failure shows as an `error` `Paragraph` under the trigger, outside the dialog.
 
 ### Buttons
 
@@ -100,12 +109,14 @@ Every button states its rank, and every button is `size="xl"`.
 Every switch is built the same way:
 
 - an `XStack items="center" gap="3"`
-- holding a `Label` with `htmlFor`, then a stock `Switch` at `size="xl"` with `Switch.Thumb`
+- holding a `Label` with `htmlFor`, then a stock `Switch` at `size="xl"` with `native="mobile"` and `Switch.Thumb`
+- the switch is named through `nativeProps={{ accessibilityLabel: <the label text> }}`, because on iOS and Android the `Label` does not reach it. React Native passes `nativeProps` straight to the native switch, which reads `accessibilityLabel` and ignores `aria-label`
+- a disabled switch also passes `disabled` inside `nativeProps`, because the native branch drops the top-level `disabled`
 - the `Label` text says what turning it on does, as a statement: "Show authors", not "Authors?"
 
 ### States
 
-- **Working:** while a request is in flight, its control is disabled. A button's text changes to the action in progress, ending in "…", such as "Leaving…".
+- **Working:** while a request is in flight, its control is disabled. A dialog's trigger is the exception: it stays enabled with `aria-busy`, because the dialog returns focus to it, and a disabled button would drop focus to the page. A button's text changes to the action in progress, ending in "…", such as "Leaving…".
 - **Failed action:** a failed action shows an `error` `Paragraph` with `role="alert"`, next to the control that failed. It has `minH="6"`, so the space is held before any error shows and nothing jumps.
 - **Failed screen:** a screen that can't load shows its error in the screen's main area, with `role="alert"`. The words say what failed, then what to do ([voice and tone](../../docs/brand.md#voice-and-tone)), and a "Try again" button retries. Every button that reloads a screen that failed to load is labelled "Try again".
 - **Unavailable:** when this browser can't offer a feature at all, its control is absent.
@@ -128,7 +139,9 @@ Every switch is built the same way:
   - Or it has enough spacing: a 24px-diameter circle centred on it overlaps no other target and no other target's circle.
 - A link inside a sentence of text is exempt.
 - Size comes from Tamagui's documented `size` prop and the size tokens, never from a pixel value on one element.
-- Measured: `Switch` and `Checkbox` at `size="xl"` are 28px tall, `Button` at `size="xl"` is 50px, and `Anchor` links are 20px. A link therefore needs the spacing exception.
+- Measured on the web: `Switch` at `size="xl"` is 28px tall, `Button` at `size="xl"` is 50px, and `Anchor` links are 20px. A link therefore needs the spacing exception.
+  - `Checkbox` has no `size` prop: on the web its box is 18px in a 20px row, and on iOS and Android its size is the platform's.
+  - On iOS and Android the native `Switch` ignores `size` once it has `native="mobile"`.
 - A stock component that meets neither the size nor the spacing is left as it is and filed as an issue.
 - Everything a user needs is visible, or reachable by tap and keyboard.
 - Every interactive element shows a focus ring. Tamagui draws it; check it in both themes.
@@ -145,7 +158,7 @@ Tests find elements by role, accessible name, label and visible text, so those a
 
 Every region a test needs to find has an `aria-label` or a heading. Every control has an accessible name from its visible text or its `Label`.
 
-Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog Close". Tests find it by its visible text scoped to the dialog. A plain `Button` inside the dialog keeps its own name, so tests find it by role.
+Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog Close" unless it takes an `aria-label` equal to its text, as `AlertDialog.Cancel` and `AlertDialog.Destructive` do. Tests find those by role and name, scoped to the dialog.
 
 ## Done
 

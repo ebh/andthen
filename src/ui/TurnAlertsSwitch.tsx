@@ -4,6 +4,8 @@ import { Label, Paragraph, Switch, XStack, YStack } from "tamagui";
 import { turnAlertsMessages } from "../client/platformTurnAlertsMessages";
 import { switchFlags, useTurnAlerts } from "../client/turnAlerts";
 
+const SWITCH_LABEL = "Notify me when it’s my turn";
+
 /** The reader's switch for "your turn" notifications, or the reason there is none. */
 export function TurnAlertsSwitch() {
   const { state, turnOn, turnOff } = useTurnAlerts();
@@ -23,10 +25,12 @@ export function TurnAlertsSwitch() {
   return (
     <YStack gap="2" items="flex-start">
       <XStack items="center" gap="3">
-        <Label htmlFor={switchId}>Notify me when it’s my turn</Label>
+        <Label htmlFor={switchId}>{SWITCH_LABEL}</Label>
         <Switch
           id={switchId}
           size="xl"
+          native="mobile"
+          nativeProps={{ accessibilityLabel: SWITCH_LABEL, disabled: blocked || busy }}
           checked={on}
           disabled={blocked || busy}
           onCheckedChange={(next) => {

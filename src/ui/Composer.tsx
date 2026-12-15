@@ -1,7 +1,8 @@
+import { Checkbox, Host } from "@expo/ui";
 import type { ReactNode, Ref } from "react";
 import { useId, useRef } from "react";
 import type { TextInputInstance } from "react-native";
-import { Button, Checkbox, Form, Label, Paragraph, TextArea, XStack, YStack } from "tamagui";
+import { Button, Form, Label, Paragraph, TextArea, XStack, YStack, useTheme } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../shared/validation";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
@@ -37,7 +38,7 @@ export function Composer({
 }: ComposerProps) {
   const fieldId = useId();
   const counterId = useId();
-  const newParagraphId = useId();
+  const theme = useTheme();
   const length = passageLength(value);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(value).ok && !submitting;
@@ -60,6 +61,7 @@ export function Composer({
         ref={fieldRef}
         id={fieldId}
         size="xl"
+        aria-label={label}
         fontFamily="story"
         value={value}
         onChangeText={onChange}
@@ -68,22 +70,14 @@ export function Composer({
         aria-describedby={counterId}
         aria-invalid={tooLong}
       />
-      <XStack items="center" gap="3">
+      {/* On iOS this is a SwiftUI Toggle: only its switch responds to a press, not the label text. */}
+      <Host matchContents seedColor={theme.primary.val}>
         <Checkbox
-          id={newParagraphId}
-          size="xl"
-          checked={newParagraph.checked}
-          onCheckedChange={(checked) => {
-            newParagraph.onChange(checked === true);
-          }}
-        >
-          <Checkbox.Indicator>
-            {/* A typed tick until the documented icon package supports this Tamagui version: #24 */}
-            <Paragraph aria-hidden>✓</Paragraph>
-          </Checkbox.Indicator>
-        </Checkbox>
-        <Label htmlFor={newParagraphId}>New paragraph</Label>
-      </XStack>
+          label="New paragraph"
+          value={newParagraph.checked}
+          onValueChange={newParagraph.onChange}
+        />
+      </Host>
       <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">
         <Paragraph id={counterId} color={tooLong ? "error" : "muted"}>
           {length} / {MAX_PASSAGE_LENGTH}

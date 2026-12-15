@@ -177,16 +177,13 @@ describe("error mapping", () => {
     expect(getClientOutdated()).toBe(false);
   });
 
-  it("treats a rejected fetch as a network failure", async () => {
-    stubFetch(new TypeError("Failed to fetch"));
+  it.each([
+    ["a TypeError, as browsers reject", new TypeError("Failed to fetch")],
+    ["a plain Error, as the iOS app rejects", new Error("Network request failed")],
+  ])("treats a fetch rejected with %s as a network failure", async (_name, rejection) => {
+    stubFetch(rejection);
 
     expect(await fetchStory("abc12")).toEqual({ ok: false, failure: { type: "network" } });
-  });
-
-  it("rethrows an error that isn't a network failure", async () => {
-    stubFetch(new RangeError("bug"));
-
-    await expect(fetchStory("abc12")).rejects.toThrow("bug");
   });
 });
 

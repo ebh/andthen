@@ -40,6 +40,7 @@ export function EmailSignIn() {
           <Input
             id={emailId}
             size="xl"
+            aria-label="Email"
             autoComplete="email"
             autoCapitalize="none"
             keyboardType="email-address"
@@ -57,6 +58,7 @@ export function EmailSignIn() {
           <Input
             id={passwordId}
             size="xl"
+            aria-label="Password"
             autoComplete="new-password"
             secureTextEntry
             value={password}
@@ -72,6 +74,7 @@ export function EmailSignIn() {
           <Input
             id={codeId}
             size="xl"
+            aria-label="Code"
             autoComplete="one-time-code"
             keyboardType="number-pad"
             value={code}

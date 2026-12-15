@@ -1,15 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import {
-  Label,
-  Paragraph,
-  Switch,
-  Text,
-  type TamaguiTextElement,
-  XStack,
-  YStack,
-  styled,
-  useMedia,
-} from "tamagui";
+import { useEffect, useRef, useState } from "react";
+import { Paragraph, Text, type TamaguiTextElement, YStack, styled, useMedia } from "tamagui";
 
 import {
   highlightedAuthor,
@@ -31,6 +21,8 @@ interface StoryTextProps {
   passages: readonly PassageView[];
   /** The viewer's user ID: their own passages are never obscured, and the menu never offers to block them. */
   myUserId: string;
+  /** Margin authors are always shown from `md` up; below it they show only when this is true. */
+  showAuthors: boolean;
 }
 
 interface ParagraphViewProps {
@@ -58,44 +50,31 @@ const HighlightedTurn = styled(Text, { render: "mark", bg: "highlight", color: "
  * the author; a blocked author's passages show as obscured stand-ins, and so do everyone else's
  * until the user's blocks have loaded. Text is rendered as plain text.
  */
-export function StoryText({ passages, myUserId }: StoryTextProps) {
+export function StoryText({ passages, myUserId, showAuthors }: StoryTextProps) {
   const media = useMedia();
-  const toggleId = useId();
   const blocks = useBlocks();
   useAuthorsSeen(
     blocks,
     passages.map((passage) => passage.authorId),
   );
-  const [showAuthors, setShowAuthors] = useState(false);
   const [previewed, setPreviewed] = useState<AuthorInParagraph | null>(null);
   const [pinned, setPinned] = useState<AuthorInParagraph | null>(null);
+
+  // A pin belongs to one showing of the authors: turning them off drops it.
+  const [authorsWereShown, setAuthorsWereShown] = useState(showAuthors);
+  if (authorsWereShown !== showAuthors) {
+    setAuthorsWereShown(showAuthors);
+    if (!showAuthors) {
+      setPinned(null);
+    }
+  }
 
   const pressAuthor = (author: AuthorInParagraph): void => {
     setPinned(togglePin(pinned, author));
   };
 
-  const changeShowAuthors = (show: boolean): void => {
-    setShowAuthors(show);
-    setPinned(null);
-  };
-
   return (
     <YStack gap="4">
-      {!media.md && (
-        <XStack items="center" gap="3" self="flex-end">
-          <Label htmlFor={toggleId}>Show authors</Label>
-          <Switch
-            id={toggleId}
-            size="xl"
-            native="mobile"
-            nativeProps={{ accessibilityLabel: "Show authors" }}
-            checked={showAuthors}
-            onCheckedChange={changeShowAuthors}
-          >
-            <Switch.Thumb />
-          </Switch>
-        </XStack>
-      )}
       <BlocksNotice blocks={blocks} />
       <YStack role="region" aria-label="The story so far" gap="8">
         {groupParagraphs(passages).map((turns, paragraph) => (

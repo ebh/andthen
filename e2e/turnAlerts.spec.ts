@@ -6,9 +6,9 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { PHONE, names, startStory, storyText, turnBanner } from "./writers.ts";
+import { names, openSheet, startStory } from "./writers.ts";
 
-// What these tests prove: the switch in the story rail, and the app's calls to the real Worker
+// What these tests prove: the switch in the story sheet, and the app's calls to the real Worker
 // (key, PUT, DELETE) with the real service worker registered. What they cannot prove: a push
 // reaching a browser. Headless Chromium reports `Notification.permission` as "denied" whatever the
 // context grants, and it has no push service to subscribe to. The tests that need a browser that
@@ -89,40 +89,21 @@ function notifySwitch(page: Page) {
   return page.getByRole("switch", { name: SWITCH_LABEL });
 }
 
-/** The switch sits in the rail directly under the turn banner. */
-async function expectUnderTurnBanner(page: Page): Promise<void> {
-  const banner = await turnBanner(page).boundingBox();
-  const toggle = await notifySwitch(page).boundingBox();
-
-  expect(banner).not.toBeNull();
-  expect(toggle).not.toBeNull();
-  expect(toggle?.y ?? 0).toBeGreaterThanOrEqual((banner?.y ?? 0) + (banner?.height ?? 0));
-}
-
-test("on a desktop screen the switch is in the rail under the turn banner", async ({ browser }) => {
+test("the notification switch is in the story sheet, which the writers' row opens", async ({
+  browser,
+}) => {
   const page = await writerOn(browser);
 
+  await expect(notifySwitch(page)).toHaveCount(0);
+  await openSheet(page);
   await expect(notifySwitch(page)).toBeVisible();
-  await expectUnderTurnBanner(page);
-  const rail = await notifySwitch(page).boundingBox();
-  expect(rail?.x ?? Infinity).toBeLessThan(320);
-});
-
-test("on a phone the switch comes after the story", async ({ browser }) => {
-  const page = await writerOn(browser, { viewport: PHONE });
-
-  await expect(notifySwitch(page)).toBeVisible();
-  const story = await storyText(page).boundingBox();
-  const toggle = await notifySwitch(page).boundingBox();
-  expect(story).not.toBeNull();
-  expect(toggle).not.toBeNull();
-  expect(toggle?.y ?? 0).toBeGreaterThanOrEqual((story?.y ?? 0) + (story?.height ?? 0));
 });
 
 test("with a stand-in for the push service: on sends the subscription, a reload sends it again, off deletes it", async ({
   browser,
 }) => {
   const page = await writerOn(browser, {}, true);
+  await openSheet(page);
   await expect(notifySwitch(page)).toBeEnabled();
   await expect(notifySwitch(page)).not.toBeChecked();
 
@@ -146,6 +127,7 @@ test("with a stand-in for the push service: on sends the subscription, a reload 
   );
   await page.reload();
   expect((await savedAgain).status()).toBe(204);
+  await openSheet(page);
   await expect(notifySwitch(page)).toBeChecked();
 
   const removed = page.waitForResponse(

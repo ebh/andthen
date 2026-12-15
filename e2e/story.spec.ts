@@ -3,10 +3,13 @@ import { expect, test } from "@playwright/test";
 import {
   PHONE,
   addPassage,
+  closeSheet,
   expectPageNotReloaded,
   joinStory,
   names,
+  openSheet,
   newWriter,
+  setShowAuthors,
   startStory,
   storyText,
   tagPage,
@@ -74,7 +77,9 @@ test("with three writers, someone else can skip the writer whose turn it is", as
   await expect(turnBanner(ben)).toContainText("It’s your turn");
   await expect(ben.getByRole("button", { name: /^Skip/ })).toHaveCount(0);
 
+  await openSheet(cy);
   await cy.getByRole("button", { name: `Skip ${names.ben}` }).click();
+  await closeSheet(cy);
 
   await expect(turnBanner(cy)).toContainText("It’s your turn");
   await expect(turnBanner(ben)).toContainText(`It’s ${names.cy}’s turn`);
@@ -96,10 +101,10 @@ test("authors sit in a margin on wide screens and behind a toggle on phones", as
   await expect(storyText(ben)).toContainText("The bridge hummed at dusk.");
   await expect(authorOnPhone).toBeHidden();
 
-  await ben.getByLabel("Show authors").check();
+  await setShowAuthors(ben, true);
   await expect(authorOnPhone).toBeVisible();
 
-  await ben.getByLabel("Show authors").uncheck();
+  await setShowAuthors(ben, false);
   await expect(authorOnPhone).toBeHidden();
 });
 
@@ -126,7 +131,7 @@ test("turns share a paragraph until a writer starts a new one, and authors highl
   await expect(storyText(ana).locator("mark")).toHaveCount(0);
 
   await expect(storyText(ben)).toContainText("Morning came at last.");
-  await ben.getByLabel("Show authors").check();
+  await setShowAuthors(ben, true);
   await storyText(ben).getByRole("button", { name: names.ana }).first().click();
   await ben.getByRole("menuitemcheckbox", { name: "Highlight passages" }).click();
   await expect(storyText(ben).locator("mark")).toHaveText("The bridge hummed at dusk.");
@@ -175,7 +180,9 @@ test("a second writer opens the invite link, joins by name and sees the story pa
 
   await joinStory(ben, inviteLink, names.ben);
 
+  await openSheet(ben);
   await expect(ben.getByLabel("Invite link")).toHaveValue(inviteLink);
+  await closeSheet(ben);
   await expect(ben.getByRole("heading", { name: "Join this story" })).toHaveCount(0);
 });
 
@@ -190,10 +197,9 @@ test("a page taller than a short screen scrolls to its last control", async ({ b
     return box === null ? Number.NaN : box.y + box.height;
   };
 
-  // The phone layout puts a compact header, then the story, then the rest of the rail and the invite
-  // link: the story starts within the first screen and the button starts below the fold.
+  // The phone layout puts a compact header, then the story, then the invite link: the story starts within the first screen and the button starts below the fold.
   const storyTop = (await storyText(ana).boundingBox())?.y ?? Number.NaN;
-  expect(storyTop).toBeLessThan(300);
+  expect(storyTop).toBeLessThan(screenHeight);
   expect(await bottomOfCopyLink()).toBeGreaterThan(screenHeight);
 
   // A real wheel scroll, not scrollIntoView: scrollIntoView also works on a page clipped by overflow: hidden.
@@ -202,4 +208,21 @@ test("a page taller than a short screen scrolls to its last control", async ({ b
 
   await expect.poll(bottomOfCopyLink).toBeLessThanOrEqual(screenHeight);
   await copyLink.click();
+});
+
+test("on a short phone screen the write button takes the writer to the composer and steps aside", async ({
+  browser,
+}) => {
+  const ana = await newWriter(browser);
+  const ben = await newWriter(browser, { width: 375, height: 300 });
+  const inviteLink = await startStory(ana, names.ana, "The lighthouse went dark at noon.");
+  await joinStory(ben, inviteLink, names.ben);
+
+  // Real layout decides whether the composer is below the fold, which jsdom cannot.
+  const write = ben.getByRole("button", { name: "Write your passage" });
+  await expect(write).toBeVisible();
+  await write.click();
+
+  await expect(ben.getByLabel("Your passage")).toBeFocused();
+  await expect(write).toBeHidden();
 });

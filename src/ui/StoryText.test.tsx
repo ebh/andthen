@@ -48,8 +48,8 @@ function turn(
 }
 
 // Ana (user p1) is the signed-in user.
-function storyElement(passages: readonly PassageView[] = turns) {
-  return <StoryText passages={passages} myUserId="p1" />;
+function storyElement(passages: readonly PassageView[] = turns, showAuthors = false) {
+  return <StoryText passages={passages} myUserId="p1" showAuthors={showAuthors} />;
 }
 
 type ChangeBlock = (action: "block" | "unblock", userId: string) => void;
@@ -85,15 +85,13 @@ function firstAuthor(name: string): HTMLElement {
 }
 
 describe("StoryText", () => {
-  it("keeps authors behind a switch on a narrow screen and pins a turn highlight from the author's menu", async () => {
+  it("shows authors on a narrow screen only when asked, and pins a turn highlight from the author's menu", async () => {
     const user = userEvent.setup();
-    renderPage(storyElement());
-    const toggle = screen.getByRole("switch", { name: "Show authors" });
-    expect(toggle).not.toBeChecked();
+    const { rerender } = renderPage(storyElement());
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(authorNames()).toEqual([]);
 
-    await user.click(toggle);
-    expect(toggle).toBeChecked();
+    rerender(inTheme(storyElement(turns, true)));
     expect(authorNames()).toEqual(["Ana", "Ben", "Cat"]);
 
     // A tap's emulated hover and focus must not highlight, or opening the menu would show a false pin.
@@ -112,8 +110,13 @@ describe("StoryText", () => {
     await openMenu(user, "Ana");
     await user.click(screen.getByRole("menuitemcheckbox", { name: "Highlight passages" }));
     expect(highlighted()).toHaveLength(2);
-    await user.click(toggle);
+    rerender(inTheme(storyElement(turns, false)));
     expect(authorNames()).toEqual([]);
+    expect(highlighted()).toEqual([]);
+
+    // The pin went with the authors: showing them again does not bring it back.
+    rerender(inTheme(storyElement(turns, true)));
+    expect(authorNames()).toEqual(["Ana", "Ben", "Cat"]);
     expect(highlighted()).toEqual([]);
   });
 

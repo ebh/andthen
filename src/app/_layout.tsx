@@ -9,10 +9,11 @@ import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { FontDisplay, useFonts } from "expo-font";
 import { useColorScheme } from "react-native";
-import { TamaguiProvider, YStack } from "tamagui";
+import { TamaguiProvider } from "tamagui";
 import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
+import { themeNameFor } from "../client/themeName";
 import { BlocksProvider } from "../client/useBlocks";
 import { AddDeviceUserOnLoad } from "../ui/AddDeviceUserOnLoad";
 import { BrowserServices } from "../ui/BrowserServices";
@@ -43,13 +44,11 @@ export default function Layout() {
       <BrowserServices />
       <ShareClerkSessionToken />
       <AddDeviceUserOnLoad />
-      <TamaguiProvider config={tamaguiConfig} defaultTheme={scheme === "dark" ? "dark" : "light"}>
+      <TamaguiProvider config={tamaguiConfig} defaultTheme={themeNameFor(scheme)}>
         <BlocksProvider>
           <SafeAreaFrame>
-            <YStack flex={1}>
-              <UpdateGate />
-              <UpdateReady />
-            </YStack>
+            <UpdateGate />
+            <UpdateReady />
           </SafeAreaFrame>
         </BlocksProvider>
       </TamaguiProvider>

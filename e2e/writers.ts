@@ -67,9 +67,11 @@ export async function joinStory(page: Page, inviteLink: string, name: string): P
   await page.getByRole("button", { name: "Join" }).click();
 
   // The turn order marks the joiner "(you)", or "(you have the turn)", only once the join has gone through.
+  await openSheet(page);
   await expect(page.getByRole("list", { name: "Turn order" })).toContainText(
     new RegExp(`${name} \\(you( have the turn)?\\)`),
   );
+  await closeSheet(page);
 }
 
 /**
@@ -99,6 +101,29 @@ export async function addPassage(
   await page.getByRole("button", { name: "Add to the story" }).click();
 
   await expect(storyText(page)).toContainText(text);
+}
+
+/** Presses the writers' row, which opens the story sheet. */
+export async function openSheet(page: Page): Promise<void> {
+  await turnBanner(page).getByRole("button").click();
+  await expect(page.getByRole("heading", { name: "The story" })).toBeVisible();
+}
+
+/** Escape closes the sheet and returns focus to the row that opened it. */
+export async function closeSheet(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "The story" })).toHaveCount(0);
+  await expect(turnBanner(page).getByRole("button")).toBeFocused();
+}
+
+/** On a phone, Show authors is in the settings sheet, which the gear at the top right opens. */
+export async function setShowAuthors(page: Page, show: boolean): Promise<void> {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByLabel("Show authors").setChecked(show);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
 }
 
 export function turnBanner(page: Page): Locator {

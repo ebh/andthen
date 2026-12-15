@@ -8,14 +8,7 @@ interface TurnOrderProps {
 
 export function TurnOrder({ view }: TurnOrderProps) {
   return (
-    <YStack
-      role="list"
-      aria-label="Turn order"
-      flexDirection="row md:column"
-      flexWrap="wrap"
-      gap="2 md:1"
-      mt="md:4"
-    >
+    <YStack role="list" aria-label="Turn order" gap="1">
       {view.participants.map((participant) => (
         <YStack key={participant.id} role="listitem">
           <Paragraph

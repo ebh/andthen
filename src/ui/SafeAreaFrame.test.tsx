@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { Text } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,15 +12,18 @@ vi.mock("react-native-safe-area-context", () => ({
 }));
 
 describe("SafeAreaFrame", () => {
-  // Pins that the web page is not wrapped or padded, so the browser layout does not change.
-  it("adds no wrapper in a browser", () => {
-    const { container } = render(
+  // Pins that the web frame fills the window and adds no padding, so the browser layout does not change.
+  it("fills the window without padding in a browser", () => {
+    renderPage(
       <SafeAreaFrame>
         <Text>page</Text>
       </SafeAreaFrame>,
     );
 
-    expect(container.firstElementChild).toBe(screen.getByText("page"));
+    const frame = screen.getByText("page").parentElement;
+
+    expect(frame).toHaveStyle({ flexGrow: "1" });
+    expect(frame).not.toHaveStyle({ paddingBottom: "34px" });
   });
 
   // Pins that the store apps pad the page by the side and bottom insets, so the last control

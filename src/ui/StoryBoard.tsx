@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
-import { Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
+import { Button, Paragraph, type TamaguiElement, XStack, YStack, useMedia } from "tamagui";
 
 import { createPassage, leaveStory, skipTurn } from "../client/api";
 import { inviteLinkUrl } from "../client/inviteLink";
@@ -18,21 +18,22 @@ import {
   type NoticePlace,
   type RaisedNotice,
 } from "../client/storyBoard";
+import { composerBelowScreen, type ScrollPosition } from "../client/writeButton";
 import { isMyTurn, myUserId, turnAfterLeaving } from "../client/storyRules";
 import { useNow } from "../client/useNow";
 import { useStoryLive } from "../client/useStoryLive";
 import type { StoryView } from "../shared/api";
 import { Composer } from "./Composer";
-import { ContactLink } from "./ContactLink";
-import { InstallButton } from "./InstallButton";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
 import { PageScroll } from "./PageScroll";
+import { SettingsButton } from "./SettingsButton";
+import { SettingsSheet } from "./SettingsSheet";
+import { StorySheet } from "./StorySheet";
 import { StoryText } from "./StoryText";
 import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
-import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
-import { TurnBanner } from "./TurnBanner";
-import { TurnOrder } from "./TurnOrder";
+import { WriteButton } from "./WriteButton";
+import { WritersRow } from "./WritersRow";
 import { Wordmark } from "./Wordmark";
 import { YourStoriesLink } from "./YourStoriesLink";
 
@@ -63,7 +64,7 @@ interface YourTurnProps {
 const CLOCK_TICK_MS = 10_000;
 const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of date.";
 
-/** A joined participant's page: the rail beside the story, with the invite link last. */
+/** A joined participant's page: the writers' row above the story, and the story sheet behind it. */
 export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoardProps) {
   useStoryLive({ storyId, endsAt: view.turn.endsAt, refetch });
   const media = useMedia();
@@ -78,8 +79,31 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [skipping, setSkipping] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showAuthors, setShowAuthors] = useState(false);
+  const [writeButtonShown, setWriteButtonShown] = useState(false);
+  const scrollPosition = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
+  const composerHeight = useRef(0);
 
   const field = useRef<TextInputInstance>(null);
+  const writersRowButton = useRef<TamaguiElement>(null);
+  const settingsButton = useRef<TamaguiElement>(null);
+  const returnFocusTo = useRef<RefObject<TamaguiElement | null> | null>(null);
+
+  // Focus goes back to what opened the sheet or dialog once it has gone and the page is no longer inert.
+  useEffect(() => {
+    if (!sheetOpen && !leaveOpen && !settingsOpen && returnFocusTo.current !== null) {
+      returnFocusTo.current.current?.focus();
+      returnFocusTo.current = null;
+    }
+  }, [sheetOpen, leaveOpen, settingsOpen]);
+
+  // Only the answer is state, so scrolling re-renders the page when the button appears or goes, not on every event.
+  const updateWriteButton = (): void => {
+    setWriteButtonShown(composerBelowScreen(scrollPosition.current, composerHeight.current));
+  };
 
   const raise = (text: string, place: NoticePlace): void => {
     setRaised({ text, place, turnVersion: view.turn.version });
@@ -151,147 +175,169 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     })();
   };
 
-  const invite = (
-    <YStack gap="4" items="flex-start" w="100%">
-      <InviteLink url={inviteLinkUrl(storyId)} />
-      <LeaveDialog
-        turnAfterLeaving={turnAfterLeaving(view)}
-        leaving={leaving}
-        error={leaveError}
-        onOpen={() => {
-          setLeaveError(null);
-        }}
-        onConfirm={confirmLeave}
-      />
-    </YStack>
-  );
-  const brand = (
-    <YStack gap="1" items="flex-start">
-      <Wordmark />
-      <YourStoriesLink />
-    </YStack>
-  );
-  const settings = (
-    <YStack gap="4" items="flex-start">
-      <TurnAlertsSwitch />
-      <InstallButton />
-      <ContactLink />
-    </YStack>
-  );
-  const turnBanner = (turnOrder?: ReactNode) => (
-    <TurnBanner
-      view={view}
-      now={now}
-      skipping={skipping}
-      skipError={noticeAt("skip")}
-      onSkip={skip}
-      turnOrder={turnOrder}
-    />
+  const alone = view.turn.holderId === null;
+  const inviteLink = <InviteLink url={inviteLinkUrl(storyId)} />;
+  const leaveButton = (
+    <Button
+      size="xl"
+      variant="quiet"
+      onPress={() => {
+        setLeaveError(null);
+        setSheetOpen(false);
+        setLeaveOpen(true);
+      }}
+    >
+      Leave story
+    </Button>
   );
   const main = (
     <YStack gap="8" items="stretch">
       <YStack gap="2">
         <Paragraph role="alert" minH="6" color="error">
-          {[noticeAt("page"), refreshFailed ? REFRESH_FAILED : null]
+          {[
+            noticeAt("page"),
+            sheetOpen ? null : noticeAt("skip"),
+            leaveError,
+            refreshFailed ? REFRESH_FAILED : null,
+          ]
             .filter((text) => text !== null)
             .join(" ")}
+        </Paragraph>
+        <Paragraph role="status" minH="6" color="muted">
+          {leaving ? "Leaving…" : ""}
         </Paragraph>
         {refreshFailed && (
           <Button size="xl" variant="outlined" self="flex-start" onPress={refetch}>
             Try again
           </Button>
         )}
-        <StoryText passages={view.passages} myUserId={myUserId(view)} />
+        <StoryText passages={view.passages} myUserId={myUserId(view)} showAuthors={showAuthors} />
       </YStack>
       {isMyTurn(view) && (
-        <YourTurn
-          storyId={storyId}
-          draft={draft}
-          onEdit={edit}
-          onSubmit={send}
-          sending={sending}
-          startsParagraph={startsParagraph}
-          onStartsParagraphChange={setStartsParagraph}
-          replacedDraft={replacedDraft}
-          onUndo={() => {
-            setDraftState(undoSuggestion);
+        <YStack
+          onLayout={(event) => {
+            composerHeight.current = event.nativeEvent.layout.height;
+            updateWriteButton();
           }}
-          onUseSuggestion={(text) => {
-            setDraftState((state) => applySuggestion(state, text));
-          }}
-          onTurnLost={refetch}
-          sendError={noticeAt("composer")}
-          fieldRef={field}
-        />
+        >
+          <YourTurn
+            storyId={storyId}
+            draft={draft}
+            onEdit={edit}
+            onSubmit={send}
+            sending={sending}
+            startsParagraph={startsParagraph}
+            onStartsParagraphChange={setStartsParagraph}
+            replacedDraft={replacedDraft}
+            onUndo={() => {
+              setDraftState(undoSuggestion);
+            }}
+            onUseSuggestion={(text) => {
+              setDraftState((state) => applySuggestion(state, text));
+            }}
+            onTurnLost={refetch}
+            sendError={noticeAt("composer")}
+            fieldRef={field}
+          />
+        </YStack>
       )}
-      {view.turn.holderId === null && (
-        <Paragraph>
-          Nobody else has joined yet. Send them the invite link; the first person to join gets the
-          next turn.
-        </Paragraph>
+      {alone && (
+        <YStack gap="4" items="flex-start">
+          <Paragraph>
+            Nobody else has joined yet. Send them the invite link; the first person to join gets the
+            next turn.
+          </Paragraph>
+          {inviteLink}
+        </YStack>
       )}
     </YStack>
   );
 
-  if (media.md) {
-    return (
-      <PageScroll>
-        <XStack bg="background" grow={1}>
-          <YStack
-            w="80"
-            p="8"
-            justify="space-between"
-            borderRightWidth={1}
-            borderColor="border-color"
-          >
-            <YStack gap="14" items="flex-start">
-              {brand}
-              <YStack gap="4" items="flex-start">
-                {turnBanner(<TurnOrder view={view} />)}
-                {settings}
-              </YStack>
-            </YStack>
-            {invite}
-          </YStack>
-          <YStack flex={1} px="16" py="14">
-            <YStack maxW="story" w="100%">
+  return (
+    <>
+      <PageScroll
+        onScrollPosition={(position) => {
+          scrollPosition.current = position;
+          updateWriteButton();
+        }}
+      >
+        <YStack bg="background" grow={1}>
+          <YStack p="5" gap="6" items="center">
+            <YStack w="100%" maxW="story" gap="6">
+              <XStack w="100%" justify="space-between" items="center">
+                <Wordmark />
+                <XStack items="center" gap="3">
+                  <YourStoriesLink />
+                  {!media.md && (
+                    <SettingsButton
+                      buttonRef={settingsButton}
+                      onPress={() => {
+                        setSettingsOpen(true);
+                      }}
+                    />
+                  )}
+                </XStack>
+              </XStack>
+              <WritersRow
+                view={view}
+                now={now}
+                buttonRef={writersRowButton}
+                onOpenSheet={() => {
+                  setSheetOpen(true);
+                }}
+              />
               {main}
             </YStack>
           </YStack>
-        </XStack>
+        </YStack>
+        <LeaveDialog
+          open={leaveOpen}
+          onOpenChange={(open) => {
+            returnFocusTo.current = open ? null : writersRowButton;
+            setLeaveOpen(open);
+          }}
+          turnAfterLeaving={turnAfterLeaving(view)}
+          onConfirm={confirmLeave}
+        />
+        {sheetOpen && (
+          <StorySheet
+            onClose={() => {
+              returnFocusTo.current = writersRowButton;
+              setSheetOpen(false);
+            }}
+            view={view}
+            now={now}
+            skipping={skipping}
+            skipError={noticeAt("skip")}
+            onSkip={skip}
+            footer={
+              <YStack gap="4" items="flex-start" w="100%">
+                {!alone && inviteLink}
+                {leaveButton}
+              </YStack>
+            }
+          />
+        )}
+        {settingsOpen && (
+          <SettingsSheet
+            onClose={() => {
+              returnFocusTo.current = settingsButton;
+              setSettingsOpen(false);
+            }}
+            showAuthors={showAuthors}
+            onShowAuthorsChange={setShowAuthors}
+          />
+        )}
       </PageScroll>
-    );
-  }
-
-  return (
-    <PageScroll>
-      <YStack bg="background" grow={1}>
-        <YStack p="5" gap="4" items="flex-start" borderBottomWidth={1} borderColor="border-color">
-          <XStack w="100%" justify="space-between" items="center">
-            <Wordmark />
-            <YourStoriesLink />
-          </XStack>
-          {turnBanner()}
-          {isMyTurn(view) && (
-            <Button
-              size="xl"
-              variant="outlined"
-              onPress={() => {
-                field.current?.focus();
-              }}
-            >
-              Write your passage
-            </Button>
-          )}
-        </YStack>
-        <YStack p="5">{main}</YStack>
-        <YStack p="5" gap="4" items="flex-start" borderTopWidth={1} borderColor="border-color">
-          <TurnOrder view={view} />
-          {settings}
-        </YStack>
-        <YStack p="5">{invite}</YStack>
-      </YStack>
-    </PageScroll>
+      {isMyTurn(view) && !media.md && (
+        <WriteButton
+          visible={writeButtonShown}
+          onPress={() => {
+            field.current?.focus();
+          }}
+        />
+      )}
+    </>
   );
 }
 

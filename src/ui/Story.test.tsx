@@ -61,7 +61,7 @@ describe("Story", () => {
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(await screen.findByRole("textbox", { name: "Invite link" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
     for (const alert of screen.getAllByRole("alert")) {
       expect(alert).toBeEmptyDOMElement();
     }
@@ -152,7 +152,7 @@ describe("Story", () => {
 
     await user.click(screen.getByRole("button", { name: "Join" }));
 
-    expect(await screen.findByLabelText("Invite link")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Join this story" })).not.toBeInTheDocument();
     expect(api.sent("join")).toHaveLength(2);
     expect(api.urls("story")).toHaveLength(2);
@@ -246,7 +246,7 @@ describe("Story", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/^$/);
     rejoiningAgain.finish(noContentResponse());
 
-    expect(await screen.findByLabelText("Invite link")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "You left this story" })).not.toBeInTheDocument();
     expect(api.sent("rejoin")).toEqual([
       { url: "/api/stories/abc12/rejoin", body: "{}" },

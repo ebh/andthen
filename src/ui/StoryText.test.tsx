@@ -113,6 +113,11 @@ describe("StoryText", () => {
     rerender(inTheme(storyElement(turns, false)));
     expect(authorNames()).toEqual([]);
     expect(highlighted()).toEqual([]);
+
+    // The pin went with the authors: showing them again does not bring it back.
+    rerender(inTheme(storyElement(turns, true)));
+    expect(authorNames()).toEqual(["Ana", "Ben", "Cat"]);
+    expect(highlighted()).toEqual([]);
   });
 
   it("lists authors beside each paragraph on a wide screen and highlights on hover or keyboard focus", async () => {

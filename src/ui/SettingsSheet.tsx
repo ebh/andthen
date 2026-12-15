@@ -1,4 +1,5 @@
 import { BottomSheet, RNHostView } from "@expo/ui";
+import { useId } from "react";
 import { useColorScheme } from "react-native";
 import {
   H2,
@@ -35,6 +36,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
 function RaisedSheet({ onClose, showAuthors, onShowAuthorsChange }: SettingsSheetProps) {
   const theme = useTheme();
   const scheme = useColorScheme();
+  const switchId = useId();
 
   return (
     <BottomSheet
@@ -49,9 +51,9 @@ function RaisedSheet({ onClose, showAuthors, onShowAuthorsChange }: SettingsShee
             <YStack gap="6" p="5" items="flex-start">
               <H2 {...sectionTitleStyle}>Settings</H2>
               <XStack items="center" gap="3">
-                <Label htmlFor="show-authors">Show authors</Label>
+                <Label htmlFor={switchId}>Show authors</Label>
                 <Switch
-                  id="show-authors"
+                  id={switchId}
                   size="xl"
                   native="mobile"
                   nativeProps={{ accessibilityLabel: "Show authors" }}

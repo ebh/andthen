@@ -83,24 +83,27 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showAuthors, setShowAuthors] = useState(false);
-  const [scrollPosition, setScrollPosition] = useState<ScrollPosition>({
-    y: 0,
-    viewportHeight: 0,
-    contentHeight: 0,
-  });
-  const [composerHeight, setComposerHeight] = useState(0);
+  const [writeButtonShown, setWriteButtonShown] = useState(false);
+  const scrollPosition = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
+  const composerHeight = useRef(0);
 
   const field = useRef<TextInputInstance>(null);
   const writersRowButton = useRef<TamaguiElement>(null);
-  const returnFocusToRow = useRef(false);
+  const settingsButton = useRef<TamaguiElement>(null);
+  const returnFocusTo = useRef<RefObject<TamaguiElement | null> | null>(null);
 
-  // Focus goes back to the row once the sheet or dialog has gone and the page is no longer inert.
+  // Focus goes back to what opened the sheet or dialog once it has gone and the page is no longer inert.
   useEffect(() => {
-    if (!sheetOpen && !leaveOpen && returnFocusToRow.current) {
-      returnFocusToRow.current = false;
-      writersRowButton.current?.focus();
+    if (!sheetOpen && !leaveOpen && !settingsOpen && returnFocusTo.current !== null) {
+      returnFocusTo.current.current?.focus();
+      returnFocusTo.current = null;
     }
-  }, [sheetOpen, leaveOpen]);
+  }, [sheetOpen, leaveOpen, settingsOpen]);
+
+  // Only the answer is state, so scrolling re-renders the page when the button appears or goes, not on every event.
+  const updateWriteButton = (): void => {
+    setWriteButtonShown(composerBelowScreen(scrollPosition.current, composerHeight.current));
+  };
 
   const raise = (text: string, place: NoticePlace): void => {
     setRaised({ text, place, turnVersion: view.turn.version });
@@ -213,7 +216,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       {isMyTurn(view) && (
         <YStack
           onLayout={(event) => {
-            setComposerHeight(event.nativeEvent.layout.height);
+            composerHeight.current = event.nativeEvent.layout.height;
+            updateWriteButton();
           }}
         >
           <YourTurn
@@ -251,7 +255,12 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   return (
     <>
-      <PageScroll onScrollPosition={setScrollPosition}>
+      <PageScroll
+        onScrollPosition={(position) => {
+          scrollPosition.current = position;
+          updateWriteButton();
+        }}
+      >
         <YStack bg="background" grow={1}>
           <YStack p="5" gap="6" items="center">
             <YStack w="100%" maxW="story" gap="6">
@@ -261,6 +270,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
                   <YourStoriesLink />
                   {!media.md && (
                     <SettingsButton
+                      buttonRef={settingsButton}
                       onPress={() => {
                         setSettingsOpen(true);
                       }}
@@ -283,7 +293,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         <LeaveDialog
           open={leaveOpen}
           onOpenChange={(open) => {
-            returnFocusToRow.current = !open;
+            returnFocusTo.current = open ? null : writersRowButton;
             setLeaveOpen(open);
           }}
           turnAfterLeaving={turnAfterLeaving(view)}
@@ -292,7 +302,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         {sheetOpen && (
           <StorySheet
             onClose={() => {
-              returnFocusToRow.current = true;
+              returnFocusTo.current = writersRowButton;
               setSheetOpen(false);
             }}
             view={view}
@@ -311,6 +321,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         {settingsOpen && (
           <SettingsSheet
             onClose={() => {
+              returnFocusTo.current = settingsButton;
               setSettingsOpen(false);
             }}
             showAuthors={showAuthors}
@@ -320,7 +331,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       </PageScroll>
       {isMyTurn(view) && !media.md && (
         <WriteButton
-          visible={composerBelowScreen(scrollPosition, composerHeight)}
+          visible={writeButtonShown}
           onPress={() => {
             field.current?.focus();
           }}

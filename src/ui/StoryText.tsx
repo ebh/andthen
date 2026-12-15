@@ -60,6 +60,15 @@ export function StoryText({ passages, myUserId, showAuthors }: StoryTextProps) {
   const [previewed, setPreviewed] = useState<AuthorInParagraph | null>(null);
   const [pinned, setPinned] = useState<AuthorInParagraph | null>(null);
 
+  // A pin belongs to one showing of the authors: turning them off drops it.
+  const [authorsWereShown, setAuthorsWereShown] = useState(showAuthors);
+  if (authorsWereShown !== showAuthors) {
+    setAuthorsWereShown(showAuthors);
+    if (!showAuthors) {
+      setPinned(null);
+    }
+  }
+
   const pressAuthor = (author: AuthorInParagraph): void => {
     setPinned(togglePin(pinned, author));
   };
@@ -76,7 +85,7 @@ export function StoryText({ passages, myUserId, showAuthors }: StoryTextProps) {
             turns={turns}
             paragraph={paragraph}
             showAuthors={media.md || showAuthors}
-            highlighted={highlightedAuthor(previewed, media.md || showAuthors ? pinned : null)}
+            highlighted={highlightedAuthor(previewed, pinned)}
             pinned={pinned}
             onPreview={setPreviewed}
             onTogglePin={pressAuthor}

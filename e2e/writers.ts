@@ -123,6 +123,7 @@ export async function setShowAuthors(page: Page, show: boolean): Promise<void> {
   await page.getByLabel("Show authors").setChecked(show);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
 }
 
 export function turnBanner(page: Page): Locator {

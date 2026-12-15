@@ -17,4 +17,12 @@ describe("WriteButton", () => {
 
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
   });
+
+  it("is skipped by the Tab key while off screen, so a keyboard user never lands on an invisible button", () => {
+    renderPage(<WriteButton visible={false} onPress={vi.fn<() => void>()} />);
+
+    expect(
+      screen.getByRole("button", { name: "Write your passage", hidden: true }),
+    ).toHaveAttribute("tabindex", "-1");
+  });
 });

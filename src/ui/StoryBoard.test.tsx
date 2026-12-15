@@ -162,6 +162,7 @@ describe("StoryBoard", () => {
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Settings" })).not.toBeInTheDocument();
     });
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(await screen.findByRole("switch", { name: "Show authors" })).toBeChecked();

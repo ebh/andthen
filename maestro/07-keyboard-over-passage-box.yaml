@@ -34,6 +34,8 @@ appId: page.andthen.app
 - takeScreenshot: keyboard-over-passage-box
 # The button is tapped with the keyboard still up. The page moves it clear of the keyboard, so the passage is sent.
 - tapOn: "Add to the story"
-- extendedWaitUntil:
-    visible: "It’s ${output.beaName}’s turn"
+# Sending shortens the page and can leave the turn banner above the top edge.
+- scrollUntilVisible:
+    element: "It’s ${output.beaName}’s turn"
+    direction: UP
     timeout: 10000

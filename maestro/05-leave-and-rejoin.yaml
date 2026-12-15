@@ -24,7 +24,7 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "Leave this story\\?"
     timeout: 10000
-# The dialog's button and the page's trigger share a label; the dialog's sits higher on screen.
+# The alert's button and the page's trigger share a label; the alert covers the page, so the first match is the alert's.
 - tapOn:
     text: "Leave story"
     index: 0

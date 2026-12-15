@@ -30,7 +30,7 @@ paths:
 
 ## Native controls
 
-- `Host` is not wired yet: `src/ui` does not read `brandSeed` until the component library (#314) does. Both schemes still share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label.
+- `Host` is wired in `Composer.tsx`, which passes `seedColor={theme.primary.val}`. `src/ui` does not read `brandSeed` yet. Both schemes share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label.
 
 | Scheme | Fill                | As text on the page | Label on the fill                 |
 | ------ | ------------------- | ------------------- | --------------------------------- |

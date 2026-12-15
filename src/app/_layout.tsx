@@ -9,7 +9,7 @@ import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { FontDisplay, useFonts } from "expo-font";
 import { useColorScheme } from "react-native";
-import { TamaguiProvider, YStack } from "tamagui";
+import { TamaguiProvider } from "tamagui";
 import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
@@ -46,10 +46,8 @@ export default function Layout() {
       <TamaguiProvider config={tamaguiConfig} defaultTheme={scheme === "dark" ? "dark" : "light"}>
         <BlocksProvider>
           <SafeAreaFrame>
-            <YStack flex={1}>
-              <UpdateGate />
-              <UpdateReady />
-            </YStack>
+            <UpdateGate />
+            <UpdateReady />
           </SafeAreaFrame>
         </BlocksProvider>
       </TamaguiProvider>

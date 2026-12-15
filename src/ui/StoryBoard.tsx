@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
 import { Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
 
@@ -23,16 +23,13 @@ import { useNow } from "../client/useNow";
 import { useStoryLive } from "../client/useStoryLive";
 import type { StoryView } from "../shared/api";
 import { Composer } from "./Composer";
-import { ContactLink } from "./ContactLink";
-import { InstallButton } from "./InstallButton";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
 import { PageScroll } from "./PageScroll";
+import { StorySheet } from "./StorySheet";
 import { StoryText } from "./StoryText";
 import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
-import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
-import { TurnBanner } from "./TurnBanner";
-import { TurnOrder } from "./TurnOrder";
+import { WritersRow } from "./WritersRow";
 import { Wordmark } from "./Wordmark";
 import { YourStoriesLink } from "./YourStoriesLink";
 
@@ -78,6 +75,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [skipping, setSkipping] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
   const field = useRef<TextInputInstance>(null);
 
@@ -151,48 +150,26 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     })();
   };
 
-  const invite = (
-    <YStack gap="4" items="flex-start" w="100%">
-      <InviteLink url={inviteLinkUrl(storyId)} />
-      <LeaveDialog
-        turnAfterLeaving={turnAfterLeaving(view)}
-        leaving={leaving}
-        error={leaveError}
-        onOpen={() => {
-          setLeaveError(null);
-        }}
-        onConfirm={confirmLeave}
-      />
-    </YStack>
-  );
-  const brand = (
-    <YStack gap="1" items="flex-start">
-      <Wordmark />
-      <YourStoriesLink />
-    </YStack>
-  );
-  const settings = (
-    <YStack gap="4" items="flex-start">
-      <TurnAlertsSwitch />
-      <InstallButton />
-      <ContactLink />
-    </YStack>
-  );
-  const turnBanner = (turnOrder?: ReactNode) => (
-    <TurnBanner
-      view={view}
-      now={now}
-      skipping={skipping}
-      skipError={noticeAt("skip")}
-      onSkip={skip}
-      turnOrder={turnOrder}
-    />
+  const alone = view.turn.holderId === null;
+  const inviteLink = <InviteLink url={inviteLinkUrl(storyId)} />;
+  const leaveButton = (
+    <Button
+      size="xl"
+      variant="quiet"
+      onPress={() => {
+        setLeaveError(null);
+        setSheetOpen(false);
+        setLeaveOpen(true);
+      }}
+    >
+      Leave story
+    </Button>
   );
   const main = (
     <YStack gap="8" items="stretch">
       <YStack gap="2">
         <Paragraph role="alert" minH="6" color="error">
-          {[noticeAt("page"), refreshFailed ? REFRESH_FAILED : null]
+          {[noticeAt("page"), leaveError, refreshFailed ? REFRESH_FAILED : null]
             .filter((text) => text !== null)
             .join(" ")}
         </Paragraph>
@@ -224,73 +201,73 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           fieldRef={field}
         />
       )}
-      {view.turn.holderId === null && (
-        <Paragraph>
-          Nobody else has joined yet. Send them the invite link; the first person to join gets the
-          next turn.
-        </Paragraph>
+      {alone && (
+        <YStack gap="4" items="flex-start">
+          <Paragraph>
+            Nobody else has joined yet. Send them the invite link; the first person to join gets the
+            next turn.
+          </Paragraph>
+          {inviteLink}
+        </YStack>
       )}
     </YStack>
   );
 
-  if (media.md) {
-    return (
-      <PageScroll>
-        <XStack bg="background" grow={1}>
-          <YStack
-            w="80"
-            p="8"
-            justify="space-between"
-            borderRightWidth={1}
-            borderColor="border-color"
-          >
-            <YStack gap="14" items="flex-start">
-              {brand}
-              <YStack gap="4" items="flex-start">
-                {turnBanner(<TurnOrder view={view} />)}
-                {settings}
-              </YStack>
-            </YStack>
-            {invite}
-          </YStack>
-          <YStack flex={1} px="16" py="14">
-            <YStack maxW="story" w="100%">
-              {main}
-            </YStack>
-          </YStack>
-        </XStack>
-      </PageScroll>
-    );
-  }
-
   return (
     <PageScroll>
       <YStack bg="background" grow={1}>
-        <YStack p="5" gap="4" items="flex-start" borderBottomWidth={1} borderColor="border-color">
-          <XStack w="100%" justify="space-between" items="center">
-            <Wordmark />
-            <YourStoriesLink />
-          </XStack>
-          {turnBanner()}
-          {isMyTurn(view) && (
-            <Button
-              size="xl"
-              variant="outlined"
-              onPress={() => {
-                field.current?.focus();
+        <YStack p="5" gap="6" items="center">
+          <YStack w="100%" maxW="story" gap="6">
+            <XStack w="100%" justify="space-between" items="center">
+              <Wordmark />
+              <YourStoriesLink />
+            </XStack>
+            <WritersRow
+              view={view}
+              now={now}
+              onOpenSheet={() => {
+                setSheetOpen(true);
               }}
-            >
-              Write your passage
-            </Button>
-          )}
+            />
+            {isMyTurn(view) && !media.md && (
+              <Button
+                size="xl"
+                variant="outlined"
+                onPress={() => {
+                  field.current?.focus();
+                }}
+              >
+                Write your passage
+              </Button>
+            )}
+            {main}
+          </YStack>
         </YStack>
-        <YStack p="5">{main}</YStack>
-        <YStack p="5" gap="4" items="flex-start" borderTopWidth={1} borderColor="border-color">
-          <TurnOrder view={view} />
-          {settings}
-        </YStack>
-        <YStack p="5">{invite}</YStack>
       </YStack>
+      <LeaveDialog
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        turnAfterLeaving={turnAfterLeaving(view)}
+        onConfirm={confirmLeave}
+      />
+      {sheetOpen && (
+        <StorySheet
+          onClose={() => {
+            setSheetOpen(false);
+          }}
+          view={view}
+          now={now}
+          skipping={skipping}
+          skipError={noticeAt("skip")}
+          onSkip={skip}
+          footer={
+            <YStack gap="4" items="flex-start" w="100%">
+              {!alone && inviteLink}
+              {leaveButton}
+            </YStack>
+          }
+        />
+      )}
     </PageScroll>
   );
 }

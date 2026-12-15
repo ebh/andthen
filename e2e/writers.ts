@@ -67,9 +67,11 @@ export async function joinStory(page: Page, inviteLink: string, name: string): P
   await page.getByRole("button", { name: "Join" }).click();
 
   // The turn order marks the joiner "(you)", or "(you have the turn)", only once the join has gone through.
+  await openSheet(page);
   await expect(page.getByRole("list", { name: "Turn order" })).toContainText(
     new RegExp(`${name} \\(you( have the turn)?\\)`),
   );
+  await closeSheet(page);
 }
 
 /**
@@ -99,6 +101,18 @@ export async function addPassage(
   await page.getByRole("button", { name: "Add to the story" }).click();
 
   await expect(storyText(page)).toContainText(text);
+}
+
+/** Presses the writers' row, which opens the story sheet. */
+export async function openSheet(page: Page): Promise<void> {
+  await turnBanner(page).getByRole("button").click();
+  await expect(page.getByRole("heading", { name: "The story" })).toBeVisible();
+}
+
+/** Escape closes the sheet. */
+export async function closeSheet(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "The story" })).toHaveCount(0);
 }
 
 export function turnBanner(page: Page): Locator {

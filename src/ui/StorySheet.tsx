@@ -1,0 +1,92 @@
+import { BottomSheet, RNHostView } from "@expo/ui";
+import { useColorScheme } from "react-native";
+import { Button, Paragraph, ScrollView, TamaguiProvider, YStack, useTheme } from "tamagui";
+
+import { tamaguiConfig } from "../../tamagui.config";
+
+import { describeTimeLeft } from "../client/format";
+import { canSkipTurn, skipLabel, turnHolder } from "../client/storyRules";
+import type { StoryView } from "../shared/api";
+import { ContactLink } from "./ContactLink";
+import { InstallButton } from "./InstallButton";
+import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
+import { TurnOrder } from "./TurnOrder";
+import { sectionTitleStyle } from "./textStyles";
+
+interface StorySheetProps {
+  onClose: () => void;
+  view: StoryView;
+  now: number;
+  skipping: boolean;
+  /** Why the last skip failed, shown under the skip button. */
+  skipError: string | null;
+  onSkip: () => void;
+  /** The invite link and the leave button, which the page places. */
+  footer: React.ReactNode;
+}
+
+/**
+ * Everything about the story that is not the story: the turn order and time left, a skip button
+ * when the server would accept one, notifications, contact, and the invite link and leaving that
+ * `footer` carries. Render it only while it is open: the web sheet never unmounts after it closes,
+ * and its overlay then blocks the page (#365). On the web its dialog is always named "Bottom
+ * sheet" (docs/constraints.md, "@expo/ui"), so the first line is a heading that says what it
+ * holds.
+ */
+export function StorySheet({
+  onClose,
+  view,
+  now,
+  skipping,
+  skipError,
+  onSkip,
+  footer,
+}: StorySheetProps) {
+  const holder = turnHolder(view);
+  const theme = useTheme();
+  const scheme = useColorScheme();
+
+  return (
+    <BottomSheet
+      isPresented
+      onDismiss={onClose}
+      snapPoints={["half", "full"]}
+      containerColor={theme.background.val}
+    >
+      <RNHostView>
+        {/* The web sheet is portalled to <body>, outside the provider's font and theme classes. */}
+        <TamaguiProvider config={tamaguiConfig} defaultTheme={scheme === "dark" ? "dark" : "light"}>
+          <ScrollView>
+            <YStack gap="6" p="5" items="flex-start">
+              <Paragraph role="heading" aria-level={2} {...sectionTitleStyle}>
+                The story
+              </Paragraph>
+              <YStack gap="2" items="flex-start">
+                {view.turn.endsAt !== null && (
+                  <Paragraph color="muted">{describeTimeLeft(view.turn.endsAt, now)}</Paragraph>
+                )}
+                <TurnOrder view={view} />
+                {canSkipTurn(view) && (
+                  <>
+                    <Button size="xl" variant="outlined" disabled={skipping} onPress={onSkip}>
+                      {skipLabel(skipping, holder?.displayName ?? null)}
+                    </Button>
+                    <Paragraph role="alert" minH="6" color="error">
+                      {skipError}
+                    </Paragraph>
+                  </>
+                )}
+              </YStack>
+              <YStack gap="4" items="flex-start">
+                <TurnAlertsSwitch />
+                <InstallButton />
+              </YStack>
+              {footer}
+              <ContactLink />
+            </YStack>
+          </ScrollView>
+        </TamaguiProvider>
+      </RNHostView>
+    </BottomSheet>
+  );
+}

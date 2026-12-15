@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  closeSheet,
   expectPageNotReloaded,
   joinStory,
   names,
   newWriter,
+  openSheet,
   startStory,
   storyText,
   tagPage,
@@ -43,6 +45,7 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   await expect(turnBanner(ben)).toContainText("It’s your turn");
   await tagPage(cy);
 
+  await openSheet(ben);
   await ben.getByRole("button", { name: "Leave story" }).click();
   const dialog = ben.getByRole("alertdialog", { name: "Leave this story?" });
   await expect(dialog).toContainText(`If you leave, the turn passes to ${names.cy}`);
@@ -53,13 +56,17 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   await expect(ben.getByRole("region", { name: "Your stories" })).toHaveCount(0);
   await expect(turnBanner(cy)).toContainText("It’s your turn");
   await expect(turnBanner(ana)).toContainText(`It’s ${names.cy}’s turn`);
-  await expect(turnBanner(cy)).not.toContainText(names.ben);
+  await openSheet(cy);
+  await expect(cy.getByRole("list", { name: "Turn order" })).not.toContainText(names.ben);
+  await closeSheet(cy);
   await expectPageNotReloaded(cy);
 
   await ben.goto(inviteLink);
   await expect(ben.getByRole("heading", { name: "You left this story" })).toBeVisible();
   await ben.getByRole("button", { name: `Rejoin as ${names.ben}` }).click();
 
-  await expect(turnBanner(ben)).toContainText(`${names.ben} (you)`);
-  await expect(turnBanner(cy)).toContainText(names.ben);
+  await openSheet(ben);
+  await expect(ben.getByRole("list", { name: "Turn order" })).toContainText(`${names.ben} (you)`);
+  await openSheet(cy);
+  await expect(cy.getByRole("list", { name: "Turn order" })).toContainText(names.ben);
 });

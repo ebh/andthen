@@ -46,14 +46,10 @@ describe("StoryBoard", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
     expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
-      "href",
-      "mailto:support@andthen.page",
+    expect(screen.getByRole("region", { name: "Turn" })).toHaveTextContent(
+      "Waiting for someone to join",
     );
-    expect(
-      within(screen.getByRole("region", { name: "Turn" })).getByRole("status"),
-    ).toHaveTextContent("Waiting for someone to join");
-    expect(screen.queryByText(/left$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.getByText(/Nobody else has joined yet/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
     expect(screen.queryByText(/Couldn’t refresh/)).not.toBeInTheDocument();
@@ -63,6 +59,13 @@ describe("StoryBoard", () => {
     expect(field).toHaveValue(invite);
     expect(field).toHaveAttribute("readonly");
 
+    // The invite link stays on the page while nobody else has joined, so the sheet leaves it out.
+    await openSheet(user);
+    expect(screen.getAllByLabelText("Invite link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
+      "href",
+      "mailto:support@andthen.page",
+    );
     expect(screen.queryByText("Link copied.")).not.toBeInTheDocument();
     expect(screen.queryByText(/Couldn’t copy/)).not.toBeInTheDocument();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValueOnce();
@@ -82,7 +85,11 @@ describe("StoryBoard", () => {
 
     expect(screen.getByRole("region", { name: "Turn" })).toHaveTextContent("It’s Sam’s turn");
     // The wording is describeTimeLeft's. `endsAt` and `now` come from separate clocks, so the minutes can vary.
-    expect(screen.getByText(/m left$/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Time left" })).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringMatching(/m left$/),
+    );
+    await openSheet(user);
     expect(
       within(screen.getByRole("list", { name: "Turn order" }))
         .getAllByRole("listitem")
@@ -93,13 +100,6 @@ describe("StoryBoard", () => {
       endsAt: someoneElsesTurn.turn.endsAt,
       refetch,
     });
-    // On a phone the story comes before the turn order, which sits outside the banner.
-    const turnOrder = screen.getByRole("list", { name: "Turn order" });
-    expect(
-      screen.getByRole("region", { name: "The story so far" }).compareDocumentPosition(turnOrder) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Turn" })).not.toContainElement(turnOrder);
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nobody else has joined yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
@@ -117,13 +117,13 @@ describe("StoryBoard", () => {
     expect(dialog).not.toHaveTextContent("If you leave");
   });
 
-  it("puts the turn order inside the banner and offers no jump to the composer on a wide screen", () => {
+  it("keeps the turn order in the sheet and offers no jump to the composer on a wide screen", async () => {
     setScreen({ wide: true, hover: true });
     renderBoard(myTurn);
+    const user = userEvent.setup();
 
-    expect(screen.getByRole("region", { name: "Turn" })).toContainElement(
-      screen.getByRole("list", { name: "Turn order" }),
-    );
+    expect(screen.queryByRole("list", { name: "Turn order" })).not.toBeInTheDocument();
+    await openSheet(user);
     expect(
       within(screen.getByRole("list", { name: "Turn order" })).getByText("Me (you have the turn)"),
     ).toBeInTheDocument();
@@ -301,6 +301,7 @@ describe("StoryBoard", () => {
     const refetch = renderBoard(someoneElsesTurn);
     const user = userEvent.setup();
 
+    await openSheet(user);
     await user.click(screen.getByRole("button", { name: "Skip Sam" }));
     expect(await screen.findByRole("button", { name: "Skipping…" })).toBeDisabled();
     staleSkip.finish(jsonResponse(409, { error: "stale_turn" }));
@@ -332,7 +333,7 @@ describe("StoryBoard", () => {
       takeLeftStoryNote();
     });
 
-    it("asks first, shows a failure under the button, then leaves and goes home", async () => {
+    it("asks first, shows a failure on the page, then leaves and goes home", async () => {
       const failedLeave = inFlight();
       const offlineLeave = inFlight();
       const fetchMock = vi
@@ -349,7 +350,10 @@ describe("StoryBoard", () => {
       );
       const user = userEvent.setup();
 
+      // The sheet's button closes the sheet and opens the dialog on the page: the web sheet makes
+      // everything outside itself inert, so a dialog inside or above it could not be pressed.
       const first = await openDialog(user);
+      expect(screen.queryByRole("heading", { name: "The story" })).not.toBeInTheDocument();
       // StrictMode mounts, cleans up and mounts again; the dialog must survive that.
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(first.dialog).toBeInTheDocument();
@@ -365,18 +369,14 @@ describe("StoryBoard", () => {
       await expectClosed();
       expect(fetchMock).not.toHaveBeenCalled();
 
-      // Confirming from the keyboard leaves focus on the trigger, which stays enabled so it can hold it.
       const third = await openDialog(user);
       within(third.dialog).getByRole("button", { name: "Leave story" }).focus();
       await user.keyboard("{Enter}");
       await expectClosed();
-      const leavingButton = await screen.findByRole("button", { name: "Leaving…" });
-      expect(leavingButton).toHaveAttribute("aria-busy", "true");
-      expect(leavingButton).toBeEnabled();
-      expect(leavingButton).toHaveFocus();
+      expect(fetchMock).toHaveBeenCalledOnce();
 
       // A second confirm while the first request is in flight sends nothing.
-      const whileLeaving = await openDialog(user, "Leaving…");
+      const whileLeaving = await openDialog(user);
       await user.click(within(whileLeaving.dialog).getByRole("button", { name: "Leave story" }));
       await expectClosed();
       expect(fetchMock).toHaveBeenCalledOnce();
@@ -384,21 +384,14 @@ describe("StoryBoard", () => {
       failedLeave.finish(jsonResponse(409, { error: "stale_turn" }));
       const failure = await screen.findByText(/The story changed just now\./);
       expect(failure).toHaveAttribute("role", "alert");
-      expect(
-        screen.getByRole("button", { name: "Leave story" }).compareDocumentPosition(failure) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Leave story" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "Leave story" })).toHaveFocus();
       expect(refetch).toHaveBeenCalledOnce();
       expect(dismissTo).not.toHaveBeenCalled();
 
-      // Opening the dialog again forgets the failure it showed.
+      // Asking again forgets the failure it showed.
       const fourth = await openDialog(user);
       expect(screen.queryByText(/The story changed just now\./)).not.toBeInTheDocument();
       await user.click(within(fourth.dialog).getByRole("button", { name: "Leave story" }));
       await expectClosed();
-      expect(await screen.findByRole("button", { name: "Leaving…" })).toHaveFocus();
       offlineLeave.fail(new TypeError("offline"));
       expect(await screen.findByText(/Can’t reach the server\./)).toHaveAttribute("role", "alert");
       expect(refetch).toHaveBeenCalledOnce();
@@ -463,8 +456,9 @@ function inFlight() {
 
 // The dialog's Cancel and Destructive parts carry an `aria-label` equal to their text, because
 // Tamagui's `DialogClose` would otherwise name them "Dialog Close" (#26).
-async function openDialog(user: ReturnType<typeof userEvent.setup>, trigger = "Leave story") {
-  await user.click(screen.getByRole("button", { name: trigger }));
+async function openDialog(user: ReturnType<typeof userEvent.setup>) {
+  await openSheet(user);
+  await user.click(screen.getByRole("button", { name: "Leave story" }));
 
   return { dialog: await screen.findByRole("alertdialog", { name: "Leave this story?" }) };
 }
@@ -473,4 +467,14 @@ async function expectClosed() {
   await waitFor(() => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
+}
+
+/** Presses the writers' row, which opens the story sheet. */
+async function openSheet(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    within(screen.getByRole("region", { name: "Turn" })).getByRole("button", {
+      name: /turn$|^Waiting/,
+    }),
+  );
+  await screen.findByRole("heading", { name: "The story" });
 }

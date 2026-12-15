@@ -1,4 +1,4 @@
-import { AlertDialog, Button, XStack } from "tamagui";
+import { AlertDialog, Button, XStack, YStack } from "tamagui";
 
 import type { TurnAfterLeaving } from "../client/storyRules";
 import { sectionTitleStyle } from "./textStyles";
@@ -19,6 +19,10 @@ interface LeaveDialogProps {
 export function LeaveDialog({ open, onOpenChange, turnAfterLeaving, onConfirm }: LeaveDialogProps) {
   return (
     <AlertDialog native open={open} onOpenChange={onOpenChange}>
+      {/* The store apps' native alert renders only through its trigger and throws without one. The sheet's button opens the dialog, so this trigger is empty. */}
+      <AlertDialog.Trigger asChild>
+        <YStack />
+      </AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay theme="scrim" />
         <AlertDialog.Content gap="3" maxW="narrow" mx="5">

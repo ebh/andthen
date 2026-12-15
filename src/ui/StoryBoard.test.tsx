@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -149,6 +149,31 @@ describe("StoryBoard", () => {
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
   });
 
+  it("keeps Show authors in the settings sheet, which the gear opens on a narrow screen", async () => {
+    renderBoard(myTurn);
+    const user = userEvent.setup();
+
+    expect(screen.queryByRole("switch", { name: "Show authors" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await screen.findByRole("heading", { name: "Settings" });
+    await user.click(screen.getByRole("switch", { name: "Show authors" }));
+    expect(screen.getByRole("switch", { name: "Show authors" })).toBeChecked();
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Settings" })).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(await screen.findByRole("switch", { name: "Show authors" })).toBeChecked();
+  });
+
+  it("offers no settings gear on a wide screen, which always shows authors", () => {
+    setScreen({ wide: true, hover: true });
+    renderBoard(myTurn);
+
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
+  });
+
   it("walks a writer through a turn: suggestions, a stale turn, a rejected passage, then sending", async () => {
     const hostile = '<img src=x onerror="alert(1)"> <b>bold</b>';
     const suggestionsRequest = inFlight();
@@ -172,7 +197,8 @@ describe("StoryBoard", () => {
     const user = userEvent.setup();
     const field = screen.getByLabelText("Your passage");
     expect(field).not.toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Write your passage" }));
+    // jsdom has no layout, so the pinned button counts as off screen: hidden from the accessibility tree and not pressable by a pointer.
+    fireEvent.click(screen.getByRole("button", { name: "Write your passage", hidden: true }));
     expect(field).toHaveFocus();
     const send = screen.getByRole("button", { name: "Add to the story" });
     const newParagraph = screen.getByRole("checkbox", { name: "New paragraph" });

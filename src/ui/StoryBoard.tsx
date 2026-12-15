@@ -18,6 +18,7 @@ import {
   type NoticePlace,
   type RaisedNotice,
 } from "../client/storyBoard";
+import { composerBelowScreen, type ScrollPosition } from "../client/writeButton";
 import { isMyTurn, myUserId, turnAfterLeaving } from "../client/storyRules";
 import { useNow } from "../client/useNow";
 import { useStoryLive } from "../client/useStoryLive";
@@ -26,9 +27,12 @@ import { Composer } from "./Composer";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
 import { PageScroll } from "./PageScroll";
+import { SettingsButton } from "./SettingsButton";
+import { SettingsSheet } from "./SettingsSheet";
 import { StorySheet } from "./StorySheet";
 import { StoryText } from "./StoryText";
 import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
+import { WriteButton } from "./WriteButton";
 import { WritersRow } from "./WritersRow";
 import { Wordmark } from "./Wordmark";
 import { YourStoriesLink } from "./YourStoriesLink";
@@ -77,6 +81,14 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showAuthors, setShowAuthors] = useState(false);
+  const [scrollPosition, setScrollPosition] = useState<ScrollPosition>({
+    y: 0,
+    viewportHeight: 0,
+    contentHeight: 0,
+  });
+  const [composerHeight, setComposerHeight] = useState(0);
 
   const field = useRef<TextInputInstance>(null);
   const writersRowButton = useRef<TamaguiElement>(null);
@@ -196,28 +208,34 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             Try again
           </Button>
         )}
-        <StoryText passages={view.passages} myUserId={myUserId(view)} />
+        <StoryText passages={view.passages} myUserId={myUserId(view)} showAuthors={showAuthors} />
       </YStack>
       {isMyTurn(view) && (
-        <YourTurn
-          storyId={storyId}
-          draft={draft}
-          onEdit={edit}
-          onSubmit={send}
-          sending={sending}
-          startsParagraph={startsParagraph}
-          onStartsParagraphChange={setStartsParagraph}
-          replacedDraft={replacedDraft}
-          onUndo={() => {
-            setDraftState(undoSuggestion);
+        <YStack
+          onLayout={(event) => {
+            setComposerHeight(event.nativeEvent.layout.height);
           }}
-          onUseSuggestion={(text) => {
-            setDraftState((state) => applySuggestion(state, text));
-          }}
-          onTurnLost={refetch}
-          sendError={noticeAt("composer")}
-          fieldRef={field}
-        />
+        >
+          <YourTurn
+            storyId={storyId}
+            draft={draft}
+            onEdit={edit}
+            onSubmit={send}
+            sending={sending}
+            startsParagraph={startsParagraph}
+            onStartsParagraphChange={setStartsParagraph}
+            replacedDraft={replacedDraft}
+            onUndo={() => {
+              setDraftState(undoSuggestion);
+            }}
+            onUseSuggestion={(text) => {
+              setDraftState((state) => applySuggestion(state, text));
+            }}
+            onTurnLost={refetch}
+            sendError={noticeAt("composer")}
+            fieldRef={field}
+          />
+        </YStack>
       )}
       {alone && (
         <YStack gap="4" items="flex-start">
@@ -232,66 +250,83 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   );
 
   return (
-    <PageScroll>
-      <YStack bg="background" grow={1}>
-        <YStack p="5" gap="6" items="center">
-          <YStack w="100%" maxW="story" gap="6">
-            <XStack w="100%" justify="space-between" items="center">
-              <Wordmark />
-              <YourStoriesLink />
-            </XStack>
-            <WritersRow
-              view={view}
-              now={now}
-              buttonRef={writersRowButton}
-              onOpenSheet={() => {
-                setSheetOpen(true);
-              }}
-            />
-            {isMyTurn(view) && !media.md && (
-              <Button
-                size="xl"
-                variant="outlined"
-                onPress={() => {
-                  field.current?.focus();
+    <>
+      <PageScroll onScrollPosition={setScrollPosition}>
+        <YStack bg="background" grow={1}>
+          <YStack p="5" gap="6" items="center">
+            <YStack w="100%" maxW="story" gap="6">
+              <XStack w="100%" justify="space-between" items="center">
+                <Wordmark />
+                <XStack items="center" gap="3">
+                  <YourStoriesLink />
+                  {!media.md && (
+                    <SettingsButton
+                      onPress={() => {
+                        setSettingsOpen(true);
+                      }}
+                    />
+                  )}
+                </XStack>
+              </XStack>
+              <WritersRow
+                view={view}
+                now={now}
+                buttonRef={writersRowButton}
+                onOpenSheet={() => {
+                  setSheetOpen(true);
                 }}
-              >
-                Write your passage
-              </Button>
-            )}
-            {main}
+              />
+              {main}
+            </YStack>
           </YStack>
         </YStack>
-      </YStack>
-      <LeaveDialog
-        open={leaveOpen}
-        onOpenChange={(open) => {
-          returnFocusToRow.current = !open;
-          setLeaveOpen(open);
-        }}
-        turnAfterLeaving={turnAfterLeaving(view)}
-        onConfirm={confirmLeave}
-      />
-      {sheetOpen && (
-        <StorySheet
-          onClose={() => {
-            returnFocusToRow.current = true;
-            setSheetOpen(false);
+        <LeaveDialog
+          open={leaveOpen}
+          onOpenChange={(open) => {
+            returnFocusToRow.current = !open;
+            setLeaveOpen(open);
           }}
-          view={view}
-          now={now}
-          skipping={skipping}
-          skipError={noticeAt("skip")}
-          onSkip={skip}
-          footer={
-            <YStack gap="4" items="flex-start" w="100%">
-              {!alone && inviteLink}
-              {leaveButton}
-            </YStack>
-          }
+          turnAfterLeaving={turnAfterLeaving(view)}
+          onConfirm={confirmLeave}
+        />
+        {sheetOpen && (
+          <StorySheet
+            onClose={() => {
+              returnFocusToRow.current = true;
+              setSheetOpen(false);
+            }}
+            view={view}
+            now={now}
+            skipping={skipping}
+            skipError={noticeAt("skip")}
+            onSkip={skip}
+            footer={
+              <YStack gap="4" items="flex-start" w="100%">
+                {!alone && inviteLink}
+                {leaveButton}
+              </YStack>
+            }
+          />
+        )}
+        {settingsOpen && (
+          <SettingsSheet
+            onClose={() => {
+              setSettingsOpen(false);
+            }}
+            showAuthors={showAuthors}
+            onShowAuthorsChange={setShowAuthors}
+          />
+        )}
+      </PageScroll>
+      {isMyTurn(view) && !media.md && (
+        <WriteButton
+          visible={composerBelowScreen(scrollPosition, composerHeight)}
+          onPress={() => {
+            field.current?.focus();
+          }}
         />
       )}
-    </PageScroll>
+    </>
   );
 }
 

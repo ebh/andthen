@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { useRef } from "react";
+import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "tamagui";
 
+import type { ScrollPosition } from "../client/writeButton";
 import { PageScrollContext } from "./PageScrollContext";
 
 /**
@@ -16,8 +18,20 @@ import { PageScrollContext } from "./PageScrollContext";
  * instead of only closing it. The web ignores all three. A form scrolls itself clear of the
  * keyboard through `PageScrollContext`. Android is not covered.
  */
-export function PageScroll({ children }: { children: ReactNode }) {
+interface PageScrollProps {
+  children: ReactNode;
+  /** Called whenever the page scrolls, resizes or its content changes size. */
+  onScrollPosition?: (position: ScrollPosition) => void;
+}
+
+export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
   const pageScroll = useRef<unknown>(null);
+  const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
+
+  const report = (change: Partial<ScrollPosition>): void => {
+    position.current = { ...position.current, ...change };
+    onScrollPosition?.(position.current);
+  };
 
   return (
     <PageScrollContext value={pageScroll}>
@@ -30,6 +44,16 @@ export function PageScroll({ children }: { children: ReactNode }) {
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          report({ y: event.nativeEvent.contentOffset.y });
+        }}
+        onLayout={(event: LayoutChangeEvent) => {
+          report({ viewportHeight: event.nativeEvent.layout.height });
+        }}
+        onContentSizeChange={(_width, height) => {
+          report({ contentHeight: height });
+        }}
       >
         {children}
       </ScrollView>

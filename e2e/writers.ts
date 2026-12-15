@@ -116,6 +116,15 @@ export async function closeSheet(page: Page): Promise<void> {
   await expect(turnBanner(page).getByRole("button")).toBeFocused();
 }
 
+/** On a phone, Show authors is in the settings sheet, which the gear at the top right opens. */
+export async function setShowAuthors(page: Page, show: boolean): Promise<void> {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByLabel("Show authors").setChecked(show);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
+}
+
 export function turnBanner(page: Page): Locator {
   return page.getByRole("region", { name: "Turn" });
 }

@@ -9,6 +9,7 @@ import {
   names,
   openSheet,
   newWriter,
+  setShowAuthors,
   startStory,
   storyText,
   tagPage,
@@ -100,10 +101,10 @@ test("authors sit in a margin on wide screens and behind a toggle on phones", as
   await expect(storyText(ben)).toContainText("The bridge hummed at dusk.");
   await expect(authorOnPhone).toBeHidden();
 
-  await ben.getByLabel("Show authors").check();
+  await setShowAuthors(ben, true);
   await expect(authorOnPhone).toBeVisible();
 
-  await ben.getByLabel("Show authors").uncheck();
+  await setShowAuthors(ben, false);
   await expect(authorOnPhone).toBeHidden();
 });
 
@@ -130,7 +131,7 @@ test("turns share a paragraph until a writer starts a new one, and authors highl
   await expect(storyText(ana).locator("mark")).toHaveCount(0);
 
   await expect(storyText(ben)).toContainText("Morning came at last.");
-  await ben.getByLabel("Show authors").check();
+  await setShowAuthors(ben, true);
   await storyText(ben).getByRole("button", { name: names.ana }).first().click();
   await ben.getByRole("menuitemcheckbox", { name: "Highlight passages" }).click();
   await expect(storyText(ben).locator("mark")).toHaveText("The bridge hummed at dusk.");
@@ -207,4 +208,21 @@ test("a page taller than a short screen scrolls to its last control", async ({ b
 
   await expect.poll(bottomOfCopyLink).toBeLessThanOrEqual(screenHeight);
   await copyLink.click();
+});
+
+test("on a short phone screen the write button takes the writer to the composer and steps aside", async ({
+  browser,
+}) => {
+  const ana = await newWriter(browser);
+  const ben = await newWriter(browser, { width: 375, height: 300 });
+  const inviteLink = await startStory(ana, names.ana, "The lighthouse went dark at noon.");
+  await joinStory(ben, inviteLink, names.ben);
+
+  // Real layout decides whether the composer is below the fold, which jsdom cannot.
+  const write = ben.getByRole("button", { name: "Write your passage" });
+  await expect(write).toBeVisible();
+  await write.click();
+
+  await expect(ben.getByLabel("Your passage")).toBeFocused();
+  await expect(write).toBeHidden();
 });

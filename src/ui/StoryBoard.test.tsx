@@ -89,7 +89,12 @@ describe("StoryBoard", () => {
       "aria-valuetext",
       expect.stringMatching(/m left$/),
     );
+    // The row starts with the holder, so the next writer sits beside them.
+    expect(
+      within(screen.getByRole("region", { name: "Turn" })).getByRole("button").textContent,
+    ).toBe("SKMIt’s Sam’s turn");
     await openSheet(user);
+    expect(screen.getByText(/m left$/)).toBeInTheDocument();
     expect(
       within(screen.getByRole("list", { name: "Turn order" }))
         .getAllByRole("listitem")
@@ -115,6 +120,22 @@ describe("StoryBoard", () => {
       /Your passages stay in the story under your name\. You’ll drop out of the turn order\. You can rejoin from the invite link\./,
     );
     expect(dialog).not.toHaveTextContent("If you leave");
+  });
+
+  it("folds the writers beyond the first five into a count in the row", () => {
+    const view = storyView({ participants: [ME, OTHER, THIRD], holderId: ME, lastWriterId: OTHER });
+    renderBoard({
+      ...view,
+      participants: Array.from({ length: 7 }, (_, index) => ({
+        id: index === 0 ? ME : `p${index.toString()}`,
+        userId: `u${index.toString()}`,
+        displayName: `Writer ${index.toString()}`,
+      })),
+    });
+
+    expect(
+      within(screen.getByRole("region", { name: "Turn" })).getByRole("button"),
+    ).toHaveTextContent("+2");
   });
 
   it("keeps the turn order in the sheet and offers no jump to the composer on a wide screen", async () => {

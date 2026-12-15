@@ -6,6 +6,7 @@ import { tamaguiConfig } from "../../tamagui.config";
 
 import { describeTimeLeft } from "../client/format";
 import { canSkipTurn, skipLabel, turnHolder } from "../client/storyRules";
+import { themeNameFor } from "../client/themeName";
 import type { StoryView } from "../shared/api";
 import { ContactLink } from "./ContactLink";
 import { InstallButton } from "./InstallButton";
@@ -55,7 +56,7 @@ export function StorySheet({
     >
       <RNHostView>
         {/* The web sheet is portalled to <body>, outside the provider's font and theme classes. */}
-        <TamaguiProvider config={tamaguiConfig} defaultTheme={scheme === "dark" ? "dark" : "light"}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme={themeNameFor(scheme)}>
           <ScrollView>
             <YStack gap="6" p="5" items="flex-start">
               <Paragraph role="heading" aria-level={2} {...sectionTitleStyle}>

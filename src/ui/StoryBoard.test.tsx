@@ -24,6 +24,10 @@ vi.mock("expo-router", async () => (await import("./routerStub")).routerStub);
 // The hook opens a real WebSocket; its logic is covered in live.test.ts and useStoryLive.test.tsx.
 vi.mock("../client/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
 
+// A shared CI runner under coverage runs the long flows here about ten times slower than a laptop,
+// which can pass the 5s default.
+vi.setConfig({ testTimeout: 15_000 });
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

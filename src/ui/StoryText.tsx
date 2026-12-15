@@ -157,7 +157,7 @@ function ParagraphView({
         maxW="md:passage"
         fontFamily="story"
         fontSize="xl md:2xl"
-        lineHeight="xl md:2xl"
+        lineHeight="2xl md:3xl"
         whiteSpace="pre-wrap"
       >
         {turns.map((turn, index) => (

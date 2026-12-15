@@ -1,6 +1,15 @@
 import { BottomSheet, RNHostView } from "@expo/ui";
 import { useColorScheme } from "react-native";
-import { Button, Paragraph, ScrollView, TamaguiProvider, YStack, useTheme } from "tamagui";
+import {
+  Button,
+  H2,
+  Paragraph,
+  ScrollView,
+  TamaguiProvider,
+  Theme,
+  YStack,
+  useTheme,
+} from "tamagui";
 
 import { tamaguiConfig } from "../../tamagui.config";
 
@@ -34,15 +43,15 @@ interface StorySheetProps {
  * sheet" (docs/constraints.md, "@expo/ui"), so the first line is a heading that says what it
  * holds.
  */
-export function StorySheet({
-  onClose,
-  view,
-  now,
-  skipping,
-  skipError,
-  onSkip,
-  footer,
-}: StorySheetProps) {
+export function StorySheet(props: StorySheetProps) {
+  return (
+    <Theme name="level2">
+      <RaisedSheet {...props} />
+    </Theme>
+  );
+}
+
+function RaisedSheet({ onClose, view, now, skipping, skipError, onSkip, footer }: StorySheetProps) {
   const holder = turnHolder(view);
   const theme = useTheme();
   const scheme = useColorScheme();
@@ -56,12 +65,10 @@ export function StorySheet({
     >
       <RNHostView>
         {/* The web sheet is portalled to <body>, outside the provider's font and theme classes. */}
-        <TamaguiProvider config={tamaguiConfig} defaultTheme={themeNameFor(scheme)}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme={`${themeNameFor(scheme)}_level2`}>
           <ScrollView>
             <YStack gap="6" p="5" items="flex-start">
-              <Paragraph role="heading" aria-level={2} {...sectionTitleStyle}>
-                The story
-              </Paragraph>
+              <H2 {...sectionTitleStyle}>The story</H2>
               <YStack gap="2" items="flex-start">
                 {view.turn.endsAt !== null && (
                   <Paragraph color="muted">{describeTimeLeft(view.turn.endsAt, now)}</Paragraph>

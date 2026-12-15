@@ -8,7 +8,7 @@ import {
 
 import { names, openSheet, startStory } from "./writers.ts";
 
-// What these tests prove: the switch in the story rail, and the app's calls to the real Worker
+// What these tests prove: the switch in the story sheet, and the app's calls to the real Worker
 // (key, PUT, DELETE) with the real service worker registered. What they cannot prove: a push
 // reaching a browser. Headless Chromium reports `Notification.permission` as "denied" whatever the
 // context grants, and it has no push service to subscribe to. The tests that need a browser that

@@ -26,7 +26,7 @@ The app exists to be read. Every visual decision serves the story text first.
 ## Layout
 
 - Build pages from `YStack` and `XStack` and their documented style props.
-- Spacing uses the space tokens. Widths use the content-width tokens: `simplePage` 672px, `narrow` 448px, `story` 796px, `passage` 620px. A page needs no other pixel value. Exceptions: the one-pixel hairline (`borderWidth={1}`, as Tamagui's own controls use), the obscured stand-in's `blur(4px)`, because Tamagui has no blur token, and the safe-area insets in `SafeAreaFrame`, which the device gives as pixel values. A fixed width that is not a text column, such as the story page's rail, uses a size token.
+- Spacing uses the space tokens. Widths use the content-width tokens: `simplePage` 672px, `narrow` 448px, `story` 796px, `passage` 620px. A page needs no other pixel value. Exceptions: the one-pixel hairline (`borderWidth={1}`, as Tamagui's own controls use), the obscured stand-in's `blur(4px)`, because Tamagui has no blur token, and the safe-area insets in `SafeAreaFrame`, which the device gives as pixel values. A fixed width that is not a text column, such as a rail or a bar's width, uses a size token.
 - Design for a 375px-wide phone first, then widen. `md` (768px) is the only breakpoint a layout changes at.
 - Set values that differ by size with media conditions, such as `gap="2 md:1"`, so one tree serves every size. Branch on `useMedia` only where the tree itself differs.
 - Page padding is `5` on a phone. On a phone, sections of a page are `8` apart and the parts inside a section are `2` to `4` apart.
@@ -95,7 +95,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - A menu item that applies at once needs no confirm dialog when one tap undoes it, such as Block and Unblock.
 - An `AlertDialog` confirms an action that can't be undone in one tap. It is `native`, so the iOS and Android apps show the platform's own alert. Its overlay is `theme="scrim"`. Its `Content` takes only layout props, with `mx="5"` so it never runs flush to a phone's edges.
   - The alert reads its title, description and buttons from the parts. The description is one string child, and the confirming button is `AlertDialog.Destructive`: a plain `Button` is not read into the alert.
-  - Every button closes the dialog. A failure shows as an `error` `Paragraph` under the trigger, outside the dialog.
+  - Every button closes the dialog. A failure shows as an `error` `Paragraph` under the trigger, outside the dialog. When the trigger is in the story sheet, which closes first, the failure shows in the page's alert region instead, and a `status` line says "Leaving…" while the request runs.
 
 ### Buttons
 

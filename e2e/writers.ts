@@ -109,10 +109,11 @@ export async function openSheet(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "The story" })).toBeVisible();
 }
 
-/** Escape closes the sheet. */
+/** Escape closes the sheet and returns focus to the row that opened it. */
 export async function closeSheet(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "The story" })).toHaveCount(0);
+  await expect(turnBanner(page).getByRole("button")).toBeFocused();
 }
 
 export function turnBanner(page: Page): Locator {

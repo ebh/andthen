@@ -1,6 +1,7 @@
-import { Button, Paragraph, Progress, XStack, YStack } from "tamagui";
+import type { Ref } from "react";
+import { Button, Paragraph, Progress, type TamaguiElement, XStack, YStack } from "tamagui";
 
-import { headline, turnHolder } from "../client/storyRules";
+import { headline, isMyTurn, turnHolder } from "../client/storyRules";
 import { timeLeftPercent, writersRowContent } from "../client/writersRow";
 import type { StoryView } from "../shared/api";
 
@@ -8,6 +9,8 @@ interface WritersRowProps {
   view: StoryView;
   now: number;
   onOpenSheet: () => void;
+  /** The row's button, so the page can return focus to it when the sheet closes. */
+  buttonRef: Ref<TamaguiElement>;
 }
 
 /**
@@ -16,13 +19,14 @@ interface WritersRowProps {
  * turn it is, and the sheet says how long is left. Pressing the row opens the story sheet. The holder's
  * initials are filled and the words say whose turn it is, so colour is not the only sign.
  */
-export function WritersRow({ view, now, onOpenSheet }: WritersRowProps) {
+export function WritersRow({ view, now, onOpenSheet, buttonRef }: WritersRowProps) {
   const { writers, hiddenCount } = writersRowContent(view);
   const { endsAt } = view.turn;
 
   return (
     <YStack role="region" aria-label="Turn" gap="1" items="flex-start">
       <Button
+        ref={buttonRef}
         variant="quiet"
         size="xl"
         aria-haspopup="dialog"
@@ -53,7 +57,12 @@ export function WritersRow({ view, now, onOpenSheet }: WritersRowProps) {
             </Paragraph>
           )}
         </XStack>
-        <Button.Text>{headline(view, turnHolder(view)?.displayName ?? null)}</Button.Text>
+        <Button.Text
+          color={isMyTurn(view) ? "primary" : "color"}
+          fontWeight={isMyTurn(view) ? "600" : "400"}
+        >
+          {headline(view, turnHolder(view)?.displayName ?? null)}
+        </Button.Text>
       </Button>
     </YStack>
   );

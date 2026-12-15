@@ -196,8 +196,7 @@ test("a page taller than a short screen scrolls to its last control", async ({ b
     return box === null ? Number.NaN : box.y + box.height;
   };
 
-  // The phone layout puts a compact header, then the story, then the rest of the rail and the invite
-  // link: the story starts within the first screen and the button starts below the fold.
+  // The phone layout puts a compact header, then the story, then the invite link: the story starts within the first screen and the button starts below the fold.
   const storyTop = (await storyText(ana).boundingBox())?.y ?? Number.NaN;
   expect(storyTop).toBeLessThan(screenHeight);
   expect(await bottomOfCopyLink()).toBeGreaterThan(screenHeight);

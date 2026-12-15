@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
-import { Button, Paragraph, XStack, YStack, useMedia } from "tamagui";
+import { Button, Paragraph, type TamaguiElement, XStack, YStack, useMedia } from "tamagui";
 
 import { createPassage, leaveStory, skipTurn } from "../client/api";
 import { inviteLinkUrl } from "../client/inviteLink";
@@ -60,7 +60,7 @@ interface YourTurnProps {
 const CLOCK_TICK_MS = 10_000;
 const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of date.";
 
-/** A joined participant's page: the rail beside the story, with the invite link last. */
+/** A joined participant's page: the writers' row above the story, and the story sheet behind it. */
 export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoardProps) {
   useStoryLive({ storyId, endsAt: view.turn.endsAt, refetch });
   const media = useMedia();
@@ -79,6 +79,16 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [leaveOpen, setLeaveOpen] = useState(false);
 
   const field = useRef<TextInputInstance>(null);
+  const writersRowButton = useRef<TamaguiElement>(null);
+  const returnFocusToRow = useRef(false);
+
+  // Focus goes back to the row once the sheet or dialog has gone and the page is no longer inert.
+  useEffect(() => {
+    if (!sheetOpen && !leaveOpen && returnFocusToRow.current) {
+      returnFocusToRow.current = false;
+      writersRowButton.current?.focus();
+    }
+  }, [sheetOpen, leaveOpen]);
 
   const raise = (text: string, place: NoticePlace): void => {
     setRaised({ text, place, turnVersion: view.turn.version });
@@ -169,9 +179,17 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     <YStack gap="8" items="stretch">
       <YStack gap="2">
         <Paragraph role="alert" minH="6" color="error">
-          {[noticeAt("page"), leaveError, refreshFailed ? REFRESH_FAILED : null]
+          {[
+            noticeAt("page"),
+            sheetOpen ? null : noticeAt("skip"),
+            leaveError,
+            refreshFailed ? REFRESH_FAILED : null,
+          ]
             .filter((text) => text !== null)
             .join(" ")}
+        </Paragraph>
+        <Paragraph role="status" minH="6" color="muted">
+          {leaving ? "Leaving…" : ""}
         </Paragraph>
         {refreshFailed && (
           <Button size="xl" variant="outlined" self="flex-start" onPress={refetch}>
@@ -225,6 +243,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             <WritersRow
               view={view}
               now={now}
+              buttonRef={writersRowButton}
               onOpenSheet={() => {
                 setSheetOpen(true);
               }}
@@ -246,13 +265,17 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       </YStack>
       <LeaveDialog
         open={leaveOpen}
-        onOpenChange={setLeaveOpen}
+        onOpenChange={(open) => {
+          returnFocusToRow.current = !open;
+          setLeaveOpen(open);
+        }}
         turnAfterLeaving={turnAfterLeaving(view)}
         onConfirm={confirmLeave}
       />
       {sheetOpen && (
         <StorySheet
           onClose={() => {
+            returnFocusToRow.current = true;
             setSheetOpen(false);
           }}
           view={view}

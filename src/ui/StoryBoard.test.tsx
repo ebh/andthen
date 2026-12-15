@@ -383,6 +383,10 @@ describe("StoryBoard", () => {
 
       await user.keyboard("{Escape}");
       await expectClosed();
+      // Closing the dialog returns focus to the writers' row, which is where the sheet was opened from.
+      expect(
+        within(screen.getByRole("region", { name: "Turn" })).getByRole("button"),
+      ).toHaveFocus();
       const second = await openDialog(user);
       await user.click(within(second.dialog).getByRole("button", { name: "Cancel" }));
       await expectClosed();
@@ -393,6 +397,7 @@ describe("StoryBoard", () => {
       await user.keyboard("{Enter}");
       await expectClosed();
       expect(fetchMock).toHaveBeenCalledOnce();
+      expect(await screen.findByText("Leaving…")).toHaveAttribute("role", "status");
 
       // A second confirm while the first request is in flight sends nothing.
       const whileLeaving = await openDialog(user);

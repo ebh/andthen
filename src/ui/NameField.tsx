@@ -8,13 +8,16 @@ interface NameFieldProps {
   reload: () => void;
   value: string;
   onChange: (value: string) => void;
+  /** Lets the form that holds the field scroll itself clear of the on-screen keyboard. */
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 /**
  * The name field, shown only while the user has no name. It waits for the answer rather than
  * showing the field and taking it away, and a user who has a name sees nothing here.
  */
-export function NameField({ load, reload, value, onChange }: NameFieldProps) {
+export function NameField({ load, reload, value, onChange, onFocus, onBlur }: NameFieldProps) {
   const nameId = useId();
   const step = nameStep(load);
 
@@ -49,6 +52,8 @@ export function NameField({ load, reload, value, onChange }: NameFieldProps) {
         autoComplete="nickname"
         value={value}
         onChangeText={onChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
       />
     </YStack>
   );

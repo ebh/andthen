@@ -26,6 +26,7 @@ import { ContactLink } from "./ContactLink";
 import { SignInStatus } from "./SignInStatus";
 import { MyStories } from "./MyStories";
 import { PageScroll } from "./PageScroll";
+import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
 import { Wordmark } from "./Wordmark";
 import { landingHeadlineStyle, pageTitleStyle } from "./textStyles";
 
@@ -50,6 +51,8 @@ function NewStoryPage() {
   const { load: stories, reload, loadMore, moreStatus } = useMyStories();
   const [leftAStory, setLeftAStory] = useState(takeLeftStoryNote);
   const onRefocus = useRef(() => {});
+  const form = useRef<unknown>(null);
+  const { onFocus, onBlur } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
@@ -159,7 +162,7 @@ function NewStoryPage() {
         items="center"
         justify="center"
       >
-        <Form onSubmit={start} gap="4" maxW="narrow" w="100%">
+        <Form ref={form} onSubmit={start} gap="4" maxW="narrow" w="100%">
           <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
           <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
           <YStack gap="2">
@@ -170,6 +173,8 @@ function NewStoryPage() {
               aria-label="Opening passage"
               value={opening}
               onChangeText={setOpening}
+              onFocus={onFocus}
+              onBlur={onBlur}
             />
           </YStack>
           <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">

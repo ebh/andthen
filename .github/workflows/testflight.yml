@@ -43,3 +43,8 @@ jobs:
         run: pnpm eas build --platform ios --profile production --non-interactive --auto-submit
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          # `eas build` reads `app.config.ts` here without the production API origin, so the config has
+          # no Associated Domains entitlement and the capability sync would turn the capability off on
+          # the App ID. The build server adds the entitlement back and signing then fails. Leave the
+          # capabilities as they are set in the developer account (see docs/deployment.md).
+          EXPO_NO_CAPABILITY_SYNC: "1"

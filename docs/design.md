@@ -52,7 +52,7 @@ A responsive screen sets values with media conditions and branches on `useMedia`
 
 ## Component library
 
-The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. The Main action row names a placement, which a screen builds from stock components for each platform. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/custom-ui-components/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
+The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/custom-ui-components/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
 
 An entry holds four things:
 
@@ -65,7 +65,7 @@ The table gives the first two for each UI component. The other two are written w
 
 | UI component   | For                                                                                                                                                                         | Not for                                                                          |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Main action    | The one thing a screen is for, shown the platform's way: a bottom toolbar button on iOS, a floating action button on Android, a prominent button on the web                 | A second action on the same screen                                               |
+| Main action    | The one thing a screen is for: the stock primary `Button`, the same on every platform, with no placement of its own                                                         | A second action on the same screen                                               |
 | Button         | An action that submits or changes something, ranked primary, secondary or quiet                                                                                             | Moving to another route; use a link                                              |
 | Link           | Moving to another route                                                                                                                                                     | An action that changes something                                                 |
 | Switch         | A setting that takes effect the moment it changes (Tamagui `Switch`, `native="mobile"`)                                                                                     | An option sent later with a form                                                 |

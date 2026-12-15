@@ -30,7 +30,7 @@ paths:
 
 ## Native controls
 
-- `Host` is not wired yet: `src/ui` does not read `brandSeed` until the component library (#314) does. Both schemes still share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label.
+- `Host` is wired in `Composer.tsx`, which passes `seedColor={theme.primary.val}`. `src/ui` does not read `brandSeed` yet. Both schemes share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label.
 
 | Scheme | Fill                | As text on the page | Label on the fill                 |
 | ------ | ------------------- | ------------------- | --------------------------------- |
@@ -38,5 +38,5 @@ paths:
 | dark   | brand 300 `#7fc4a8` | 8.7:1 on `#171a18`  | surface-dark 950 `#171a18`, 8.7:1 |
 
 - Android's dynamic colour, which blends the wallpaper into the scheme, is to stay off, so the brand seed decides the colours there (`docs/design.md`, "Native and shared"). Nothing sets it yet: Android is not built (#326).
-- A single seed fails: brand 600 is 2.25:1 as text on the dark page, and white on brand 300 is 2.03:1. A dark fill therefore takes a dark label. Whether `@expo/ui` lets the filled button's label colour be set is unconfirmed; #314 must check it.
+- A single seed fails: brand 600 is 2.25:1 as text on the dark page, and white on brand 300 is 2.03:1. A dark fill therefore takes a dark label. `@expo/ui` lets the filled button's label colour be set with a `foregroundStyle` modifier (`docs/constraints.md`, "@expo/ui").
 - `src/ui/themeContrast.test.ts` computes these ratios and, at rest, the text pair of the light, dark, `level2`, `brand` and `destructive` themes and the `primary` pair of light, dark and `level2`. Hover and press fills and `muted` are not tested.

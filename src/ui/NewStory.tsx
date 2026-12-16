@@ -8,7 +8,6 @@ import {
   Paragraph,
   Spinner,
   Text,
-  TextArea,
   useMedia,
   XStack,
   YStack,
@@ -21,7 +20,9 @@ import { NAME_FAILURE_MESSAGES, describeFailure, describeNameProblem } from "../
 import { nameIsSettled, nameToSend, nameWasStale } from "../client/userName";
 import { useMyStories } from "../client/useMyStories";
 import { useUserName } from "../client/useUserName";
+import { LengthLine } from "./LengthLine";
 import { NameField } from "./NameField";
+import { PassageField } from "./PassageField";
 import { ContactLink } from "./ContactLink";
 import { SignInStatus } from "./SignInStatus";
 import { MyStories } from "./MyStories";
@@ -43,6 +44,7 @@ export function NewStory() {
 function NewStoryPage() {
   const router = useRouter();
   const openingId = useId();
+  const lengthLabelId = useId();
   const { load: userName, reload: reloadUserName } = useUserName();
   const [name, setName] = useState("");
   const [opening, setOpening] = useState("");
@@ -56,7 +58,7 @@ function NewStoryPage() {
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
-  const canSubmit = validatePassage(opening).ok && !submitting && nameIsSettled(userName);
+  const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
 
   // The native stack keeps this page mounted under a story, so coming back shows what it held
   // when the story opened. Reload what the story may have changed.
@@ -167,27 +169,30 @@ function NewStoryPage() {
           <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
           <YStack gap="2">
             <Label htmlFor={openingId}>Opening passage</Label>
-            <TextArea
+            <PassageField
               id={openingId}
-              size="xl"
-              aria-label="Opening passage"
+              label="Opening passage"
               value={opening}
-              onChangeText={setOpening}
+              onChange={setOpening}
+              describedBy={lengthLabelId}
+              invalid={tooLong}
               onFocus={onFocus}
               onBlur={onBlur}
             />
           </YStack>
-          <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">
-            <Paragraph color={tooLong ? "error" : "muted"}>
-              {length} / {MAX_PASSAGE_LENGTH}
-              {tooLong ? " (too long)" : ""}
-            </Paragraph>
-            <Form.Trigger asChild>
-              <Button size="xl" theme="brand" disabled={!canSubmit} w="100% md:auto">
-                {submitting ? "Sending…" : "Start the story"}
-              </Button>
-            </Form.Trigger>
-          </XStack>
+          <LengthLine length={length} labelId={lengthLabelId} />
+          <Form.Trigger asChild>
+            <Button
+              size="xl"
+              theme="brand"
+              disabled={!canSubmit}
+              aria-busy={submitting}
+              w="100% md:auto"
+              self="flex-end"
+            >
+              {submitting ? "Starting…" : "Start the story"}
+            </Button>
+          </Form.Trigger>
           <Paragraph role="alert" minH="6" color="error">
             {error}
           </Paragraph>

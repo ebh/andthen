@@ -81,6 +81,7 @@ export function ProtoEditor(props: ProtoProps) {
         p="0"
         style={{ height, outlineWidth: 0 }}
         scrollEnabled={false}
+        placeholder="And then…"
         value={props.draft}
         onChangeText={props.onEdit}
         

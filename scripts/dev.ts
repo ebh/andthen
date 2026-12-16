@@ -11,9 +11,9 @@ import { connect } from "node:net";
  * everything else goes to Metro.
  */
 
-const PROXY_PORT = 5173;
-const WORKER_PORT = 8787;
-const METRO_PORT = 8081;
+const PROXY_PORT = Number(process.env["PROXY_PORT"] ?? 5173);
+const WORKER_PORT = Number(process.env["WORKER_PORT"] ?? 8787);
+const METRO_PORT = Number(process.env["METRO_PORT"] ?? 8081);
 
 // The `AI` binding is always remote, so wrangler can only start without Cloudflare credentials
 // with remote bindings off. `AI_REMOTE=1 pnpm dev` (after `wrangler login`) turns them on.

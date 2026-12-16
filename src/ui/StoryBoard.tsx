@@ -33,6 +33,7 @@ import { StorySheet } from "./StorySheet";
 import { StoryText } from "./StoryText";
 import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
 import { WriteButton } from "./WriteButton";
+import { ProtoBar, ProtoEditor, VariantSwitcher, useVariant } from "./prototype/WritingPrototype";
 import { WritersRow } from "./WritersRow";
 import { Wordmark } from "./Wordmark";
 import { YourStoriesLink } from "./YourStoriesLink";
@@ -88,6 +89,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const composerHeight = useRef(0);
 
   const field = useRef<TextInputInstance>(null);
+  const variant = useVariant();
+  const protoSuggestions = useSuggestions(storyId, refetch);
   const writersRowButton = useRef<TamaguiElement>(null);
   const settingsButton = useRef<TamaguiElement>(null);
   const returnFocusTo = useRef<RefObject<TamaguiElement | null> | null>(null);
@@ -175,6 +178,17 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     })();
   };
 
+  const protoProps = {
+    variant: variant ?? "a",
+    draft,
+    onEdit: edit,
+    onSubmit: send,
+    sending,
+    fieldRef: field,
+    onSuggest: protoSuggestions.ask,
+    suggesting: protoSuggestions.state.type === "loading",
+    error: noticeAt("composer"),
+  } as const;
   const alone = view.turn.holderId === null;
   const inviteLink = <InviteLink url={inviteLinkUrl(storyId)} />;
   const leaveButton = (
@@ -213,7 +227,10 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         )}
         <StoryText passages={view.passages} myUserId={myUserId(view)} showAuthors={showAuthors} />
       </YStack>
-      {isMyTurn(view) && (
+      {isMyTurn(view) && variant !== null && (
+        <ProtoEditor {...protoProps} />
+      )}
+      {isMyTurn(view) && variant === null && (
         <YStack
           onLayout={(event) => {
             composerHeight.current = event.nativeEvent.layout.height;
@@ -329,7 +346,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           />
         )}
       </PageScroll>
-      {isMyTurn(view) && !media.md && (
+      {isMyTurn(view) && variant !== null && <ProtoBar {...protoProps} />}
+      {variant !== null && <VariantSwitcher current={variant} />}
+      {isMyTurn(view) && variant === null && !media.md && (
         <WriteButton
           visible={writeButtonShown}
           onPress={() => {

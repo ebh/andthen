@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { composerBelowScreen } from "./writeButton";
+import { composerBelowScreen, showWriteButton } from "./writeButton";
 
 const COMPOSER_HEIGHT = 300;
 
@@ -29,5 +29,20 @@ describe("composerBelowScreen", () => {
     expect(
       composerBelowScreen({ y: 0, viewportHeight: 800, contentHeight: 600 }, COMPOSER_HEIGHT),
     ).toBe(false);
+  });
+});
+
+describe("showWriteButton", () => {
+  const phone = { wide: false, composerBelowScreen: true, draft: "" };
+
+  it("shows on a phone with nothing written and the composer below the screen", () => {
+    expect(showWriteButton(phone)).toBe(true);
+    expect(showWriteButton({ ...phone, draft: "  \n " })).toBe(true);
+  });
+
+  it("steps aside for a draft, a visible composer and a wide screen", () => {
+    expect(showWriteButton({ ...phone, draft: "Hello" })).toBe(false);
+    expect(showWriteButton({ ...phone, composerBelowScreen: false })).toBe(false);
+    expect(showWriteButton({ ...phone, wide: true })).toBe(false);
   });
 });

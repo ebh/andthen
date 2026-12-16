@@ -1,7 +1,8 @@
 # Types TEXT into the passage box named LABEL, and leaves the keyboard up.
 # The opening passage has a visible label above its box, so two elements carry the name and the
 # first tap may land on the label; the second candidate is tried when the length line has not
-# moved off 280 left. A story's passage box has a hidden label, so one element carries the name.
+# moved off 280 left. A story's passage box names itself "Your passage" followed by its placeholder,
+# so its LABEL is the regular expression "Your passage.*".
 appId: page.andthen.app
 ---
 - waitForAnimationToEnd

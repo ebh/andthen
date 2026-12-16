@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button, Paragraph, YStack } from "tamagui";
 
 import { requestSuggestions } from "../client/api";
@@ -7,6 +7,8 @@ import { suggestionsOutcome, type SuggestionsState } from "../client/suggestions
 interface SuggestionsControl {
   state: SuggestionsState;
   ask: () => void;
+  /** Forgets what was shown, such as when the turn passes to someone else. */
+  reset: () => void;
 }
 
 interface SuggestionListProps {
@@ -22,11 +24,18 @@ interface SuggestionListProps {
  */
 export function useSuggestions(storyId: string, onTurnLost: () => void): SuggestionsControl {
   const [state, setState] = useState<SuggestionsState>({ type: "idle" });
+  // Only the latest request's response is shown; a reset or a newer ask makes earlier ones stale.
+  const latestRequest = useRef(0);
 
   const ask = (): void => {
+    latestRequest.current += 1;
+    const request = latestRequest.current;
     setState({ type: "loading" });
     void (async () => {
       const result = await requestSuggestions(storyId);
+      if (request !== latestRequest.current) {
+        return;
+      }
       const outcome = suggestionsOutcome(result);
       if (outcome.turnLost) {
         onTurnLost();
@@ -35,7 +44,12 @@ export function useSuggestions(storyId: string, onTurnLost: () => void): Suggest
     })();
   };
 
-  return { state, ask };
+  const reset = useCallback((): void => {
+    latestRequest.current += 1;
+    setState({ type: "idle" });
+  }, []);
+
+  return { state, ask, reset };
 }
 
 export function SuggestButton({ control }: { control: SuggestionsControl }) {
@@ -46,7 +60,7 @@ export function SuggestButton({ control }: { control: SuggestionsControl }) {
       disabled={control.state.type === "loading"}
       onPress={control.ask}
     >
-      {control.state.type === "loading" ? "Getting suggestions…" : "Get suggestions"}
+      {control.state.type === "loading" ? "Suggesting…" : "Suggest"}
     </Button>
   );
 }

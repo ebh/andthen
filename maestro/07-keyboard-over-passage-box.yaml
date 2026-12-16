@@ -29,7 +29,7 @@ appId: page.andthen.app
 - runFlow:
     file: subflows/type-passage.yaml
     env:
-      LABEL: Your passage
+      LABEL: "Your passage.*"
       TEXT: I climbed it.
 - takeScreenshot: keyboard-over-passage-box
 # The button is tapped with the keyboard still up. The page moves it clear of the keyboard, so the passage is sent.

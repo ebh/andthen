@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
 import { Button, Paragraph, type TamaguiElement, XStack, YStack, useMedia } from "tamagui";
 
@@ -18,11 +18,17 @@ import {
   type NoticePlace,
   type RaisedNotice,
 } from "../client/storyBoard";
-import { composerBelowScreen, type ScrollPosition } from "../client/writeButton";
+import {
+  composerBelowScreen,
+  showWriteButton as writeButtonShowing,
+  type ScrollPosition,
+} from "../client/writeButton";
 import { isMyTurn, myUserId, turnAfterLeaving } from "../client/storyRules";
 import { useNow } from "../client/useNow";
+import { passageLength, validatePassage } from "../shared/validation";
 import { useStoryLive } from "../client/useStoryLive";
 import type { StoryView } from "../shared/api";
+import { AddBar } from "./AddBar";
 import { Composer } from "./Composer";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
@@ -46,19 +52,17 @@ interface StoryBoardProps {
 }
 
 interface YourTurnProps {
-  storyId: string;
   draft: string;
   onEdit: (text: string) => void;
   onSubmit: () => void;
-  sending: boolean;
-  startsParagraph: boolean;
-  onStartsParagraphChange: (startsParagraph: boolean) => void;
+  suggestions: ReturnType<typeof useSuggestions>;
   replacedDraft: string | null;
   onUndo: () => void;
   onUseSuggestion: (text: string) => void;
-  onTurnLost: () => void;
   sendError: string | null;
   fieldRef: RefObject<TextInputInstance | null>;
+  lengthLabelId: string;
+  addBarHeight: number;
 }
 
 const CLOCK_TICK_MS = 10_000;
@@ -88,6 +92,15 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const composerHeight = useRef(0);
 
   const field = useRef<TextInputInstance>(null);
+  const lengthLabelId = useId();
+  const suggestions = useSuggestions(storyId, refetch);
+  const [addBarHeight, setAddBarHeight] = useState(0);
+  const passageReady = validatePassage(draft).ok;
+  const showWriteButton = writeButtonShowing({
+    wide: media.md,
+    composerBelowScreen: writeButtonShown,
+    draft,
+  });
   const writersRowButton = useRef<TamaguiElement>(null);
   const settingsButton = useRef<TamaguiElement>(null);
   const returnFocusTo = useRef<RefObject<TamaguiElement | null> | null>(null);
@@ -100,9 +113,20 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
     }
   }, [sheetOpen, leaveOpen, settingsOpen]);
 
+  // Suggestions asked for in one turn are gone by the next.
+  const myTurn = isMyTurn(view);
+  const { reset: resetSuggestions } = suggestions;
+  useEffect(() => {
+    if (!myTurn) {
+      resetSuggestions();
+    }
+  }, [myTurn, resetSuggestions]);
+
   // Only the answer is state, so scrolling re-renders the page when the button appears or goes, not on every event.
   const updateWriteButton = (): void => {
-    setWriteButtonShown(composerBelowScreen(scrollPosition.current, composerHeight.current));
+    setWriteButtonShown(
+      composerBelowScreen(scrollPosition.current, composerHeight.current + addBarHeight),
+    );
   };
 
   const raise = (text: string, place: NoticePlace): void => {
@@ -221,13 +245,14 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           }}
         >
           <YourTurn
-            storyId={storyId}
             draft={draft}
             onEdit={edit}
-            onSubmit={send}
-            sending={sending}
-            startsParagraph={startsParagraph}
-            onStartsParagraphChange={setStartsParagraph}
+            onSubmit={() => {
+              if (passageReady && !sending) {
+                send();
+              }
+            }}
+            suggestions={suggestions}
             replacedDraft={replacedDraft}
             onUndo={() => {
               setDraftState(undoSuggestion);
@@ -235,9 +260,10 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             onUseSuggestion={(text) => {
               setDraftState((state) => applySuggestion(state, text));
             }}
-            onTurnLost={refetch}
             sendError={noticeAt("composer")}
             fieldRef={field}
+            lengthLabelId={lengthLabelId}
+            addBarHeight={addBarHeight}
           />
         </YStack>
       )}
@@ -287,6 +313,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
                 }}
               />
               {main}
+              {/* Room under the story for the floating bar, so the end of the page is never behind it. */}
+              {isMyTurn(view) && <YStack h={addBarHeight} />}
             </YStack>
           </YStack>
         </YStack>
@@ -329,9 +357,21 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           />
         )}
       </PageScroll>
+      {isMyTurn(view) && !showWriteButton && (
+        <AddBar
+          length={passageLength(draft)}
+          lengthLabelId={lengthLabelId}
+          ready={passageReady}
+          adding={sending}
+          onAdd={send}
+          newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
+          extraAction={<SuggestButton control={suggestions} />}
+          onHeight={setAddBarHeight}
+        />
+      )}
       {isMyTurn(view) && !media.md && (
         <WriteButton
-          visible={writeButtonShown}
+          visible={showWriteButton}
           onPress={() => {
             field.current?.focus();
           }}
@@ -341,9 +381,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   );
 }
 
-// Mounted only while it is the reader's turn, so suggestions asked for in one turn are gone by the next.
+// The end of the story while it is the reader's turn: the field, the suggestions and the undo line.
+// The length line and buttons are `AddBar`, which floats above the keyboard.
 function YourTurn(props: YourTurnProps) {
-  const suggestions = useSuggestions(props.storyId, props.onTurnLost);
   const chooseSuggestion = (text: string): void => {
     props.onUseSuggestion(text);
     props.fieldRef.current?.focus();
@@ -361,11 +401,9 @@ function YourTurn(props: YourTurnProps) {
         value={props.draft}
         onChange={props.onEdit}
         onSubmit={props.onSubmit}
-        submitting={props.sending}
-        submitLabel="Add to the story"
         fieldRef={props.fieldRef}
-        newParagraph={{ checked: props.startsParagraph, onChange: props.onStartsParagraphChange }}
-        extraAction={<SuggestButton control={suggestions} />}
+        lengthLabelId={props.lengthLabelId}
+        addBarHeight={props.addBarHeight}
         error={props.sendError}
       />
       {props.replacedDraft !== null && (
@@ -376,7 +414,7 @@ function YourTurn(props: YourTurnProps) {
           </Button>
         </XStack>
       )}
-      <SuggestionList control={suggestions} onUse={chooseSuggestion} />
+      <SuggestionList control={props.suggestions} onUse={chooseSuggestion} />
     </YStack>
   );
 }

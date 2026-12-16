@@ -47,7 +47,7 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 
 - **Use contractions**: "can’t", "it’s", "you’re".
 - **Use the curly apostrophe `’` (U+2019) in shown text**, never `'`.
-- **End a label for work in progress with `…`**: "Sending…", "Leaving…".
+- **End a label for work in progress with `…`**: "Adding…", "Leaving…".
 - **Spell in Australian English**: "colour", "organisation".
 - **Write at a Year 6 reading level**: short words, one idea per sentence.
 
@@ -61,7 +61,7 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 | Rejoin as Ada                                          | Rejoin with your previous name                            | Name people.                                 |
 | Link copied.                                           | Link copied! 🎉                                           | No exclamation marks or emoji.               |
 | Start the story                                        | Submit                                                    | Buttons say what will happen.                |
-| Getting suggestions…                                   | Thinking…                                                 | Suggestions aren’t a person.                 |
+| Suggesting…                                            | Thinking…                                                 | Suggestions aren’t a person.                 |
 | Pick a name. Others will see it next to your passages. | Choose a display name that will be visible to other users | Plain words, short sentences, talk to "you". |
 
 ### Notifications

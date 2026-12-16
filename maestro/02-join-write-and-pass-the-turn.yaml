@@ -35,15 +35,15 @@ appId: page.andthen.app
     timeout: 15000
 # The story is one text element, so a passage is matched inside it.
 - assertVisible: ".*Nobody on board seemed to mind\\."
-- assertVisible: "0 / 280"
+- assertVisible: "280 left"
 
-# The counter follows what is typed.
+# The length line follows what is typed.
 - runFlow:
     file: subflows/type-passage.yaml
     env:
-      LABEL: Your passage
+      LABEL: "Your passage.*"
       TEXT: Then the lamps came on.
-- assertVisible: "23 / 280"
+- assertVisible: "257 left"
 # The keyboard stays up for the tap: the page keeps the button clear of it.
 - tapOn: "Add to the story"
 # Sending shortens the page and can leave the turn banner above the top edge.

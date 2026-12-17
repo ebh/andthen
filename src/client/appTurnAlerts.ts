@@ -122,12 +122,20 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
       return false;
     }
 
-    if ((await saveStoreAppPushToken(token)).ok) {
-      return true;
+    try {
+      if ((await saveStoreAppPushToken(token)).ok) {
+        return true;
+      }
+    } catch {
+      // The request could not be made at all. The Worker may hold nothing, but asking it to forget is safe.
     }
 
-    if ((await removeStoreAppPushToken(token)).ok) {
-      await environment.forgetToken().catch(() => undefined);
+    try {
+      if ((await removeStoreAppPushToken(token)).ok) {
+        await environment.forgetToken().catch(() => undefined);
+      }
+    } catch {
+      // The phone keeps the token, so turning off can still name it.
     }
 
     return false;

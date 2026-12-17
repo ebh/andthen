@@ -147,6 +147,29 @@ describe("createAppTurnAlerts", () => {
       expect(saved.token).toBe(TOKEN);
     });
 
+    it("fails when saving the token to the Worker throws", async () => {
+      api.saveStoreAppPushToken.mockRejectedValue(new Error("no digest"));
+      api.removeStoreAppPushToken.mockResolvedValue({ ok: true });
+      const { environment } = phone();
+      const alerts = createAppTurnAlerts(environment);
+
+      await alerts.turnOn();
+
+      expect(alerts.getSnapshot()).toEqual({ ...READY_OFF, failed: true });
+    });
+
+    it("fails, and keeps the token, when saving and then forgetting both throw", async () => {
+      api.saveStoreAppPushToken.mockRejectedValue(new Error("no digest"));
+      api.removeStoreAppPushToken.mockRejectedValue(new Error("no digest"));
+      const { environment, saved } = phone();
+      const alerts = createAppTurnAlerts(environment);
+
+      await alerts.turnOn();
+
+      expect(alerts.getSnapshot()).toEqual({ ...READY_OFF, failed: true });
+      expect(saved.token).toBe(TOKEN);
+    });
+
     it("fails when Expo can't give a token, such as offline or on a simulator", async () => {
       worker();
       const { environment, pushToken } = phone();

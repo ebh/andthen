@@ -15,11 +15,17 @@ let source: SessionSource | null = null;
 let gaveUpWaiting = false;
 const waiting = new Set<() => void>();
 const signedInListeners = new Set<() => void>();
+const loadedListeners = new Set<() => void>();
 
 /** Called by the component inside `ClerkProvider` each time Clerk's auth state changes. */
 export function setSessionSource(next: SessionSource | null): void {
   const previous = source;
   source = next;
+  if (next?.isLoaded === true && previous?.isLoaded !== true) {
+    for (const listener of loadedListeners) {
+      listener();
+    }
+  }
   if (becameSignedIn(previous, next)) {
     for (const listener of signedInListeners) {
       listener();
@@ -42,6 +48,27 @@ export function onSignedIn(listener: () => void): () => void {
 
   return () => {
     signedInListeners.delete(listener);
+  };
+}
+
+/**
+ * Whether Clerk has loaded, waiting up to `SIGN_IN_STATE_WAIT_MS` for it. Use it before a request
+ * that must not go out as anonymous when someone is signed in. False means the wait ran out.
+ */
+export function sessionIsLoaded(): Promise<boolean> {
+  return clerkIsLoaded();
+}
+
+/** Calls `listener` once, when Clerk next finishes loading. The returned function cancels it. */
+export function onSessionLoaded(listener: () => void): () => void {
+  const once = (): void => {
+    loadedListeners.delete(once);
+    listener();
+  };
+  loadedListeners.add(once);
+
+  return () => {
+    loadedListeners.delete(once);
   };
 }
 

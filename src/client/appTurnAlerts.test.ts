@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAppTurnAlerts, type AppTurnAlertsEnvironment } from "./appTurnAlerts";
 import type { NotificationPermissionState } from "./turnAlerts";
@@ -8,6 +8,12 @@ const api = vi.hoisted(() => ({
   removeStoreAppPushToken: vi.fn<(token: string) => Promise<{ ok: boolean }>>(),
 }));
 vi.mock("./api", () => api);
+
+const session = vi.hoisted(() => ({
+  sessionIsLoaded: vi.fn<() => Promise<boolean>>(),
+  onSessionLoaded: vi.fn<(listener: () => void) => () => void>(() => () => undefined),
+}));
+vi.mock("./sessionToken", () => session);
 
 const TOKEN = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
 const NEW_TOKEN = "ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]";
@@ -50,9 +56,22 @@ function phone(
 const READY_OFF = { type: "ready", on: false, busy: false, failed: false };
 const READY_ON = { type: "ready", on: true, busy: false, failed: false };
 
+beforeEach(() => {
+  session.sessionIsLoaded.mockResolvedValue(true);
+});
+
 afterEach(() => {
   vi.clearAllMocks();
 });
+
+// Fires the listener the alerts gave `onSessionLoaded`, as Clerk finishing its load does.
+function loadClerk(): void {
+  const listener = session.onSessionLoaded.mock.calls.at(-1)?.[0];
+  if (listener === undefined) {
+    throw new Error("the alerts did not wait for Clerk");
+  }
+  listener();
+}
 
 function worker(saves = true, removes = true) {
   api.saveStoreAppPushToken.mockResolvedValue({ ok: saves });
@@ -320,6 +339,91 @@ describe("createAppTurnAlerts", () => {
       token.resolve(TOKEN);
       await started;
       expect(alerts.getSnapshot()).toEqual(READY_ON);
+    });
+
+    // Pins #283: a request sent before Clerk loads goes out as the anonymous device user, and the
+    // Worker moves the token off the signed-in account.
+    it("sends nothing until Clerk has loaded, then refreshes the token the phone holds", async () => {
+      worker();
+      session.sessionIsLoaded.mockResolvedValue(false);
+      const { environment, saved, pushToken } = phone({ saved: TOKEN, permission: "granted" });
+      pushToken.mockResolvedValue(NEW_TOKEN);
+      const alerts = createAppTurnAlerts(environment);
+
+      await alerts.start();
+
+      expect(alerts.getSnapshot()).toEqual(READY_ON);
+      expect(pushToken).not.toHaveBeenCalled();
+      expect(api.saveStoreAppPushToken).not.toHaveBeenCalled();
+      expect(api.removeStoreAppPushToken).not.toHaveBeenCalled();
+
+      // Clerk finishes loading after the wait ran out; the first call waited, this one does not.
+      session.sessionIsLoaded.mockResolvedValue(true);
+      loadClerk();
+      await vi.waitFor(() => {
+        expect(api.removeStoreAppPushToken).toHaveBeenCalledWith(TOKEN);
+      });
+      expect(api.saveStoreAppPushToken).toHaveBeenCalledWith(NEW_TOKEN);
+      expect(saved.token).toBe(NEW_TOKEN);
+    });
+
+    // Pins that the late refresh holds the switch busy: a switch-off in the middle would otherwise
+    // be undone by the refresh's PUT, leaving the Worker pushing to a phone that shows off.
+    it("is busy while the refresh that waited for Clerk is in flight", async () => {
+      worker();
+      session.sessionIsLoaded.mockResolvedValue(false);
+      const { environment, pushToken } = phone({ saved: TOKEN, permission: "granted" });
+      const alerts = createAppTurnAlerts(environment);
+      await alerts.start();
+      const token = Promise.withResolvers<string>();
+      pushToken.mockReturnValue(token.promise);
+      session.sessionIsLoaded.mockResolvedValue(true);
+
+      loadClerk();
+      await vi.waitFor(() => {
+        expect(pushToken).toHaveBeenCalled();
+      });
+      expect(alerts.getSnapshot()).toEqual({ ...READY_ON, busy: true });
+      expect(await alerts.turnOff()).toBe(false);
+
+      token.resolve(TOKEN);
+      await vi.waitFor(() => {
+        expect(alerts.getSnapshot()).toEqual(READY_ON);
+      });
+    });
+
+    // Pins that the late refresh respects a switch-off made while Clerk was loading.
+    it("does not refresh once Clerk loads if the switch was turned off meanwhile", async () => {
+      worker();
+      session.sessionIsLoaded.mockResolvedValue(false);
+      const { environment, pushToken } = phone({ saved: TOKEN, permission: "granted" });
+      const alerts = createAppTurnAlerts(environment);
+      await alerts.start();
+      await alerts.turnOff();
+      session.sessionIsLoaded.mockResolvedValue(true);
+
+      loadClerk();
+      await vi.waitFor(() => {
+        expect(session.sessionIsLoaded).toHaveBeenCalledTimes(1);
+      });
+
+      expect(pushToken).not.toHaveBeenCalled();
+      expect(api.saveStoreAppPushToken).not.toHaveBeenCalled();
+    });
+
+    it("keeps one pending refresh when it has to wait twice", async () => {
+      worker();
+      session.sessionIsLoaded.mockResolvedValue(false);
+      const cancel = vi.fn<() => void>();
+      session.onSessionLoaded.mockReturnValue(cancel);
+      const alerts = createAppTurnAlerts(
+        phone({ saved: TOKEN, permission: "granted" }).environment,
+      );
+
+      await alerts.start();
+      await alerts.start();
+
+      expect(cancel).toHaveBeenCalledTimes(1);
     });
 
     it("swaps in the token Expo issues now, and has the Worker forget the old one", async () => {

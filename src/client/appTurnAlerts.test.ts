@@ -170,7 +170,7 @@ describe("createAppTurnAlerts", () => {
       expect(saved.token).toBe(TOKEN);
     });
 
-    it("fails when Expo can't give a token, such as offline or on a simulator", async () => {
+    it("fails when Expo can't give a token, such as offline or on a device with no push", async () => {
       worker();
       const { environment, pushToken } = phone();
       pushToken.mockRejectedValue(new Error("offline"));

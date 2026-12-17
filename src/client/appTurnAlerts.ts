@@ -118,7 +118,7 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
       token = await environment.pushToken();
       await environment.saveToken(token);
     } catch {
-      // No token to give: offline, or a device with no push (the iOS simulator).
+      // No token to give: offline, or a device with no push.
       return false;
     }
 

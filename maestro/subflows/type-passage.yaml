@@ -1,4 +1,6 @@
 # Types TEXT into the passage box named LABEL, and leaves the keyboard up.
+# In a story, a phone with nothing written and the passage box below the screen shows "Write your
+# passage" in place of the length line and buttons, so that button is tapped first.
 # The opening passage has a visible label above its box, so two elements carry the name and the
 # first tap may land on the label; the second candidate is tried when the length line has not
 # moved off 280 left. A story's passage box names itself "Your passage" followed by its placeholder,
@@ -6,6 +8,11 @@
 appId: page.andthen.app
 ---
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Write your passage"
+    commands:
+      - tapOn: "Write your passage"
 - tapOn: ${LABEL}
 - inputText: ${TEXT}
 - runFlow:

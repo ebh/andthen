@@ -17,7 +17,8 @@ appId: page.andthen.app
     file: subflows/join-by-app-link.yaml
     env:
       STORY_ID: ${output.startedStoryId}
-- assertVisible: "${output.hostName}"
+# The writers' row shows initials, so the join shows as the phone holding the turn.
+- assertVisible: "It’s your turn"
 - assertVisible: ".*A map arrived with no sender\\."
 
 - runFlow:
@@ -28,8 +29,9 @@ appId: page.andthen.app
 - tapOn: "Share link"
 # The iOS share sheet is a system view with no Close button; tapping the page above it cancels it.
 - assertVisible: "Copy"
-# The sheet previews the link it shares.
-- assertVisible: "https://.*"
+# The sheet previews the link it shares. Seen on the iOS 26.3 simulator: an http link from a
+# development build previews as its host only.
+- assertVisible: "https://.*|localhost"
 - tapOn:
     point: 50%,10%
 # The sheet takes a moment to slide away.

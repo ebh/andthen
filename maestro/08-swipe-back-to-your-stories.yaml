@@ -12,7 +12,8 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "Start a new story|Start a story"
     timeout: 10000
-- assertNotVisible: "Waiting for someone to join"
+# Other stories in the list wait for someone too, so the story page is told apart by its own text.
+- assertNotVisible: "Nobody else has joined yet.*"
 # The home page stays mounted under the story, so it must come back reloaded, with no stuck button.
 - assertNotVisible: "Starting…"
 - assertVisible: "Your stories"

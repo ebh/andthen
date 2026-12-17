@@ -1,6 +1,5 @@
-# Starts a story on the phone and leaves its ID in output.storyId (read back from the invite link)
-# and the phone's name in output.phoneName. Needs OPENING. The name field only shows while the
-# device user has no name; one that has a name keeps it, so the name is read back from the page.
+# Starts a story on the phone and leaves its ID in output.storyId (read back from the invite link).
+# Needs OPENING. The name field only shows while the device user has no name.
 appId: page.andthen.app
 ---
 - launchApp:
@@ -34,20 +33,17 @@ appId: page.andthen.app
     commands:
       - tapOn: "Your name"
       - inputText: ${output.phoneName}
-      - hideKeyboard
 # The field's accessible name is its visible label, so it is found by that name.
 - runFlow:
     file: type-passage.yaml
     env:
       LABEL: Opening passage
       TEXT: ${OPENING}
-- hideKeyboard
-# Closing the keyboard moves the page, so the button may sit under the screen edge again.
-- scrollUntilVisible:
-    element: "Start the story"
+# The keyboard stays up: the page keeps the form clear of it, and hideKeyboard on iOS starts the
+# story before this tap.
 - tapOn: "Start the story"
 - assertVisible: "Waiting for someone to join"
+# The invite link is http on a development build against pnpm dev, https otherwise.
 - copyTextFrom:
-    text: "https://.*"
+    text: "https?://.*"
 - evalScript: ${output.storyId = maestro.copiedText.split("/").pop()}
-- runFlow: read-phone-name.yaml

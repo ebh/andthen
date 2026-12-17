@@ -21,6 +21,8 @@ A principle is a test a change can fail. Each carries its reason and its test.
   - Test: when there is nothing to do, does the screen say so in one line, and does it hold back every control the moment does not need?
 - **AI helps only when the writer asks, and never steers.** Text that appears before the writer chooses it shapes what they write.
   - Test: can this text reach the writer's draft, or their sight, before they ask for it?
+- **A change you didn't make never hides what you wrote.** Typing takes effort, and a change by someone else, such as the turn passing, is not the writer's doing.
+  - Test: when the story changes under a writer who has typed something, is their text still on screen, and does a line say what changed?
 
 ## How the design changes
 

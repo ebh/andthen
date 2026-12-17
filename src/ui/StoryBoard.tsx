@@ -23,7 +23,13 @@ import {
   showWriteButton as writeButtonShowing,
   type ScrollPosition,
 } from "../client/writeButton";
-import { isMyTurn, myUserId, turnAfterLeaving } from "../client/storyRules";
+import {
+  isMyTurn,
+  myUserId,
+  turnAfterLeaving,
+  turnHolder,
+  turnPassedLine,
+} from "../client/storyRules";
 import { useNow } from "../client/useNow";
 import { passageLength, validatePassage } from "../shared/validation";
 import { useStoryLive } from "../client/useStoryLive";
@@ -95,7 +101,11 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const lengthLabelId = useId();
   const suggestions = useSuggestions(storyId, refetch);
   const [addBarHeight, setAddBarHeight] = useState(0);
-  const passageReady = validatePassage(draft).ok;
+  const myTurn = isMyTurn(view);
+  // A turn that ends while the writer types never hides what they wrote: the field stays until it holds no text.
+  // Not while the passage is being sent: the story may show the turn moved on before the send's answer clears the draft.
+  const composerShown = myTurn || (draft.trim() !== "" && !sending);
+  const passageReady = myTurn && validatePassage(draft).ok;
   const showWriteButton = writeButtonShowing({
     wide: media.md,
     composerBelowScreen: writeButtonShown,
@@ -128,7 +138,6 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   // The sheet goes with the turn; adjusting state while rendering skips a frame showing it. Every
   // press of "Suggest" asks afresh, so suggestions from an earlier turn are never shown.
-  const myTurn = isMyTurn(view);
   const { reset: resetSuggestions } = suggestions;
   useEffect(() => {
     if (!myTurn) {
@@ -254,7 +263,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         )}
         <StoryText passages={view.passages} myUserId={myUserId(view)} showAuthors={showAuthors} />
       </YStack>
-      {isMyTurn(view) && (
+      {composerShown && (
         <YStack
           onLayout={(event) => {
             composerHeight.current = event.nativeEvent.layout.height;
@@ -327,7 +336,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
               />
               {main}
               {/* Room under the story for the floating bar, so the end of the page is never behind it. */}
-              {isMyTurn(view) && <YStack h={addBarHeight} />}
+              {composerShown && <YStack h={addBarHeight} />}
             </YStack>
           </YStack>
         </YStack>
@@ -384,23 +393,26 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           />
         )}
       </PageScroll>
-      {isMyTurn(view) && !showWriteButton && (
+      {composerShown && !showWriteButton && (
         <AddBar
           length={passageLength(draft)}
           lengthLabelId={lengthLabelId}
           ready={passageReady}
+          turnPassed={myTurn ? null : turnPassedLine(turnHolder(view)?.displayName ?? null)}
           adding={sending}
           onAdd={send}
           newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
           extraAction={
-            <SuggestButton
-              loading={suggestions.state.type === "loading"}
-              buttonRef={suggestButton}
-              onPress={() => {
-                suggestions.ask();
-                setSuggestionsOpen(true);
-              }}
-            />
+            myTurn && (
+              <SuggestButton
+                loading={suggestions.state.type === "loading"}
+                buttonRef={suggestButton}
+                onPress={() => {
+                  suggestions.ask();
+                  setSuggestionsOpen(true);
+                }}
+              />
+            )
           }
           onHeight={setAddBarHeight}
         />

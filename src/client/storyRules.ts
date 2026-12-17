@@ -51,6 +51,14 @@ export function headline(view: StoryView, holderName: string | null): string {
   return isMyTurn(view) ? "It’s your turn" : `It’s ${holderName}’s turn`;
 }
 
+/**
+ * What a writer who is still typing is told when their turn ends under them: the turn passed, and
+ * to whom, so they know why Add is off. Their text stays where it is.
+ */
+export function turnPassedLine(holderName: string | null): string {
+  return holderName === null ? "Your turn passed." : `Your turn passed. It’s ${holderName}’s turn.`;
+}
+
 /** The skip button's label: in progress, or naming whose turn it would skip. */
 export function skipLabel(skipping: boolean, holderName: string | null): string {
   return skipping ? "Skipping…" : `Skip ${holderName ?? "this turn"}`;

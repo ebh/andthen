@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 
+import { webSha256 } from "../../shared/pushSubscriptionId";
 import { storeAppPushTokenIdSchema, storeAppPushTokenRequestSchema } from "../../shared/api";
 import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
 import {
@@ -22,7 +23,9 @@ export function storeAppPushTokenRoutes(deps: StoreAppPushTokenDeps): Hono<{ Bin
   // session to load before it sends this.
   routes.put("/api/store-app-push-tokens/:storeAppPushTokenId", async (c) => {
     const body = await parseJsonBody(c, storeAppPushTokenRequestSchema);
-    if (c.req.param("storeAppPushTokenId") !== (await storeAppPushTokenIdOf(body.token))) {
+    if (
+      c.req.param("storeAppPushTokenId") !== (await storeAppPushTokenIdOf(body.token, webSha256))
+    ) {
       throw new ApiError("bad_request");
     }
 
@@ -48,7 +51,9 @@ export function storeAppPushTokenRoutes(deps: StoreAppPushTokenDeps): Hono<{ Bin
     const me = await resolveMe(c, deps);
     if (me !== null) {
       const owned = await loadStoreAppPushTokens(c.env.DB, me.id);
-      const ids = await Promise.all(owned.map((row) => storeAppPushTokenIdOf(row.token)));
+      const ids = await Promise.all(
+        owned.map((row) => storeAppPushTokenIdOf(row.token, webSha256)),
+      );
       const token = owned[ids.indexOf(storeAppPushTokenId)]?.token;
       if (token !== undefined) {
         await deleteStoreAppPushToken(c.env.DB, me.id, token);

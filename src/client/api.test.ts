@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { API_LEVEL } from "../shared/apiLevel";
 import { storeAppPushTokenIdOf } from "../shared/storeAppPushTokenId";
-import { pushSubscriptionIdOf } from "../shared/pushSubscriptionId";
+import { pushSubscriptionIdOf, webSha256 } from "../shared/pushSubscriptionId";
 import { getClientOutdated, setClientOutdated } from "./clientOutdated";
 import {
   blockUser,
@@ -396,7 +396,7 @@ describe("push subscription", () => {
 
     expect(await savePushSubscription(subscription)).toEqual({ ok: true, value: null });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/push-subscriptions/${await pushSubscriptionIdOf(subscription.endpoint)}`,
+      `/api/push-subscriptions/${await pushSubscriptionIdOf(subscription.endpoint, webSha256)}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-Api-Level": String(API_LEVEL) },
@@ -410,7 +410,7 @@ describe("push subscription", () => {
 
     expect(await removePushSubscription(subscription.endpoint)).toEqual({ ok: true, value: null });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/push-subscriptions/${await pushSubscriptionIdOf(subscription.endpoint)}`,
+      `/api/push-subscriptions/${await pushSubscriptionIdOf(subscription.endpoint, webSha256)}`,
       {
         method: "DELETE",
         headers: { "X-Api-Level": String(API_LEVEL) },
@@ -436,7 +436,7 @@ describe("store app push token calls", () => {
 
     expect(await saveStoreAppPushToken(token)).toEqual({ ok: true, value: null });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token)}`,
+      `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token, webSha256)}`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json", "X-Api-Level": String(API_LEVEL) },
@@ -450,7 +450,7 @@ describe("store app push token calls", () => {
 
     expect(await removeStoreAppPushToken(token)).toEqual({ ok: true, value: null });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token)}`,
+      `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token, webSha256)}`,
       {
         method: "DELETE",
         headers: { "X-Api-Level": String(API_LEVEL) },

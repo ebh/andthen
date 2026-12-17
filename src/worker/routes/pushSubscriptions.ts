@@ -5,7 +5,7 @@ import {
   pushSubscriptionSchema,
   type VapidPublicKeyResponse,
 } from "../../shared/api";
-import { pushSubscriptionIdOf } from "../../shared/pushSubscriptionId";
+import { pushSubscriptionIdOf, webSha256 } from "../../shared/pushSubscriptionId";
 import { parseVapidPublicKey } from "../config";
 import {
   deletePushSubscription,
@@ -34,7 +34,9 @@ export function pushSubscriptionRoutes(deps: PushSubscriptionDeps): Hono<{ Bindi
   // load. The client must wait for its session to load before it sends this.
   routes.put("/api/push-subscriptions/:pushSubscriptionId", async (c) => {
     const body = await parseJsonBody(c, pushSubscriptionSchema);
-    if (c.req.param("pushSubscriptionId") !== (await pushSubscriptionIdOf(body.endpoint))) {
+    if (
+      c.req.param("pushSubscriptionId") !== (await pushSubscriptionIdOf(body.endpoint, webSha256))
+    ) {
       throw new ApiError("bad_request");
     }
 
@@ -92,7 +94,9 @@ async function findEndpoint(
   endpoints: string[],
   pushSubscriptionId: string,
 ): Promise<string | undefined> {
-  const ids = await Promise.all(endpoints.map(pushSubscriptionIdOf));
+  const ids = await Promise.all(
+    endpoints.map((endpoint) => pushSubscriptionIdOf(endpoint, webSha256)),
+  );
 
   return endpoints[ids.indexOf(pushSubscriptionId)];
 }

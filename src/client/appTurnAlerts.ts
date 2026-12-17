@@ -118,16 +118,24 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
       token = await environment.pushToken();
       await environment.saveToken(token);
     } catch {
-      // No token to give: offline, or a device with no push (the iOS simulator).
+      // No token to give: offline, or a device with no push.
       return false;
     }
 
-    if ((await saveStoreAppPushToken(token)).ok) {
-      return true;
+    try {
+      if ((await saveStoreAppPushToken(token)).ok) {
+        return true;
+      }
+    } catch {
+      // The request could not be made at all. The Worker may hold nothing, but asking it to forget is safe.
     }
 
-    if ((await removeStoreAppPushToken(token)).ok) {
-      await environment.forgetToken().catch(() => undefined);
+    try {
+      if ((await removeStoreAppPushToken(token)).ok) {
+        await environment.forgetToken().catch(() => undefined);
+      }
+    } catch {
+      // The phone keeps the token, so turning off can still name it.
     }
 
     return false;

@@ -34,6 +34,7 @@ import {
 } from "../shared/api";
 import { storeAppPushTokenIdOf } from "../shared/storeAppPushTokenId";
 import { pushSubscriptionIdOf } from "../shared/pushSubscriptionId";
+import { platformSha256 } from "./platformSha256";
 import { setClientOutdated } from "./clientOutdated";
 import { storeAppConnection } from "./storeAppConnection";
 import { apiUrl, storeAppHeaders } from "./storeAppRequest";
@@ -264,7 +265,7 @@ function unrecognisedError(status: number, body: unknown): ApiFailure {
 }
 
 async function storeAppPushTokenPath(token: string): Promise<string> {
-  return `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token)}`;
+  return `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token, platformSha256)}`;
 }
 
 async function pushSubscriptionPath(endpoint: string): Promise<string> {

@@ -92,7 +92,7 @@ async function findEndpoint(
   endpoints: string[],
   pushSubscriptionId: string,
 ): Promise<string | undefined> {
-  const ids = await Promise.all(endpoints.map(pushSubscriptionIdOf));
+  const ids = await Promise.all(endpoints.map((endpoint) => pushSubscriptionIdOf(endpoint)));
 
   return endpoints[ids.indexOf(pushSubscriptionId)];
 }

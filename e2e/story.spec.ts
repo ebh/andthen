@@ -222,3 +222,29 @@ test("on a short phone screen the write button takes the writer to the composer 
   await expect(ben.getByLabel("Your passage")).toBeFocused();
   await expect(write).toBeHidden();
 });
+
+test("a writer whose turn is skipped while they type keeps their text and cannot add it", async ({
+  browser,
+}) => {
+  const ana = await newWriter(browser);
+  const ben = await newWriter(browser);
+  const cy = await newWriter(browser);
+
+  const inviteLink = await startStory(ana, names.ana, "The train stopped between stations.");
+  await joinStory(ben, inviteLink, names.ben);
+  await joinStory(cy, inviteLink, names.cy);
+  await expect(turnBanner(ben)).toContainText("It’s your turn");
+  await ben.getByLabel("Your passage").fill("A porter walked the length");
+
+  await openSheet(cy);
+  await cy.getByRole("button", { name: `Skip ${names.ben}` }).click();
+  await closeSheet(cy);
+
+  await expect(turnBanner(ben)).toContainText(`It’s ${names.cy}’s turn`);
+  await expect(ben.getByLabel("Your passage")).toHaveValue("A porter walked the length");
+  await expect(ben.getByRole("status").filter({ hasText: "Your turn passed" })).toHaveText(
+    `Your turn passed. It’s ${names.cy}’s turn.`,
+  );
+  await expect(ben.getByRole("button", { name: "Add to the story" })).toBeDisabled();
+  await expect(ben.getByRole("button", { name: "Suggest" })).toHaveCount(0);
+});

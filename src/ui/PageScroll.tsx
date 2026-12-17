@@ -15,7 +15,8 @@ import { PageScrollContext } from "./PageScrollContext";
  * On iOS, `contentInsetAdjustmentBehavior` clears the header and the safe area,
  * `automaticallyAdjustKeyboardInsets` leaves room under the page for the keyboard, and
  * `keyboardShouldPersistTaps="handled"` lets the first tap on a button land with the keyboard up
- * instead of only closing it. The web ignores all three. A form scrolls itself clear of the
+ * instead of only closing it. `keyboardDismissMode="interactive"` lets a drag down the page close the
+ * keyboard. The web ignores all four. A form scrolls itself clear of the
  * keyboard through `PageScrollContext`. Android is not covered.
  */
 interface PageScrollProps {
@@ -44,6 +45,7 @@ export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         scrollEventThrottle={16}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           report({ y: event.nativeEvent.contentOffset.y });

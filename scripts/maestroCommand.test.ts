@@ -14,6 +14,8 @@ describe("apiOrigin", () => {
     ["https://andthen-preview.example.workers.dev/", "https://andthen-preview.example.workers.dev"],
     ["https://example.com:8443/api/stories", "https://example.com:8443"],
     ["HTTPS://Example.COM:443", "https://example.com"],
+    ["http://localhost:8787", "http://localhost:8787"],
+    ["http://127.0.0.1:8787/api", "http://127.0.0.1:8787"],
   ])("turns %s into the origin %s", (raw, expected) => {
     expect(apiOrigin(raw)).toBe(expected);
   });
@@ -25,7 +27,9 @@ describe("apiOrigin", () => {
     ["example.com", "not a URL"],
     ["ftp://example.com", "https origin"],
     ["file:///tmp/x", "https origin"],
-    ["http://localhost:8787", "https origin"],
+    ["http://example.com", "https origin"],
+    ["ftp://localhost:8787", "https origin"],
+    ["http://localhost.example.com:8787", "https origin"],
   ])("rejects %s", (raw, message) => {
     expect(() => apiOrigin(raw)).toThrow(message);
   });

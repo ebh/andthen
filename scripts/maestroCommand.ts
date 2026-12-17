@@ -12,9 +12,11 @@ export function apiOrigin(raw: string | undefined): string {
   } catch {
     throw new Error(`API_ORIGIN is not a URL: ${raw}`);
   }
-  // The release build the flows test refuses an http origin, and the flows copy the invite link as https.
-  if (url.protocol !== "https:") {
-    throw new Error(`API_ORIGIN must be an https origin, got ${raw}`);
+  // A release build refuses an http origin. A development build on the simulator talks to
+  // `pnpm dev` over http, so loopback hosts are allowed; the flows match either scheme.
+  const isLoopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback)) {
+    throw new Error(`API_ORIGIN must be an https origin (or http on localhost), got ${raw}`);
   }
 
   return url.origin;

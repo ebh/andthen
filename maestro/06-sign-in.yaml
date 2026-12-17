@@ -41,7 +41,10 @@ env:
 - inputText: "424242"
 # The number pad has no return key for hideKeyboard to press, so a tap on the text closes it.
 - tapOn: "Enter the code sent to.*"
-- tapOn: "Sign in"
+# The page's title is also "Sign in", above the button.
+- tapOn:
+    text: "Sign in"
+    index: 1
 - extendedWaitUntil:
     visible: ${EMAIL}
     timeout: 20000

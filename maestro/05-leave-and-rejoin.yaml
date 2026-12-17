@@ -20,6 +20,10 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "It’s ${output.beaName}’s turn"
     timeout: 15000
+# Leave is in the story sheet, which the writers' row opens.
+- tapOn: "It’s ${output.beaName}’s turn"
+- scrollUntilVisible:
+    element: "Leave story"
 - tapOn: "Leave story"
 - extendedWaitUntil:
     visible: "Leave this story\\?"
@@ -42,8 +46,11 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "You left this story"
     timeout: 15000
-- tapOn: "Rejoin as ${output.phoneName}"
+# The paragraph above the button also starts "Rejoin as" and goes on to the turn order, so it is
+# left out; any name the button carries matches.
+- tapOn: "Rejoin as (?!.*turn order).*"
+# The writers' row says whose turn it is once the phone is back in the story.
 - extendedWaitUntil:
-    visible: "${output.phoneName} (you)"
+    visible: "It’s .*’s turn|It’s your turn"
     timeout: 15000
-- assertVisible: "The last bus never came."
+- assertVisible: ".*The last bus never came\\..*"

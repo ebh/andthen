@@ -28,10 +28,16 @@ appId: page.andthen.app
       STORY_ID: ${output.storyId}
       DEVICE_TOKEN: ${output.cyToken}
       NAME: ${output.cyName}
+# Skip is in the story sheet, which the writers' row opens.
+- extendedWaitUntil:
+    visible: "It’s ${output.beaName}’s turn"
+    timeout: 15000
+- tapOn: "It’s ${output.beaName}’s turn"
 - extendedWaitUntil:
     visible: "Skip ${output.beaName}"
     timeout: 15000
 - tapOn: "Skip ${output.beaName}"
+# The sheet stays open over the page and its turn order names the new holder.
 - extendedWaitUntil:
-    visible: "It’s ${output.cyName}’s turn"
+    visible: "${output.cyName} \\(has the turn\\)"
     timeout: 15000

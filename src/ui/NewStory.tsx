@@ -8,6 +8,7 @@ import {
   Paragraph,
   Spinner,
   Text,
+  isWeb,
   useMedia,
   XStack,
   YStack,
@@ -116,7 +117,7 @@ function NewStoryPage() {
 
   return (
     <XStack bg="background" grow={1} flexDirection="column md:row">
-      <YStack flex="md:1.1" px="5 md:16" py="5 md:12">
+      <YStack flex="md:1.1" px={isWeb ? "5 md:16" : "5"} py="5 md:12">
         <Wordmark />
         <SignInStatus onSignedOut={reloadAfterSignOut} />
         {leftAStory && (

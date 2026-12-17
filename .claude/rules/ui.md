@@ -40,6 +40,10 @@ The app exists to be read. Every visual decision serves the story text first.
 - A simple page (loading, error, not found, a lone form) is one centred column, at most `simplePage` wide. The web adds the wordmark at its top-left; on iOS the header names the page.
 - The page is flat, like a printed page: a region is set apart by a `border-color` hairline or a tint, never by a shadow or elevation.
 - A region on the page may take the `level2` tint, such as the join card, the home page's panel and the update bar. Only what floats over the page, such as a dialog, a menu or a sheet, is raised: `theme="level2"` with the `background` fill and a `border-color` hairline.
+- Your stories on the home page is a hairline list in the order the Worker returns, which puts the stories where it is your turn first.
+  - Each row is a `RouteLink` holding a status line above the story's opening.
+  - The row for your turn takes the `level2` tint and a `primary` rule on its left, and its status line is `primary` and semibold. The words "Your turn" are the sign that does not depend on colour.
+  - The link takes `py="0"` and a `YStack` inside it holds the padding and stacks the two lines. The native link adds its own `py="3"` and sets direct text children in one line.
 - A layout becomes a pattern for other screens only once a second screen needs it. The home page's two-column wide layout is its own and is not copied.
 - The story page puts the story first. The writers' row sits above it, and the story sheet holds what is about the story but is not the story.
   - The writers' row shows each writer's initials in turn order from whoever holds the turn, with a `Progress` bar under the holder's initials that empties as their time runs out. The holder's initials are filled and the row's words say whose turn it is, so colour is not the only sign. Pressing the row opens the sheet.

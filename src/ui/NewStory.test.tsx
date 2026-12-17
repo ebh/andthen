@@ -58,7 +58,7 @@ describe("NewStory", () => {
     // Loading: the form shows at once, the pitch and the list wait, and the name is being checked.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
     expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
-    expect(screen.getByText("0 / 280")).toBeInTheDocument();
+    expect(screen.getByText("280 left")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
     expect(
@@ -97,7 +97,9 @@ describe("NewStory", () => {
     // second Enter sends nothing more. The name and the passage go out trimmed.
     await user.type(name, "  Ada ");
     await user.type(name, "{Enter}");
-    expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
+    const starting = await screen.findByRole("button", { name: "Starting…" });
+    expect(starting).toHaveAttribute("aria-busy", "true");
+    expect(starting).toBeEnabled();
     expect(screen.getByRole("alert")).toHaveTextContent(/^$/);
     await user.type(name, "{Enter}");
     expect(api.sent("create")).toHaveLength(1);
@@ -123,17 +125,18 @@ describe("NewStory", () => {
     await user.clear(opening);
     await user.click(opening);
     await user.paste("x".repeat(280));
-    expect(screen.getByText("280 / 280")).toBeInTheDocument();
+    expect(screen.getByText("0 left")).toBeInTheDocument();
     expect(start).toBeEnabled();
     await user.type(opening, "x");
-    expect(screen.getByText("281 / 280 (too long)")).toBeInTheDocument();
-    expect(screen.getAllByText(/too long/)).toHaveLength(1);
+    expect(screen.getByText("1 over")).toBeInTheDocument();
+    expect(opening).toHaveAttribute("aria-invalid", "true");
+    expect(opening).toHaveAccessibleDescription("1 over");
     expect(start).toBeDisabled();
     await user.type(name, "{Enter}");
     expect(api.sent("create")).toHaveLength(1);
     await user.clear(opening);
     await user.type(opening, "It began.");
-    expect(screen.getByText("9 / 280")).toBeInTheDocument();
+    expect(screen.getByText("271 left")).toBeInTheDocument();
 
     // The name was set elsewhere: the server refuses the one sent, and the form reloads the name.
     await user.click(start);

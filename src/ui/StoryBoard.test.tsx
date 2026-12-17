@@ -110,7 +110,7 @@ describe("StoryBoard", () => {
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nobody else has joined yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Get suggestions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Suggest" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "New paragraph" })).not.toBeInTheDocument();
 
     expect(screen.getByText(/Couldn’t refresh the story\./)).toHaveAttribute("role", "alert");
@@ -211,21 +211,23 @@ describe("StoryBoard", () => {
 
     // Counting is validation.test.ts's; this checks the screen shows one count and the over-limit state.
     await user.type(field, "Hi 👨‍👩‍👧");
-    expect(screen.getByText("4 / 280")).toBeInTheDocument();
+    expect(screen.getByText("276 left")).toBeInTheDocument();
     expect(send).toBeEnabled();
     await user.clear(field);
     await user.click(field);
     await user.paste("x".repeat(280));
-    expect(screen.getByText("280 / 280")).toBeInTheDocument();
+    expect(screen.getByText("0 left")).toBeInTheDocument();
     expect(send).toBeEnabled();
     await user.type(field, "x");
-    expect(screen.getByText(/281 \/ 280/)).toHaveTextContent("too long");
+    expect(screen.getByText("1 over")).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("1 over");
     expect(send).toBeDisabled();
     await user.clear(field);
     await user.type(field, "My own words");
 
-    await user.click(screen.getByRole("button", { name: "Get suggestions" }));
-    expect(screen.getByRole("button", { name: "Getting suggestions…" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
+    expect(screen.getByRole("button", { name: "Suggesting…" })).toBeDisabled();
     suggestionsRequest.finish(jsonResponse(200, { suggestions: [hostile, "Two.", "Three."] }));
     expect(await screen.findByRole("button", { name: hostile })).toBeInTheDocument();
     expect(container.querySelector("img, b")).toBeNull();
@@ -247,7 +249,10 @@ describe("StoryBoard", () => {
     expect(newParagraph).not.toBeChecked();
     await user.click(newParagraphLabel);
     await user.click(send);
-    expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
+    // Busy is not "not ready": the button stays enabled at full strength.
+    const adding = await screen.findByRole("button", { name: "Adding…" });
+    expect(adding).toHaveAttribute("aria-busy", "true");
+    expect(adding).toBeEnabled();
     staleSend.finish(jsonResponse(409, { error: "stale_turn" }));
     // The story changed, so the composer is about to go: the page says so, above the story.
     const pageAlert = await screen.findByText(/The story changed while you were writing/);
@@ -261,14 +266,15 @@ describe("StoryBoard", () => {
     expect(refetch).toHaveBeenCalledOnce();
 
     await user.click(send);
-    expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
+    // Busy is not "not ready": the button stays enabled at full strength.
+    expect(await screen.findByRole("button", { name: "Adding…" })).toBeEnabled();
     expect(screen.queryByText(/The story changed while you were writing/)).not.toBeInTheDocument();
     rejectedSend.finish(jsonResponse(400, { error: "invalid_passage" }));
     // The composer stays, so the failure sits under its button.
     const composerAlert = await screen.findByText(/That passage can’t be sent/);
     expect(composerAlert).toHaveAttribute("role", "alert");
     expect(
-      send.compareDocumentPosition(composerAlert) & Node.DOCUMENT_POSITION_FOLLOWING,
+      field.compareDocumentPosition(composerAlert) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(refetch).toHaveBeenCalledOnce();
 
@@ -303,24 +309,60 @@ describe("StoryBoard", () => {
       }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Get suggestions" }));
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
     expect(
       await within(screen.getByRole("region", { name: "Suggestions" })).findByRole("alert"),
     ).toHaveTextContent("It’s no longer your turn.");
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 
-  it("shows a send that failed on the network inside the composer, under its buttons", async () => {
+  it("drops suggestions asked for in a turn that has passed, even one still on its way", async () => {
+    const suggestionsRequest = inFlight();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValueOnce(suggestionsRequest.response));
+    const refetch = vi.fn<() => void>();
+    const { rerender } = renderPage(
+      <StoryBoard storyId="abc12" view={myTurn} refreshFailed={false} refetch={refetch} />,
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
+    rerender(
+      inTheme(
+        <StoryBoard
+          storyId="abc12"
+          view={someoneElsesTurn}
+          refreshFailed={false}
+          refetch={refetch}
+        />,
+      ),
+    );
+    suggestionsRequest.finish(jsonResponse(200, { suggestions: ["One.", "Two.", "Three."] }));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    rerender(
+      inTheme(<StoryBoard storyId="abc12" view={myTurn} refreshFailed={false} refetch={refetch} />),
+    );
+
+    expect(screen.getByRole("button", { name: "Suggest" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "One." })).not.toBeInTheDocument();
+  });
+
+  it("shows a send that failed on the network under the field", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("offline")));
     renderBoard(myTurn);
     const user = userEvent.setup();
 
     await user.type(screen.getByLabelText("Your passage"), "Hello");
-    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+    // ⌘↵ and Ctrl+Enter add the passage as the button does.
+    await user.keyboard("{Control>}{Enter}{/Control}");
 
     const alert = await screen.findByText(/Can’t reach the server/);
     expect(alert).toHaveAttribute("role", "alert");
-    expect(screen.getByLabelText("Your passage").closest("form")).toContainElement(alert);
+    expect(
+      screen.getByLabelText("Your passage").compareDocumentPosition(alert) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to the story" })).toBeEnabled();
   });
 

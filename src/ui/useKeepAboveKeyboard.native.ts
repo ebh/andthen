@@ -19,13 +19,24 @@ interface KeyboardScroller {
  * the page so the whole `target` (the field and the buttons under it) ends above the keyboard.
  * The page's own `automaticallyAdjustKeyboardInsets` only brings the field itself into view, so a
  * button below the field would stay behind the keyboard.
+ *
+ * `clearanceBelow` is the height of what floats above the keyboard under the target, such as
+ * `AddBar`. The target ends that far above the keyboard, so the floating bar never covers it.
  */
-export function useKeepAboveKeyboard(target: RefObject<unknown>): {
+export function useKeepAboveKeyboard(
+  target: RefObject<unknown>,
+  clearanceBelow = 0,
+): {
   onFocus: () => void;
   onBlur: () => void;
 } {
   const page = useContext(PageScrollContext);
   const waiting = useRef<EventSubscription | null>(null);
+  // Read when the scroll runs: the bar may be measured only after focus, once the page has scrolled to the field.
+  const clearance = useRef(clearanceBelow);
+  useEffect(() => {
+    clearance.current = clearanceBelow;
+  }, [clearanceBelow]);
 
   const stopWaiting = (): void => {
     waiting.current?.remove();
@@ -49,7 +60,11 @@ export function useKeepAboveKeyboard(target: RefObject<unknown>): {
       // with the keyboard's position on screen, so it stops short by the height of what sits
       // above the page: the status bar and the native header. That distance is passed in as the extra offset.
       scroller.measureInWindow((_x, pageTop) => {
-        scroller.scrollResponderScrollNativeHandleToKeyboard(node, pageTop, true);
+        scroller.scrollResponderScrollNativeHandleToKeyboard(
+          node,
+          pageTop + clearance.current,
+          true,
+        );
       });
     }
   };

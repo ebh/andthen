@@ -24,7 +24,7 @@ vi.mock("react-native", () => ({
 
 const PAGE_TOP = 59;
 
-function setUp(page: unknown) {
+function setUp(page: unknown, clearanceBelow?: number) {
   const scrollToKeyboard = vi.fn<(node: unknown, offset: number, prevent: boolean) => void>();
   const target = { current: { name: "form" } };
   const pageRef = {
@@ -41,9 +41,20 @@ function setUp(page: unknown) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <PageScrollContext value={pageRef}>{children}</PageScrollContext>
   );
-  const { result, unmount } = renderHook(() => useKeepAboveKeyboard(target), { wrapper });
+  const { result, unmount, rerender } = renderHook(
+    ({ clearance }: { clearance: number | undefined }) => useKeepAboveKeyboard(target, clearance),
+    { wrapper, initialProps: { clearance: clearanceBelow } },
+  );
 
-  return { ...result.current, scrollToKeyboard, target, unmount };
+  return {
+    ...result.current,
+    scrollToKeyboard,
+    target,
+    unmount,
+    setClearance: (clearance: number) => {
+      rerender({ clearance });
+    },
+  };
 }
 
 describe("useKeepAboveKeyboard on a phone", () => {
@@ -63,6 +74,29 @@ describe("useKeepAboveKeyboard on a phone", () => {
     onFocus();
 
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP, true);
+  });
+
+  // Pins that what floats above the keyboard under the target is kept clear: without it the
+  // story page's floating bar covers the passage field the writer is typing in.
+  it("leaves room under the target for what floats above the keyboard", () => {
+    keyboard.visible = true;
+    const { onFocus, scrollToKeyboard, target } = setUp("scroller", 200);
+
+    onFocus();
+
+    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 200, true);
+  });
+
+  // Pins that the clearance is read when the scroll runs, not when focus happened: the bar is
+  // measured only once it mounts, after the page has scrolled to the field.
+  it("uses the clearance as it is when the keyboard has opened", () => {
+    const { onFocus, scrollToKeyboard, target, setClearance } = setUp("scroller", 0);
+
+    onFocus();
+    setClearance(200);
+    keyboard.listeners.get("keyboardDidShow")?.();
+
+    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 200, true);
   });
 
   // Pins that the scroll waits for the keyboard to finish opening, since the keyboard's height is

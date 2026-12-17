@@ -14,5 +14,5 @@ appId: page.andthen.app
     timeout: 10000
 - assertNotVisible: "Waiting for someone to join"
 # The home page stays mounted under the story, so it must come back reloaded, with no stuck button.
-- assertNotVisible: "Sending…"
+- assertNotVisible: "Starting…"
 - assertVisible: "Your stories"

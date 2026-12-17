@@ -1,7 +1,8 @@
 # Types TEXT into the passage box named LABEL, and leaves the keyboard up.
-# The box's accessibility label is its visible label, so two elements carry the name: the visible
-# label above and the box. The first tap may land on the visible label, so the second candidate is
-# tried when the counter has not moved off 0.
+# The opening passage has a visible label above its box, so two elements carry the name and the
+# first tap may land on the label; the second candidate is tried when the length line has not
+# moved off 280 left. A story's passage box names itself "Your passage" followed by its placeholder,
+# so its LABEL is the regular expression "Your passage.*".
 appId: page.andthen.app
 ---
 - waitForAnimationToEnd
@@ -9,7 +10,7 @@ appId: page.andthen.app
 - inputText: ${TEXT}
 - runFlow:
     when:
-      visible: "0 / 280"
+      visible: "280 left"
     commands:
       - tapOn:
           text: ${LABEL}

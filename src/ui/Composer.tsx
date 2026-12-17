@@ -1,10 +1,10 @@
-import { Checkbox, Host } from "@expo/ui";
-import type { ReactNode, Ref } from "react";
+import type { Ref } from "react";
 import { useId, useRef } from "react";
 import type { TextInputInstance } from "react-native";
-import { Button, Form, Label, Paragraph, TextArea, XStack, YStack, useTheme } from "tamagui";
+import { Label, Paragraph, type TamaguiElement, VisuallyHidden, YStack } from "tamagui";
 
-import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../shared/validation";
+import { MAX_PASSAGE_LENGTH, passageLength } from "../shared/validation";
+import { PassageField } from "./PassageField";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
 
 interface ComposerProps {
@@ -12,89 +12,57 @@ interface ComposerProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
-  submitting: boolean;
-  submitLabel: string;
   /** Lets the parent move focus into the field, e.g. after filling it. */
   fieldRef: Ref<TextInputInstance>;
-  newParagraph: { checked: boolean; onChange: (checked: boolean) => void };
-  /** A secondary action, placed beside the submit button. */
-  extraAction: ReactNode;
-  /** Why the last send failed, or null. It sits inside the form so it scrolls into view with the field. */
+  /** The id of the length label in `AddBar`, which the field names with `aria-describedby`. */
+  lengthLabelId: string;
+  /** The height of `AddBar`, which floats over the keyboard's top edge under the field. */
+  addBarHeight: number;
+  /** Why the last send failed, or null. It sits under the field so it scrolls into view with it. */
   error: string | null;
 }
 
-/** A passage editor with a live grapheme counter. The parent owns the text so it survives a failed submit. */
+/**
+ * The end of the story, where the writer's passage goes. It has no box and no visible label, and
+ * the text is in the story's typeface, so it reads as the next words of the story. The
+ * length line and the buttons are `AddBar`, which floats above the keyboard.
+ */
 export function Composer({
   label,
   value,
   onChange,
   onSubmit,
-  submitting,
-  submitLabel,
   fieldRef,
-  newParagraph,
-  extraAction,
+  lengthLabelId,
+  addBarHeight,
   error,
 }: ComposerProps) {
   const fieldId = useId();
-  const counterId = useId();
-  const theme = useTheme();
-  const length = passageLength(value);
-  const tooLong = length > MAX_PASSAGE_LENGTH;
-  const canSubmit = validatePassage(value).ok && !submitting;
-  const form = useRef<unknown>(null);
-  const { onFocus, onBlur } = useKeepAboveKeyboard(form);
+  const field = useRef<TamaguiElement>(null);
+  const { onFocus, onBlur } = useKeepAboveKeyboard(field, addBarHeight);
 
   return (
-    <Form
-      ref={form}
-      onSubmit={() => {
-        if (canSubmit) {
-          onSubmit();
-        }
-      }}
-      gap="2"
-      w="100%"
-    >
-      <Label htmlFor={fieldId}>{label}</Label>
-      <TextArea
-        ref={fieldRef}
+    <YStack ref={field} gap="2" w="100%">
+      <VisuallyHidden aria-hidden>
+        <Label htmlFor={fieldId}>{label}</Label>
+      </VisuallyHidden>
+      <PassageField
         id={fieldId}
-        size="xl"
-        aria-label={label}
-        fontFamily="story"
+        label={label}
         value={value}
-        onChangeText={onChange}
+        onChange={onChange}
+        fieldRef={fieldRef}
+        describedBy={lengthLabelId}
+        invalid={passageLength(value) > MAX_PASSAGE_LENGTH}
+        bare
+        placeholder="And then…"
         onFocus={onFocus}
         onBlur={onBlur}
-        aria-describedby={counterId}
-        aria-invalid={tooLong}
+        onSubmit={onSubmit}
       />
-      {/* On iOS this is a SwiftUI Toggle: only its switch responds to a press, not the label text. */}
-      <Host matchContents seedColor={theme.primary.val}>
-        <Checkbox
-          label="New paragraph"
-          value={newParagraph.checked}
-          onValueChange={newParagraph.onChange}
-        />
-      </Host>
-      <XStack flexWrap="wrap" items="center" justify="space-between" gap="2">
-        <Paragraph id={counterId} color={tooLong ? "error" : "muted"}>
-          {length} / {MAX_PASSAGE_LENGTH}
-          {tooLong ? " (too long)" : ""}
-        </Paragraph>
-        <YStack gap="2" w="100% md:auto" flexDirection="column md:row">
-          {extraAction}
-          <Form.Trigger asChild>
-            <Button size="xl" theme="brand" disabled={!canSubmit}>
-              {submitting ? "Sending…" : submitLabel}
-            </Button>
-          </Form.Trigger>
-        </YStack>
-      </XStack>
       <Paragraph role="alert" minH="6" color="error">
         {error}
       </Paragraph>
-    </Form>
+    </YStack>
   );
 }

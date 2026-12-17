@@ -6,6 +6,6 @@ import { pushSubscriptionIdOf, type Sha256 } from "./pushSubscriptionId";
  * logs, and the Worker refuses a path that does not match the body. The store apps pass their own
  * digest, because Hermes has no Web Crypto.
  */
-export function storeAppPushTokenIdOf(token: string, sha256?: Sha256): Promise<string> {
+export function storeAppPushTokenIdOf(token: string, sha256: Sha256): Promise<string> {
   return pushSubscriptionIdOf(token, sha256);
 }

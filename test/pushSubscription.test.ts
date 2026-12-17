@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { vapidPublicKeyResponseSchema } from "../src/shared/api";
-import { pushSubscriptionIdOf } from "../src/shared/pushSubscriptionId";
+import { pushSubscriptionIdOf, webSha256 } from "../src/shared/pushSubscriptionId";
 import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
 import { findUserByClerkUserId } from "../src/worker/db/userRepo";
 import {
@@ -28,7 +28,7 @@ const SUBSCRIPTION = { endpoint: ENDPOINT, keys: { p256dh: P256DH, auth: AUTH } 
 const PATH = "/api/push-subscriptions";
 
 async function pathOf(endpoint: string): Promise<string> {
-  return `${PATH}/${await pushSubscriptionIdOf(endpoint)}`;
+  return `${PATH}/${await pushSubscriptionIdOf(endpoint, webSha256)}`;
 }
 
 describe("push subscription routes", () => {

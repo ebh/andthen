@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { webSha256 } from "../../src/shared/pushSubscriptionId";
 import { storeAppPushTokenIdOf } from "../../src/shared/storeAppPushTokenId";
 import type { Browser } from "./browser";
 
@@ -22,7 +23,7 @@ export async function putStoreAppPushToken(
   const token = parsed.success ? parsed.data.token : "";
 
   return browser.put(
-    `${STORE_APP_PUSH_TOKENS}/${await storeAppPushTokenIdOf(token)}`,
+    `${STORE_APP_PUSH_TOKENS}/${await storeAppPushTokenIdOf(token, webSha256)}`,
     body,
     options,
   );
@@ -35,7 +36,7 @@ export async function deleteStoreAppPushToken(
   options?: Options,
 ): Promise<Response> {
   return browser.delete(
-    `${STORE_APP_PUSH_TOKENS}/${await storeAppPushTokenIdOf(token)}`,
+    `${STORE_APP_PUSH_TOKENS}/${await storeAppPushTokenIdOf(token, webSha256)}`,
     undefined,
     options,
   );

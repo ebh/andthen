@@ -269,7 +269,7 @@ async function storeAppPushTokenPath(token: string): Promise<string> {
 }
 
 async function pushSubscriptionPath(endpoint: string): Promise<string> {
-  return `/api/push-subscriptions/${await pushSubscriptionIdOf(endpoint)}`;
+  return `/api/push-subscriptions/${await pushSubscriptionIdOf(endpoint, platformSha256)}`;
 }
 
 function storyPath(storyId: string): string {

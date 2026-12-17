@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { webSha256 } from "../src/shared/pushSubscriptionId";
 import { z } from "zod";
 
 import { storeAppPushTokenIdOf } from "../src/shared/storeAppPushTokenId";
@@ -24,7 +25,7 @@ const TOKEN = "ExponentPushToken[tokenOne0000000000000]";
 const PATH = "/api/store-app-push-tokens";
 
 async function pathOf(token: string): Promise<string> {
-  return `${PATH}/${await storeAppPushTokenIdOf(token)}`;
+  return `${PATH}/${await storeAppPushTokenIdOf(token, webSha256)}`;
 }
 
 describe("store app push token routes", () => {

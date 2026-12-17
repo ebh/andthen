@@ -10,10 +10,7 @@ export const webSha256: Sha256 = (data) => crypto.subtle.digest("SHA-256", new U
  * the client puts it in the path, and the Worker refuses a path that does not match the body.
  * The digest is a parameter so the store apps can supply theirs.
  */
-export async function pushSubscriptionIdOf(
-  endpoint: string,
-  sha256: Sha256 = webSha256,
-): Promise<string> {
+export async function pushSubscriptionIdOf(endpoint: string, sha256: Sha256): Promise<string> {
   const digest = await sha256(new TextEncoder().encode(endpoint));
 
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");

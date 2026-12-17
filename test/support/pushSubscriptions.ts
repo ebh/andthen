@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { pushSubscriptionIdOf } from "../../src/shared/pushSubscriptionId";
+import { pushSubscriptionIdOf, webSha256 } from "../../src/shared/pushSubscriptionId";
 import type { Browser } from "./browser";
 
 const PUSH_SUBSCRIPTIONS = "/api/push-subscriptions";
@@ -22,7 +22,7 @@ export async function putPushSubscription(
   const endpoint = parsed.success ? parsed.data.endpoint : "";
 
   return browser.put(
-    `${PUSH_SUBSCRIPTIONS}/${await pushSubscriptionIdOf(endpoint)}`,
+    `${PUSH_SUBSCRIPTIONS}/${await pushSubscriptionIdOf(endpoint, webSha256)}`,
     body,
     options,
   );
@@ -35,7 +35,7 @@ export async function deletePushSubscription(
   options?: Options,
 ): Promise<Response> {
   return browser.delete(
-    `${PUSH_SUBSCRIPTIONS}/${await pushSubscriptionIdOf(endpoint)}`,
+    `${PUSH_SUBSCRIPTIONS}/${await pushSubscriptionIdOf(endpoint, webSha256)}`,
     undefined,
     options,
   );

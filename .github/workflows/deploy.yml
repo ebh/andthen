@@ -64,6 +64,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
+    outputs:
+      current: ${{ steps.latest.outputs.current }}
     steps:
       # The commit CI passed on, not whatever main is by now.
       - uses: actions/checkout@v5
@@ -122,3 +124,92 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Publishes the JavaScript of the commit just deployed to the store apps over the air. It runs
+  # after the Worker, so a raised `MIN_API_LEVEL` reaches open apps a few minutes before its fix, and
+  # the update screen re-checks every minute for that reason (docs/deployment.md, "Updates").
+  ota-update:
+    needs: production
+    # Skipped when the Worker deploy was skipped because main had moved on: a newer run publishes.
+    if: needs.production.outputs.current == 'true'
+    concurrency:
+      group: ota-update
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Reuses the environment that holds EXPO_TOKEN for native-build.yml and testflight.yml.
+    environment: native-preview
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      # The production job checked this when it ran, but a re-run of this job reuses that answer. An
+      # older run must never publish its JavaScript over a newer one.
+      - name: Skip if main has moved on
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$main_sha" = "$DEPLOY_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main is at $main_sha, not $DEPLOY_SHA: re-run the latest Deploy run instead"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.latest.outputs.current == 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.latest.outputs.current == 'true'
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+        if: steps.latest.outputs.current == 'true'
+
+      # The export imports the generated CSS that `pnpm build` writes. Native ignores it, so an
+      # empty file does, as in the EAS cloud build.
+      - run: node scripts/ensureGeneratedCss.ts
+        if: steps.latest.outputs.current == 'true'
+
+      # A bundle made without the production values breaks every installed app: the origin and the
+      # key come from the EAS `production` environment, not from `.env`.
+      - name: Check the production environment
+        if: steps.latest.outputs.current == 'true'
+        run: |
+          # The single quotes are deliberate: the variables must expand inside `eas env:exec`.
+          # shellcheck disable=SC2016
+          pnpm eas env:exec production '
+            case "$EXPO_PUBLIC_API_ORIGIN" in https://*) ;; *) echo "EXPO_PUBLIC_API_ORIGIN is not an https origin"; exit 1 ;; esac
+            case "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY" in pk_live_*) ;; *) echo "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is not a production key"; exit 1 ;; esac
+          ' --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # An update reaches only builds with the same native fingerprint, so a store build with this
+      # commit's fingerprint must exist. A failed run here means: run testflight.yml, then re-run the
+      # latest Deploy run's ota-update job.
+      - name: Check that a TestFlight build can run it
+        if: steps.latest.outputs.current == 'true'
+        run: |
+          fingerprint=$(pnpm eas env:exec production 'pnpm expo-updates fingerprint:generate --platform ios' --non-interactive | grep '^{"sources"' | jq -er .hash)
+          [ -n "$fingerprint" ] || { echo "Could not compute the fingerprint"; exit 1; }
+          echo "Fingerprint of this commit: $fingerprint"
+          pnpm eas submit:list --platform ios --status finished --limit 50 --json --non-interactive \
+            | jq -e --arg hash "$fingerprint" 'any(.[]; .submittedBuild.fingerprint.hash == $hash)' > /dev/null \
+            || { echo "No TestFlight build has fingerprint $fingerprint: run testflight.yml, then re-run the latest Deploy run's ota-update job"; exit 1; }
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # `--environment production` makes `eas update` fetch the production variables from EAS.
+      - name: Publish to the production channel
+        if: steps.latest.outputs.current == 'true'
+        run: pnpm eas update --channel production --environment production --platform ios --non-interactive --message "$(git log -1 --format='%s (%h)')"
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

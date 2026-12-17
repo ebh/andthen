@@ -227,12 +227,15 @@ describe("StoryBoard", () => {
     await user.type(field, "My own words");
 
     await user.click(screen.getByRole("button", { name: "Suggest" }));
-    expect(screen.getByRole("button", { name: "Suggesting…" })).toBeDisabled();
+    expect(await screen.findByText("Suggesting…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Suggest", hidden: true })).toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Suggestions" })).toBeInTheDocument();
     suggestionsRequest.finish(jsonResponse(200, { suggestions: [hostile, "Two.", "Three."] }));
     expect(await screen.findByRole("button", { name: hostile })).toBeInTheDocument();
     expect(container.querySelector("img, b")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Two." }));
+    expect(screen.queryByRole("heading", { name: "Suggestions" })).not.toBeInTheDocument();
     expect(field).toHaveValue("Two.");
     expect(field).toHaveFocus();
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -310,15 +313,20 @@ describe("StoryBoard", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Suggest" }));
-    expect(
-      await within(screen.getByRole("region", { name: "Suggestions" })).findByRole("alert"),
-    ).toHaveTextContent("It’s no longer your turn.");
+    expect(await screen.findByText("It’s no longer your turn.")).toHaveAttribute("role", "alert");
     expect(refetch).toHaveBeenCalledTimes(3);
   });
 
-  it("drops suggestions asked for in a turn that has passed, even one still on its way", async () => {
-    const suggestionsRequest = inFlight();
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValueOnce(suggestionsRequest.response));
+  it("never shows suggestions asked for in a turn that has passed, even one still on its way", async () => {
+    const lateRequest = inFlight();
+    const freshRequest = inFlight();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockReturnValueOnce(lateRequest.response)
+        .mockReturnValueOnce(freshRequest.response),
+    );
     const refetch = vi.fn<() => void>();
     const { rerender } = renderPage(
       <StoryBoard storyId="abc12" view={myTurn} refreshFailed={false} refetch={refetch} />,
@@ -326,6 +334,7 @@ describe("StoryBoard", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Suggest" }));
+    expect(await screen.findByText("Suggesting…")).toBeInTheDocument();
     rerender(
       inTheme(
         <StoryBoard
@@ -336,16 +345,22 @@ describe("StoryBoard", () => {
         />,
       ),
     );
-    suggestionsRequest.finish(jsonResponse(200, { suggestions: ["One.", "Two.", "Three."] }));
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
+    // The sheet goes with the turn.
+    expect(screen.queryByRole("heading", { name: "Suggestions" })).not.toBeInTheDocument();
     rerender(
       inTheme(<StoryBoard storyId="abc12" view={myTurn} refreshFailed={false} refetch={refetch} />),
     );
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
 
-    expect(screen.getByRole("button", { name: "Suggest" })).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "One." })).not.toBeInTheDocument();
+    lateRequest.finish(jsonResponse(200, { suggestions: ["Old one.", "Old two.", "Old three."] }));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(screen.queryByRole("button", { name: "Old one." })).not.toBeInTheDocument();
+    expect(screen.getByText("Suggesting…")).toBeInTheDocument();
+
+    freshRequest.finish(jsonResponse(200, { suggestions: ["New one.", "New two.", "New three."] }));
+    expect(await screen.findByRole("button", { name: "New one." })).toBeInTheDocument();
   });
 
   it("shows a send that failed on the network under the field", async () => {

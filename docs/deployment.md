@@ -253,7 +253,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] Window B opens the invite link, sees only the join form, joins, and gets the turn.
 - [ ] Window A shows B's join without a reload (the live socket works through the edge).
 - [ ] B writes a passage. A shows it without a reload, and the turn moves to A.
-- [ ] B asks for suggestions on a later turn: three real suggestions appear and fill the composer, and nothing is sent. A fourth request in an hour shows the rate-limit message.
+- [ ] B asks for suggestions on a later turn: three real suggestions appear in a sheet, picking one fills the composer, and nothing is sent. A fourth request in an hour shows the rate-limit message.
 - [ ] With a third window, skip the turn holder.
 - [ ] `GET /api/vapid-public-key` returns the environment's `VAPID_PUBLIC_KEY`. Then, with a real subscription (the "Notify me when it’s my turn" switch in the app), have another window pass the turn to the subscribed one: the push arrives, and the Workers logs show no "Turn push failed" or `Push to … answered` line.
 - [ ] `/legal/privacy-policy` loads while signed out and shows the current version. An old version, such as `/legal/privacy-policy/v1`, loads too.

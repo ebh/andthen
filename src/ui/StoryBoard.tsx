@@ -37,7 +37,8 @@ import { SettingsButton } from "./SettingsButton";
 import { SettingsSheet } from "./SettingsSheet";
 import { StorySheet } from "./StorySheet";
 import { StoryText } from "./StoryText";
-import { SuggestButton, SuggestionList, useSuggestions } from "./Suggestions";
+import { SuggestButton, useSuggestions } from "./Suggestions";
+import { SuggestionsSheet } from "./SuggestionsSheet";
 import { WriteButton } from "./WriteButton";
 import { WritersRow } from "./WritersRow";
 import { Wordmark } from "./Wordmark";
@@ -55,10 +56,8 @@ interface YourTurnProps {
   draft: string;
   onEdit: (text: string) => void;
   onSubmit: () => void;
-  suggestions: ReturnType<typeof useSuggestions>;
   replacedDraft: string | null;
   onUndo: () => void;
-  onUseSuggestion: (text: string) => void;
   sendError: string | null;
   fieldRef: RefObject<TextInputInstance | null>;
   lengthLabelId: string;
@@ -86,6 +85,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [sheetOpen, setSheetOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [showAuthors, setShowAuthors] = useState(false);
   const [writeButtonShown, setWriteButtonShown] = useState(false);
   const scrollPosition = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
@@ -104,16 +104,30 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const writersRowButton = useRef<TamaguiElement>(null);
   const settingsButton = useRef<TamaguiElement>(null);
   const returnFocusTo = useRef<RefObject<TamaguiElement | null> | null>(null);
+  const focusFieldAfterSheet = useRef(false);
+  const suggestButton = useRef<TamaguiElement>(null);
 
   // Focus goes back to what opened the sheet or dialog once it has gone and the page is no longer inert.
   useEffect(() => {
-    if (!sheetOpen && !leaveOpen && !settingsOpen && returnFocusTo.current !== null) {
+    if (
+      !sheetOpen &&
+      !leaveOpen &&
+      !settingsOpen &&
+      !suggestionsOpen &&
+      returnFocusTo.current !== null
+    ) {
       returnFocusTo.current.current?.focus();
       returnFocusTo.current = null;
     }
-  }, [sheetOpen, leaveOpen, settingsOpen]);
+    // A picked suggestion sends the writer back to their passage, once the page is no longer inert.
+    if (!suggestionsOpen && focusFieldAfterSheet.current) {
+      focusFieldAfterSheet.current = false;
+      field.current?.focus();
+    }
+  }, [sheetOpen, leaveOpen, settingsOpen, suggestionsOpen]);
 
-  // Suggestions asked for in one turn are gone by the next.
+  // The sheet goes with the turn; adjusting state while rendering skips a frame showing it. Every
+  // press of "Suggest" asks afresh, so suggestions from an earlier turn are never shown.
   const myTurn = isMyTurn(view);
   const { reset: resetSuggestions } = suggestions;
   useEffect(() => {
@@ -121,6 +135,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
       resetSuggestions();
     }
   }, [myTurn, resetSuggestions]);
+  if (!myTurn && suggestionsOpen) {
+    setSuggestionsOpen(false);
+  }
 
   // Only the answer is state, so scrolling re-renders the page when the button appears or goes, not on every event.
   const updateWriteButton = (): void => {
@@ -252,13 +269,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
                 send();
               }
             }}
-            suggestions={suggestions}
             replacedDraft={replacedDraft}
             onUndo={() => {
               setDraftState(undoSuggestion);
-            }}
-            onUseSuggestion={(text) => {
-              setDraftState((state) => applySuggestion(state, text));
             }}
             sendError={noticeAt("composer")}
             fieldRef={field}
@@ -346,6 +359,20 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             }
           />
         )}
+        {suggestionsOpen && (
+          <SuggestionsSheet
+            state={suggestions.state}
+            onPick={(text) => {
+              setDraftState((state) => applySuggestion(state, text));
+              focusFieldAfterSheet.current = true;
+              setSuggestionsOpen(false);
+            }}
+            onClose={() => {
+              returnFocusTo.current = suggestButton;
+              setSuggestionsOpen(false);
+            }}
+          />
+        )}
         {settingsOpen && (
           <SettingsSheet
             onClose={() => {
@@ -365,7 +392,16 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           adding={sending}
           onAdd={send}
           newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
-          extraAction={<SuggestButton control={suggestions} />}
+          extraAction={
+            <SuggestButton
+              loading={suggestions.state.type === "loading"}
+              buttonRef={suggestButton}
+              onPress={() => {
+                suggestions.ask();
+                setSuggestionsOpen(true);
+              }}
+            />
+          }
           onHeight={setAddBarHeight}
         />
       )}
@@ -381,14 +417,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   );
 }
 
-// The end of the story while it is the reader's turn: the field, the suggestions and the undo line.
+// The end of the story while it is the reader's turn: the field and the undo line.
 // The length line and buttons are `AddBar`, which floats above the keyboard.
 function YourTurn(props: YourTurnProps) {
-  const chooseSuggestion = (text: string): void => {
-    props.onUseSuggestion(text);
-    props.fieldRef.current?.focus();
-  };
-
   const undo = (): void => {
     props.onUndo();
     props.fieldRef.current?.focus();
@@ -414,7 +445,6 @@ function YourTurn(props: YourTurnProps) {
           </Button>
         </XStack>
       )}
-      <SuggestionList control={props.suggestions} onUse={chooseSuggestion} />
     </YStack>
   );
 }

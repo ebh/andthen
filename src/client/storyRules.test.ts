@@ -7,6 +7,7 @@ import {
   myUserId,
   skipLabel,
   turnAfterLeaving,
+  turnPassedLine,
 } from "./storyRules";
 import { ME, OTHER, THIRD, storyView, userIdOf } from "./testFixtures";
 
@@ -142,5 +143,15 @@ describe("turnAfterLeaving", () => {
     const view = storyView({ participants: [OTHER, ME], holderId: ME, lastWriterId: OTHER });
 
     expect(turnAfterLeaving(view)).toEqual({ type: "waits" });
+  });
+});
+
+describe("turnPassedLine", () => {
+  it("names who holds the turn now", () => {
+    expect(turnPassedLine("Sam")).toBe("Your turn passed. It’s Sam’s turn.");
+  });
+
+  it("says only that the turn passed while the story waits for someone to join", () => {
+    expect(turnPassedLine(null)).toBe("Your turn passed.");
   });
 });

@@ -1,7 +1,7 @@
 import { Checkbox, Host } from "@expo/ui";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView } from "react-native";
-import { Button, XStack, YStack, useTheme } from "tamagui";
+import { Button, Paragraph, XStack, YStack, useTheme } from "tamagui";
 
 import { LengthLine } from "./LengthLine";
 
@@ -12,6 +12,8 @@ interface AddBarProps {
   /** False while the passage is empty or too long: the button is disabled and looks it. */
   ready: boolean;
   adding: boolean;
+  /** Says the writer's turn ended while they typed, or null while it is theirs. It floats with the bar so the keyboard never covers it. */
+  turnPassed: string | null;
   onAdd: () => void;
   newParagraph: { checked: boolean; onChange: (checked: boolean) => void };
   /** The secondary action, such as asking for suggestions. */
@@ -30,6 +32,7 @@ export function AddBar({
   lengthLabelId,
   ready,
   adding,
+  turnPassed,
   onAdd,
   newParagraph,
   extraAction,
@@ -56,6 +59,11 @@ export function AddBar({
             onHeight(event.nativeEvent.layout.height);
           }}
         >
+          {turnPassed !== null && (
+            <Paragraph role="status" color="muted">
+              {turnPassed}
+            </Paragraph>
+          )}
           <LengthLine length={length} labelId={lengthLabelId} />
           {/* On iOS this is a SwiftUI Toggle: only its switch responds to a press, not the label text. */}
           <Host matchContents seedColor={theme.primary.val}>

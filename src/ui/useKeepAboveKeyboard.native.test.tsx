@@ -99,6 +99,29 @@ describe("useKeepAboveKeyboard on a phone", () => {
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 200, true);
   });
 
+  // Pins that a bar which grows while the writer types, such as the turn-passed line, scrolls the
+  // field up again. Without it the last lines of the draft sit under the bar.
+  it("scrolls again when what floats above the keyboard grows while the field has focus", () => {
+    keyboard.visible = true;
+    const { onFocus, scrollToKeyboard, target, setClearance } = setUp("scroller", 200);
+    onFocus();
+    scrollToKeyboard.mockClear();
+
+    setClearance(240);
+
+    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 240, true);
+  });
+
+  // Pins that a field that is not being typed in is left alone when the bar changes size.
+  it("does not scroll when the clearance changes without focus", () => {
+    keyboard.visible = true;
+    const { scrollToKeyboard, setClearance } = setUp("scroller", 200);
+
+    setClearance(240);
+
+    expect(scrollToKeyboard).not.toHaveBeenCalled();
+  });
+
   // Pins that the scroll waits for the keyboard to finish opening, since the keyboard's height is
   // only known then, and that it runs once.
   it("scrolls once the keyboard has opened", () => {

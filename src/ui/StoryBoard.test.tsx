@@ -363,6 +363,80 @@ describe("StoryBoard", () => {
     expect(await screen.findByRole("button", { name: "New one." })).toBeInTheDocument();
   });
 
+  // Pins that a change the writer did not make never hides what they wrote: when the turn passes
+  // under them the text stays, Add goes off, and a line says why. When the turn comes back, nothing is lost.
+  it("keeps a half-written passage when the turn passes, and gives it back with the turn", async () => {
+    const refetch = vi.fn<() => void>();
+    const board = (view: typeof myTurn) => (
+      <StoryBoard storyId="abc12" view={view} refreshFailed={false} refetch={refetch} />
+    );
+    const { rerender } = renderPage(board(myTurn));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Your passage"), "The gate creaked");
+    expect(screen.getByRole("button", { name: "Add to the story" })).toBeEnabled();
+    expect(screen.queryByText(/Your turn passed/)).not.toBeInTheDocument();
+
+    rerender(inTheme(board(someoneElsesTurn)));
+
+    expect(screen.getByLabelText("Your passage")).toHaveValue("The gate creaked");
+    expect(screen.getByRole("button", { name: "Add to the story" })).toBeDisabled();
+    expect(screen.getByText("Your turn passed. It’s Sam’s turn.")).toHaveAttribute(
+      "role",
+      "status",
+    );
+    expect(screen.queryByRole("button", { name: "Suggest" })).not.toBeInTheDocument();
+
+    rerender(inTheme(board(storyView({ participants: [ME], holderId: null, lastWriterId: ME }))));
+    expect(screen.getByText("Your turn passed.")).toBeInTheDocument();
+
+    rerender(inTheme(board(myTurn)));
+    expect(screen.getByLabelText("Your passage")).toHaveValue("The gate creaked");
+    expect(screen.queryByText(/Your turn passed/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add to the story" })).toBeEnabled();
+  });
+
+  // Pins that a passage being sent never shows as a passed turn: the live update can show the next
+  // writer as holder before the send answers, while the draft still holds the sent text.
+  it("shows no passed-turn line while the passage is still being sent", async () => {
+    const send = inFlight();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValueOnce(send.response));
+    const refetch = vi.fn<() => void>();
+    const board = (view: typeof myTurn) => (
+      <StoryBoard storyId="abc12" view={view} refreshFailed={false} refetch={refetch} />
+    );
+    const { rerender } = renderPage(board(myTurn));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Your passage"), "The gate creaked");
+    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+    rerender(inTheme(board(someoneElsesTurn)));
+
+    expect(screen.queryByText(/Your turn passed/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
+    send.finish(jsonResponse(201, {}));
+  });
+
+  it("offers no composer to a writer whose turn passed with nothing written", () => {
+    const refetch = vi.fn<() => void>();
+    const { rerender } = renderPage(
+      inTheme(<StoryBoard storyId="abc12" view={myTurn} refreshFailed={false} refetch={refetch} />),
+    );
+
+    rerender(
+      inTheme(
+        <StoryBoard
+          storyId="abc12"
+          view={someoneElsesTurn}
+          refreshFailed={false}
+          refetch={refetch}
+        />,
+      ),
+    );
+
+    expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your turn passed/)).not.toBeInTheDocument();
+  });
+
   it("shows a send that failed on the network under the field", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("offline")));
     renderBoard(myTurn);

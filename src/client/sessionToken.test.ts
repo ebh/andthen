@@ -185,3 +185,37 @@ describe("onSignedIn", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe("sessionIsLoaded and onSessionLoaded", () => {
+  it("is true at once for a loaded Clerk, and false once the wait runs out", async () => {
+    sessionToken.setSessionSource(source());
+    expect(await sessionToken.sessionIsLoaded()).toBe(true);
+
+    const slow = await freshSessionToken();
+    slow.setSessionSource(source({ isLoaded: false }));
+    const loaded = slow.sessionIsLoaded();
+    await vi.advanceTimersByTimeAsync(SIGN_IN_STATE_WAIT_MS);
+    expect(await loaded).toBe(false);
+  });
+
+  it("calls the listener once, when Clerk first loads", () => {
+    const listener = vi.fn<() => void>();
+    sessionToken.onSessionLoaded(listener);
+
+    sessionToken.setSessionSource(source({ isLoaded: false }));
+    expect(listener).not.toHaveBeenCalled();
+
+    sessionToken.setSessionSource(source());
+    sessionToken.setSessionSource(source({ isSignedIn: true }));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops after the listener is cancelled", () => {
+    const listener = vi.fn<() => void>();
+    sessionToken.onSessionLoaded(listener)();
+
+    sessionToken.setSessionSource(source());
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+});

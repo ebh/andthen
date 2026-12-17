@@ -1,5 +1,10 @@
 import { removeStoreAppPushToken, saveStoreAppPushToken } from "./api";
+import { onSessionLoaded, sessionIsLoaded } from "./sessionToken";
 import type { NotificationPermissionState, TurnAlerts, TurnAlertsState } from "./turnAlerts";
+
+function noop(): void {
+  // Nothing is waiting to be cancelled.
+}
 
 /** The parts of the phone that `createAppTurnAlerts` uses. */
 export interface AppTurnAlertsEnvironment {
@@ -33,6 +38,8 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
       listener();
     }
   }
+
+  let cancelLateRefresh = noop;
 
   function setReady(change: { on?: boolean; busy: boolean; failed?: boolean }): void {
     if (state.type === "ready") {
@@ -68,7 +75,18 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
 
   // A failure is not an error to show: the next load tries again. The phone keeps the old token
   // until the Worker has the new one, so a failed attempt is retried and never strands the old.
+  //
+  // The refresh waits for Clerk to load: sent before, it goes out as the anonymous device user, and
+  // the Worker would delete the token or move it off the signed-in account. If Clerk is slow, the
+  // refresh runs when it loads. If Clerk never loads, the token stays as it was until the next
+  // start; the alternative, an anonymous request, would do the damage this wait prevents.
   async function refreshToken(saved: string): Promise<void> {
+    if (!(await sessionIsLoaded())) {
+      cancelLateRefresh();
+      cancelLateRefresh = onSessionLoaded(() => void refreshWhenIdle());
+      return;
+    }
+
     try {
       const current = await environment.pushToken();
       if (!(await saveStoreAppPushToken(current)).ok || current === saved) {
@@ -80,6 +98,22 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
     } catch {
       // Offline, or Expo is down.
     }
+  }
+
+  // Runs after `start` has settled, so it holds the switch busy itself: a switch-off in the middle
+  // would otherwise be undone by the refresh. It reads the token afresh, since the switch may have
+  // been turned off while Clerk loaded.
+  async function refreshWhenIdle(): Promise<void> {
+    if (state.type !== "ready" || state.busy || !state.on) {
+      return;
+    }
+
+    setReady({ busy: true });
+    const held = await environment.savedToken().catch(() => undefined);
+    if (held !== undefined) {
+      await refreshToken(held);
+    }
+    setReady({ busy: false });
   }
 
   async function turnOn(): Promise<void> {

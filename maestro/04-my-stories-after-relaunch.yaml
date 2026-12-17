@@ -13,21 +13,22 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "Your stories"
     timeout: 15000
-# The list row is one text element holding the opening and its status.
+# A row shows its status above its opening, and the accessibility tree may report them as one text
+# element or two, so the opening is matched with anything before it.
 # The list shows 20 stories a page and older stories can sort before this one, so "Show more" is
 # tapped until the row is on screen.
 - repeat:
     while:
-      notVisible: "The recipe called for one lost button ${output.stamp}\\..*"
+      notVisible: ".*The recipe called for one lost button ${output.stamp}\\..*"
     times: 15
     commands:
       - scrollUntilVisible:
-          element: "Show more|The recipe called for one lost button ${output.stamp}\\..*"
+          element: "Show more|.*The recipe called for one lost button ${output.stamp}\\..*"
       - runFlow:
           when:
             visible: "Show more"
-            notVisible: "The recipe called for one lost button ${output.stamp}\\..*"
+            notVisible: ".*The recipe called for one lost button ${output.stamp}\\..*"
           commands:
             - tapOn: "Show more"
 - scrollUntilVisible:
-    element: "The recipe called for one lost button ${output.stamp}\\..*"
+    element: ".*The recipe called for one lost button ${output.stamp}\\..*"

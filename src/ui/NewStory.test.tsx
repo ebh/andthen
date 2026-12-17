@@ -215,8 +215,8 @@ describe("NewStory", () => {
     expect(within(region).getByRole("heading", { name: "Your stories" })).toBeInTheDocument();
     const links = within(region).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/aaaaa", "/bbbbb", "/ccccc"]);
-    expect(links[0]).toHaveTextContent("Mine to write.");
-    expect(links[0]).toHaveTextContent("Your turn · 1h 0m left");
+    // The status leads each row, above the opening.
+    expect(links[0]?.textContent).toMatch(/^Your turn · 1h 0m left\s*Mine to write\./);
     expect(links[1]).toHaveTextContent("Ben’s turn · 3 writers");
     // Ben, whom the writer blocks, opened the second story: its opening is a stand-in, not text.
     expect(links[1]).not.toHaveTextContent("Ben has it.");

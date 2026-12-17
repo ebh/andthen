@@ -1,4 +1,4 @@
-import { Button, H2, Paragraph, YStack } from "tamagui";
+import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
 import { describeStatus } from "../client/format";
 import type { MoreStoriesStatus } from "../client/useMyStories";
@@ -28,32 +28,34 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
       <H2 {...pageTitleStyle}>Your stories</H2>
       <YStack role="list" borderTopWidth={1} borderColor="border-color">
         {stories.map((story) => (
-          <YStack key={story.id} role="listitem" borderBottomWidth={1} borderColor="border-color">
-            <RouteLink
-              href={`/${story.id}`}
-              display="flex"
-              flexDirection="column"
-              gap="1"
-              py="4"
-              textDecorationLine="none"
+          <YStack key={story.id} borderBottomWidth={1} borderColor="border-color">
+            <XStack
+              role="listitem"
+              theme={story.isMyTurn ? "level2" : null}
+              bg={story.isMyTurn ? "background" : "transparent"}
             >
-              <Paragraph
-                fontFamily="story"
-                fontSize="lg md:2xl"
-                lineHeight="lg md:2xl"
-                numberOfLines={2}
-              >
-                <Opening text={story.opening} authorId={story.openingAuthorId} />
-              </Paragraph>
-              <Paragraph
-                fontSize="sm"
-                lineHeight="sm"
-                color={story.isMyTurn ? "primary" : "muted"}
-                fontWeight={story.isMyTurn ? "600" : "400"}
-              >
-                {describeStatus(story, now)}
-              </Paragraph>
-            </RouteLink>
+              <YStack w="1" bg={story.isMyTurn ? "primary" : "transparent"} />
+              <RouteLink href={`/${story.id}`} textDecorationLine="none" py="0" flex={1}>
+                <YStack gap="1" py="4" px="4">
+                  <Paragraph
+                    fontSize="sm"
+                    lineHeight="sm"
+                    color={story.isMyTurn ? "primary" : "muted"}
+                    fontWeight={story.isMyTurn ? "600" : "400"}
+                  >
+                    {describeStatus(story, now)}
+                  </Paragraph>
+                  <Paragraph
+                    fontFamily="story"
+                    fontSize="lg md:2xl"
+                    lineHeight="lg md:2xl"
+                    numberOfLines={2}
+                  >
+                    <Opening text={story.opening} authorId={story.openingAuthorId} />
+                  </Paragraph>
+                </YStack>
+              </RouteLink>
+            </XStack>
           </YStack>
         ))}
       </YStack>

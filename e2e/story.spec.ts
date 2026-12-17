@@ -146,11 +146,7 @@ test("a suggestion fills the composer but sends nothing", async ({ browser }) =>
   await expect(turnBanner(ben)).toContainText("It’s your turn");
 
   await ben.getByRole("button", { name: "Suggest" }).click();
-  const suggestion = ben
-    .getByRole("region", { name: "Suggestions" })
-    .getByRole("listitem")
-    .first()
-    .getByRole("button");
+  const suggestion = ben.getByRole("list", { name: "Suggestions" }).getByRole("button").first();
   const suggestionText = (await suggestion.textContent()) ?? "";
   expect(suggestionText).not.toBe("");
 

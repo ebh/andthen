@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { Button, Paragraph, YStack } from "tamagui";
+import type { RefObject } from "react";
+import { Button, type TamaguiElement } from "tamagui";
 
 import { requestSuggestions } from "../client/api";
 import { suggestionsOutcome, type SuggestionsState } from "../client/suggestions";
@@ -7,20 +8,13 @@ import { suggestionsOutcome, type SuggestionsState } from "../client/suggestions
 interface SuggestionsControl {
   state: SuggestionsState;
   ask: () => void;
-  /** Forgets what was shown, such as when the turn passes to someone else. */
+  /** Forgets what was asked, such as when the turn passes to someone else. */
   reset: () => void;
-}
-
-interface SuggestionListProps {
-  control: SuggestionsControl;
-  /** Receives the chosen text. The parent puts it in the composer; nothing is submitted. */
-  onUse: (text: string) => void;
 }
 
 /**
  * Holder-only. Asks the server for three continuations, only when `ask` is called, never
- * automatically. The button and the list are separate components so the page can place them apart;
- * both take the one control this returns.
+ * automatically. The button is `SuggestButton`; what comes back is shown in `SuggestionsSheet`.
  */
 export function useSuggestions(storyId: string, onTurnLost: () => void): SuggestionsControl {
   const [state, setState] = useState<SuggestionsState>({ type: "idle" });
@@ -52,44 +46,16 @@ export function useSuggestions(storyId: string, onTurnLost: () => void): Suggest
   return { state, ask, reset };
 }
 
-export function SuggestButton({ control }: { control: SuggestionsControl }) {
-  return (
-    <Button
-      size="xl"
-      variant="outlined"
-      disabled={control.state.type === "loading"}
-      onPress={control.ask}
-    >
-      {control.state.type === "loading" ? "Suggesting…" : "Suggest"}
-    </Button>
-  );
+interface SuggestButtonProps {
+  onPress: () => void;
+  loading: boolean;
+  buttonRef: RefObject<TamaguiElement | null>;
 }
 
-export function SuggestionList({ control, onUse }: SuggestionListProps) {
-  const { state } = control;
-
+export function SuggestButton({ onPress, loading, buttonRef }: SuggestButtonProps) {
   return (
-    <YStack role="region" aria-label="Suggestions" gap="2">
-      <Paragraph role="alert" color="error" minH="6">
-        {state.type === "failed" && state.message}
-      </Paragraph>
-      {state.type === "shown" && (
-        <YStack role="list" gap="2">
-          {state.suggestions.map((suggestion, index) => (
-            <YStack key={`${index.toString()}:${suggestion}`} role="listitem">
-              <Button
-                size="xl"
-                variant="outlined"
-                onPress={() => {
-                  onUse(suggestion);
-                }}
-              >
-                {suggestion}
-              </Button>
-            </YStack>
-          ))}
-        </YStack>
-      )}
-    </YStack>
+    <Button ref={buttonRef} size="xl" variant="outlined" disabled={loading} onPress={onPress}>
+      Suggest
+    </Button>
   );
 }

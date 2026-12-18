@@ -1,17 +1,21 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { z } from "zod";
 
-import { baseRefFor, gatherScopeInput, mergeBase, topLevelOf } from "./branchChanges.ts";
-import { baseName, patchId, readPassRecord } from "./mutationPassRecord.ts";
+import {
+  baseRefFor,
+  currentBranch,
+  gatherScopeInput,
+  mergeBase,
+  topLevelOf,
+} from "./branchChanges.ts";
+import { patchId, readPassRecord } from "./mutationPassRecord.ts";
 import type { PassRecord } from "./mutationPassRecord.ts";
+import { TRUNK_BRANCH, stackPositionOfCurrentBranch } from "./stackParent.ts";
 import { strykerScope } from "./strykerScope.ts";
 import type { Scope } from "./strykerScope.ts";
 
 // The logic of the PR hook in `requireMutationPass.ts`, which loads this module so that a failure
-// to load it (such as a missing `node_modules`) is caught there. The hook denies `gh pr create` and
-// `gh stack submit` until `pnpm stryker:changed` has passed on the branch's committed changes.
+// to load it (such as a missing `node_modules`) is caught there. The hook denies `gh pr create`,
+// `gh stack submit` and `gh stack link` until `pnpm stryker:changed` has passed on the branch's committed changes.
 export type Verdict = { allow: true } | { allow: false; reason: string };
 
 export type HookInput = { command: string | undefined; cwd: string };
@@ -19,12 +23,12 @@ export type HookInput = { command: string | undefined; cwd: string };
 export type DecideInput = {
   command: string;
   scope: Scope;
-  /** What the last passing mutation run covered, if any. */
   record: PassRecord | undefined;
   /** The patch-id of the branch's committed changes now, against the base the PR targets. */
   currentId: string;
-  /** The branch the PR targets, such as `main`. */
   targetBranch: string;
+  /** The ref the diff was taken against, which `pnpm stryker:changed --base` must be given. */
+  baseRef: string;
 };
 
 const hookInputSchema = z.object({
@@ -40,9 +44,28 @@ export function evaluateStdin(text: string): Verdict {
     return { allow: true };
   }
 
+  const raise = raiseWords.slice(0, 3).join(" ");
+  if (raiseWords[1] === "stack" && raiseWords[2] === "link") {
+    return denyLink();
+  }
+
   const topLevel = topLevelOf(cwd);
-  const targetBranch = targetBranchOf(raiseWords, () => stackParentOfCurrentBranch(topLevel));
-  const base = mergeBase(topLevel, baseRefFor(topLevel, targetBranch));
+  const head = explicitOption(raiseWords, { long: "--head", short: "H" });
+  if (head !== undefined && head.split(":").pop() !== currentBranch(topLevel)) {
+    return denyOtherHead(head);
+  }
+
+  const position = raiseWords[1] === "stack" ? stackPositionOfCurrentBranch(topLevel) : undefined;
+  if (position?.ambiguous === true) {
+    return denyAmbiguousStack(raise);
+  }
+  if (position !== undefined && position.unraisedAbove.length > 0) {
+    return denyUnraisedAbove(raise, position.unraisedAbove);
+  }
+
+  const targetBranch = targetBranchOf(raiseWords, () => position?.parent);
+  const baseRef = baseRefFor(topLevel, targetBranch);
+  const base = mergeBase(topLevel, baseRef);
   const scope = strykerScope(gatherScopeInput(topLevel, base, { committedOnly: true }));
 
   return decide({
@@ -51,10 +74,40 @@ export function evaluateStdin(text: string): Verdict {
     record: readPassRecord(topLevel),
     currentId: patchId(topLevel, base),
     targetBranch,
+    baseRef,
   });
 }
 
-const DEFAULT_TARGET_BRANCH = "main";
+function denyUnraisedAbove(raise: string, branches: string[]): Verdict {
+  const verb = branches.length === 1 ? "has" : "have";
+
+  return {
+    allow: false,
+    reason: `Blocked \`${raise}\`: it would raise ${branches.join(", ")}, which ${verb} no PR and no mutation check. Run the check and submit from the top branch of the stack, or raise each branch with its own \`gh pr create --base\`.`,
+  };
+}
+
+function denyLink(): Verdict {
+  return {
+    allow: false,
+    reason:
+      "Blocked `gh stack link`: it pushes and opens PRs for the branches it names, which no mutation check covers. Raise with `gh stack submit` or `gh pr create --base <parent>` from the branch itself.",
+  };
+}
+
+function denyOtherHead(head: string): Verdict {
+  return {
+    allow: false,
+    reason: `Blocked \`gh pr create --head ${head}\`: the mutation check covers only the checked-out branch. Run the check and raise the PR from that branch.`,
+  };
+}
+
+function denyAmbiguousStack(raise: string): Verdict {
+  return {
+    allow: false,
+    reason: `Blocked \`${raise}\`: this branch is in more than one stack, so the branches \`${raise}\` would raise are unknown. Raise each branch with its own \`gh pr create --base\`.`,
+  };
+}
 
 /**
  * The branch a PR raise targets. `gh pr create` targets `--base`/`-B`, else the default branch.
@@ -68,71 +121,40 @@ export function targetBranchOf(
 ): string {
   const [, group] = raiseWords;
   if (group === "stack") {
-    return stackParent() ?? DEFAULT_TARGET_BRANCH;
+    return stackParent() ?? TRUNK_BRANCH;
   }
 
-  return explicitBase(raiseWords) ?? DEFAULT_TARGET_BRANCH;
+  return explicitOption(raiseWords, { long: "--base", short: "B" }) ?? TRUNK_BRANCH;
 }
 
-function explicitBase(words: string[]): string | undefined {
+function explicitOption(
+  words: string[],
+  { long, short }: { long: string; short: string },
+): string | undefined {
+  let value: string | undefined;
   for (const [index, word] of words.entries()) {
-    const value = baseOptionValue(word, words[index + 1]);
-    if (value !== undefined && value !== "") {
-      return value;
-    }
+    value = optionValue(word, words[index + 1], { long, short }) ?? value;
   }
 
-  return undefined;
+  return value === "" ? undefined : value;
 }
 
-function baseOptionValue(word: string, next: string | undefined): string | undefined {
-  if (word === "--base" || word === "-B") {
-    return next;
+function optionValue(
+  word: string,
+  next: string | undefined,
+  { long, short }: { long: string; short: string },
+): string | undefined {
+  if (word === long || new RegExp(`^-[A-Za-z]*${short}$`).test(word)) {
+    return next ?? "";
   }
-  if (word.startsWith("--base=")) {
-    return word.slice("--base=".length);
+  if (word.startsWith(`${long}=`)) {
+    return word.slice(long.length + 1);
   }
-  if (word.startsWith("-B") && !word.startsWith("--")) {
+  if (word.startsWith(`-${short}`)) {
     return word.slice(2).replace(/^=/, "");
   }
 
   return undefined;
-}
-
-const GhStackFile = z.object({
-  stacks: z.array(
-    z.object({
-      trunk: z.object({ branch: z.string() }),
-      branches: z.array(z.object({ branch: z.string() })),
-    }),
-  ),
-});
-
-/** The branch below `branch` in the one gh-stack stack that holds it: the trunk for the bottom one. */
-export function stackParentIn(ghStackFile: string, branch: string): string | undefined {
-  const { stacks } = GhStackFile.parse(JSON.parse(ghStackFile));
-  const holding = stacks.filter((stack) => stack.branches.some((entry) => entry.branch === branch));
-  const [stack] = holding;
-  if (stack === undefined || holding.length !== 1) {
-    return undefined;
-  }
-
-  const index = stack.branches.findIndex((entry) => entry.branch === branch);
-
-  return index === 0 ? stack.trunk.branch : stack.branches[index - 1]?.branch;
-}
-
-// gh-stack keeps its stacks in `<git dir>/gh-stack`, which a worktree shares with the main checkout.
-function stackParentOfCurrentBranch(topLevel: string): string | undefined {
-  const branch = gitOutput(topLevel, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  const commonDir = resolve(topLevel, gitOutput(topLevel, ["rev-parse", "--git-common-dir"]));
-  const file = resolve(commonDir, "gh-stack");
-
-  return existsSync(file) ? stackParentIn(readFileSync(file, "utf8"), branch) : undefined;
-}
-
-function gitOutput(cwd: string, args: string[]): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
 /** Reads the hook's stdin JSON. Throws on empty or invalid input. */
@@ -143,7 +165,7 @@ export function parseHookInput(text: string): HookInput {
 }
 
 /**
- * Returns `gh pr create` or `gh stack submit` as words when a command in the line raises a PR.
+ * Returns `gh pr create`, `gh stack submit` or `gh stack link` as words when a command in the line raises a PR.
  * `--help` and `-h` only print usage, so they are not a raise. Not handled: keyword and group
  * forms (`if`, `{ }`), the `time`, `command` and `env` wrappers, and `gh api`.
  */
@@ -151,14 +173,14 @@ export function findPrRaise(command: string): string[] | undefined {
   return findRaiseWords(command)?.slice(0, 3);
 }
 
-/** The words of the first PR raise in a command line, starting at `gh`. */
 function findRaiseWords(command: string): string[] | undefined {
   for (const words of splitCommands(withoutHeredocBodies(command))) {
     const [path, group, action, ...rest] = withoutAssignments(words);
     const program = path?.split("/").pop();
     const raisesPr =
       program === "gh" &&
-      ((group === "pr" && action === "create") || (group === "stack" && action === "submit"));
+      ((group === "pr" && action === "create") ||
+        (group === "stack" && (action === "submit" || action === "link")));
     if (raisesPr && !asksForHelp(words)) {
       return [program, group, action, ...rest];
     }
@@ -248,27 +270,27 @@ function asksForHelp(words: string[]): boolean {
   return words.includes("--help") || words.includes("-h");
 }
 
-export function decide({ command, scope, record, currentId, targetBranch }: DecideInput): Verdict {
+export function decide({
+  command,
+  scope,
+  record,
+  currentId,
+  targetBranch,
+  baseRef,
+}: DecideInput): Verdict {
   const raise = findPrRaise(command);
   if (raise === undefined || scope.kind === "skip") {
     return { allow: true };
   }
-  if (record?.patchId === currentId && baseName(record.base) === targetBranch) {
+  if (record?.patchId === currentId) {
     return { allow: true };
   }
 
-  const run =
-    targetBranch === DEFAULT_TARGET_BRANCH
-      ? "pnpm stryker:changed"
-      : `pnpm stryker:changed --base origin/${targetBranch}`;
-  const otherBase =
-    record !== undefined && baseName(record.base) !== targetBranch
-      ? ` The last passing run was against ${record.base}, and this PR targets ${targetBranch}.`
-      : "";
+  const run = `pnpm stryker:changed --base ${baseRef}`;
 
   return {
     allow: false,
-    reason: `Blocked \`${raise.join(" ")}\`: no passing mutation run for this branch's committed changes against ${targetBranch}.${otherBase} Run \`${run}\` (it must pass with the changes committed), then raise the PR.`,
+    reason: `Blocked \`${raise.join(" ")}\`: no passing mutation run for this branch's committed changes against ${targetBranch}. Run \`${run}\` (it must pass with the changes committed), then raise the PR.`,
   };
 }
 

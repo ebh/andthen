@@ -1,12 +1,18 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { z } from "zod";
 
 /** Relative to the repo top level. `reports/` is gitignored. */
 export const PASS_RECORD_PATH = "reports/stryker-changed-pass";
 
+const PassRecord = z.object({ base: z.string(), patchId: z.string() });
+
+export type PassRecord = z.infer<typeof PassRecord>;
+
 /**
- * A stable id for the branch's committed change: the patch-id of `git diff <base>...HEAD`.
+ * A stable id for the branch's committed change: the patch-id of `git diff <base>...HEAD`, where
+ * `base` is a ref or commit.
  * It survives a rebase that leaves the change itself alone. Empty when the branch changes nothing.
  */
 export function patchId(topLevel: string, base: string): string {
@@ -26,19 +32,24 @@ export function patchId(topLevel: string, base: string): string {
   return firstWord(output);
 }
 
-export function readPassRecord(topLevel: string): string | undefined {
+/** Ignores a record in an older format, which names no base. */
+export function readPassRecord(topLevel: string): PassRecord | undefined {
   const path = join(topLevel, PASS_RECORD_PATH);
   if (!existsSync(path)) {
     return undefined;
   }
 
-  return readFileSync(path, "utf8").trim();
+  try {
+    return PassRecord.parse(JSON.parse(readFileSync(path, "utf8")));
+  } catch {
+    return undefined;
+  }
 }
 
-export function writePassRecord(topLevel: string, id: string): void {
+export function writePassRecord(topLevel: string, record: PassRecord): void {
   const path = join(topLevel, PASS_RECORD_PATH);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${id}\n`);
+  writeFileSync(path, `${JSON.stringify(record)}\n`);
 }
 
 export type RecordCheck = {

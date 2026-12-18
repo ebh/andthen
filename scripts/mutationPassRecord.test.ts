@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  PASS_RECORD_PATH,
   firstWord,
   patchId,
   readPassRecord,
@@ -35,21 +36,29 @@ describe("the pass record", () => {
     expect(readPassRecord(emptyRepoDir())).toBeUndefined();
   });
 
-  it("reads back the id it wrote, creating the reports folder", () => {
+  it("reads back the base and id it wrote, creating the reports folder", () => {
     const dir = emptyRepoDir();
 
-    writePassRecord(dir, "abc123");
+    writePassRecord(dir, { base: "origin/main", patchId: "abc123" });
 
-    expect(readPassRecord(dir)).toBe("abc123");
+    expect(readPassRecord(dir)).toEqual({ base: "origin/main", patchId: "abc123" });
   });
 
-  it("replaces an earlier id", () => {
+  it("replaces an earlier record", () => {
     const dir = emptyRepoDir();
 
-    writePassRecord(dir, "first");
-    writePassRecord(dir, "second");
+    writePassRecord(dir, { base: "origin/main", patchId: "first" });
+    writePassRecord(dir, { base: "origin/parent", patchId: "second" });
 
-    expect(readPassRecord(dir)).toBe("second");
+    expect(readPassRecord(dir)).toEqual({ base: "origin/parent", patchId: "second" });
+  });
+
+  it("ignores a record in the old format, which names no base", () => {
+    const dir = emptyRepoDir();
+    mkdirSync(join(dir, "reports"));
+    writeFileSync(join(dir, PASS_RECORD_PATH), "abc123\n");
+
+    expect(readPassRecord(dir)).toBeUndefined();
   });
 });
 

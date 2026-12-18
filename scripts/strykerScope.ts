@@ -1,6 +1,8 @@
 import { matchesGlob } from "node:path";
 
-export type FileChange = { status: "A" | "M" | "D"; path: string };
+export type FileChange =
+  | { status: "A" | "M" | "D"; path: string }
+  | { status: "R"; path: string; from: string };
 
 export type ScopeInput = {
   changes: FileChange[];
@@ -14,6 +16,11 @@ export type ScopeInput = {
   currentDependencies: Record<string, string>;
   /** Whether a repo-relative path exists now. */
   exists: (path: string) => boolean;
+  /**
+   * For a modified or renamed file: whether the new text differs from the old only in the module
+   * names of its imports and re-exports. A mistake here lets unmutated code through.
+   */
+  changesOnlyImportSpecifiers: (change: FileChange) => boolean;
 };
 
 export type Scope =
@@ -55,8 +62,15 @@ export function strykerArguments(scope: RunScope, scopedIncrementalFile: string)
 }
 
 function findFullRunReason(input: ScopeInput): string | undefined {
-  for (const { path } of input.changes) {
-    if (path === "stryker.config.json" || isRootVitestConfig(path) || isLocalPlugin(path, input)) {
+  for (const change of input.changes) {
+    const paths = change.status === "R" ? [change.path, change.from] : [change.path];
+    const path = paths.find(
+      (candidate) =>
+        candidate === "stryker.config.json" ||
+        isRootVitestConfig(candidate) ||
+        isLocalPlugin(candidate, input),
+    );
+    if (path !== undefined) {
       return `${path} changed`;
     }
   }
@@ -92,13 +106,20 @@ function isMutationToolchain(name: string): boolean {
 function sourceFilesToMutate(input: ScopeInput): string[] {
   const candidates: string[] = [];
 
-  for (const { status, path } of input.changes) {
-    if (isTestFile(path)) {
-      const sibling = siblingSource(path, input.exists);
+  for (const change of input.changes) {
+    if (isMoveOrEditOfSpecifiersOnly(change, input)) {
+      continue;
+    }
+
+    const { status, path } = change;
+    const testPaths = [path, ...(status === "R" ? [change.from] : [])].filter(isTestFile);
+    for (const testPath of testPaths) {
+      const sibling = siblingSource(testPath, input.exists);
       if (sibling !== undefined) {
         candidates.push(sibling);
       }
-    } else if (status !== "D") {
+    }
+    if (!isTestFile(path) && status !== "D") {
       candidates.push(path);
     }
   }
@@ -106,6 +127,20 @@ function sourceFilesToMutate(input: ScopeInput): string[] {
   const inScope = candidates.filter((path) => isMutated(path, input.mutate));
 
   return [...new Set(inScope)].toSorted();
+}
+
+function isMoveOrEditOfSpecifiersOnly(change: FileChange, input: ScopeInput): boolean {
+  if (change.status === "A" || change.status === "D") {
+    return false;
+  }
+  if (!isTestFile(change.path) && !isMutated(change.path, input.mutate)) {
+    return false;
+  }
+  if (change.status === "R" && !isMutated(change.from, input.mutate) && !isTestFile(change.from)) {
+    return false;
+  }
+
+  return input.changesOnlyImportSpecifiers(change);
 }
 
 function isTestFile(path: string): boolean {

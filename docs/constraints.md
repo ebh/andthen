@@ -109,7 +109,7 @@ What the tools and platforms force on the code, each with the file that carries 
 - **Google sign-in in the store apps needs `expo-web-browser` and `expo-auth-session`.** Clerk loads both when the button is pressed. On web, `expo-web-browser` only silences Clerk's "expo-web-browser not available" warning, because Clerk's web form signs in by redirecting the page. The store apps start Google with `useSSO` from `@clerk/expo/experimental`, the variant for the future API that the email form uses. It opens an in-app browser sheet and comes back to `andthen://sso-callback`, which the Clerk instance must list as a redirect URL. The iOS simulator can reach Google's page but not finish the sign-in: an account that requires a passkey falls back to a QR code that needs Bluetooth, which the simulator lacks, and the sheet's web process can crash. Finish the round trip on a real iPhone.
 - **Clerk's shared Google credentials work only on the development instance.** Production needs the owner's own ([#118](https://github.com/ebh/andthen/issues/118)), so the Google button fails on `app.andthen.page` until then.
 - **A store app with Google needs Sign in with Apple to pass iOS App Review** (Guideline 4.8, [#106](https://github.com/ebh/andthen/issues/106)). Internal TestFlight is not affected.
-- **Headless Chromium fails Clerk's bot check at sign-up.** Headed Chromium passes, so the e2e tests cover anonymous journeys only.
+- **Headless Chromium fails Clerk's bot check at sign-up, not at sign-in.** Signing in by the email-code route works headless. Headed Chromium passes both, so the e2e tests cover anonymous journeys only.
 
 ## Not checked
 

@@ -1,7 +1,7 @@
 import { getRandomBytes } from "expo-crypto";
 import { getItemAsync, setItemAsync } from "expo-secure-store";
 
-import { parseApiOrigin } from "./apiOrigin";
+import { parseApiOrigin } from "./api/apiOrigin";
 import { createDeviceTokenSource } from "./deviceTokenSource";
 import type { StoreAppConnection } from "./deviceTokenSource";
 

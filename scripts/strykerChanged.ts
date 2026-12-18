@@ -3,23 +3,18 @@ import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  DEFAULT_BASE_REF,
-  gatherScopeInput,
-  isTreeClean,
-  mergeBase,
-  topLevelOf,
-} from "./branchChanges.ts";
+import { gatherScopeInput, isTreeClean, mergeBase, topLevelOf } from "./branchChanges.ts";
 import { patchId, whyNoRecord, writePassRecord } from "./mutationPassRecord.ts";
+import { baseRefForRun } from "./strykerBase.ts";
 import { strykerArguments, strykerScope } from "./strykerScope.ts";
 
 // `pnpm stryker:changed` runs Stryker on the source files this branch changes, or on everything
 // when the mutation setup changed (the scope rules are in `strykerScope.ts`). After a pass on a
 // clean tree that did not change during the run, it records the branch's patch-id, which the PR
 // hook checks. The record names the base, and the hook accepts it only for a PR that targets that
-// base, so a stacked branch needs `--base origin/<parent>`.
-const baseRef = parseBaseRef(process.argv.slice(2));
+// base. Without `--base` the base is the stack parent, else `origin/main`.
 const topLevel = topLevelOf(process.cwd());
+const baseRef = baseRefForRun(process.argv.slice(2), topLevel);
 const base = mergeBase(topLevel, baseRef);
 const startedClean = isTreeClean(topLevel);
 if (!startedClean) {
@@ -71,22 +66,4 @@ if (problem === undefined) {
   console.log("Mutation pass recorded for this branch.");
 } else {
   console.log(`No pass recorded: ${problem}`);
-}
-
-function parseBaseRef(args: string[]): string {
-  if (args.length === 0) {
-    return DEFAULT_BASE_REF;
-  }
-  const [flag, ref, ...rest] = args;
-  if (
-    flag === "--base" &&
-    ref !== undefined &&
-    ref !== "" &&
-    !ref.startsWith("-") &&
-    rest.length === 0
-  ) {
-    return ref;
-  }
-
-  throw new Error("Usage: pnpm stryker:changed [--base <ref>]");
 }

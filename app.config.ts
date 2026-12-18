@@ -1,6 +1,6 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-import { parseApiOrigin } from "./src/client/apiOrigin.ts";
+import { parseApiOrigin } from "./src/client/api/apiOrigin.ts";
 
 /**
  * Adds to `app.json` what depends on the build's environment: the domain whose https links open the

@@ -7,6 +7,7 @@ A group writes a story in turns. One Cloudflare Worker (Hono) serves `/api/*`, s
 - **Parse untyped data with Zod; never assert types.** `as`, `<T>x` and `!` fail lint, tests included. `as const` is fine. Untyped data means `req.json()`, `res.json()`, D1 rows (parse the result; no `.first<T>()`), WebSocket messages and AI output.
 - **Shared contracts live in `src/shared/`**, pure and runnable in both Worker and browser. API request/response schemas go in `src/shared/api.ts`.
 - **Keep Worker logic out of files that import `cloudflare:*`.** Those files can't run in Node, so Stryker can't mutate them. `src/worker/app.ts` holds the Hono app; `src/worker/index.ts` only re-exports it with `StoryRoom`.
+- **Verification is first-class.** A refactor that makes it easier for agents and CI to verify a change and catch a regression is in scope, even when it changes no behaviour.
 - **After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen`** and commit `worker-configuration.d.ts`. CI fails if it is stale.
 - **A new D1 change is a new file in `migrations/`.** Never edit an applied migration.
 - **A plan for a change to what is stored, sent or shown, or to who can see it, checks every legal document against `.claude/rules/legal-impact.md`.** Each document the change makes false gets a new version as a step in the plan, and the plan names the sentence that breaks. A document left alone gets a line saying why.
@@ -25,7 +26,7 @@ A group writes a story in turns. One Cloudflare Worker (Hono) serves `/api/*`, s
 
 `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage` must all pass. `pnpm build` produces `dist/`, which the Worker serves.
 
-Run `pnpm stryker:changed` with your changes committed. It mutates the source files the branch adds or changes, plus the source file beside each test it changes or deletes. A change to `stryker.config.json`, a Vitest config, Stryker or Vitest runs the whole `pnpm stryker`. A branch with nothing in scope skips the run. A project hook blocks `gh pr create` and `gh stack submit` until the run has passed. Stryker breaks below an 80% mutation score. CI does not run it, so this is the only place it is enforced.
+Run `pnpm stryker:changed` with your changes committed. It mutates the source files the branch adds or changes, plus the source file beside each test it changes or deletes. A change to `stryker.config.json`, a Vitest config, Stryker or Vitest runs the whole `pnpm stryker`. A file that is only moved, or whose only edits are import and export module names, is not mutated. A branch with nothing in scope skips the run. In a `gh stack` stack the run takes the branch below as its base, so the diff starts at the parent, but only when every branch below it already has a PR; otherwise the base is `origin/main`. For any other stacked PR pass `--base origin/<parent>`. The hook checks the run against the branch the PR targets (`--base` of `gh pr create`, or the branch below in the stack) and denies `gh stack submit` and `gh stack link` while a branch above the current one has no PR: submit from the top branch, or raise each branch with `gh pr create --base`. A project hook blocks `gh pr create`, `gh stack submit` and `gh stack link` until the run has passed. Stryker breaks below an 80% mutation score. CI does not run it, so this is the only place it is enforced.
 
 ## Background
 

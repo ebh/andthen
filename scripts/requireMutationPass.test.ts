@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { denyOnLoadFailure } from "./requireMutationPass.ts";
+import { denyOnLoadFailure, mightRaiseAPr } from "./requireMutationPass.ts";
 
 const raise = JSON.stringify({ tool_input: { command: "gh pr create --draft" }, cwd: "/repo" });
 
@@ -20,6 +20,12 @@ describe("denyOnLoadFailure", () => {
     });
   });
 
+  it("denies a stack link", () => {
+    const stdin = JSON.stringify({ tool_input: { command: "gh stack link a b" } });
+
+    expect(denyOnLoadFailure(stdin, "boom")).toContain("failed: boom");
+  });
+
   it("denies a stack submit, and names a thrown value that is not an Error", () => {
     const stdin = JSON.stringify({ tool_input: { command: "cd x && gh stack submit --auto" } });
 
@@ -32,5 +38,26 @@ describe("denyOnLoadFailure", () => {
     "",
   ])("allows silently when the input is not a raise: %j", (stdin) => {
     expect(denyOnLoadFailure(stdin, new Error("broken"))).toBeUndefined();
+  });
+});
+
+describe("mightRaiseAPr", () => {
+  it.each([
+    raise,
+    JSON.stringify({ tool_input: { command: "gh stack submit --auto" } }),
+    JSON.stringify({ tool_input: { command: "gh stack link a b" } }),
+    JSON.stringify({ tool_input: { command: "gh pr\tcreate" } }),
+    "gh pr create",
+  ])("is true for %j, so the hook logic is loaded", (stdin) => {
+    expect(mightRaiseAPr(stdin)).toBe(true);
+  });
+
+  it.each([
+    JSON.stringify({ tool_input: { command: "ls" }, cwd: "/repo" }),
+    JSON.stringify({ tool_input: { command: "pnpm install" }, cwd: "/repo" }),
+    JSON.stringify({ tool_input: { command: "gh pr view 1" }, cwd: "/repo" }),
+    "",
+  ])("is false for %j, so nothing is loaded", (stdin) => {
+    expect(mightRaiseAPr(stdin)).toBe(false);
   });
 });

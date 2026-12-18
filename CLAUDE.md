@@ -7,6 +7,7 @@ A group writes a story in turns. One Cloudflare Worker (Hono) serves `/api/*`, s
 - **Parse untyped data with Zod; never assert types.** `as`, `<T>x` and `!` fail lint, tests included. `as const` is fine. Untyped data means `req.json()`, `res.json()`, D1 rows (parse the result; no `.first<T>()`), WebSocket messages and AI output.
 - **Shared contracts live in `src/shared/`**, pure and runnable in both Worker and browser. API request/response schemas go in `src/shared/api.ts`.
 - **Keep Worker logic out of files that import `cloudflare:*`.** Those files can't run in Node, so Stryker can't mutate them. `src/worker/app.ts` holds the Hono app; `src/worker/index.ts` only re-exports it with `StoryRoom`.
+- **Verification is first-class.** A refactor that makes it easier for agents and CI to verify a change and catch a regression is in scope, even when it changes no behaviour.
 - **After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen`** and commit `worker-configuration.d.ts`. CI fails if it is stale.
 - **A new D1 change is a new file in `migrations/`.** Never edit an applied migration.
 - **A plan for a change to what is stored, sent or shown, or to who can see it, checks every legal document against `.claude/rules/legal-impact.md`.** Each document the change makes false gets a new version as a step in the plan, and the plan names the sentence that breaks. A document left alone gets a line saying why.

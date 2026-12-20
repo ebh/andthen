@@ -26,7 +26,7 @@
     "test-results/**",
     "playwright-report/**",
     // Run by Maestro's own JavaScript engine, which provides `http` and `output` as globals.
-    "maestro/scripts/**"
+    "e2e/store-app/scripts/**"
   ],
   "overrides": [
     {

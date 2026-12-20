@@ -29,7 +29,7 @@ export default defineConfig(
     ".wrangler/**",
     "test-results/**",
     "playwright-report/**",
-    "maestro/scripts/**",
+    "e2e/store-app/scripts/**",
     // Plain CommonJS that Expo loads; no tsconfig covers it.
     "fingerprint.config.cjs",
     "worker-configuration.d.ts",

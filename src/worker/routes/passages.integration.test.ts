@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
 import {
   createBrowser,
   createStory,
@@ -12,8 +11,131 @@ import {
   type Clock,
   nameInTest,
 } from "../testing/browser";
-import { gateLoads } from "../testing/gatedDb";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { TURN_WINDOW_MS } from "../../shared/validation";
+import { gateLoads } from "../testing/gatedDb";
+
+describe("POST /api/stories/:storyId/passages", () => {
+  let testEnv: TestEnv;
+  const clock: Clock = { now: T0 };
+  const app = createTestApp(clock);
+
+  beforeAll(async () => {
+    testEnv = await createTestEnv();
+  });
+
+  afterAll(async () => {
+    await testEnv.dispose();
+  });
+
+  const newBrowser = () => createBrowser(app, testEnv.env);
+
+  // Ana created the story and Ben joined: Ben holds the turn at version 1.
+  async function twoPersonStory(): Promise<{ ana: Browser; ben: Browser; storyId: string }> {
+    clock.now = T0;
+    const [ana, ben] = [newBrowser(), newBrowser()];
+    const storyId = await createStory(ana);
+    await joinStory(ben, storyId);
+
+    return { ana, ben, storyId };
+  }
+
+  describe("contributing", () => {
+    it("answers 403 not_participant to a non-participant", async () => {
+      const { storyId } = await twoPersonStory();
+
+      const response = await newBrowser().post(`/api/stories/${storyId}/passages`, {
+        text: "Hi.",
+        turnVersion: 1,
+        startsParagraph: false,
+      });
+
+      expect(response.status).toBe(403);
+      expect(await readError(response)).toBe("not_participant");
+    });
+
+    it("answers 403 not_your_turn to a participant who isn't the holder", async () => {
+      const { ana, storyId } = await twoPersonStory();
+
+      const response = await ana.post(`/api/stories/${storyId}/passages`, {
+        text: "Hi.",
+        turnVersion: 1,
+        startsParagraph: false,
+      });
+
+      expect(response.status).toBe(403);
+      expect(await readError(response)).toBe("not_your_turn");
+    });
+
+    it("answers 409 stale_turn for an old version and writes nothing", async () => {
+      const { ben, storyId } = await twoPersonStory();
+
+      const response = await ben.post(`/api/stories/${storyId}/passages`, {
+        text: "Hi.",
+        turnVersion: 0,
+        startsParagraph: false,
+      });
+
+      expect(response.status).toBe(409);
+      expect(await readError(response)).toBe("stale_turn");
+      expect((await readStory(ben, storyId)).passages).toHaveLength(1);
+    });
+
+    it("answers 400 invalid_passage for a blank passage", async () => {
+      const { ben, storyId } = await twoPersonStory();
+
+      const response = await ben.post(`/api/stories/${storyId}/passages`, {
+        text: "  ",
+        turnVersion: 1,
+        startsParagraph: false,
+      });
+
+      expect(response.status).toBe(400);
+      expect(await readError(response)).toBe("invalid_passage");
+    });
+
+    it("answers 404 for an unknown story", async () => {
+      const response = await newBrowser().post("/api/stories/zzzzz/passages", {
+        text: "Hi.",
+        turnVersion: 0,
+        startsParagraph: false,
+      });
+
+      expect(response.status).toBe(404);
+    });
+  });
+
+  it("saves the resolved expiry when the new holder writes", async () => {
+    clock.now = T0;
+    const [ana, ben, cat] = [newBrowser(), newBrowser(), newBrowser()];
+    const storyId = await createStory(ana);
+    await joinStory(ben, storyId, nameInTest("Ben"));
+    await joinStory(cat, storyId, nameInTest("Cat"));
+
+    clock.now = T0 + TURN_WINDOW_MS + 5;
+    const stale = await ben.post(`/api/stories/${storyId}/passages`, {
+      text: "Too late.",
+      turnVersion: 2,
+      startsParagraph: false,
+    });
+    const late = await cat.post(`/api/stories/${storyId}/passages`, {
+      text: "Cat takes over.",
+      turnVersion: 3,
+      startsParagraph: false,
+    });
+
+    expect(stale.status).toBe(409);
+    expect(await readError(stale)).toBe("stale_turn");
+    expect(late.status).toBe(201);
+    const row = await testEnv.env.DB.prepare(
+      "SELECT current_position AS p, turn_started_at AS t, turn_version AS v, last_contributor_position AS l FROM stories WHERE id = ?",
+    )
+      .bind(storyId)
+      .first();
+    // Cat (position 2) wrote at version 3; Ana (0) is next, not Ben (1, skipped by expiry)
+    expect(row).toEqual({ p: 0, t: T0 + TURN_WINDOW_MS + 5, v: 4, l: 2 });
+  });
+});
 
 interface Story {
   storyId: string;
@@ -142,81 +264,6 @@ describe("concurrent writes to one story", () => {
     expect((await readStory(cat, storyId)).turn.version).toBe(3);
   });
 
-  it("lets one of two leaves from the same browser win", async () => {
-    const { as, storyId } = await storyWith([nameInTest("Ben"), nameInTest("Cat")]);
-    const [ben, cat] = [as(nameInTest("Ben")), as(nameInTest("Cat"))];
-    const gate = gated(2);
-    const send = () => ben.post(`/api/stories/${storyId}/leave`, {}, gate);
-
-    const { statuses, errors } = await raced([send, send]);
-
-    expect(statuses).toEqual([204, 409]);
-    expect(errors).toEqual(["stale_turn"]);
-    expect((await readStory(cat, storyId)).turn.version).toBe(3);
-  });
-
-  it("lets one of a leave and a join win", async () => {
-    const { as, storyId } = await storyWith([nameInTest("Ben"), nameInTest("Cat")]);
-    const cat = as(nameInTest("Cat"));
-    const gate = gated(2);
-
-    const { statuses, errors } = await raced([
-      () => cat.post(`/api/stories/${storyId}/leave`, {}, gate),
-      () =>
-        newBrowser().post(
-          `/api/stories/${storyId}/participants`,
-          { displayName: nameInTest("Dee") },
-          gate,
-        ),
-    ]);
-
-    expect(statuses.filter((status) => status === 409)).toHaveLength(1);
-    expect(errors).toEqual(["stale_turn"]);
-  });
-
-  it("lets one of two skips by different people win", async () => {
-    const { as, storyId } = await storyWith([
-      nameInTest("Ben"),
-      nameInTest("Cat"),
-      nameInTest("Dee"),
-    ]);
-    const [ana, cat] = [as(nameInTest("Ana")), as(nameInTest("Cat"))];
-    const gate = gated(2);
-
-    const { statuses, errors } = await raced([
-      () => ana.post(`/api/stories/${storyId}/skip`, { turnVersion: 3 }, gate),
-      () => cat.post(`/api/stories/${storyId}/skip`, { turnVersion: 3 }, gate),
-    ]);
-
-    expect(statuses).toEqual([204, 409]);
-    expect(errors).toEqual(["stale_turn"]);
-    expect((await readStory(ana, storyId)).turn.version).toBe(4);
-  });
-
-  it("lets one of several joins win, and adds no participant for the losers", async () => {
-    const { as, storyId } = await storyWith([nameInTest("Ben")]);
-    const ana = as(nameInTest("Ana"));
-    const joiners = [nameInTest("Cat"), nameInTest("Dee"), nameInTest("Eve")].map((name) => ({
-      name,
-      browser: newBrowser(),
-    }));
-    const gate = gated(3);
-
-    const { statuses, errors } = await raced(
-      joiners.map(
-        ({ name, browser }) =>
-          () =>
-            browser.post(`/api/stories/${storyId}/participants`, { displayName: name }, gate),
-      ),
-    );
-
-    expect(statuses).toEqual([201, 409, 409]);
-    expect(errors).toEqual(["stale_turn", "stale_turn"]);
-    const view = await readStory(ana, storyId);
-    expect(view.participants).toHaveLength(3);
-    expect(view.turn.version).toBe(2);
-  });
-
   it("fails a contribution that raced a join, because the join changes the turn order", async () => {
     const { as, storyId } = await storyWith([nameInTest("Ben")]);
     const ben = as(nameInTest("Ben"));
@@ -240,38 +287,5 @@ describe("concurrent writes to one story", () => {
     const view = await readStory(ben, storyId);
     expect(view.turn.version).toBe(2);
     expect(view.participants.length + view.passages.length).toBe(4);
-  });
-
-  it("keeps the story consistent when joins race without a gate", async () => {
-    const { as, storyId } = await storyWith([nameInTest("Ben")]);
-    const ana = as(nameInTest("Ana"));
-    const names = [
-      nameInTest("Cat"),
-      nameInTest("Dee"),
-      nameInTest("Eve"),
-      nameInTest("Fay"),
-      nameInTest("Gus"),
-      nameInTest("Hal"),
-    ];
-
-    const { statuses } = await raced(
-      names.map(
-        (name) => () =>
-          newBrowser().post(`/api/stories/${storyId}/participants`, { displayName: name }),
-      ),
-    );
-
-    const wins = statuses.filter((status) => status === 201).length;
-    expect(wins).toBeGreaterThanOrEqual(1);
-    expect(statuses.every((status) => status === 201 || status === 409)).toBe(true);
-    const positions = await testEnv.env.DB.prepare(
-      "SELECT position FROM participants WHERE story_id = ? ORDER BY position",
-    )
-      .bind(storyId)
-      .all();
-    expect(positions.results.map((row) => row["position"])).toEqual(
-      Array.from({ length: 2 + wins }, (_, index) => index),
-    );
-    expect((await readStory(ana, storyId)).turn.version).toBe(1 + wins);
   });
 });

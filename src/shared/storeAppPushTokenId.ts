@@ -1,4 +1,4 @@
-import { pushSubscriptionIdOf, type Sha256 } from "./pushSubscriptionId";
+import { pushSubscriptionIdOf, type Sha256 } from "./pushSubscriptionId.ts";
 
 /**
  * The ID of an store app push token: the SHA-256 of the token as 64 lowercase hex characters, made the

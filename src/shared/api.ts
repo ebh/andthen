@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { isLegalDocumentId } from "./legalDocuments";
-import { MY_STORIES_DEFAULT_LIMIT, MY_STORIES_MAX_LIMIT, normaliseStoryId } from "./validation";
+import { isLegalDocumentId } from "./legalDocuments.ts";
+import { MY_STORIES_DEFAULT_LIMIT, MY_STORIES_MAX_LIMIT, normaliseStoryId } from "./validation.ts";
 
 // Request bodies carry plain strings: routes run validatePassage and validateDisplayName, so the
 // length rules live in one place and fail with invalid_passage or invalid_display_name.

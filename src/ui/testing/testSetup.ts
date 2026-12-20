@@ -2,7 +2,7 @@ import { afterEach } from "vitest";
 
 import { installMatchMedia, resetScreen } from "./testScreen";
 
-// Component tests opt into jsdom with a docblock; the rest of src/ui has no window.
+// Only the component project runs in jsdom; every other test has no window.
 if (typeof window !== "undefined") {
   installMatchMedia();
   // Tamagui's Spinner turns with the web animations API, which jsdom lacks.

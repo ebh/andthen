@@ -1,5 +1,9 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
+// Stryker runs from a sandbox under the gitignored .stryker-tmp, where git lists no tracked files,
+// so the tools tests that read the repo fail there. Stryker mutates only src, so it skips them.
+const underStryker = process.env.STRYKER_MUTATOR_WORKER !== undefined;
+
 export default defineConfig({
   resolve: {
     // The Expo UI under src/ui renders on react-native-web in jsdom, as the web export does.
@@ -33,10 +37,9 @@ export default defineConfig({
         extends: true,
         test: { name: "integration", include: ["src/**/*.integration.test.ts"] },
       },
-      {
-        extends: true,
-        test: { name: "tools", include: ["scripts/**/*.test.ts"] },
-      },
+      ...(underStryker
+        ? []
+        : [{ extends: true, test: { name: "tools", include: ["scripts/**/*.test.ts"] } }]),
     ],
     coverage: {
       provider: "v8",

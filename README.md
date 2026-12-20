@@ -32,13 +32,13 @@ Needs Node 26.13.0 and pnpm 12.16.1. No Cloudflare account or login is needed.
    ```sh
    pnpm dev
    ```
-5. Open <http://localhost:5173>. Use `localhost`, not `127.0.0.1`: the login cookie only works without HTTPS on `localhost`.
+5. Open <http://localhost:5173>, or the address `pnpm dev` prints if another worktree already holds that port. Use `localhost`, not `127.0.0.1`: the login cookie only works without HTTPS on `localhost`.
 
 What you should see: a form asking for your name and an opening passage. Start a story and the Worker creates it and sends you to `/<5 characters>`. That page, along with joining, the story itself and your list of stories, is not in the new app yet, so you land on the not-found page. The API behind them works; see [docs/api.md](docs/api.md).
 
-Signing in works with no Clerk setup, because the committed `.env` holds the publishable key of the project's development Clerk instance. Sign-ups from your clone land in that instance. The app works without signing in. The same `.env` points the iOS simulator app at the local Worker with `EXPO_PUBLIC_API_ORIGIN=http://localhost:8787`.
+Signing in works with no Clerk setup, because the committed `.env` holds the publishable key of the project's development Clerk instance. Sign-ups from your clone land in that instance. The app works without signing in. The same `.env` points the iOS simulator app at the local Worker with `EXPO_PUBLIC_API_ORIGIN=http://localhost:8787`, the Worker's usual port. `pnpm dev` passes Metro the Worker's actual origin, so the app finds it on any port.
 
-Local data lives in `.wrangler/state`; delete that folder to start clean. Copy `.dev.vars.example` to `.dev.vars` to change local variables. To try the real model, see [docs/deployment.md](docs/deployment.md#trying-the-real-model-locally).
+Local data lives in `.local/wrangler-state`; delete that folder to start clean. Copy `.dev.vars.example` to `.dev.vars` to change local variables. To try the real model, see [docs/deployment.md](docs/deployment.md#trying-the-real-model-locally).
 
 ## Commands
 

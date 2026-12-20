@@ -3,9 +3,9 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OPENING_HIDDEN_LABEL } from "../../client/blockMessages";
-import { setLeftStoryNote, takeLeftStoryNote } from "../../client/leftStoryNote";
-import { jsonResponse } from "../../client/testFixtures";
+import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
+import { setLeftStoryNote, takeLeftStoryNote } from "../../client/logic/leftStoryNote";
+import { jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk } from "../testing/clerkStub";
 import { NewStory } from "./NewStory";

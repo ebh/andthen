@@ -1,6 +1,6 @@
-import { OPENING_HIDDEN_LABEL } from "../../client/blockMessages";
-import { isOpeningObscured } from "../../client/blocks";
-import { useAuthorsSeen, useBlocks } from "../../client/useBlocks";
+import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
+import { isOpeningObscured } from "../../client/logic/blocks";
+import { useAuthorsSeen, useBlocks } from "../../client/hooks/useBlocks";
 import { ObscuredPassage } from "../ui-components/custom/ObscuredPassage";
 
 interface OpeningProps {

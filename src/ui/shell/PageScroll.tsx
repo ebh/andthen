@@ -3,7 +3,7 @@ import { useRef } from "react";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { ScrollView } from "tamagui";
 
-import type { ScrollPosition } from "../../client/writeButton";
+import type { ScrollPosition } from "../../client/logic/writeButton";
 import { PageScrollContext } from "./PageScrollContext";
 
 /**

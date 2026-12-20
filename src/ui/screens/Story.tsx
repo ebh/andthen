@@ -2,9 +2,9 @@ import { useLocalSearchParams } from "expo-router";
 import { Button, Paragraph, Spinner, YStack } from "tamagui";
 import { z } from "zod";
 
-import type { ApiFailure } from "../../client/api";
-import { describeFailure } from "../../client/messages";
-import { useStory } from "../../client/useStory";
+import type { ApiFailure } from "../../client/api/api";
+import { describeFailure } from "../../client/logic/messages";
+import { useStory } from "../../client/hooks/useStory";
 import { normaliseStoryId } from "../../shared/validation";
 import { JoinForm } from "../domain-components/JoinForm";
 import { NotFound } from "./NotFound";

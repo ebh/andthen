@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
-import { rejoinStory } from "../../client/api";
-import { joinOutcome } from "../../client/joinOutcome";
-import { describeFailure } from "../../client/messages";
+import { rejoinStory } from "../../client/api/api";
+import { joinOutcome } from "../../client/logic/joinOutcome";
+import { describeFailure } from "../../client/logic/messages";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import { Opening } from "./Opening";
 import { pageTitleStyle } from "../shell/textStyles";

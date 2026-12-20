@@ -3,8 +3,8 @@ import type { ReactElement } from "react";
 import { TamaguiProvider } from "tamagui";
 
 import { tamaguiConfig } from "../../../tamagui.config";
-import { blockIdFor, type Block } from "../../client/blocks";
-import { BlocksContext, type BlocksValue } from "../../client/useBlocks";
+import { blockIdFor, type Block } from "../../client/logic/blocks";
+import { BlocksContext, type BlocksValue } from "../../client/hooks/useBlocks";
 
 /**
  * Renders a page inside the app's Tamagui provider and `light` theme, as the root layout does,

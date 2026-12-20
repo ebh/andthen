@@ -13,9 +13,9 @@ import {
 
 import { tamaguiConfig } from "../../../tamagui.config";
 
-import { describeTimeLeft } from "../../client/format";
-import { canSkipTurn, skipLabel, turnHolder } from "../../client/storyRules";
-import { themeNameFor } from "../../client/themeName";
+import { describeTimeLeft } from "../../client/logic/format";
+import { canSkipTurn, skipLabel, turnHolder } from "../../client/logic/storyRules";
+import { themeNameFor } from "../../client/logic/themeName";
 import type { StoryView } from "../../shared/api";
 import { ContactLink } from "../shell/ContactLink";
 import { InstallButton } from "../shell/InstallButton";

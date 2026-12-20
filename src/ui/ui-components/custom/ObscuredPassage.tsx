@@ -1,8 +1,8 @@
 import type { KeyboardEvent } from "react";
 import { Text } from "tamagui";
 
-import { isRevealKey } from "../../../client/blocks";
-import { standIn } from "../../../client/standIn";
+import { isRevealKey } from "../../../client/logic/blocks";
+import { standIn } from "../../../client/logic/standIn";
 
 interface ObscuredPassageProps {
   /** Only its shape is used: the real text never reaches the page. */

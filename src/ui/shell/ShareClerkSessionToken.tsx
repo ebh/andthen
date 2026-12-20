@@ -1,9 +1,9 @@
 import { useAuth } from "@clerk/expo";
 import { useEffect } from "react";
 
-import { setSessionSource } from "../../client/sessionToken";
+import { setSessionSource } from "../../client/services/sessionToken";
 
-/** Hands Clerk's auth state to `src/client/api.ts`, which can't call hooks. Renders nothing. */
+/** Hands Clerk's auth state to `src/client/api/api.ts`, which can't call hooks. Renders nothing. */
 export function ShareClerkSessionToken() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
 

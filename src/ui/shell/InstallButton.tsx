@@ -1,6 +1,6 @@
 import { Button } from "tamagui";
 
-import { useAppInstall } from "../../client/appInstall";
+import { useAppInstall } from "../../client/services/appInstall";
 
 /** Offers to install the app where the browser has said it can. Absent everywhere else. */
 export function InstallButton() {

@@ -1,8 +1,8 @@
 import { Button, Menu, Text } from "tamagui";
 
-import type { BlockAction } from "../../client/blocks";
-import { isKeyboardFocus } from "../../client/platformKeyboardFocus";
-import type { BlockOffer } from "../../client/storyRules";
+import type { BlockAction } from "../../client/logic/blocks";
+import { isKeyboardFocus } from "../../client/platform/platformKeyboardFocus";
+import type { BlockOffer } from "../../client/logic/storyRules";
 
 interface AuthorMenuProps {
   name: string;

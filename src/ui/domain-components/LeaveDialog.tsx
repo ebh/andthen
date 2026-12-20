@@ -1,6 +1,6 @@
 import { AlertDialog, Button, XStack, YStack } from "tamagui";
 
-import type { TurnAfterLeaving } from "../../client/storyRules";
+import type { TurnAfterLeaving } from "../../client/logic/storyRules";
 import { sectionTitleStyle } from "../shell/textStyles";
 
 interface LeaveDialogProps {

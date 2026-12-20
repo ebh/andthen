@@ -1,8 +1,8 @@
 import { useId } from "react";
 import { Label, Paragraph, Switch, XStack, YStack } from "tamagui";
 
-import { turnAlertsMessages } from "../../client/platformTurnAlertsMessages";
-import { switchFlags, useTurnAlerts } from "../../client/turnAlerts";
+import { turnAlertsMessages } from "../../client/platform/platformTurnAlertsMessages";
+import { switchFlags, useTurnAlerts } from "../../client/services/turnAlerts";
 
 const SWITCH_LABEL = "Notify me when it’s my turn";
 

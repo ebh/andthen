@@ -1,7 +1,7 @@
 import { useAuth } from "@clerk/expo";
 import { useEffect } from "react";
 
-import { addDeviceUserToAccount } from "../../client/account";
+import { addDeviceUserToAccount } from "../../client/services/account";
 
 /**
  * Brings this device's stories into the account whenever a session is there: on app load, and

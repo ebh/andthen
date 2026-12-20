@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { SignInAttempt, SignUpAttempt } from "../../client/emailSignIn";
+import type { SignInAttempt, SignUpAttempt } from "../../client/services/emailSignIn";
 
 export interface FakeClerk {
   isLoaded: boolean;

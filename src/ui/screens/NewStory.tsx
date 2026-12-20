@@ -15,12 +15,16 @@ import {
 } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../../shared/validation";
-import { createStory } from "../../client/api";
-import { takeLeftStoryNote } from "../../client/leftStoryNote";
-import { NAME_FAILURE_MESSAGES, describeFailure, describeNameProblem } from "../../client/messages";
-import { nameIsSettled, nameToSend, nameWasStale } from "../../client/userName";
-import { useMyStories } from "../../client/useMyStories";
-import { useUserName } from "../../client/useUserName";
+import { createStory } from "../../client/api/api";
+import { takeLeftStoryNote } from "../../client/logic/leftStoryNote";
+import {
+  NAME_FAILURE_MESSAGES,
+  describeFailure,
+  describeNameProblem,
+} from "../../client/logic/messages";
+import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { useMyStories } from "../../client/hooks/useMyStories";
+import { useUserName } from "../../client/hooks/useUserName";
 import { LengthLine } from "../domain-components/LengthLine";
 import { NameField } from "../domain-components/NameField";
 import { PassageField } from "../domain-components/PassageField";

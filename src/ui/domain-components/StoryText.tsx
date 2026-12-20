@@ -7,11 +7,11 @@ import {
   togglePin,
   uniqueAuthors,
   type AuthorInParagraph,
-} from "../../client/authorHighlight";
-import { blocksNotice, hiddenPassageLabel } from "../../client/blockMessages";
-import { isObscured, revealFor, type Reveal } from "../../client/blocks";
-import { blockOffer } from "../../client/storyRules";
-import { useAuthorsSeen, useBlocks, type BlocksValue } from "../../client/useBlocks";
+} from "../../client/logic/authorHighlight";
+import { blocksNotice, hiddenPassageLabel } from "../../client/logic/blockMessages";
+import { isObscured, revealFor, type Reveal } from "../../client/logic/blocks";
+import { blockOffer } from "../../client/logic/storyRules";
+import { useAuthorsSeen, useBlocks, type BlocksValue } from "../../client/hooks/useBlocks";
 import type { PassageView } from "../../shared/api";
 import { groupParagraphs } from "../../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";

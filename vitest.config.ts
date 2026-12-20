@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
-    setupFiles: ["src/client/testSetup.ts", "src/ui/testing/testSetup.ts"],
+    setupFiles: ["src/client/testing/testSetup.ts", "src/ui/testing/testSetup.ts"],
     coverage: {
       provider: "v8",
       include: ["src/ui/**/*.{ts,tsx}"],

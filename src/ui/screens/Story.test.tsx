@@ -3,8 +3,14 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OPENING_HIDDEN_LABEL } from "../../client/blockMessages";
-import { ME, OTHER, jsonResponse, noContentResponse, storyView } from "../../client/testFixtures";
+import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
+import {
+  ME,
+  OTHER,
+  jsonResponse,
+  noContentResponse,
+  storyView,
+} from "../../client/testing/testFixtures";
 import { params } from "../testing/routerStub";
 import { Story } from "./Story";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
@@ -12,7 +18,7 @@ import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 
 // The story board opens a live socket; its logic is covered in live.test.ts and useStoryLive.test.tsx.
-vi.mock("../../client/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
+vi.mock("../../client/hooks/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
 
 beforeEach(() => {
   params["storyId"] = "abc12";

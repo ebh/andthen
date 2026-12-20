@@ -2,7 +2,7 @@ import { useSignIn, useSignUp } from "@clerk/expo";
 import { useId, useState } from "react";
 import { Button, Form, Input, Label, Paragraph, YStack } from "tamagui";
 
-import { MIN_PASSWORD_LENGTH, submitStep, type EmailStep } from "../../client/emailSignIn";
+import { MIN_PASSWORD_LENGTH, submitStep, type EmailStep } from "../../client/services/emailSignIn";
 
 export function EmailSignIn() {
   const { signIn } = useSignIn();

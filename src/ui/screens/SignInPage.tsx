@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, type ReactNode } from "react";
 import { Spinner, YStack } from "tamagui";
 
-import { addDeviceUserToAccount } from "../../client/account";
+import { addDeviceUserToAccount } from "../../client/services/account";
 import { SimplePage } from "../shell/SimplePage";
 
 /**

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Button, Input, Label, Paragraph, YStack } from "tamagui";
 
-import { nameStep, type UserNameLoad } from "../../client/userName";
+import { nameStep, type UserNameLoad } from "../../client/logic/userName";
 
 interface NameFieldProps {
   load: UserNameLoad;

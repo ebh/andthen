@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppInstallState } from "../../client/appInstall";
+import type { AppInstallState } from "../../client/services/appInstall";
 import { InstallButton } from "./InstallButton";
 import { InstallButton as NativeInstallButton } from "./InstallButton.native";
 import { inTheme, renderPage } from "../testing/testRender";
@@ -13,7 +13,7 @@ const appInstall = vi.hoisted((): { state: AppInstallState; install: () => Promi
   install: vi.fn<() => Promise<void>>(),
 }));
 
-vi.mock("../../client/appInstall", () => ({
+vi.mock("../../client/services/appInstall", () => ({
   useAppInstall: () => ({ state: appInstall.state, install: appInstall.install }),
 }));
 

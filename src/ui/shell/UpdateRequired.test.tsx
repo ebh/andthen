@@ -8,7 +8,7 @@ import { UpdateRequired } from "./UpdateRequired";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 const appUpdate = vi.hoisted(() => ({ applyUpdate: vi.fn<() => Promise<void>>() }));
-vi.mock("../../client/platformAppUpdate", () => ({
+vi.mock("../../client/platform/platformAppUpdate", () => ({
   useAppUpdate: () => ({ updateReady: false, ...appUpdate }),
 }));
 

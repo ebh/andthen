@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { SuggestionsState } from "../../client/suggestions";
+import type { SuggestionsState } from "../../client/logic/suggestions";
 import { renderPage } from "../testing/testRender";
 import { SuggestionsSheet } from "./SuggestionsSheet";
 

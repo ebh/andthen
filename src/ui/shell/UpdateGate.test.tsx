@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { setClientOutdated } from "../../client/clientOutdated";
+import { setClientOutdated } from "../../client/services/clientOutdated";
 import { renderPage } from "../testing/testRender";
 import { UpdateGate } from "./UpdateGate";
 
@@ -20,7 +20,7 @@ vi.mock("expo-router", async () => ({
     return <p>The routed page</p>;
   },
 }));
-vi.mock("../../client/platformAppUpdate", () => ({
+vi.mock("../../client/platform/platformAppUpdate", () => ({
   useAppUpdate: () => ({
     updateReady: false,
     applyUpdate,

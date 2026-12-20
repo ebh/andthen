@@ -8,7 +8,7 @@
   },
   "include": [
     "src/service-worker",
-    "src/client/pushHandlers.ts",
+    "src/client/services/pushHandlers.ts",
     "src/shared/api.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",

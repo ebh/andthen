@@ -15,7 +15,7 @@ import {
 
 import { tamaguiConfig } from "../../../tamagui.config";
 
-import { themeNameFor } from "../../client/themeName";
+import { themeNameFor } from "../../client/logic/themeName";
 import { sectionTitleStyle } from "../shell/textStyles";
 
 interface SettingsSheetProps {

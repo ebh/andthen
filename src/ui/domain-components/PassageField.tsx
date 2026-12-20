@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { TextArea, useMedia } from "tamagui";
 
-import { passageFieldLines } from "../../client/passageFieldHeight";
-import { isSubmitChord } from "../../client/submitChord";
+import { passageFieldLines } from "../../client/logic/passageFieldHeight";
+import { isSubmitChord } from "../../client/logic/submitChord";
 
 interface PassageFieldProps {
   id: string;

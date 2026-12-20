@@ -1,6 +1,6 @@
 import { Serwist, type PrecacheEntry } from "serwist";
 
-import { openNotifiedStory, showPushedNotification } from "../client/pushHandlers";
+import { openNotifiedStory, showPushedNotification } from "../client/services/pushHandlers";
 import { LEGAL_PAGE_PREFIX } from "../shared/legalPageUrl";
 
 // Replaced with the list of files to precache when `scripts/buildServiceWorker.ts` bundles this file.

@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { Button, Form, H2, Paragraph } from "tamagui";
 
-import { joinStory } from "../../client/api";
-import { joinOutcome } from "../../client/joinOutcome";
-import { NAME_FAILURE_MESSAGES, describeFailure, describeNameProblem } from "../../client/messages";
-import { nameIsSettled, nameStep, nameToSend, nameWasStale } from "../../client/userName";
-import { useUserName } from "../../client/useUserName";
+import { joinStory } from "../../client/api/api";
+import { joinOutcome } from "../../client/logic/joinOutcome";
+import {
+  NAME_FAILURE_MESSAGES,
+  describeFailure,
+  describeNameProblem,
+} from "../../client/logic/messages";
+import { nameIsSettled, nameStep, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { useUserName } from "../../client/hooks/useUserName";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import { NameField } from "./NameField";
 import { pageTitleStyle } from "../shell/textStyles";

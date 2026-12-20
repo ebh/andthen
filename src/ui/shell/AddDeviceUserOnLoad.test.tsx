@@ -2,12 +2,14 @@
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { addDeviceUserToAccount } from "../../client/account";
+import { addDeviceUserToAccount } from "../../client/services/account";
 import { AddDeviceUserOnLoad } from "./AddDeviceUserOnLoad";
 import { clerk, resetClerk } from "../testing/clerkStub";
 
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
-vi.mock("../../client/account", () => ({ addDeviceUserToAccount: vi.fn<() => Promise<void>>() }));
+vi.mock("../../client/services/account", () => ({
+  addDeviceUserToAccount: vi.fn<() => Promise<void>>(),
+}));
 
 beforeEach(() => {
   resetClerk();

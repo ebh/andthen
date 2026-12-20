@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hiddenPassageLabel } from "../../client/blockMessages";
+import { hiddenPassageLabel } from "../../client/logic/blockMessages";
 import type { PassageView } from "../../shared/api";
 import { StoryText } from "./StoryText";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";

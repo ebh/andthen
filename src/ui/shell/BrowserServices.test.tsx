@@ -10,11 +10,13 @@ const client = vi.hoisted(() => ({
   startTurnAlerts: vi.fn<() => Promise<void>>(() => Promise.resolve()),
   useOpenNotifiedStory: vi.fn<() => void>(),
 }));
-vi.mock("../../client/appInstall", () => ({ startAppInstall: client.startAppInstall }));
-vi.mock("../../client/appUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
-vi.mock("../../client/platformAppUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
-vi.mock("../../client/turnAlerts", () => ({ startTurnAlerts: client.startTurnAlerts }));
-vi.mock("../../client/platformNotificationTap", () => ({
+vi.mock("../../client/services/appInstall", () => ({ startAppInstall: client.startAppInstall }));
+vi.mock("../../client/services/appUpdate", () => ({ startAppUpdates: client.startAppUpdates }));
+vi.mock("../../client/platform/platformAppUpdate", () => ({
+  startAppUpdates: client.startAppUpdates,
+}));
+vi.mock("../../client/services/turnAlerts", () => ({ startTurnAlerts: client.startTurnAlerts }));
+vi.mock("../../client/platform/platformNotificationTap", () => ({
   useOpenNotifiedStory: client.useOpenNotifiedStory,
 }));
 

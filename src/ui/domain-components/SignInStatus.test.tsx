@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { onSignedOut as onAccountSignedOut } from "../../client/account";
+import { onSignedOut as onAccountSignedOut } from "../../client/services/account";
 import { SignInStatus } from "./SignInStatus";
 import { clerk, resetClerk } from "../testing/clerkStub";
 import { inTheme, renderPage } from "../testing/testRender";
@@ -12,7 +12,7 @@ const alerts = vi.hoisted(() => ({ turnOff: vi.fn<() => Promise<boolean>>() }));
 
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
-vi.mock("../../client/turnAlerts", () => ({
+vi.mock("../../client/services/turnAlerts", () => ({
   useTurnAlerts: () => ({
     state: { type: "unavailable" },
     turnOn: vi.fn<() => void>(),

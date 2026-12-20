@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Button, Paragraph, YStack } from "tamagui";
 
-import { shareLink, shareLinkFailedMessage, shareLinkLabel } from "../../client/platformShareLink";
+import {
+  shareLink,
+  shareLinkFailedMessage,
+  shareLinkLabel,
+} from "../../client/platform/platformShareLink";
 
 type ShareState = "idle" | "copied" | "failed";
 

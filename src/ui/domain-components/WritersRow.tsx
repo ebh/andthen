@@ -1,8 +1,8 @@
 import type { Ref } from "react";
 import { Button, Paragraph, Progress, type TamaguiElement, XStack, YStack } from "tamagui";
 
-import { headline, isMyTurn, turnHolder } from "../../client/storyRules";
-import { timeLeftPercent, writersRowContent } from "../../client/writersRow";
+import { headline, isMyTurn, turnHolder } from "../../client/logic/storyRules";
+import { timeLeftPercent, writersRowContent } from "../../client/logic/writersRow";
 import type { StoryView } from "../../shared/api";
 
 interface WritersRowProps {

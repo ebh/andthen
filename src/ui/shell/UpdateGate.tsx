@@ -1,4 +1,4 @@
-import { useClientOutdated } from "../../client/clientOutdated";
+import { useClientOutdated } from "../../client/services/clientOutdated";
 import { AppNavigator } from "./AppNavigator";
 import { UpdateRequired } from "./UpdateRequired";
 

@@ -2,8 +2,8 @@ import { useCallback, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Button, type TamaguiElement } from "tamagui";
 
-import { requestSuggestions } from "../../client/api";
-import { suggestionsOutcome, type SuggestionsState } from "../../client/suggestions";
+import { requestSuggestions } from "../../client/api/api";
+import { suggestionsOutcome, type SuggestionsState } from "../../client/logic/suggestions";
 
 interface SuggestionsControl {
   state: SuggestionsState;

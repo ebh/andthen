@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-import { startAppInstall } from "../../client/appInstall";
-import { startAppUpdates } from "../../client/appUpdate";
-import { startTurnAlerts } from "../../client/turnAlerts";
+import { startAppInstall } from "../../client/services/appInstall";
+import { startAppUpdates } from "../../client/services/appUpdate";
+import { startTurnAlerts } from "../../client/services/turnAlerts";
 
 // Not in an effect: the browser can fire `beforeinstallprompt` before React mounts the layout.
 startAppInstall();

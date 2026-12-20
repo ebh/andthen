@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { takeLeftStoryNote } from "../../client/leftStoryNote";
+import { takeLeftStoryNote } from "../../client/logic/leftStoryNote";
 import {
   ME,
   OTHER,
@@ -12,8 +12,8 @@ import {
   jsonResponse,
   noContentResponse,
   storyView,
-} from "../../client/testFixtures";
-import { useStoryLive } from "../../client/useStoryLive";
+} from "../../client/testing/testFixtures";
+import { useStoryLive } from "../../client/hooks/useStoryLive";
 import { dismissTo } from "../testing/routerStub";
 import { StoryBoard } from "./StoryBoard";
 import { inTheme, renderPage } from "../testing/testRender";
@@ -22,7 +22,7 @@ import { setScreen } from "../testing/testScreen";
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 
 // The hook opens a real WebSocket; its logic is covered in live.test.ts and useStoryLive.test.tsx.
-vi.mock("../../client/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
+vi.mock("../../client/hooks/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
 
 // A shared CI runner under coverage runs the long flows here about ten times slower than a laptop,
 // which can pass the 5s default.

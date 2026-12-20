@@ -14,8 +14,8 @@ import {
 
 import { tamaguiConfig } from "../../../tamagui.config";
 
-import type { SuggestionsState } from "../../client/suggestions";
-import { themeNameFor } from "../../client/themeName";
+import type { SuggestionsState } from "../../client/logic/suggestions";
+import { themeNameFor } from "../../client/logic/themeName";
 import { sectionTitleStyle } from "../shell/textStyles";
 
 interface SuggestionsSheetProps {

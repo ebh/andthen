@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { addDeviceUserToAccount } from "../../client/account";
-import type { StartSSOFlow } from "../../client/googleSignIn";
+import { addDeviceUserToAccount } from "../../client/services/account";
+import type { StartSSOFlow } from "../../client/services/googleSignIn";
 import { clerk, resetClerk } from "../testing/clerkStub";
 import { dismissTo, routerStub } from "../testing/routerStub";
 import { SignIn } from "./SignIn";
@@ -25,7 +25,9 @@ vi.mock("@clerk/expo/web", () => ({
 }));
 vi.mock("@clerk/expo/experimental", () => ({ useSSO: () => ({ startSSOFlow }) }));
 vi.mock("expo-router", () => routerStub);
-vi.mock("../../client/account", () => ({ addDeviceUserToAccount: vi.fn<() => Promise<void>>() }));
+vi.mock("../../client/services/account", () => ({
+  addDeviceUserToAccount: vi.fn<() => Promise<void>>(),
+}));
 
 // What the page hands Clerk's form: how it routes, and a colour for every role it draws. A
 // colour is checked only to be set, because the theme owns its value.

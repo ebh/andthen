@@ -2,7 +2,7 @@
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getSessionToken, setSessionSource } from "../../client/sessionToken";
+import { getSessionToken, setSessionSource } from "../../client/services/sessionToken";
 import { clerk, resetClerk } from "../testing/clerkStub";
 import { ShareClerkSessionToken } from "./ShareClerkSessionToken";
 

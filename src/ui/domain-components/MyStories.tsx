@@ -1,8 +1,8 @@
 import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
-import { describeStatus } from "../../client/format";
-import type { MoreStoriesStatus } from "../../client/useMyStories";
-import { useNow } from "../../client/useNow";
+import { describeStatus } from "../../client/logic/format";
+import type { MoreStoriesStatus } from "../../client/hooks/useMyStories";
+import { useNow } from "../../client/hooks/useNow";
 import type { StorySummary } from "../../shared/api";
 import { Opening } from "./Opening";
 import { RouteLink } from "../shell/RouteLink";

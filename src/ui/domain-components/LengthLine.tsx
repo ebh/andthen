@@ -1,6 +1,6 @@
 import { Paragraph, Progress, YStack } from "tamagui";
 
-import { passageLengthView } from "../../client/passageLength";
+import { passageLengthView } from "../../client/logic/passageLength";
 
 interface LengthLineProps {
   length: number;

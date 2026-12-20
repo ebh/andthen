@@ -23,10 +23,10 @@ vi.mock("react-native", async (importOriginal) => ({
 }));
 // Stands in for the platform file Metro picks in a store app.
 vi.mock(
-  "../../client/platformUpdateRequired",
-  async () => await import("../../client/platformUpdateRequired.native"),
+  "../../client/platform/platformUpdateRequired",
+  async () => await import("../../client/platform/platformUpdateRequired.native"),
 );
-vi.mock("../../client/platformAppUpdate", () => ({
+vi.mock("../../client/platform/platformAppUpdate", () => ({
   useAppUpdate: () => ({
     updateReady: platform.updateReady,
     applyUpdate: vi.fn<() => Promise<void>>(),

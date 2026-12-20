@@ -8,7 +8,7 @@ paths:
   - "src/worker/push/push.ts"
   - "src/worker/push/turnPush.ts"
   - "src/worker/push/turnNotification.ts"
-  - "src/client/sessionToken.ts"
+  - "src/client/services/sessionToken.ts"
   - "src/shared/api.ts"
   - "wrangler.jsonc"
   - "package.json"

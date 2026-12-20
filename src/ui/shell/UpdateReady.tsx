@@ -1,7 +1,7 @@
 import { Button, Paragraph, XStack, YStack } from "tamagui";
 
-import { useAppUpdate } from "../../client/platformAppUpdate";
-import { useClientOutdated } from "../../client/clientOutdated";
+import { useAppUpdate } from "../../client/platform/platformAppUpdate";
+import { useClientOutdated } from "../../client/services/clientOutdated";
 
 /**
  * A quiet bar under the page that says a newer version has been downloaded. It sits below the

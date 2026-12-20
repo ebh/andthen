@@ -3,9 +3,9 @@ import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
 import { Button, Paragraph, type TamaguiElement, XStack, YStack, useMedia } from "tamagui";
 
-import { createPassage, leaveStory, skipTurn } from "../../client/api";
-import { inviteLinkUrl } from "../../client/inviteLink";
-import { setLeftStoryNote } from "../../client/leftStoryNote";
+import { createPassage, leaveStory, skipTurn } from "../../client/api/api";
+import { inviteLinkUrl } from "../../client/logic/inviteLink";
+import { setLeftStoryNote } from "../../client/logic/leftStoryNote";
 import {
   applySuggestion,
   editDraft,
@@ -17,22 +17,22 @@ import {
   type DraftState,
   type NoticePlace,
   type RaisedNotice,
-} from "../../client/storyBoard";
+} from "../../client/logic/storyBoard";
 import {
   composerBelowScreen,
   showWriteButton as writeButtonShowing,
   type ScrollPosition,
-} from "../../client/writeButton";
+} from "../../client/logic/writeButton";
 import {
   isMyTurn,
   myUserId,
   turnAfterLeaving,
   turnHolder,
   turnPassedLine,
-} from "../../client/storyRules";
-import { useNow } from "../../client/useNow";
+} from "../../client/logic/storyRules";
+import { useNow } from "../../client/hooks/useNow";
 import { passageLength, validatePassage } from "../../shared/validation";
-import { useStoryLive } from "../../client/useStoryLive";
+import { useStoryLive } from "../../client/hooks/useStoryLive";
 import type { StoryView } from "../../shared/api";
 import { AddBar } from "./AddBar";
 import { Composer } from "./Composer";

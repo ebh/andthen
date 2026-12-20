@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { canSkipTurn } from "../../client/storyRules";
+import { canSkipTurn } from "../../client/logic/storyRules";
 import { currentVersion } from "../../shared/legalDocuments";
 import {
   createLegalDocumentAcceptanceResponseSchema,

@@ -3,7 +3,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { setClientOutdated } from "../../client/clientOutdated";
+import { setClientOutdated } from "../../client/services/clientOutdated";
 import { inTheme, renderPage } from "../testing/testRender";
 import { UpdateReady } from "./UpdateReady";
 
@@ -12,7 +12,7 @@ const appUpdate = vi.hoisted(() => ({
   applyUpdate: vi.fn<() => Promise<void>>(),
   checkForUpdate: vi.fn<() => Promise<void>>(),
 }));
-vi.mock("../../client/platformAppUpdate", () => ({ useAppUpdate: () => appUpdate }));
+vi.mock("../../client/platform/platformAppUpdate", () => ({ useAppUpdate: () => appUpdate }));
 
 afterEach(() => {
   appUpdate.updateReady = false;

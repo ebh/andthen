@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { EmailStep, StepOutcome } from "../../client/emailSignIn";
+import type { EmailStep, StepOutcome } from "../../client/services/emailSignIn";
 import { EmailSignIn } from "./EmailSignIn";
 import { renderPage } from "../testing/testRender";
 
@@ -14,8 +14,8 @@ vi.mock("@clerk/expo", () => ({
   useSignIn: () => ({ signIn: {} }),
   useSignUp: () => ({ signUp: {} }),
 }));
-vi.mock("../../client/emailSignIn", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../client/emailSignIn")>()),
+vi.mock("../../client/services/emailSignIn", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../client/services/emailSignIn")>()),
   submitStep: clerk.submitStep,
 }));
 

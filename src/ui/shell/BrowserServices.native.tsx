@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-import { useOpenNotifiedStory } from "../../client/platformNotificationTap";
-import { startAppUpdates } from "../../client/platformAppUpdate";
-import { startTurnAlerts } from "../../client/turnAlerts";
+import { useOpenNotifiedStory } from "../../client/platform/platformNotificationTap";
+import { startAppUpdates } from "../../client/platform/platformAppUpdate";
+import { startTurnAlerts } from "../../client/services/turnAlerts";
 
 /**
  * The store apps have no service worker or install prompt, so they start the over-the-air update

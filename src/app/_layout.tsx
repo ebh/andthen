@@ -13,8 +13,8 @@ import { TamaguiProvider } from "tamagui";
 import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
-import { themeNameFor } from "../client/themeName";
-import { BlocksProvider } from "../client/useBlocks";
+import { themeNameFor } from "../client/logic/themeName";
+import { BlocksProvider } from "../client/hooks/useBlocks";
 import { AddDeviceUserOnLoad } from "../ui/shell/AddDeviceUserOnLoad";
 import { BrowserServices } from "../ui/shell/BrowserServices";
 import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";

@@ -2,7 +2,7 @@ import { useSSO } from "@clerk/expo/experimental";
 import { useState } from "react";
 import { Button, Paragraph, YStack } from "tamagui";
 
-import { signInWithGoogle } from "../../client/googleSignIn";
+import { signInWithGoogle } from "../../client/services/googleSignIn";
 
 export function GoogleSignInButton() {
   const { startSSOFlow } = useSSO();

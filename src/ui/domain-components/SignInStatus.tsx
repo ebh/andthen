@@ -2,8 +2,8 @@ import { useAuth, useUser } from "@clerk/expo";
 import { useState } from "react";
 import { Button, Paragraph, XStack, YStack } from "tamagui";
 
-import { announceSignedOut } from "../../client/account";
-import { useTurnAlerts } from "../../client/turnAlerts";
+import { announceSignedOut } from "../../client/services/account";
+import { useTurnAlerts } from "../../client/services/turnAlerts";
 import { RouteLink } from "../shell/RouteLink";
 
 interface SignInStatusProps {

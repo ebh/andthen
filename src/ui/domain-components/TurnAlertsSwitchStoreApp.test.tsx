@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TurnAlertsState } from "../../client/turnAlerts";
+import type { TurnAlertsState } from "../../client/services/turnAlerts";
 import { renderPage } from "../testing/testRender";
 import { TurnAlertsSwitch } from "./TurnAlertsSwitch";
 
@@ -19,15 +19,15 @@ const alerts = vi.hoisted((): FakeAlerts => ({
   turnOff: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
 }));
 
-vi.mock("../../client/turnAlerts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../client/turnAlerts")>()),
+vi.mock("../../client/services/turnAlerts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../client/services/turnAlerts")>()),
   useTurnAlerts: () => ({ state: alerts.state, turnOn: alerts.turnOn, turnOff: alerts.turnOff }),
 }));
 
 // Stands in for the platform file Metro picks in a store app.
 vi.mock(
-  "../../client/platformTurnAlertsMessages",
-  async () => await import("../../client/platformTurnAlertsMessages.native"),
+  "../../client/platform/platformTurnAlertsMessages",
+  async () => await import("../../client/platform/platformTurnAlertsMessages.native"),
 );
 
 const off: TurnAlertsState = { type: "ready", on: false, busy: false, failed: false };

@@ -10,8 +10,8 @@ import { ShareLinkButton } from "./ShareLinkButton";
 // Stands in for the platform file Metro picks in a store app. Pins that a store app offers the
 // system share sheet instead of the clipboard.
 vi.mock(
-  "../../client/platformShareLink",
-  async () => await import("../../client/platformShareLink.native"),
+  "../../client/platform/platformShareLink",
+  async () => await import("../../client/platform/platformShareLink.native"),
 );
 
 afterEach(() => {

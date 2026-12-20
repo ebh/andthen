@@ -113,6 +113,14 @@ export function pathOfWord(word: string, rootNames: ReadonlySet<string>): string
   return rootNames.has(first) ? value : undefined;
 }
 
+/**
+ * In prose and package scripts a bare word such as `test` is a command, not the folder, so there a
+ * word counts only when it has a slash or an extension.
+ */
+export function pathOfProseWord(word: string, rootNames: ReadonlySet<string>): string | undefined {
+  return /\/|\.\w/.test(word) ? pathOfWord(word, rootNames) : undefined;
+}
+
 function isGlob(value: string): boolean {
   return /[*?{}[\]]/.test(value);
 }

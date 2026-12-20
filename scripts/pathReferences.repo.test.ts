@@ -11,6 +11,7 @@ import {
   markdownCodeWords,
   markdownLinkTargets,
   packageScriptWords,
+  pathOfProseWord,
   pathOfWord,
   quotedStrings,
   rootNamesOf,
@@ -44,10 +45,11 @@ function filesMatching(pattern: RegExp): string[] {
 function references(
   sources: string[],
   valuesOf: (text: string, path: string) => string[],
+  readPath = pathOfWord,
 ): PathReference[] {
   return sources.flatMap((source) =>
     valuesOf(read(source), source).flatMap((word) => {
-      const value = pathOfWord(word, rootNames);
+      const value = readPath(word, rootNames);
 
       return value === undefined ? [] : [{ source, value }];
     }),
@@ -77,8 +79,8 @@ describe("paths named by config, workflows, hooks and docs", () => {
       workflowPaths,
     ),
     "Claude Code hooks": references([".claude/settings.json"], hookCommandPaths),
-    "package.json scripts": references(["package.json"], packageScriptWords),
-    "paths in docs": references(markdownFiles, markdownCodeWords),
+    "package.json scripts": references(["package.json"], packageScriptWords, pathOfProseWord),
+    "paths in docs": references(markdownFiles, markdownCodeWords, pathOfProseWord),
     "links in docs": references(markdownFiles, markdownLinkTargets),
   };
 

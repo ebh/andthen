@@ -8,6 +8,7 @@ import {
   markdownLinkTargets,
   markdownCodeWords,
   packageScriptWords,
+  pathOfProseWord,
   pathOfWord,
   quotedStrings,
   rootNamesOf,
@@ -54,6 +55,21 @@ describe("pathOfWord", () => {
 
   it("still recognises a folder that no longer exists, because the root list remembers it", () => {
     expect(pathOfWord("e2e/foo.ts", rootNames)).toBe("e2e/foo.ts");
+  });
+});
+
+describe("pathOfProseWord", () => {
+  it.each([
+    ["test/", "test"],
+    ["test/foo.ts", "test/foo.ts"],
+    ["package.json", "package.json"],
+    [".claude", ".claude"],
+  ])("reads %s as a path", (word, expected) => {
+    expect(pathOfProseWord(word, rootNames)).toBe(expected);
+  });
+
+  it.each(["test", "src", "test."])("skips the bare word %s", (word) => {
+    expect(pathOfProseWord(word, rootNames)).toBeUndefined();
   });
 });
 

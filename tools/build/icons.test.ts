@@ -113,7 +113,7 @@ function hex(byte: number | undefined): string {
 }
 
 function readRepoFile(path: string): string {
-  return readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), "utf8");
+  return readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8");
 }
 
 function appJsonPaths(): { icon: string; adaptiveIcon: string; splash: string } {

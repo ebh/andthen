@@ -3,7 +3,7 @@ import { Serwist, type PrecacheEntry } from "serwist";
 import { openNotifiedStory, showPushedNotification } from "../client/services/pushHandlers";
 import { LEGAL_PAGE_PREFIX } from "../shared/legalPageUrl";
 
-// Replaced with the list of files to precache when `scripts/buildServiceWorker.ts` bundles this file.
+// Replaced with the list of files to precache when `tools/build/buildServiceWorker.ts` bundles this file.
 declare const PRECACHE_ENTRIES: (PrecacheEntry | string)[];
 
 // A new build installs and then waits: there is no `skipWaiting`, so it takes over only when a page

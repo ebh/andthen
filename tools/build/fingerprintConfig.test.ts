@@ -13,7 +13,7 @@ const SourceSkips = z
   .parse(requireFromExpoUpdates("@expo/fingerprint")).SourceSkips;
 const config = z
   .object({ sourceSkips: z.array(z.string()) })
-  .parse(createRequire(import.meta.url)("../fingerprint.config.cjs"));
+  .parse(createRequire(import.meta.url)("../../fingerprint.config.cjs"));
 
 function unknownSkipNames(names: string[]): string[] {
   return names.filter((name) => typeof SourceSkips[name] !== "number");

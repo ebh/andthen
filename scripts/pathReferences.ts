@@ -19,7 +19,7 @@ export const ALLOWED_PATHS: ReadonlyArray<{ path: string; reason: string }> = [
   },
   {
     path: "tamagui.generated.css",
-    reason: "Made by `scripts/ensureGeneratedCss.ts`; ignored by git.",
+    reason: "Made by `tools/build/ensureGeneratedCss.ts`; ignored by git.",
   },
   { path: ".dev.vars", reason: "Local secrets for `pnpm dev`; ignored by git." },
   { path: "CLAUDE.local.md", reason: "The owner's private notes; not tracked." },

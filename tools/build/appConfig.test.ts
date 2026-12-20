@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import appConfig from "../app.config.ts";
+import appConfig from "../../app.config.ts";
 
 const appJson = {
   name: "And then",

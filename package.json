@@ -5,7 +5,7 @@
   "main": "src/entry",
   "scripts": {
     "dev": "node scripts/dev.ts",
-    "build": "tamagui build --target web ./src/ui -- expo export --platform web --output-dir dist && node scripts/buildLegalPages.ts && node scripts/buildServiceWorker.ts",
+    "build": "tamagui build --target web ./src/ui -- expo export --platform web --output-dir dist && node tools/build/buildLegalPages.ts && node tools/build/buildServiceWorker.ts",
     "cf-typegen": "wrangler types",
     "vapid-keys": "node scripts/generateVapidKeys.ts",
     "db:docs": "WRITE_DATABASE_DOC=1 vitest run src/worker/db/databaseDoc.integration.test.ts",
@@ -23,9 +23,9 @@
     "stryker": "stryker run",
     "stryker:changed": "node scripts/strykerChanged.ts",
     "legal:check": "node scripts/checkLegalVersions.ts",
-    "icons": "node scripts/renderIcons.ts",
-    "postinstall": "node scripts/renderIcons.ts",
-    "eas-build-post-install": "node scripts/ensureGeneratedCss.ts"
+    "icons": "node tools/build/renderIcons.ts",
+    "postinstall": "node tools/build/renderIcons.ts",
+    "eas-build-post-install": "node tools/build/ensureGeneratedCss.ts"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",

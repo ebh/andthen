@@ -12,6 +12,7 @@
     "*.config.ts",
     "eslint.config.ts",
     "scripts",
+    "tools",
     "src/shared/api.ts",
     "src/shared/apiLevel.ts",
     "src/client/api/apiOrigin.ts",

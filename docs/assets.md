@@ -11,20 +11,20 @@ assets/
 public/         served at the web root unchanged
   index.html, manifest.json    hand-written, in git
   icon.svg, favicon.ico, icon-*.png, apple-touch-icon.png    generated, not in git
-scripts/renderIcons.ts, scripts/icons.ts    make every generated file
+tools/build/renderIcons.ts, tools/build/icons.ts    make every generated file
 dist/legal/     the legal pages: made by `pnpm build`, not in git
 src/ui/         an image that one screen shows sits beside that screen
 ```
 
 `assets/` is Expo's folder for files the native build reads. `public/` is Expo's web root: everything in it is copied to `dist/` as it is.
 
-`dist/legal/` holds the legal pages as HTML, `<id>.html` for the current version and `<id>/v<n>.html` for each version. `scripts/buildLegalPages.ts` makes them from `legal/<id>/v<n>.md` during `pnpm build`, after the Expo export. Nothing in it is committed.
+`dist/legal/` holds the legal pages as HTML, `<id>.html` for the current version and `<id>/v<n>.html` for each version. `tools/build/buildLegalPages.ts` makes them from `legal/<id>/v<n>.md` during `pnpm build`, after the Expo export. Nothing in it is committed.
 
 ## How the icons are made
 
-`assets/brand/icon-foreground.svg` is the glyph on a transparent 1024 px square. `pnpm install` runs `scripts/renderIcons.ts` (the `postinstall` script), and `pnpm icons` runs it again after an art change. It lays the brand colour behind the glyph where an output needs a background, then draws every size with `@resvg/resvg-wasm`. That renderer is WebAssembly, so it needs no download or approval on install and draws the same pixels everywhere.
+`assets/brand/icon-foreground.svg` is the glyph on a transparent 1024 px square. `pnpm install` runs `tools/build/renderIcons.ts` (the `postinstall` script), and `pnpm icons` runs it again after an art change. It lays the brand colour behind the glyph where an output needs a background, then draws every size with `@resvg/resvg-wasm`. That renderer is WebAssembly, so it needs no download or approval on install and draws the same pixels everywhere.
 
-Every output is one row in `PNG_OUTPUTS` in `scripts/icons.ts`:
+Every output is one row in `PNG_OUTPUTS` in `tools/build/icons.ts`:
 
 | Output                                | Size     | Background            | Used by                                        |
 | ------------------------------------- | -------- | --------------------- | ---------------------------------------------- |
@@ -42,13 +42,13 @@ Every output is one row in `PNG_OUTPUTS` in `scripts/icons.ts`:
 - **iOS icon:** exactly 1024 by 1024, RGB, no alpha channel. App Store Connect rejects an alpha channel even when every pixel is opaque, so `opaquePng` writes RGB.
 - **Android adaptive icon:** the phone masks the outer third, so the glyph stays inside the centre 66%. A test checks it.
 - **Maskable web icon:** the glyph stays inside the centre 80%.
-- **Brand colour:** `#f6f1e7` is `BACKGROUND_COLOUR` in `scripts/icons.ts`. It is also in `app.json` and `public/manifest.json`; the three must match.
+- **Brand colour:** `#f6f1e7` is `BACKGROUND_COLOUR` in `tools/build/icons.ts`. It is also in `app.json` and `public/manifest.json`; the three must match.
 
 ## When you add a file
 
 | You are adding                                                                                                                          | It goes in                                                | Notes                                                                                                                                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New art for the app icon (#91)                                                                                                          | `assets/brand/`                                           | Keep the file name, or change `scripts/renderIcons.ts` to read the new one.                                                                                                                 |
+| New art for the app icon (#91)                                                                                                          | `assets/brand/`                                           | Keep the file name, or change `tools/build/renderIcons.ts` to read the new one.                                                                                                             |
 | Android themed icon (monochrome SVG)                                                                                                    | `assets/brand/`                                           | Add one output row, then name it in `app.json` as `android.adaptiveIcon.monochromeImage`.                                                                                                   |
 | iOS 26 icon made in Icon Composer (`.icon` folder)                                                                                      | `assets/brand/`                                           | Name it in `app.json` as `ios.icon`. The tool runs only on macOS, so this is the one icon that is not generated.                                                                            |
 | Android notification icon (white on transparent)                                                                                        | `assets/brand/`, with an output row                       | Needed with #108.                                                                                                                                                                           |

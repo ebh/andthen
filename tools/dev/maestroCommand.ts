@@ -1,4 +1,4 @@
-import { API_LEVEL } from "../src/shared/apiLevel.ts";
+import { API_LEVEL } from "../../src/shared/apiLevel.ts";
 
 /** The origin of the Worker the app under test talks to, as `URL.origin` writes it. */
 export function apiOrigin(raw: string | undefined): string {

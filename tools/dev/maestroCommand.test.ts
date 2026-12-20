@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { API_LEVEL } from "../src/shared/apiLevel.ts";
+import { API_LEVEL } from "../../src/shared/apiLevel.ts";
 import { apiOrigin, maestroArguments } from "./maestroCommand.ts";
 
 const origin = (): string => "https://example.com";

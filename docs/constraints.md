@@ -66,9 +66,9 @@ What the tools and platforms force on the code, each with the file that carries 
 - **Hermes has no global `crypto`.** Turn alerts could not be switched on in the store apps because `crypto.subtle.digest` threw ([#337](https://github.com/ebh/andthen/issues/337)). `src/client/api/api.ts` hashes a store app push token with `platformSha256`, which is `expo-crypto`'s `digest` in `src/client/platform/platformSha256.native.ts` and Web Crypto elsewhere. Shared code that must run in the apps takes the digest as a parameter (`Sha256` in `src/shared/pushSubscriptionId.ts`) and never reads `crypto` at import time.
 - **The iOS app's Hermes has no `Array.prototype.toSorted`.** A story or a home page with stories crashed at `src/client/hooks/useBlocks.tsx` ([#344](https://github.com/ebh/andthen/issues/344)). `eslint.config.ts` bans `toSorted` in the files the apps bundle; the Worker runs on V8 and may use it. Sort a copy with `[...items].sort()` and disable `unicorn/no-array-sort` on that line. `toReversed`, `toSpliced`, `findLast`, `findLastIndex`, `Object.groupBy` and `Map.groupBy` are present (checked against the Hermes build that React Native 0.88 ships). A polyfill in `src/entry.native.ts` would have fixed the two calls but hidden a third from lint.
 - **On iOS 26 a `headerStyle.backgroundColor` hides the native stack's large title.** `src/ui/shell/AppNavigator.native.tsx` leaves it unset.
-- **`expo start` rewrites `tsconfig.json`.** `scripts/dev.ts` sets `EXPO_NO_TYPESCRIPT_SETUP=1` to stop it.
+- **`expo start` rewrites `tsconfig.json`.** `tools/dev/dev.ts` sets `EXPO_NO_TYPESCRIPT_SETUP=1` to stop it.
 - **React is pinned to the exact version Expo pins.** `expo install --check` flags any other.
-- **The dev server and the Worker are different origins**, so the browser would hit CORS, `requireSameOrigin` and the `SameSite=Lax` cookie. `scripts/dev.ts` puts a proxy on one port; see `docs/deployment.md`.
+- **The dev server and the Worker are different origins**, so the browser would hit CORS, `requireSameOrigin` and the `SameSite=Lax` cookie. `tools/dev/dev.ts` puts a proxy on one port; see `docs/deployment.md`.
 
 ## Tamagui
 

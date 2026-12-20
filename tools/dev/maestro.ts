@@ -23,13 +23,13 @@ const MAESTRO_VERSION = "2.13.0";
 // From checksums_sha256.txt of the cli-2.13.0 release. Update both together.
 const MAESTRO_SHA256 = "ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff";
 
-const cliDir = fileURLToPath(new URL("../.maestro-cli/", import.meta.url));
+const cliDir = fileURLToPath(new URL("../../.maestro-cli/", import.meta.url));
 // Unpacked here and renamed to cliDir last, so an interrupted install leaves no half-made cliDir.
-const stagingDir = fileURLToPath(new URL("../.maestro-cli.staging/", import.meta.url));
-const binary = fileURLToPath(new URL("../.maestro-cli/maestro/bin/maestro", import.meta.url));
-const versionFile = fileURLToPath(new URL("../.maestro-cli/version", import.meta.url));
-const flowsDir = fileURLToPath(new URL("../maestro/", import.meta.url));
-const outputDir = fileURLToPath(new URL("../.maestro-output/", import.meta.url));
+const stagingDir = fileURLToPath(new URL("../../.maestro-cli.staging/", import.meta.url));
+const binary = fileURLToPath(new URL("../../.maestro-cli/maestro/bin/maestro", import.meta.url));
+const versionFile = fileURLToPath(new URL("../../.maestro-cli/version", import.meta.url));
+const flowsDir = fileURLToPath(new URL("../../maestro/", import.meta.url));
+const outputDir = fileURLToPath(new URL("../../.maestro-output/", import.meta.url));
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "install") {

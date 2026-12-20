@@ -4,8 +4,8 @@ import {
   myStoriesResponseSchema,
   type MyStoriesResponse,
   type StorySummary,
-} from "../src/shared/api";
-import { TURN_WINDOW_MS } from "../src/shared/validation";
+} from "../../shared/api";
+import { TURN_WINDOW_MS } from "../../shared/validation";
 import {
   createBrowser,
   createStory,
@@ -16,9 +16,9 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { userIdOf } from "./support/users";
+} from "../testing/browser";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { userIdOf } from "../testing/users";
 
 describe("GET /api/stories", () => {
   let testEnv: TestEnv;

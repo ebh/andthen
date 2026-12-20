@@ -1,22 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { newStoryState } from "../src/shared/turnOrder";
-import type { UserRow } from "../src/worker/db/rows";
+import { newStoryState } from "../../shared/turnOrder";
+import type { UserRow } from "./rows";
 import {
   loadPerUserLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
-} from "../src/worker/db/legalDocumentAcceptanceRepo";
-import { createStory } from "../src/worker/db/storyRepo";
+} from "./legalDocumentAcceptanceRepo";
+import { createStory } from "./storyRepo";
 import {
   createAnonymousUser,
   findUserByBrowserTokenHash,
   findUserByDisplayNameKey,
   mergeUserInto,
-} from "../src/worker/db/userRepo";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { insertBlock } from "./support/blocks";
-import { insertUser } from "./support/users";
+} from "./userRepo";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { insertBlock } from "../testing/blocks";
+import { insertUser } from "../testing/users";
 
 describe("userRepo", () => {
   let testEnv: TestEnv;

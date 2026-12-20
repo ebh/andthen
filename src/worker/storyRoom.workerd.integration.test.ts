@@ -11,9 +11,9 @@ import {
   liveMessageSchema,
   storyViewSchema,
   type StoryView,
-} from "../src/shared/api";
-import { TURN_WINDOW_MS } from "../src/shared/validation";
-import { signSessionToken, TEST_JWT_KEY } from "./support/sessionToken";
+} from "../shared/api";
+import { TURN_WINDOW_MS } from "../shared/validation";
+import { signSessionToken, TEST_JWT_KEY } from "./testing/sessionToken";
 
 // The workerd-side socket the harness hands back, which isn't the DOM WebSocket type.
 type Socket = NonNullable<Awaited<ReturnType<TestHarness["fetch"]>>["webSocket"]>;
@@ -453,7 +453,7 @@ const wranglerConfigSchema = z.object({
 // The top-level (local dev) config without `assets`, which needs a built `dist/` this test has
 // no use for. Fields the schema doesn't name, `assets` among them, are dropped.
 async function readWranglerConfig(): Promise<z.infer<typeof wranglerConfigSchema>> {
-  const text = await readFile(path.join(import.meta.dirname, "../wrangler.jsonc"), "utf8");
+  const text = await readFile(path.join(import.meta.dirname, "../../wrangler.jsonc"), "utf8");
 
   return wranglerConfigSchema.parse(parseJsonc(text));
 }

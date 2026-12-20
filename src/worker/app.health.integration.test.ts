@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { healthResponseSchema } from "../src/shared/api";
-import { app } from "../src/worker/app";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+import { healthResponseSchema } from "../shared/api";
+import { app } from "./app";
+import { createTestEnv, type TestEnv } from "./testing/testEnv";
 
 describe("GET /api/health", () => {
   let testEnv: TestEnv;

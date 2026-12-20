@@ -1,5 +1,5 @@
-import { hashBrowserToken } from "../../src/worker/http/cookies";
-import { findUserByBrowserTokenHash } from "../../src/worker/db/userRepo";
+import { hashBrowserToken } from "../http/cookies";
+import { findUserByBrowserTokenHash } from "../db/userRepo";
 import type { Browser } from "./browser";
 
 /**

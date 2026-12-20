@@ -4,10 +4,10 @@ import {
   createPassageResponseSchema,
   createStoryResponseSchema,
   joinResponseSchema,
-} from "../src/shared/api";
-import { TURN_WINDOW_MS } from "../src/shared/validation";
-import { app as defaultApp } from "../src/worker/app";
-import { hashBrowserToken } from "../src/worker/http/cookies";
+} from "../../shared/api";
+import { TURN_WINDOW_MS } from "../../shared/validation";
+import { app as defaultApp } from "../app";
+import { hashBrowserToken } from "../http/cookies";
 import {
   createBrowser,
   createStory,
@@ -18,8 +18,8 @@ import {
   T0,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 describe("story journeys", () => {
   let testEnv: TestEnv;

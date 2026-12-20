@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createTestEnv, type TestEnv } from "../../../test/support/testEnv";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import {
   findSchemaDrift,
   readDatabaseColumns,

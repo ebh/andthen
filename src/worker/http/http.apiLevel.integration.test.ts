@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { API_LEVEL } from "../src/shared/apiLevel";
-import { fakeProvider } from "../src/worker/suggestions/fake";
+import { API_LEVEL } from "../../shared/apiLevel";
+import { fakeProvider } from "../suggestions/fake";
 import {
   createBrowser,
   createTestApp,
@@ -9,8 +9,8 @@ import {
   T0,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 const MIN = 3;
 

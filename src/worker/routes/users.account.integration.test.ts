@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { canSkipTurn } from "../src/client/storyRules";
-import { currentVersion } from "../src/shared/legalDocuments";
+import { canSkipTurn } from "../../client/storyRules";
+import { currentVersion } from "../../shared/legalDocuments";
 import {
   createLegalDocumentAcceptanceResponseSchema,
   meResponseSchema,
   myStoriesResponseSchema,
-} from "../src/shared/api";
-import { loadStoreAppPushTokens } from "../src/worker/db/storeAppPushTokenRepo";
-import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
-import { findUserByClerkUserId } from "../src/worker/db/userRepo";
+} from "../../shared/api";
+import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
+import { loadPushSubscriptions } from "../db/pushRepo";
+import { findUserByClerkUserId } from "../db/userRepo";
 import {
   createBrowser,
   createStory,
@@ -22,13 +22,13 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { putStoreAppPushToken } from "./support/storeAppPushTokens";
-import { deletePushSubscription, putPushSubscription } from "./support/pushSubscriptions";
-import { createFakePushSender, type FakePushSender } from "./support/fakePushSender";
-import { signSessionToken, type SessionTokenOptions } from "./support/sessionToken";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { userIdOf } from "./support/users";
+} from "../testing/browser";
+import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
+import { deletePushSubscription, putPushSubscription } from "../testing/pushSubscriptions";
+import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
+import { signSessionToken, type SessionTokenOptions } from "../testing/sessionToken";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { userIdOf } from "../testing/users";
 
 const ORIGIN = "http://localhost";
 const PATH = "/api/users/me/account";

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { leftStoryErrorBodySchema } from "../src/shared/api";
-import { TURN_WINDOW_MS } from "../src/shared/validation";
+import { leftStoryErrorBodySchema } from "../../shared/api";
+import { TURN_WINDOW_MS } from "../../shared/validation";
 import {
   createBrowser,
   createStory,
@@ -13,9 +13,9 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { userIdOf } from "./support/users";
+} from "../testing/browser";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { userIdOf } from "../testing/users";
 
 describe("leaving and rejoining a story", () => {
   let testEnv: TestEnv;

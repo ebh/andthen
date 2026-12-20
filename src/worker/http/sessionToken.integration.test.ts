@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { myStoriesResponseSchema } from "../src/shared/api";
-import { findUserByClerkUserId } from "../src/worker/db/userRepo";
+import { myStoriesResponseSchema } from "../../shared/api";
+import { findUserByClerkUserId } from "../db/userRepo";
 import {
   createBrowser,
   createPhone,
@@ -13,9 +13,9 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { signSessionToken, type SessionTokenOptions } from "./support/sessionToken";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { signSessionToken, type SessionTokenOptions } from "../testing/sessionToken";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 const ORIGIN = "http://localhost";
 

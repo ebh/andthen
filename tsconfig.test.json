@@ -13,7 +13,6 @@
     "src/client/live.ts",
     "src/client/live.test.ts",
     "src/client/storyRules.ts",
-    "src/entry.native.test.ts",
-    "test"
+    "src/entry.native.test.ts"
   ]
 }

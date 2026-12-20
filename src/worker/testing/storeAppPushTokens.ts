@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { webSha256 } from "../../src/shared/pushSubscriptionId";
-import { storeAppPushTokenIdOf } from "../../src/shared/storeAppPushTokenId";
+import { webSha256 } from "../../shared/pushSubscriptionId";
+import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
 import type { Browser } from "./browser";
 
 const STORE_APP_PUSH_TOKENS = "/api/store-app-push-tokens";

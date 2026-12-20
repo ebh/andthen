@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createStoryResponseSchema, myStoriesResponseSchema } from "../src/shared/api";
-import { LIVE_SUBPROTOCOL } from "../src/shared/liveSubprotocol";
+import { createStoryResponseSchema, myStoriesResponseSchema } from "../../shared/api";
+import { LIVE_SUBPROTOCOL } from "../../shared/liveSubprotocol";
 import {
   createBrowser,
   createPhone,
@@ -15,9 +15,9 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { signSessionToken } from "./support/sessionToken";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { signSessionToken } from "../testing/sessionToken";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 const ORIGIN = "http://localhost";
 

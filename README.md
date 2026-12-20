@@ -60,7 +60,7 @@ Local data lives in `.wrangler/state`; delete that folder to start clean. Copy `
 
 ## Tests
 
-- **Unit and integration (`pnpm test`).** Test files sit beside the code (`*.test.ts`) and in `test/`. They need no browser and finish in seconds. A passing run ends with `Test Files  N passed`.
+- **Unit and integration (`pnpm test`).** Test files sit beside the code (`*.test.ts`). They need no browser and finish in seconds. A passing run ends with `Test Files  N passed`.
 - **End to end (`pnpm e2e`).** Run `pnpm e2e:install` once to download Chromium. Each run builds the app, creates a new local database in `.wrangler/e2e-state` and serves the build from the Worker on port 4173, so it never touches your `pnpm dev` data. A passing run ends with `N passed`; on failure, open `playwright-report/index.html` or `test-results/`.
 - **Mutation (`pnpm stryker`).** Breaks if fewer than 80% of injected bugs are caught. CI does not run it, so run it yourself. A full run can take over an hour on a fresh checkout, so before a push run `pnpm stryker:changed` with your changes committed. It mutates only the source files the branch changes, and runs everything after a change to the Stryker or Vitest config or version.
 

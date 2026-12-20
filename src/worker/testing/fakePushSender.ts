@@ -1,5 +1,5 @@
-import type { StoreAppPushTokenRow, PushSubscriptionRow } from "../../src/worker/db/rows";
-import type { PushMessage, PushOutcome, PushSender } from "../../src/worker/push/push";
+import type { StoreAppPushTokenRow, PushSubscriptionRow } from "../db/rows";
+import type { PushMessage, PushOutcome, PushSender } from "../push/push";
 
 export interface SentPush {
   subscription: PushSubscriptionRow;

@@ -1,12 +1,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { TURN_WINDOW_MS } from "../src/shared/validation";
-import { createApp } from "../src/worker/app";
-import { loadStoreAppPushTokens } from "../src/worker/db/storeAppPushTokenRepo";
-import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
-import type { PushSender } from "../src/worker/push/push";
-import { selectSessionVerifier } from "../src/worker/http/sessionToken";
-import { fakeProvider } from "../src/worker/suggestions/fake";
+import { TURN_WINDOW_MS } from "../../shared/validation";
+import { createApp } from "../app";
+import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
+import { loadPushSubscriptions } from "../db/pushRepo";
+import type { PushSender } from "./push";
+import { selectSessionVerifier } from "../http/sessionToken";
+import { fakeProvider } from "../suggestions/fake";
 import {
   createBrowser,
   createStory,
@@ -17,12 +17,12 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { putStoreAppPushToken } from "./support/storeAppPushTokens";
-import { putPushSubscription } from "./support/pushSubscriptions";
-import { createFakePushSender, type FakePushSender } from "./support/fakePushSender";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { userIdOf } from "./support/users";
+} from "../testing/browser";
+import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
+import { putPushSubscription } from "../testing/pushSubscriptions";
+import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { userIdOf } from "../testing/users";
 
 const OPENING = "Once upon a time, in a village by the sea, a lantern went out.";
 const OPENING_EXCERPT = "Once upon a time, in a village by the sea, a lantern went…";

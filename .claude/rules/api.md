@@ -3,7 +3,6 @@ paths:
   - "src/worker/**"
   - "src/shared/api.ts"
   - "src/client/api.ts"
-  - "test/**"
 ---
 
 # API route rules

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { webSha256 } from "../src/shared/pushSubscriptionId";
+import { webSha256 } from "../../shared/pushSubscriptionId";
 import { z } from "zod";
 
-import { storeAppPushTokenIdOf } from "../src/shared/storeAppPushTokenId";
-import { loadStoreAppPushTokens } from "../src/worker/db/storeAppPushTokenRepo";
-import { findUserByClerkUserId } from "../src/worker/db/userRepo";
+import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
+import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
+import { findUserByClerkUserId } from "../db/userRepo";
 import {
   createBrowser,
   createStory,
@@ -15,11 +15,11 @@ import {
   T0,
   type Browser,
   type Clock,
-} from "./support/browser";
-import { deleteStoreAppPushToken, putStoreAppPushToken } from "./support/storeAppPushTokens";
-import { signSessionToken } from "./support/sessionToken";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { userIdOf } from "./support/users";
+} from "../testing/browser";
+import { deleteStoreAppPushToken, putStoreAppPushToken } from "../testing/storeAppPushTokens";
+import { signSessionToken } from "../testing/sessionToken";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { userIdOf } from "../testing/users";
 
 const TOKEN = "ExponentPushToken[tokenOne0000000000000]";
 const PATH = "/api/store-app-push-tokens";

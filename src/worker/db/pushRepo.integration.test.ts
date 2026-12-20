@@ -5,9 +5,9 @@ import {
   deletePushSubscription,
   loadPushSubscriptions,
   savePushSubscription,
-} from "../src/worker/db/pushRepo";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { insertUser } from "./support/users";
+} from "./pushRepo";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { insertUser } from "../testing/users";
 
 const subscription = (endpoint: string, userId: string, createdAt: number) => ({
   endpoint,

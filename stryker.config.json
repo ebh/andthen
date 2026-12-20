@@ -25,6 +25,7 @@
     "!src/ui/testRender.tsx",
     "!src/ui/testScreen.ts",
     "!src/ui/testSetup.ts",
+    "!src/worker/testing/**",
     "!src/worker/index.ts",
     "!src/worker/storyRoom.ts",
     "!src/worker/db/typeSchemas.ts"

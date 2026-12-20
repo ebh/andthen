@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { TURN_WINDOW_MS } from "../src/shared/validation";
-import type { Db } from "../src/worker/db/storyRepo";
-import { passTimedOutTurn } from "../src/worker/stories/turnTimeout";
+import { TURN_WINDOW_MS } from "../../shared/validation";
+import type { Db } from "../db/storyRepo";
+import { passTimedOutTurn } from "./turnTimeout";
 import {
   createBrowser,
   createStory,
@@ -13,11 +13,11 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { putStoreAppPushToken } from "./support/storeAppPushTokens";
-import { putPushSubscription } from "./support/pushSubscriptions";
-import { createFakePushSender, type FakePushSender } from "./support/fakePushSender";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
+import { putPushSubscription } from "../testing/pushSubscriptions";
+import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 const OPENING = "Once upon a time, in a village by the sea, a lantern went out.";
 const ORIGIN = "https://app.example.test";

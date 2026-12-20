@@ -7,14 +7,14 @@ import {
   joinResponseSchema,
   storyViewSchema,
   type StoryView,
-} from "../../src/shared/api";
-import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel";
-import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken";
-import { createApp } from "../../src/worker/app";
-import type { PushSender } from "../../src/worker/push/push";
-import { selectSessionVerifier } from "../../src/worker/http/sessionToken";
-import { fakeProvider } from "../../src/worker/suggestions/fake";
-import type { SuggestionProvider } from "../../src/worker/suggestions/provider";
+} from "../../shared/api";
+import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
+import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
+import { createApp } from "../app";
+import type { PushSender } from "../push/push";
+import { selectSessionVerifier } from "../http/sessionToken";
+import { fakeProvider } from "../suggestions/fake";
+import type { SuggestionProvider } from "../suggestions/provider";
 import { createFakePushSender } from "./fakePushSender";
 
 export const T0 = 1_700_000_000_000;

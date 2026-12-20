@@ -11,9 +11,9 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { gateLoads } from "./support/gatedDb";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { gateLoads } from "../testing/gatedDb";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 interface Story {
   storyId: string;

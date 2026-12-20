@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { pushSubscriptionIdOf, webSha256 } from "../../src/shared/pushSubscriptionId";
+import { pushSubscriptionIdOf, webSha256 } from "../../shared/pushSubscriptionId";
 import type { Browser } from "./browser";
 
 const PUSH_SUBSCRIPTIONS = "/api/push-subscriptions";

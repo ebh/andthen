@@ -15,7 +15,7 @@ export interface TestEnv {
   dispose: () => Promise<void>;
 }
 
-const ROOT_DIR = path.join(import.meta.dirname, "../..");
+const ROOT_DIR = path.join(import.meta.dirname, "../../..");
 const MIGRATIONS_DIR = path.join(ROOT_DIR, "migrations");
 
 /**

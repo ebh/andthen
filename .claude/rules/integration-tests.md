@@ -1,7 +1,7 @@
 ---
 paths:
-  - "test/**"
   - "src/worker/**/*.integration.test.ts"
+  - "src/worker/testing/**"
 ---
 
 # Worker integration test rules

@@ -5,9 +5,9 @@ import {
   deleteStoreAppPushTokenByToken,
   loadStoreAppPushTokens,
   saveStoreAppPushToken,
-} from "../src/worker/db/storeAppPushTokenRepo";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { insertUser } from "./support/users";
+} from "./storeAppPushTokenRepo";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { insertUser } from "../testing/users";
 
 const appToken = (token: string, userId: string, createdAt: number) => ({
   token,

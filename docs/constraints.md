@@ -4,11 +4,11 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## Tests and Stryker
 
-- **Integration tests get bindings from `getPlatformProxy`** (`test/support/testEnv.ts`), with every migration applied to an in-memory D1. Use it, not `new Miniflare()`: the Miniflare in wrangler's dependencies changed its options shape.
+- **Integration tests get bindings from `getPlatformProxy`** (`src/worker/testing/testEnv.ts`), with every migration applied to an in-memory D1. Use it, not `new Miniflare()`: the Miniflare in wrangler's dependencies changed its options shape.
 - **`getPlatformProxy` cannot run a Durable Object class defined in the Worker.** A request that reaches `STORY_ROOM` fails with 500, and `StoryRoom` imports `cloudflare:workers`, which Node cannot load.
   - So `src/worker/storyRoom.ts` and `src/worker/index.ts` are outside Stryker's `mutate` list (`stryker.config.json`). Code there is never mutated.
   - **Every `*.native.ts` and `*.native.tsx` file is outside the list too** (`!src/**/*.native.ts`), because Node cannot load `expo-secure-store`, `expo-crypto` and the like. Keep them to wiring, with the logic in plain files.
-  - `test/storyRoom.workerd.test.ts` runs it in workerd. Keep route and repo code in modules that never import `cloudflare:*` (see `CLAUDE.md`).
+  - `src/worker/storyRoom.workerd.integration.test.ts` runs it in workerd. Keep route and repo code in modules that never import `cloudflare:*` (see `CLAUDE.md`).
 - **Stryker mutates `src/shared`, `src/worker`, `src/client` and `src/ui`**, minus tests, fixtures, the test helpers in `src/ui`, the two files above, the `.native` files and the schema file below. `src/app` is not mutated: its routes only re-export, and `_layout.tsx` is wiring with no test.
   - **The `tamagui-style-props` ignorer** (`scripts/strykerStylePropIgnorer.ts`, set under `ignorers` in `stryker.config.json`) skips every mutant inside a JSX attribute that is a Tamagui styling prop. jsdom computes no layout, so no test can tell `gap="4"` from `gap="5"` and those mutants could never be killed. A styling prop is a name in Tamagui's `stylePropsAll`, a shorthand from `tamagui.config.ts`, or `size`, `variant` or `theme`. Handlers, `disabled`, `role`, `aria-*` and copy text are still mutated.
   - `src/worker/db/tableSchemas.ts` is mutated except its string and object literals (a `Stryker disable StringLiteral,ObjectLiteral` comment on its first line), because the description test and the drift test check them. Two mutants remain, one in the 0/1 flag and one in `.min(1)`, and the suite kills both. Because the module's code runs when it loads, each of its mutants reruns the whole suite.
@@ -99,8 +99,8 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## Clerk
 
-- **`@clerk/backend` `verifyToken` runs under workerd**, and with `jwtKey` it checks the signature with no network call (`src/worker/http/sessionToken.ts`, `test/storyRoom.workerd.test.ts`).
-- **`CLERK_JWT_KEY` must be an RSA-2048 public key in SPKI PEM form** (`-----BEGIN PUBLIC KEY-----`). `test/support/sessionToken.ts` makes one per test run.
+- **`@clerk/backend` `verifyToken` runs under workerd**, and with `jwtKey` it checks the signature with no network call (`src/worker/http/sessionToken.ts`, `src/worker/storyRoom.workerd.integration.test.ts`).
+- **`CLERK_JWT_KEY` must be an RSA-2048 public key in SPKI PEM form** (`-----BEGIN PUBLIC KEY-----`). `src/worker/testing/sessionToken.ts` makes one per test run.
 - **Clerk's origin check cannot serve both browsers and native apps.** With `authorizedParties` set, `verifyToken` rejects a token without `azp`; without it, `azp` is never compared. Native tokens carry no `azp`, so the Worker checks `azp` itself (`src/worker/http/sessionToken.ts`) and takes a token without one only from a request with `X-Device-Token` (`docs/api.md`).
 - **`@clerk/expo` works on web through `@clerk/expo/web`**, with `routing="hash"` and `withSignUp` (`src/ui/SignIn.tsx`). `tokenCache` is undefined on web.
 - **The store apps sign in with our own form on Clerk's hooks, not `<AuthView/>`.** `useSignIn` and `useSignUp` in `@clerk/expo` 4.15 are the "future" API: calls return `{ error }` instead of throwing, and a sign-in or sign-up is finished with `finalize()`. `src/client/emailSignIn.ts` holds the calls, so Stryker reaches them; `EmailSignIn.tsx` holds the fields. `<AuthView/>` needs a native module, so it can't reach a build over the air, and it shows every method the Clerk dashboard enables, which would oblige the iOS app to offer Sign in with Apple at once (App Review Guideline 4.8).

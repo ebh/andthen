@@ -2,10 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { z } from "zod";
 
-import { vapidPublicKeyResponseSchema } from "../src/shared/api";
-import { pushSubscriptionIdOf, webSha256 } from "../src/shared/pushSubscriptionId";
-import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
-import { findUserByClerkUserId } from "../src/worker/db/userRepo";
+import { vapidPublicKeyResponseSchema } from "../../shared/api";
+import { pushSubscriptionIdOf, webSha256 } from "../../shared/pushSubscriptionId";
+import { loadPushSubscriptions } from "../db/pushRepo";
+import { findUserByClerkUserId } from "../db/userRepo";
 import {
   createBrowser,
   createStory,
@@ -15,11 +15,11 @@ import {
   T0,
   type Browser,
   type Clock,
-} from "./support/browser";
-import { deletePushSubscription, putPushSubscription } from "./support/pushSubscriptions";
-import { signSessionToken } from "./support/sessionToken";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { userIdOf } from "./support/users";
+} from "../testing/browser";
+import { deletePushSubscription, putPushSubscription } from "../testing/pushSubscriptions";
+import { signSessionToken } from "../testing/sessionToken";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { userIdOf } from "../testing/users";
 
 const P256DH = "B".repeat(87);
 const AUTH = "a".repeat(22);

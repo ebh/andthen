@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { newStoryState } from "../src/shared/turnOrder";
+import { newStoryState } from "../../shared/turnOrder";
 import {
   addParticipant,
   appendPassage,
@@ -8,10 +8,10 @@ import {
   isHeldByAnotherUser,
   loadStory,
   type Db,
-} from "../src/worker/db/storyRepo";
-import { findUserByDisplayNameKey } from "../src/worker/db/userRepo";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { insertUser } from "./support/users";
+} from "./storyRepo";
+import { findUserByDisplayNameKey } from "./userRepo";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { insertUser } from "../testing/users";
 
 describe("storyRepo", () => {
   let testEnv: TestEnv;

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  signSessionToken,
-  TEST_JWT_KEY,
-  type SessionTokenOptions,
-} from "../../../test/support/sessionToken";
+import { signSessionToken, TEST_JWT_KEY, type SessionTokenOptions } from "../testing/sessionToken";
 import { selectSessionVerifier } from "./sessionToken";
 
 const ORIGIN = "http://localhost";

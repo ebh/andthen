@@ -1,12 +1,12 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { suggestionsResponseSchema } from "../src/shared/api";
-import { createApp } from "../src/worker/app";
-import { SUGGESTION_LIMIT, SUGGESTION_WINDOW_MS } from "../src/worker/config";
-import { selectSessionVerifier } from "../src/worker/http/sessionToken";
-import type { SuggestionProvider, SuggestionResult } from "../src/worker/suggestions/provider";
-import { selectSuggestionProvider } from "../src/worker/suggestions/select";
+import { suggestionsResponseSchema } from "../../shared/api";
+import { createApp } from "../app";
+import { SUGGESTION_LIMIT, SUGGESTION_WINDOW_MS } from "../config";
+import { selectSessionVerifier } from "../http/sessionToken";
+import type { SuggestionProvider, SuggestionResult } from "../suggestions/provider";
+import { selectSuggestionProvider } from "../suggestions/select";
 import {
   createBrowser,
   createStory,
@@ -18,10 +18,10 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { createFakePushSender } from "./support/fakePushSender";
-import { gateLoads } from "./support/gatedDb";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { createFakePushSender } from "../testing/fakePushSender";
+import { gateLoads } from "../testing/gatedDb";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 const HOUR = SUGGESTION_WINDOW_MS;
 const MINUTE = 60 * 1000;

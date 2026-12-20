@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { TURN_WINDOW_MS } from "../src/shared/validation";
-import { noStore } from "../src/worker/http/http";
-import type { RoomTimer } from "../src/worker/http/live";
+import { TURN_WINDOW_MS } from "../../shared/validation";
+import { noStore } from "../http/http";
+import type { RoomTimer } from "../http/live";
 import {
   createBrowser,
   createStory,
@@ -16,10 +16,10 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { gateLoads } from "./support/gatedDb";
-import { signSessionToken } from "./support/sessionToken";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { gateLoads } from "../testing/gatedDb";
+import { signSessionToken } from "../testing/sessionToken";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 // A stand-in StoryRoom namespace. Node can't build a 101 response, so `fetch` answers 200.
 interface FakeRooms {

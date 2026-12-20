@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MAX_BODY_BYTES } from "../src/worker/config";
+import { MAX_BODY_BYTES } from "../config";
 import {
   createBrowser,
   createStory,
@@ -13,8 +13,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
+} from "../testing/browser";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 describe("story access", () => {
   let testEnv: TestEnv;

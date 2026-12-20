@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { newStoryState } from "../src/shared/turnOrder";
-import { MAX_PARTICIPANTS } from "../src/shared/validation";
-import { addParticipant, loadStory } from "../src/worker/db/storyRepo";
+import { newStoryState } from "../../shared/turnOrder";
+import { MAX_PARTICIPANTS } from "../../shared/validation";
+import { addParticipant, loadStory } from "../db/storyRepo";
 import {
   createBrowser,
   createStory,
@@ -13,10 +13,10 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "./support/browser";
-import { gateLoads } from "./support/gatedDb";
-import { createTestEnv, type TestEnv } from "./support/testEnv";
-import { insertUser } from "./support/users";
+} from "../testing/browser";
+import { gateLoads } from "../testing/gatedDb";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { insertUser } from "../testing/users";
 
 describe("the participant cap", () => {
   let testEnv: TestEnv;

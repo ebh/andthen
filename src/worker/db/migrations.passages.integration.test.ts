@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { applyMigration, createTestEnv, type TestEnv } from "./support/testEnv";
+import { applyMigration, createTestEnv, type TestEnv } from "../testing/testEnv";
 
 describe("migration 0006_passages.sql", () => {
   let testEnv: TestEnv;

@@ -42,7 +42,7 @@ export default defineConfig({
         : [
             {
               extends: true,
-              test: { name: "tools", include: ["scripts/**/*.test.ts", "tools/**/*.test.ts"] },
+              test: { name: "tools", include: ["tools/**/*.test.ts"] },
             },
           ]),
     ],

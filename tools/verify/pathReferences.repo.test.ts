@@ -20,7 +20,7 @@ import {
 } from "./pathReferences.ts";
 import type { PathReference } from "./pathReferences.ts";
 
-const topLevel = join(dirname(fileURLToPath(import.meta.url)), "..");
+const topLevel = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 // Pins that a path to a file you just made passes before it is staged, and that a file deleted
 // from disk but still in the index does not count.

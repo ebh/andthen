@@ -29,7 +29,7 @@ export const ALLOWED_PATHS: ReadonlyArray<{ path: string; reason: string }> = [
   { path: "src/entry", reason: "`main` in package.json: Metro resolves the file extension." },
   { path: "assets/fonts", reason: "Where a custom font will go; documented before it exists." },
   { path: "assets/store", reason: "Where store listing art will go; documented before it exists." },
-  { path: "tools", reason: "The name of the Vitest project that runs the tests in scripts/." },
+  { path: "tools", reason: "The name of the Vitest project that runs the tests in tools/." },
 ];
 
 /**

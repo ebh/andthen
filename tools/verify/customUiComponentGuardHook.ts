@@ -28,10 +28,10 @@ const GUARD_FILES = new Set(
     ALLOW_LIST,
     `${FOLDER}/allowed.test.ts`,
     ".claude/settings.json",
-    "scripts/customUiComponentGuard.ts",
-    "scripts/customUiComponentGuard.test.ts",
-    "scripts/customUiComponentGuardHook.ts",
-    "scripts/customUiComponentGuardHook.test.ts",
+    "tools/verify/customUiComponentGuard.ts",
+    "tools/verify/customUiComponentGuard.test.ts",
+    "tools/verify/customUiComponentGuardHook.ts",
+    "tools/verify/customUiComponentGuardHook.test.ts",
   ].map((path) => path.toLowerCase()),
 );
 const SHELL_TARGET = /ui-components\/custom|customUiComponentGuard/i;

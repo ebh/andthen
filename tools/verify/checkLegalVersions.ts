@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 
-import { findChangedLegalFiles } from "../src/shared/legalVersionCheck.ts";
+import { findChangedLegalFiles } from "../../src/shared/legalVersionCheck.ts";
 
 /**
  * `pnpm legal:check <base>`: fails when a change since `<base>` modified, deleted, renamed or

@@ -21,8 +21,8 @@
     "maestro": "node tools/dev/maestro.ts",
     "maestro:install": "node tools/dev/maestro.ts install",
     "stryker": "stryker run",
-    "stryker:changed": "node scripts/strykerChanged.ts",
-    "legal:check": "node scripts/checkLegalVersions.ts",
+    "stryker:changed": "node tools/verify/strykerChanged.ts",
+    "legal:check": "node tools/verify/checkLegalVersions.ts",
     "icons": "node tools/build/renderIcons.ts",
     "postinstall": "node tools/build/renderIcons.ts",
     "eas-build-post-install": "node tools/build/ensureGeneratedCss.ts"

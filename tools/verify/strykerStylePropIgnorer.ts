@@ -1,7 +1,7 @@
 import { declareValuePlugin, PluginKind } from "@stryker-mutator/api/plugin";
 import type { babel } from "@stryker-mutator/core";
 import { stylePropsAll } from "tamagui";
-import { tamaguiConfig } from "../tamagui.config.ts";
+import { tamaguiConfig } from "../../tamagui.config.ts";
 
 // Stryker skips every mutant inside an attribute this returns a reason for. jsdom computes no
 // layout and the tests assert on roles, names and text, so no test can tell `gap="4"` from

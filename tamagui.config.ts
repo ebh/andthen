@@ -174,7 +174,7 @@ const story = createFont(
 // The web bundles Inter. The store apps use the system font ("System" is San Francisco on iOS), so
 // controls match the platform; it takes no `face`, because a weight reaches it as `fontWeight`.
 // `isWeb` and not a `.native` file pair, because Node loads this file
-// without Metro's platform resolution (`scripts/strykerStylePropIgnorer.ts`).
+// without Metro's platform resolution (`tools/verify/strykerStylePropIgnorer.ts`).
 const interfaceFont = isWeb
   ? {
       family: "Inter_400Regular",

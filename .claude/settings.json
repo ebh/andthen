@@ -6,11 +6,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$(git rev-parse --show-toplevel)/scripts/requireMutationPass.ts\"; if [ -f \"$f\" ]; then exec node \"$f\"; fi; in=$(cat); if printf '%s' \"$in\" | grep -Eq 'gh.*(pr +create|stack +(submit|link))'; then echo 'Blocked: the mutation-pass hook script is missing, so this PR cannot be checked.' >&2; exit 2; fi"
+            "command": "f=\"$(git rev-parse --show-toplevel)/tools/verify/requireMutationPass.ts\"; if [ -f \"$f\" ]; then exec node \"$f\"; fi; in=$(cat); if printf '%s' \"$in\" | grep -Eq 'gh.*(pr +create|stack +(submit|link))'; then echo 'Blocked: the mutation-pass hook script is missing, so this PR cannot be checked.' >&2; exit 2; fi"
           },
           {
             "type": "command",
-            "command": "f=\"$(git rev-parse --show-toplevel)/scripts/customUiComponentGuard.ts\"; if [ -f \"$f\" ]; then exec node \"$f\"; fi; in=$(cat); if printf '%s' \"$in\" | grep -Eiq '\"tool_name\" *: *\"(Write|Edit|Bash)\"' && printf '%s' \"$in\" | grep -Eiq 'ui-components/custom|customUiComponentGuard|[.]claude/settings[.]json'; then echo 'Blocked: the custom UI component guard script is missing, so this call cannot be checked.' >&2; exit 2; fi"
+            "command": "f=\"$(git rev-parse --show-toplevel)/tools/verify/customUiComponentGuard.ts\"; if [ -f \"$f\" ]; then exec node \"$f\"; fi; in=$(cat); if printf '%s' \"$in\" | grep -Eiq '\"tool_name\" *: *\"(Write|Edit|Bash)\"' && printf '%s' \"$in\" | grep -Eiq 'ui-components/custom|customUiComponentGuard|[.]claude/settings[.]json'; then echo 'Blocked: the custom UI component guard script is missing, so this call cannot be checked.' >&2; exit 2; fi"
           }
         ]
       },
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$(git rev-parse --show-toplevel)/scripts/customUiComponentGuard.ts\"; if [ -f \"$f\" ]; then exec node \"$f\"; fi; in=$(cat); if printf '%s' \"$in\" | grep -Eiq '\"tool_name\" *: *\"(Write|Edit|Bash)\"' && printf '%s' \"$in\" | grep -Eiq 'ui-components/custom|customUiComponentGuard|[.]claude/settings[.]json'; then echo 'Blocked: the custom UI component guard script is missing, so this call cannot be checked.' >&2; exit 2; fi"
+            "command": "f=\"$(git rev-parse --show-toplevel)/tools/verify/customUiComponentGuard.ts\"; if [ -f \"$f\" ]; then exec node \"$f\"; fi; in=$(cat); if printf '%s' \"$in\" | grep -Eiq '\"tool_name\" *: *\"(Write|Edit|Bash)\"' && printf '%s' \"$in\" | grep -Eiq 'ui-components/custom|customUiComponentGuard|[.]claude/settings[.]json'; then echo 'Blocked: the custom UI component guard script is missing, so this call cannot be checked.' >&2; exit 2; fi"
           }
         ]
       }

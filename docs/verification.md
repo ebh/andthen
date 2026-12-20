@@ -1,0 +1,106 @@
+# Verification
+
+Which check catches what, when it runs, and what it leaves for a person. Reach for the lowest level that can see the behaviour (`.claude/rules/testing.md`).
+
+## The checks
+
+| Check                | Command                                                     | Catches                                                                                                                | Runs                                                                              | Does not catch                                                                                                            |
+| -------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Format               | `pnpm format:check`                                         | Code and Markdown that oxfmt would lay out differently.                                                                | Locally. CI, `check` job.                                                         | Anything about behaviour.                                                                                                 |
+| Lint                 | `pnpm lint`                                                 | Rule breaks. oxlint runs first and owns every rule it implements. ESLint then runs the rules oxlint lacks.             | Locally. CI, `check` job.                                                         | Behaviour. A rule can only flag code it can see.                                                                          |
+| Typecheck            | `pnpm typecheck`                                            | Type errors across the app, Worker, service worker, tests, e2e and tooling (`tsc -b`).                                 | Locally. CI, `check` job.                                                         | Data that arrives untyped and is wrongly trusted. Parse it with Zod.                                                      |
+| Unit tests           | `pnpm test` (Vitest project `unit`)                         | Wrong rules, branches and calculations in pure functions.                                                              | Locally. CI, `check` job.                                                         | Rendering, HTTP and the database.                                                                                         |
+| Component tests      | `pnpm test` (project `component`)                           | What a person sees and does on one screen, rendered in jsdom on react-native-web.                                      | Locally. CI, `check` job.                                                         | Real layout, scrolling and CSS: jsdom computes none. Native-only code.                                                    |
+| Integration tests    | `pnpm test` (project `integration`)                         | HTTP statuses, guards, D1 writes and races, run against the Hono app with an in-memory D1.                             | Locally. CI, `check` job.                                                         | The `StoryRoom` Durable Object (only `storyRoom.workerd.integration.test.ts` runs it, in workerd). Real D1 error text.    |
+| Tools tests          | `pnpm test` (project `tools`)                               | Faults in the repo's own checks, such as `tools/verify/pathReferences.ts`.                                             | Locally. CI, `check` job.                                                         | Not run under Stryker.                                                                                                    |
+| Path references      | `tools/verify/pathReferences.ts` (inside the tools project) | A backticked path or link in a doc, rule, workflow, hook or config that matches no file.                               | Locally. CI, `check` job.                                                         | Whether the doc's claim about the file is true.                                                                           |
+| Coverage             | `pnpm test:coverage`                                        | A file in `src/ui` below 95% of lines or 75% of branches.                                                              | Locally. CI, `check` job, with shuffled test order.                               | Whether a test asserts anything. It shows only that the code ran.                                                         |
+| Mutation tests       | `pnpm stryker:changed` (a full run is `pnpm stryker`)       | Tests that run code but would pass if it were wrong. Breaks below an 80% mutation score.                               | Locally. A project hook blocks raising a PR until a run has passed. Not in CI.    | A weak test that shares a helper or fixture without being changed. Wiring files outside `mutate` (`stryker.config.json`). |
+| Legal versions       | `pnpm legal:check <base>`                                   | A merged legal document version that was edited, deleted or renamed.                                                   | CI, `check` job.                                                                  | The wording of a new version.                                                                                             |
+| Worker types         | `pnpm wrangler types --check`                               | `worker-configuration.d.ts` out of step with `wrangler.jsonc`.                                                         | CI, `check` job. Fix with `pnpm cf-typegen`.                                      |                                                                                                                           |
+| Build and bundle     | `pnpm build`, then `expo export --platform ios`             | A web build that fails, or a store app bundle that fails to build.                                                     | CI, `check` job.                                                                  | A crash at start-up: nothing runs the bundle.                                                                             |
+| Deploy dry runs      | `wrangler deploy --dry-run` for `preview` and `production`  | Invalid environment config.                                                                                            | CI, `check` job.                                                                  | Missing credentials, secrets or remote state.                                                                             |
+| Web end to end       | `pnpm e2e` (`e2e/web/`)                                     | What only a real browser shows: the live socket, the service worker, the push contract, real CSS layout and scrolling. | Locally. CI, `e2e` job.                                                           | Safari, Firefox and real devices (Chromium only). Notifications from a real push service.                                 |
+| Store app end to end | `pnpm maestro` (`e2e/store-app/`)                           | The store app on the iOS Simulator: join, write, skip, leave, sign-in, keyboard over the passage box.                  | Locally, on a Mac. Not in CI ([#110](https://github.com/ebh/andthen/issues/110)). | Android. Universal links. A real device.                                                                                  |
+| Manual checks        | By hand                                                     | Whatever a person must see: universal links, notifications on real devices, a production smoke test.                   | By hand, listed in [deployment.md](deployment.md#smoke-tests).                    | Anything not on the list.                                                                                                 |
+
+Three more workflows run outside the `check` job. `deploy.yml` deploys to preview on a pull request, and applies migrations and deploys to production once CI passes on `main`. `native-build.yml` builds the simulator app and the Android APK on a pull request that changes the native setup. `testflight.yml` is started by hand. None of them runs the test suites.
+
+## Before you push
+
+Run `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage`, then `pnpm stryker:changed` with your changes committed. CI repeats the first four, adds the e2e job, and does not run Stryker.
+
+A test that fails only in CI may depend on order. CI shuffles the tests. Vitest prints the seed, and `pnpm test --sequence.shuffle --sequence.seed=<seed>` replays it.
+
+## Coverage
+
+`pnpm test:coverage` is `pnpm test` plus a per-file floor on `src/ui` (`test.coverage` in `vitest.config.ts`). Every file there must reach 95% of lines and 75% of branches. The floor is per file because a component can be tested through the component that renders it, and the floor makes sure no component goes unrun. It proves only that the code ran. A mutation run proves that a test asserted on it.
+
+## Web end to end tests
+
+Run `pnpm e2e:install` once to download Chromium. Each `pnpm e2e` run builds the app, creates a new local database in `.wrangler/e2e-state` and serves the build from the Worker on port 4173. It never touches the data of `pnpm dev`. A passing run ends with `N passed`. On a failure, open `playwright-report/index.html` or `test-results/`. CI uploads both when the job fails.
+
+The suite has no retries, so a flaky test fails the run. Service workers are blocked by default, so route mocks work. The specs that test the service worker opt in.
+
+## Mutation tests
+
+Stryker injects small bugs into the source and checks that a test fails for each. A run breaks below an 80% score. `pnpm stryker:changed` mutates the source files the branch adds or changes, plus the source file beside each test it changes or deletes. A change to `stryker.config.json`, a Vitest config, Stryker or Vitest runs the whole of `pnpm stryker`. A branch with nothing in scope skips the run. What Stryker leaves out, and why, is in [constraints.md](constraints.md#tests-and-stryker).
+
+- **Why CI does not run it.** It was the slowest job by far: about 22 minutes per CI run on average, and over 150 when the cache missed (measured from Actions run history in December 2026). The "Protect main" ruleset must not require a `mutation` check. Accepted risk: only a local run enforces the 80% score, and a production deploy does not wait for it. [#215](https://github.com/ebh/andthen/issues/215) tracks running it on a self-hosted machine.
+- **Why a full run is slow.** The run is incremental (`incremental` in `stryker.config.json`), but its results file (`reports/stryker-incremental.json`, git-ignored) belongs to one checkout, so every fresh worktree starts cold. A cold full run over about 5,000 mutants was estimated at over an hour.
+- **Why a scoped run keeps its own results file.** `pnpm stryker:changed` writes `reports/stryker-changed-incremental.json`. Stryker 10.1.1 has no flag to turn incremental mode off, and the shared file's cached results for files outside `--mutate` would dilute the score the 80% gate reads. A full run uses the shared file.
+
+### The pull request hook
+
+A project hook (`tools/verify/requireMutationPass.ts`, set in `.claude/settings.json`) blocks `gh pr create` and `gh stack submit` until the run has passed on the committed branch. It denies `gh stack link` and `gh pr create --head <other branch>`, which push or raise a branch the run did not cover.
+
+- **Scope.** The hook takes its scope from the committed diff against the branch the PR targets (`<base>...HEAD`): `origin/main`, the `--base` of `gh pr create`, or the branch below in the `gh stack` stack. An untracked file or an uncommitted edit cannot change it.
+- **It reads a record.** `pnpm stryker:changed` records the branch's patch ID after a pass on a clean tree. The hook checks that record and never runs Stryker.
+- **It guards against forgetting, not evasion.** It does not catch `bash -c`, `eval`, keyword and group forms (`if`, `{ }`), the `time`, `command` and `env` wrappers, `gh api` pull request creation, or `gh -R owner/repo pr create`. It checks the session's working directory, not a `cd` target.
+- **If the script is missing.** The hook commands in `.claude/settings.json` exit 2 when the script file is absent, because any other non-zero exit is non-blocking. Then only a command that looks like a raise is denied. The fallback matches `pr create`, `stack submit` and `stack link` with single spaces, so a tab between the words gets through.
+- **A gap.** A branch that weakens a test without changing it, through a shared helper or fixture, is not caught until the next full run.
+
+## Store app end to end tests
+
+[Maestro](https://maestro.mobile.dev) drives the installed store app, as Playwright drives the web build. CI does not run the flows yet: that waits for [#110](https://github.com/ebh/andthen/issues/110). Today they run on a Mac with the iOS Simulator. Android is not covered.
+
+The flows are in `e2e/store-app/`, one happy-path flow per journey, as `.claude/rules/e2e-tests.md` asks of the web suite:
+
+- share the invite link and join by the app's link (the phone joins a story another writer started, then starts its own and opens the share sheet)
+- join and write
+- skip
+- my stories after a relaunch
+- leave and rejoin
+- sign in with a Clerk test address (code 424242 on the development instance) and out again
+- the keyboard over the passage box (the button should stay above the open keyboard)
+
+How the flows are built:
+
+- `subflows/` holds the steps the flows share, such as starting a story on the phone. `e2e/store-app/scripts/` holds the JavaScript Maestro runs.
+- `e2e/store-app/config.yaml` fixes the order, so the first flow joins on a simulator whose user may still have no name.
+- The phone's name is made up per run, because display names are unique across users. A simulator whose user already has a name keeps it. The rejoin flow taps "Rejoin as <name>" by pattern.
+- The turn order, Skip and Leave are in the story sheet, which the writers' row opens. A flow taps the row's headline first.
+- On a phone with nothing written and the passage box below the screen, the Write button stands in for the length line and buttons. `subflows/type-passage.yaml` taps it first.
+- The flows target on-screen text. Each field is found by its accessible name, which is its label.
+- The other writers are device tokens the flow makes up (`e2e/store-app/scripts/new-writer.js`) and sends in `X-Device-Token`. The Worker creates the user on the first join.
+- Joining opens the app's own `andthen://<storyId>` link. The share sheet sends the https link, which opens the app through universal links. Apple fetches the association file ahead of time, and the flows can't tap a link in another app. So no flow carries the shared link from one phone to another. Universal links are checked by hand (see [Universal links](deployment.md#universal-links)).
+
+To run them:
+
+1. **Install Maestro into the repository.** `pnpm maestro:install` downloads the pinned release (the version and SHA-256 are in `tools/dev/maestro.ts`), checks the checksum and unzips it into `.maestro-cli/`, which git ignores, with a `version` file written last. `pnpm maestro` refuses to run when that file does not match the pinned version. It uses the `unzip` that macOS ships and installs nothing machine-wide. Maestro needs Java 17 or later on the `PATH`.
+2. **Build the app and install it.** For a run against `pnpm dev`, use a development build (`EXPO_PUBLIC_API_ORIGIN` is `http://localhost:8787` in `.env`) and point it at your Metro server. Otherwise follow [Make a preview build from a clean clone](deployment.md#make-a-preview-build-from-a-clean-clone): `pnpm eas build --local --profile preview --platform ios`, then `xcrun simctl install booted <path to .app>` on a booted simulator. The app talks to the Worker its `EXPO_PUBLIC_API_ORIGIN` names. A run against a preview build creates its stories on the preview Worker. One against `pnpm dev` creates them in the local database.
+3. **Run the flows.** `API_ORIGIN=<that Worker's origin> pnpm maestro` runs every flow in `e2e/store-app/`. The flows call the Worker's API for the second writer, so `API_ORIGIN` must be the origin the app was built with: https, or `http://localhost:8787` for a development build.
+   - With more than one simulator booted, put Maestro's `--udid <id>` before `test`.
+   - `API_ORIGIN=<origin> pnpm maestro test e2e/store-app/03-skip-the-turn.yaml` runs one flow.
+   - A `test` run always gets `API_ORIGIN`, the Worker's API level (`API_LEVEL`, from `src/shared/apiLevel.ts`) and an output folder. Any other Maestro command works as `pnpm maestro <command>`.
+   - Results and failure screenshots go to `.maestro-output/`, which git ignores. `pnpm maestro` switches off Maestro's usage reporting.
+
+## Manual checks
+
+Some behaviour only a person can check. [Smoke tests](deployment.md#smoke-tests) lists the steps after a deploy, and [Proven only locally](deployment.md#proven-only-locally) lists what no run has shown on a deployed environment or a real device. Examples are notifications on real devices, universal links and sign-in on the deployed apps.
+
+A change a person can see is not verified by passing tests alone. Run the app (`pnpm dev` for the web, a simulator build for the store apps) and use the screens the change touches.
+
+## Test helpers
+
+The Worker test helpers (`createApp`, `createBrowser`, `gateLoads`) are described in [api.md](api.md#testing). The rules for writing a test are in `.claude/rules/testing.md` and the level files it names.

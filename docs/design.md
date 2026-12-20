@@ -54,7 +54,7 @@ A responsive screen sets values with media conditions and branches on `useMedia`
 
 ## Component library
 
-The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/custom-ui-components/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
+The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/ui-components/custom/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
 
 An entry holds four things:
 

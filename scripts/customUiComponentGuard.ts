@@ -27,7 +27,7 @@ if (import.meta.main) {
 export function failureMessage(rawStdin: string, error: unknown): string | undefined {
   const isGuardedTool = /"tool_name"\s*:\s*"(Write|Edit|Bash)"/.test(rawStdin);
   const mentionsGuardedPath =
-    /custom-ui-components|customUiComponentGuard|\.claude\/settings\.json/i.test(rawStdin);
+    /ui-components\/custom|customUiComponentGuard|\.claude\/settings\.json/i.test(rawStdin);
   if (!isGuardedTool || !mentionsGuardedPath) {
     return undefined;
   }

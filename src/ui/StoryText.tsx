@@ -15,7 +15,7 @@ import { useAuthorsSeen, useBlocks, type BlocksValue } from "../client/useBlocks
 import type { PassageView } from "../shared/api";
 import { groupParagraphs } from "../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";
-import { ObscuredPassage } from "./custom-ui-components/ObscuredPassage";
+import { ObscuredPassage } from "./ui-components/custom/ObscuredPassage";
 
 interface StoryTextProps {
   passages: readonly PassageView[];

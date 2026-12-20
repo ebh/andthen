@@ -6,7 +6,7 @@ describe("failureMessage", () => {
   it.each(["Write", "Edit"])("blocks a %s that mentions the folder", (tool) => {
     const stdin = JSON.stringify({
       tool_name: tool,
-      tool_input: { file_path: "src/ui/custom-ui-components/A.tsx" },
+      tool_input: { file_path: "src/ui/ui-components/custom/A.tsx" },
     });
 
     expect(failureMessage(stdin, new Error("boom"))).toContain("boom");
@@ -21,7 +21,7 @@ describe("failureMessage", () => {
 
   it("blocks a Bash command that mentions the folder, whatever its letter case", () => {
     const stdin =
-      '{"tool_name":"Bash","tool_input":{"command":"cp a.tsx src/ui/Custom-UI-Components/"}}';
+      '{"tool_name":"Bash","tool_input":{"command":"cp a.tsx src/ui/UI-Components/Custom/"}}';
 
     expect(failureMessage(stdin, new Error("boom"))).toContain("boom");
   });
@@ -35,7 +35,7 @@ describe("failureMessage", () => {
   it("lets other calls through", () => {
     const write = '{"tool_name":"Write","tool_input":{"file_path":"src/ui/Other.tsx"}}';
     const read =
-      '{"tool_name":"Read","tool_input":{"file_path":"src/ui/custom-ui-components/A.tsx"}}';
+      '{"tool_name":"Read","tool_input":{"file_path":"src/ui/ui-components/custom/A.tsx"}}';
 
     expect(failureMessage(write, new Error("boom"))).toBeUndefined();
     const bash = '{"tool_name":"Bash","tool_input":{"command":"ls src/ui"}}';

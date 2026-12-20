@@ -1,7 +1,7 @@
 import { OPENING_HIDDEN_LABEL } from "../client/blockMessages";
 import { isOpeningObscured } from "../client/blocks";
 import { useAuthorsSeen, useBlocks } from "../client/useBlocks";
-import { ObscuredPassage } from "./custom-ui-components/ObscuredPassage";
+import { ObscuredPassage } from "./ui-components/custom/ObscuredPassage";
 
 interface OpeningProps {
   text: string;

@@ -19,7 +19,7 @@ export type HookInput = {
   isSubAgent: boolean;
 };
 
-const FOLDER = "src/ui/custom-ui-components";
+const FOLDER = "src/ui/ui-components/custom";
 const ALLOW_LIST = `${FOLDER}/allowed.json`;
 // Everything that can switch the guard off: the hook, its settings entry and the tests that catch
 // a component the hook missed. Lower case, because paths are compared without regard to case.
@@ -34,7 +34,7 @@ const GUARD_FILES = new Set(
     "scripts/customUiComponentGuardHook.test.ts",
   ].map((path) => path.toLowerCase()),
 );
-const SHELL_TARGET = /custom-ui-components|customUiComponentGuard/i;
+const SHELL_TARGET = /ui-components\/custom|customUiComponentGuard/i;
 
 const WRITING_COMMANDS = new Set([
   "cp",

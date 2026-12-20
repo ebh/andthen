@@ -1,6 +1,6 @@
 ---
 paths:
-  - "e2e/**"
+  - "e2e/web/**"
 ---
 
 # E2E test rules

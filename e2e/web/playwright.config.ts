@@ -16,9 +16,9 @@ export default defineConfig({
   retries: 0,
   workers: inCi ? 2 : "50%",
   reporter: inCi
-    ? [["github"], ["html", { open: "never", outputFolder: "../playwright-report" }]]
+    ? [["github"], ["html", { open: "never", outputFolder: "../../playwright-report" }]]
     : [["list"]],
-  outputDir: "../test-results",
+  outputDir: "../../test-results",
   expect: { timeout: 10_000 },
   use: {
     baseURL,
@@ -31,9 +31,9 @@ export default defineConfig({
   webServer: {
     // `prepare` gives each run a fresh local D1 and a fresh export; the Worker then serves it. Remote
     // bindings stay off, so the `AI` binding needs no Cloudflare credentials.
-    command: `node e2e/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${E2E_PORT.toString()} --persist-to ${E2E_STATE_DIR}`,
+    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${E2E_PORT.toString()} --persist-to ${E2E_STATE_DIR}`,
     // Relative to this file: run from the repo root, where `wrangler.jsonc`, `.wrangler` and `dist` live.
-    cwd: "..",
+    cwd: "../..",
     url: `${baseURL}/api/health`,
     // Reusing a running server would reuse its database, so reruns could collide.
     reuseExistingServer: false,

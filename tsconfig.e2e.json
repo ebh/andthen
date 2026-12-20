@@ -8,5 +8,5 @@
     // `prepare.ts` runs under Node's type stripping, which needs the extension in imports.
     "allowImportingTsExtensions": true
   },
-  "include": ["e2e"]
+  "include": ["e2e/web"]
 }

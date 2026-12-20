@@ -1,5 +1,5 @@
-import { LIVE_SUBPROTOCOL, readOfferedSubprotocols } from "../shared/liveSubprotocol";
-import { turnEndsAt, type TurnState } from "../shared/turnOrder";
+import { LIVE_SUBPROTOCOL, readOfferedSubprotocols } from "../../shared/liveSubprotocol";
+import { turnEndsAt, type TurnState } from "../../shared/turnOrder";
 import type { AppContext } from "./http";
 
 /** What a StoryRoom needs to time the story's turn out by itself. */

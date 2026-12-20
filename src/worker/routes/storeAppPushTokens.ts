@@ -9,8 +9,8 @@ import {
   loadStoreAppPushTokens,
   saveStoreAppPushToken,
 } from "../db/storeAppPushTokenRepo";
-import { ApiError, parseJsonBody, type AppContext } from "../http";
-import { resolveMe, type MeDeps } from "../me";
+import { ApiError, parseJsonBody, type AppContext } from "../http/http";
+import { resolveMe, type MeDeps } from "../http/me";
 
 export type StoreAppPushTokenDeps = MeDeps;
 

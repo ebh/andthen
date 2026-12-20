@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { storyIdSchema } from "../shared/api";
+import { storyIdSchema } from "../../shared/api";
 
 /**
  * Where one page of the list of a user's stories ended: the sort key of its last story. The next

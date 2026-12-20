@@ -10,7 +10,7 @@ import {
   SUGGESTION_WINDOW_MS,
   VAPID_SUBJECT,
 } from "./config";
-import { generateVapidKeys } from "./vapidKeys";
+import { generateVapidKeys } from "./push/vapidKeys";
 
 describe("suggestion limits", () => {
   it("pins the agreed values: 3 requests per rolling hour", () => {

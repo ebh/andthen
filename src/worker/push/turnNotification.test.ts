@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { turnPushPayloadSchema } from "../shared/api";
+import { turnPushPayloadSchema } from "../../shared/api";
 
 import {
   excerpt,

@@ -1,15 +1,15 @@
-import { DEVICE_TOKEN_HEADER, deviceTokenSchema } from "../shared/deviceToken";
-import { readOfferedSubprotocols } from "../shared/liveSubprotocol";
+import { DEVICE_TOKEN_HEADER, deviceTokenSchema } from "../../shared/deviceToken";
+import { readOfferedSubprotocols } from "../../shared/liveSubprotocol";
 import { hashBrowserToken, readDeviceToken, readOrIssueDeviceToken } from "./cookies";
 import {
   createAccountUser,
   createAnonymousUser,
   findUserByBrowserTokenHash,
   findUserByClerkUserId,
-} from "./db/userRepo";
-import type { UserRow } from "./db/rows";
+} from "../db/userRepo";
+import type { UserRow } from "../db/rows";
 import { ApiError, isWebSocketUpgrade, NO_TOKEN_CHALLENGE, type AppContext } from "./http";
-import { newId } from "./ids";
+import { newId } from "../ids";
 import type { SessionVerifier } from "./sessionToken";
 
 export interface MeDeps {

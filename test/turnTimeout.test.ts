@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { TURN_WINDOW_MS } from "../src/shared/validation";
 import type { Db } from "../src/worker/db/storyRepo";
-import { passTimedOutTurn } from "../src/worker/turnTimeout";
+import { passTimedOutTurn } from "../src/worker/stories/turnTimeout";
 import {
   createBrowser,
   createStory,

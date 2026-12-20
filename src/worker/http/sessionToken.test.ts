@@ -4,7 +4,7 @@ import {
   signSessionToken,
   TEST_JWT_KEY,
   type SessionTokenOptions,
-} from "../../test/support/sessionToken";
+} from "../../../test/support/sessionToken";
 import { selectSessionVerifier } from "./sessionToken";
 
 const ORIGIN = "http://localhost";

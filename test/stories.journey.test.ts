@@ -7,7 +7,7 @@ import {
 } from "../src/shared/api";
 import { TURN_WINDOW_MS } from "../src/shared/validation";
 import { app as defaultApp } from "../src/worker/app";
-import { hashBrowserToken } from "../src/worker/cookies";
+import { hashBrowserToken } from "../src/worker/http/cookies";
 import {
   createBrowser,
   createStory,

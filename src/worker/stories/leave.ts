@@ -1,11 +1,11 @@
-import { onLeave } from "../shared/turnOrder";
-import type { ParticipantRow } from "./db/rows";
-import { leaveStory } from "./db/storyRepo";
-import type { LoadedStory } from "./db/typeSchemas";
-import type { AppContext } from "./http";
-import { notifyRoom } from "./live";
-import type { PushSender } from "./push";
-import { notifyTurnHolder } from "./turnPush";
+import { onLeave } from "../../shared/turnOrder";
+import type { ParticipantRow } from "../db/rows";
+import { leaveStory } from "../db/storyRepo";
+import type { LoadedStory } from "../db/typeSchemas";
+import type { AppContext } from "../http/http";
+import { notifyRoom } from "../http/live";
+import type { PushSender } from "../push/push";
+import { notifyTurnHolder } from "../push/turnPush";
 
 export interface LeaveDeps {
   /** The clock, in epoch milliseconds. */

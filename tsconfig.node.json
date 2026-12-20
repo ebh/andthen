@@ -14,7 +14,7 @@
     "scripts",
     "src/shared/apiLevel.ts",
     "src/client/api/apiOrigin.ts",
-    "src/worker/vapidKeys.ts",
+    "src/worker/push/vapidKeys.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",
     "src/shared/legalPages.ts",

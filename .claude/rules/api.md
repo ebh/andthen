@@ -38,7 +38,7 @@ What every route must look like: the usual REST conventions, plus the choices th
 
 - **Request and response schemas go in `src/shared/api.ts`**, parsed with Zod on both sides.
 - **Field names are camelCase and name a term from `docs/domain.md`.** An ID is `<term>Id`.
-- **An error body is `{error: <code>}`.** Codes are snake_case, name a cause from `docs/domain.md`, and are added to `errorCodeSchema` in `src/shared/api.ts`, with their status in `ERROR_STATUS` in `src/worker/http.ts`. One code per cause a client acts on differently.
+- **An error body is `{error: <code>}`.** Codes are snake_case, name a cause from `docs/domain.md`, and are added to `errorCodeSchema` in `src/shared/api.ts`, with their status in `ERROR_STATUS` in `src/worker/http/http.ts`. One code per cause a client acts on differently.
 
 ## Done means
 

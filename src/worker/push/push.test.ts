@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { PushSubscriptionRow } from "./db/rows";
+import type { PushSubscriptionRow } from "../db/rows";
 import {
   createStoreAppPushSender,
   createWebPushSender,

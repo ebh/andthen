@@ -92,7 +92,7 @@ describe("session tokens", () => {
   });
 
   // Clerk leaves `azp` out of tokens issued to native apps. The rule itself is unit tested in
-  // src/worker/sessionToken.test.ts; this pins that the request's header reaches it.
+  // src/worker/http/sessionToken.test.ts; this pins that the request's header reaches it.
   describe("a token without azp", () => {
     it("is accepted from a store app, which sends X-Device-Token", async () => {
       const phone = createPhone(app, testEnv.env);
@@ -145,7 +145,7 @@ describe("session tokens", () => {
   });
 
   describe("a token that is present and bad", () => {
-    // Why a token fails is unit tested in src/worker/sessionToken.test.ts. This pins that a
+    // Why a token fails is unit tested in src/worker/http/sessionToken.test.ts. This pins that a
     // rejection reaches the client as 401 with its challenge and that the server logs it.
     it("is refused with 401 and a challenge", async () => {
       const browser = newBrowser();

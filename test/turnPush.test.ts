@@ -4,8 +4,8 @@ import { TURN_WINDOW_MS } from "../src/shared/validation";
 import { createApp } from "../src/worker/app";
 import { loadStoreAppPushTokens } from "../src/worker/db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../src/worker/db/pushRepo";
-import type { PushSender } from "../src/worker/push";
-import { selectSessionVerifier } from "../src/worker/sessionToken";
+import type { PushSender } from "../src/worker/push/push";
+import { selectSessionVerifier } from "../src/worker/http/sessionToken";
 import { fakeProvider } from "../src/worker/suggestions/fake";
 import {
   createBrowser,

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { suggestionsResponseSchema } from "../src/shared/api";
 import { createApp } from "../src/worker/app";
 import { SUGGESTION_LIMIT, SUGGESTION_WINDOW_MS } from "../src/worker/config";
-import { selectSessionVerifier } from "../src/worker/sessionToken";
+import { selectSessionVerifier } from "../src/worker/http/sessionToken";
 import type { SuggestionProvider, SuggestionResult } from "../src/worker/suggestions/provider";
 import { selectSuggestionProvider } from "../src/worker/suggestions/select";
 import {

@@ -3,11 +3,11 @@ import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 
-import type { ErrorBody, ErrorCode, PlainErrorCode } from "../shared/api";
-import { API_LEVEL_HEADER, parseApiLevel } from "../shared/apiLevel";
-import { DEVICE_TOKEN_HEADER } from "../shared/deviceToken";
-import { readOfferedSubprotocols } from "../shared/liveSubprotocol";
-import { MAX_BODY_BYTES } from "./config";
+import type { ErrorBody, ErrorCode, PlainErrorCode } from "../../shared/api";
+import { API_LEVEL_HEADER, parseApiLevel } from "../../shared/apiLevel";
+import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
+import { readOfferedSubprotocols } from "../../shared/liveSubprotocol";
+import { MAX_BODY_BYTES } from "../config";
 
 export type AppContext = Context<{ Bindings: Env }>;
 

@@ -11,8 +11,8 @@ import {
 import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken";
 import { createApp } from "../../src/worker/app";
-import type { PushSender } from "../../src/worker/push";
-import { selectSessionVerifier } from "../../src/worker/sessionToken";
+import type { PushSender } from "../../src/worker/push/push";
+import { selectSessionVerifier } from "../../src/worker/http/sessionToken";
 import { fakeProvider } from "../../src/worker/suggestions/fake";
 import type { SuggestionProvider } from "../../src/worker/suggestions/provider";
 import { createFakePushSender } from "./fakePushSender";

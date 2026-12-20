@@ -1,7 +1,7 @@
 import { generateCookie, getCookie } from "hono/cookie";
 
-import { DEVICE_TOKEN_HEADER, deviceTokenSchema } from "../shared/deviceToken";
-import { BROWSER_TOKEN_MAX_AGE_SECONDS } from "./config";
+import { DEVICE_TOKEN_HEADER, deviceTokenSchema } from "../../shared/deviceToken";
+import { BROWSER_TOKEN_MAX_AGE_SECONDS } from "../config";
 import { ApiError, type AppContext } from "./http";
 
 interface CookieSettings {

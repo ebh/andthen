@@ -9,9 +9,9 @@ import { canBlock } from "../../shared/blocks";
 import { createBlock, deleteBlock, listBlocks } from "../db/blockRepo";
 import type { UserRow } from "../db/rows";
 import { findUserById } from "../db/userRepo";
-import { ApiError, parseJsonBody, type AppContext } from "../http";
+import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
-import { resolveMe, type MeDeps } from "../me";
+import { resolveMe, type MeDeps } from "../http/me";
 
 export function blockRoutes(deps: MeDeps): Hono<{ Bindings: Env }> {
   const routes = new Hono<{ Bindings: Env }>();

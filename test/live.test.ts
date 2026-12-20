@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { TURN_WINDOW_MS } from "../src/shared/validation";
-import { noStore } from "../src/worker/http";
-import type { RoomTimer } from "../src/worker/live";
+import { noStore } from "../src/worker/http/http";
+import type { RoomTimer } from "../src/worker/http/live";
 import {
   createBrowser,
   createStory,

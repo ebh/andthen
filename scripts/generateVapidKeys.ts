@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { generateVapidKeys } from "../src/worker/vapidKeys.ts";
+import { generateVapidKeys } from "../src/worker/push/vapidKeys.ts";
 
 /**
  * `pnpm vapid-keys`: prints a new VAPID key pair for Web Push. Put the public key in

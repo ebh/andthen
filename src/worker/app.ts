@@ -16,7 +16,12 @@ import { selectSessionVerifier } from "./http/sessionToken";
 import { blockRoutes } from "./routes/blocks";
 import { storeAppPushTokenRoutes } from "./routes/storeAppPushTokens";
 import { pushSubscriptionRoutes } from "./routes/pushSubscriptions";
+import { liveRoutes } from "./routes/live";
+import { participantRoutes } from "./routes/participants";
+import { passageRoutes } from "./routes/passages";
+import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
+import { suggestionRoutes } from "./routes/suggestions";
 import { userRoutes } from "./routes/users";
 import { selectSuggestionProvider } from "./suggestions/select";
 
@@ -51,6 +56,11 @@ export function createApp(
   app.route("/", blockRoutes(deps));
   app.route("/", pushSubscriptionRoutes(deps));
   app.route("/", storyRoutes(deps));
+  app.route("/", participantRoutes(deps));
+  app.route("/", passageRoutes(deps));
+  app.route("/", skipRoutes(deps));
+  app.route("/", suggestionRoutes(deps));
+  app.route("/", liveRoutes(deps));
   app.route("/", userRoutes(deps));
 
   return app;

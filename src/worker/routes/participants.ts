@@ -1,0 +1,142 @@
+import { Hono } from "hono";
+
+import { emptyRequestSchema, joinRequestSchema, type JoinResponse } from "../../shared/api";
+import { onJoin, onRejoin } from "../../shared/turnOrder";
+import { joinRefusalBeforeWrite, MAX_PARTICIPANTS } from "../../shared/validation";
+import { addParticipant, isHeldByAnotherUser, rejoinStory } from "../db/storyRepo";
+import { ApiError, parseJsonBody, type AppContext } from "../http/http";
+import { newId } from "../ids";
+import { leaveAsParticipant } from "../stories/leave";
+import { notifyRoom } from "../http/live";
+import { requireOrCreateMe, resolveMe } from "../http/me";
+import {
+  chooseDisplayNameFor,
+  findParticipant,
+  parseStoryId,
+  requireParticipant,
+  requireStory,
+} from "../stories/storyRequest";
+import { notifyTurnHolder } from "../push/turnPush";
+import type { StoryDeps } from "./stories";
+
+export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
+  const routes = new Hono<{ Bindings: Env }>();
+
+  routes.post("/api/stories/:storyId/participants", async (c) => {
+    const storyId = parseStoryId(c.req.param("storyId"));
+    const body = await parseJsonBody(c, joinRequestSchema);
+    const loaded = await requireStory(c, storyId);
+    const displayName = chooseDisplayNameFor(await resolveMe(c, deps), body.displayName);
+
+    const now = deps.now();
+    const me = await requireOrCreateMe(c, deps);
+    const refusal = joinRefusalBeforeWrite({
+      alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
+      nameHeld: await isHeldByAnotherUser(c.env.DB, displayName, me.id),
+      activeWriterCount: loaded.activeParticipants.length,
+    });
+    if (refusal !== null) {
+      throw new ApiError(refusal);
+    }
+
+    const joinedState = onJoin(loaded.state, loaded.nextPosition, now);
+    const participant = { id: newId(), position: loaded.nextPosition, userId: me.id };
+    const saved = await addParticipant(c.env.DB, {
+      storyId,
+      loadedVersion: loaded.state.turnVersion,
+      next: joinedState,
+      participant,
+      displayName,
+      joinedAt: now,
+    });
+    if (saved === "name_taken") {
+      throw new ApiError("name_taken");
+    }
+    if (saved === "refused") {
+      throw await joinRefusal(c, storyId);
+    }
+
+    notifyRoom(c, storyId, joinedState);
+    notifyTurnHolder(c, deps.pushSender, {
+      storyId,
+      loaded,
+      saved: joinedState,
+      requesterUserId: me.id,
+      now,
+    });
+
+    const response: JoinResponse = { participantId: participant.id };
+
+    c.header("Location", `/api/stories/${storyId}/participants/${participant.id}`);
+
+    return c.json(response, 201);
+  });
+
+  routes.post("/api/stories/:storyId/leave", async (c) => {
+    const storyId = parseStoryId(c.req.param("storyId"));
+    await parseJsonBody(c, emptyRequestSchema);
+    const loaded = await requireStory(c, storyId);
+    const me = await requireParticipant(c, deps, loaded);
+
+    if (!(await leaveAsParticipant(c, deps, loaded, me))) {
+      throw new ApiError("stale_turn");
+    }
+
+    return c.body(null, 204);
+  });
+
+  routes.post("/api/stories/:storyId/rejoin", async (c) => {
+    const storyId = parseStoryId(c.req.param("storyId"));
+    await parseJsonBody(c, emptyRequestSchema);
+    const loaded = await requireStory(c, storyId);
+    const me = await findParticipant(c, deps, loaded);
+    if (me === undefined) {
+      throw new ApiError("not_participant");
+    }
+    if (me.leftAt === null) {
+      throw new ApiError("already_joined");
+    }
+    if (loaded.activeParticipants.length >= MAX_PARTICIPANTS) {
+      throw new ApiError("story_full");
+    }
+
+    const now = deps.now();
+    const next = onRejoin(
+      loaded.state,
+      { previousPosition: me.position, position: loaded.nextPosition },
+      now,
+    );
+    const saved = await rejoinStory(c.env.DB, {
+      storyId,
+      loadedVersion: loaded.state.turnVersion,
+      next,
+      participantId: me.id,
+      position: loaded.nextPosition,
+    });
+    if (!saved) {
+      throw await joinRefusal(c, storyId);
+    }
+
+    notifyRoom(c, storyId, next);
+    notifyTurnHolder(c, deps.pushSender, {
+      storyId,
+      loaded,
+      saved: next,
+      requesterUserId: me.userId,
+      now,
+    });
+
+    return c.body(null, 204);
+  });
+
+  return routes;
+}
+
+// The write can't say why it was refused. A join that won the race may have taken the last place.
+async function joinRefusal(c: AppContext, storyId: string): Promise<ApiError> {
+  const current = await requireStory(c, storyId);
+
+  return new ApiError(
+    current.activeParticipants.length >= MAX_PARTICIPANTS ? "story_full" : "stale_turn",
+  );
+}

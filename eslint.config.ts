@@ -27,6 +27,7 @@ export default defineConfig(
     "reports/**",
     ".stryker-tmp/**",
     ".wrangler/**",
+    ".local/**",
     "test-results/**",
     "playwright-report/**",
     "e2e/store-app/scripts/**",

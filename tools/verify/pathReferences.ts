@@ -7,6 +7,7 @@ export const ALLOWED_PATHS: ReadonlyArray<{ path: string; reason: string }> = [
   { path: "dist/", reason: "The web build output, made by `pnpm build`." },
   { path: "reports/", reason: "Mutation and incremental reports, written by Stryker runs." },
   { path: ".wrangler/", reason: "Wrangler's local state, made by `pnpm dev`." },
+  { path: ".local/", reason: "Per-worktree dev state (ports and local D1), made by `pnpm dev`." },
   { path: ".expo/", reason: "Expo's local cache." },
   { path: ".tamagui/", reason: "Tamagui's build cache." },
   { path: ".stryker-tmp/", reason: "Stryker's sandbox copy of the project." },

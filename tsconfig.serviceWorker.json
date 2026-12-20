@@ -7,7 +7,7 @@
     "types": []
   },
   "include": [
-    "src/serviceWorker",
+    "src/service-worker",
     "src/client/pushHandlers.ts",
     "src/shared/api.ts",
     "src/shared/legalDocuments.ts",

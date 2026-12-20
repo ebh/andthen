@@ -5,7 +5,7 @@ import { getManifest } from "@serwist/build";
 import { build } from "esbuild";
 
 /**
- * Bundles `src/serviceWorker/sw.ts` into `dist/sw.js`, with the list of files to precache filled in.
+ * Bundles `src/service-worker/sw.ts` into `dist/sw.js`, with the list of files to precache filled in.
  * Runs after `expo export` as part of `pnpm build`.
  *
  * The bundle is a classic script (`iife`), not a module: Firefox before 147 can't register a module
@@ -55,7 +55,7 @@ if (!hasAppShell) {
 }
 
 await build({
-  entryPoints: ["src/serviceWorker/sw.ts"],
+  entryPoints: ["src/service-worker/sw.ts"],
   outfile: SW_PATH,
   bundle: true,
   format: "iife",

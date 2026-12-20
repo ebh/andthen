@@ -9,7 +9,7 @@
     "cf-typegen": "wrangler types",
     "vapid-keys": "node tools/dev/generateVapidKeys.ts",
     "db:docs": "WRITE_DATABASE_DOC=1 vitest run src/worker/db/databaseDoc.integration.test.ts",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --persist-to .local/wrangler-state",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint && eslint",

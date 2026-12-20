@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Pins that "Update now" clears the real browser Cache API (`deleteAllCaches` in
 // src/client/appUpdate.ts), which only a real browser has. The screen text is covered by
-// src/ui/UpdateGate.test.tsx. Without this test, that cache clearing is untested.
+// src/ui/shell/UpdateGate.test.tsx. Without this test, that cache clearing is untested.
 test("a Worker that refuses the app's API level replaces the page with an update screen", async ({
   page,
 }) => {

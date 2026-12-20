@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { clerk, resetClerk } from "../ui/clerkStub";
+import { clerk, resetClerk } from "../ui/testing/clerkStub";
 import {
   MIN_PASSWORD_LENGTH,
   finishSignIn,

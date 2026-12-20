@@ -15,12 +15,12 @@ import { z } from "zod";
 import { tamaguiConfig } from "../../tamagui.config";
 import { themeNameFor } from "../client/themeName";
 import { BlocksProvider } from "../client/useBlocks";
-import { AddDeviceUserOnLoad } from "../ui/AddDeviceUserOnLoad";
-import { BrowserServices } from "../ui/BrowserServices";
-import { SafeAreaFrame } from "../ui/SafeAreaFrame";
-import { ShareClerkSessionToken } from "../ui/ShareClerkSessionToken";
-import { UpdateGate } from "../ui/UpdateGate";
-import { UpdateReady } from "../ui/UpdateReady";
+import { AddDeviceUserOnLoad } from "../ui/shell/AddDeviceUserOnLoad";
+import { BrowserServices } from "../ui/shell/BrowserServices";
+import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";
+import { ShareClerkSessionToken } from "../ui/shell/ShareClerkSessionToken";
+import { UpdateGate } from "../ui/shell/UpdateGate";
+import { UpdateReady } from "../ui/shell/UpdateReady";
 
 // Opens a story from a link with the home page beneath it, so the native back button has somewhere
 // to go.

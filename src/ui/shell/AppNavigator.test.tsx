@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { render } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import { AppNavigator } from "./AppNavigator";
+import { AppNavigator as NativeAppNavigator } from "./AppNavigator.native";
+import { renderPage } from "../testing/testRender";
+import { Wordmark as NativeWordmark } from "./Wordmark.native";
+import { YourStoriesLink as NativeYourStoriesLink } from "../domain-components/YourStoriesLink.native";
+
+const screens = vi.hoisted(() => new Map<string, { title?: string; headerBackTitle?: string }>());
+
+vi.mock("expo-router", () => ({
+  Slot: () => <p>the routed page</p>,
+  Stack: Object.assign(({ children }: { children: ReactNode }) => <>{children}</>, {
+    Screen: ({ name, options }: { name: string; options: object }) => {
+      screens.set(name, options);
+
+      return null;
+    },
+  }),
+}));
+
+describe("app navigation", () => {
+  it("renders the routed page in place in a browser, which has its own history and URLs", () => {
+    const { getByText } = render(<AppNavigator />);
+
+    expect(getByText("the routed page")).toBeTruthy();
+  });
+
+  // Pins each route's header title and the story's back title: the native header replaces the
+  // wordmark and "Your stories" link, so without these the iOS pages would have no name and no
+  // way back.
+  it("titles every route's native header, with a large title on the home page", () => {
+    renderPage(<NativeAppNavigator />);
+
+    expect(screens.get("index")).toMatchObject({
+      title: "And then…",
+      headerLargeTitleEnabled: true,
+    });
+    expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
+    expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
+    expect(screens.get("+not-found")).toMatchObject({ title: "Not found" });
+  });
+
+  // Pins that the pages draw no name or way back of their own on iOS, where the header owns both.
+  it("draws no wordmark or link home in a store app", () => {
+    const { container } = render(
+      <>
+        <NativeWordmark />
+        <NativeYourStoriesLink />
+      </>,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});

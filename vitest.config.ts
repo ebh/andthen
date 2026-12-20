@@ -10,17 +10,17 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
-    setupFiles: ["src/client/testSetup.ts", "src/ui/testSetup.ts"],
+    setupFiles: ["src/client/testSetup.ts", "src/ui/testing/testSetup.ts"],
     coverage: {
       provider: "v8",
       include: ["src/ui/**/*.{ts,tsx}"],
       exclude: [
         "**/*.test.{ts,tsx}",
-        "src/ui/routerStub.tsx",
-        "src/ui/clerkStub.ts",
-        "src/ui/testRender.tsx",
-        "src/ui/testScreen.ts",
-        "src/ui/testSetup.ts",
+        "src/ui/testing/routerStub.tsx",
+        "src/ui/testing/clerkStub.ts",
+        "src/ui/testing/testRender.tsx",
+        "src/ui/testing/testScreen.ts",
+        "src/ui/testing/testSetup.ts",
       ],
       reporter: ["text"],
       thresholds: { perFile: true, lines: 95, branches: 75 },

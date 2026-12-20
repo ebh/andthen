@@ -1,3 +1,3 @@
-import { NotFound } from "../ui/NotFound";
+import { NotFound } from "../ui/screens/NotFound";
 
 export default NotFound;

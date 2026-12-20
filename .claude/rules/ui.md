@@ -78,9 +78,9 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - The proof is the library's source: the stock components tried, the prop or behaviour missing, and the file and line. A comment of ours is not proof.
   - A look we dislike, such as a pale focus ring or low contrast, is a theme matter or a library bug filed as an issue, not a reason.
   - The folder is a short list of exceptions, not examples to copy. Adding to it is rare.
-- One exception: the web sign-in page (`src/ui/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
+- One exception: the web sign-in page (`src/ui/screens/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
 - The obscured stand-in (`src/ui/ui-components/custom/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
-- Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/textStyles.ts` (`.claude/rules/design-system.md`).
+- Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/shell/textStyles.ts` (`.claude/rules/design-system.md`).
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
 
 ### Colour
@@ -93,7 +93,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 
 - A link changes the route (the URL). A button does not: it submits, toggles or acts.
   - A button may move the route once its action finishes, such as a form that creates a story and then opens it. It is still a button.
-  - A link to a route is a `RouteLink` (`src/ui/RouteLink.tsx`): a stock `Anchor` inside an Expo Router `Link` with `asChild`. Never put a bare `Anchor` in a `Link`: in the store apps it would also open the route as a URL (`RouteLink.native.tsx` says why). A `Button` never takes an `href`.
+  - A link to a route is a `RouteLink` (`src/ui/shell/RouteLink.tsx`): a stock `Anchor` inside an Expo Router `Link` with `asChild`. Never put a bare `Anchor` in a `Link`: in the store apps it would also open the route as a URL (`RouteLink.native.tsx` says why). A `Button` never takes an `href`.
   - `RouteLink` and `RouteLink.native.tsx` are an existing wrapper outside `src/ui/ui-components/custom/`, kept until they are removed or listed there. The native file works around a bug in `Anchor`, which the rules above otherwise forbid. Do not copy either.
 - A `Switch` is a setting that takes effect the moment it changes.
 - A `Checkbox` is an option sent with a form. It is `Checkbox` inside `Host`, both from `@expo/ui`, because Tamagui's `Checkbox` draws a typed glyph and not the platform's mark. `Host` takes `seedColor={theme.primary.val}`.

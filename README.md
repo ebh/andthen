@@ -53,7 +53,7 @@ Local data lives in `.wrangler/state`; delete that folder to start clean. Copy `
 | `pnpm test`             | Vitest: unit tests, component tests and Miniflare-backed integration tests.               |
 | `pnpm test:coverage`    | `pnpm test` plus a per-file coverage floor on `src/ui`.                                   |
 | `pnpm e2e`              | Playwright in Chromium against a fresh build and database. Needs `pnpm e2e:install` once. |
-| `pnpm stryker`          | Mutation tests over `src/shared`, `src/worker`, `src/client` and `src/ui`.                |
+| `pnpm stryker`          | Mutation tests over every source file in `src`, minus wiring (`docs/constraints.md`).     |
 | `pnpm stryker:changed`  | Mutation tests over the source files the branch changes.                                  |
 | `pnpm db:docs`          | Regenerate `docs/database.md` from the migrations and the table schemas.                  |
 | `pnpm cf-typegen`       | Regenerate `worker-configuration.d.ts` from `wrangler.jsonc`.                             |

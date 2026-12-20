@@ -1,6 +1,8 @@
 ---
 paths:
   - "src/**/*.test.tsx"
+  - "src/**/*.jsdom.test.ts"
+  - "src/ui/testing/**"
 ---
 
 # Component test rules

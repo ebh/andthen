@@ -2,7 +2,7 @@
 paths:
   - "src/**/*.test.ts"
   - "src/**/*.test.tsx"
-  - "src/worker/testing/**"
+  - "src/**/testing/**"
   - "e2e/**"
 ---
 
@@ -31,7 +31,8 @@ Stryker reruns every test that covers a mutant, once per surviving mutant, so te
 ## Where a test lives
 
 - A test sits beside the file it tests: `foo.ts` has `foo.test.ts`, `Foo.tsx` has `Foo.test.tsx`. For a component that is not the top of a screen, this holds only when `component-tests.md` says so. Otherwise the component is tested through the component that renders it.
-- An integration test sits beside the route module it exercises, one file per module, named `<module>.integration.test.ts`. Each file starts Miniflare once, and that start-up is the cost of the file.
+- An integration test sits beside the module it exercises, named `<module>.integration.test.ts`, or `<module>.<topic>.integration.test.ts` when one module has several, such as `stories.cap.integration.test.ts`. `pnpm stryker:changed` reads the part before the first dot as the module. Each file starts Miniflare once, and that start-up is the cost of the file, so add a test to an existing file before starting a new one.
+- A migration has no module, so its test is `src/worker/db/migrations.<name>.integration.test.ts`.
 - E2E tests are in `e2e/`, because they test the whole app.
 
 ## Test comments

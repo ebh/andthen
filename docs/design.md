@@ -40,7 +40,7 @@ Someone on an iPhone should think this is an iOS app, someone on Android an Andr
 - **The brand colour feeds each platform's own theme.** A native control takes the colour through the theme, so it follows the system's own look without being restyled.
   - Both schemes share the brand ramp, and contrast is checked per scheme to WCAG AA. `.claude/rules/design-system.md` holds the values.
   - The brand colour wins over the wallpaper's colours on Android, so two people comparing phones still see And then.
-- **Platform differences come from the stock components, which draw each platform's own control, from the few `.native.tsx` files already in `src/ui`, and from `platform*.ts` pairs in `src/client`.** A domain component or screen has no platform twin, so one tree serves every platform. The sign-in form is the one place a screen differs: Clerk draws it on the web and the apps draw their own.
+- **Platform differences come from the stock components, which draw each platform's own control, from the few `.native.tsx` files already in `src/ui`, and from `platform*.ts` pairs in `src/client/platform`.** A domain component or screen has no platform twin, so one tree serves every platform. The sign-in form is the one place a screen differs: Clerk draws it on the web and the apps draw their own.
 
 ## Layers
 
@@ -49,6 +49,8 @@ Three layers, each built from the one before:
 - **UI component:** a stock control (Tamagui, `@expo/ui` or React Native) used directly, such as a switch, a button or a sheet. It is unaware of the story and has no story words in it, so each platform can draw it its own way.
 - **Domain component:** knows about stories, writers, turns or passages, and is built from UI components. It carries no platform branch of its own.
 - **Screen:** a page put together from both, with a route.
+
+Each layer has a folder in `src/ui`: `ui-components/custom/` for the few UI components we write (a stock one needs no file), `domain-components/` and `screens/`. `shell/` holds what belongs to no layer: the app frame, navigation, services mounted once, page layout, and story-unaware wrappers that are not custom UI components.
 
 A responsive screen sets values with media conditions and branches on `useMedia` only where the tree itself differs. Conditions keep one tree for every size, which is what keeps platforms and sizes from drifting apart.
 

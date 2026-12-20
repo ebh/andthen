@@ -10,6 +10,8 @@ paths:
 
 The test pyramid: many fast unit tests, fewer and slower tests at each level above. These rules apply to every test. The level-specific files add to them: `unit-tests.md`, `component-tests.md`, `integration-tests.md`, `e2e-tests.md`. `testability.md` covers the source code under test.
 
+`docs/verification.md` lists every check, what it catches and how to run it.
+
 ## Pick the lowest level that can see the behaviour
 
 | The behaviour is                                                                              | Level                        |

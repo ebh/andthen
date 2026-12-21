@@ -10,6 +10,8 @@ import {
 import { createTestEnv, type TestEnv } from "../../src/worker/testing/testEnv.ts";
 import { LONG_STORY_PASSAGES, runSeedPlan, seedPlan, type SeedState } from "./seedPlan.ts";
 
+const LONG_PLAN_TIMEOUT_ON_A_BUSY_MACHINE_MS = 30_000;
+
 // The plans run over the same story steps `pnpm dev:seed` sends, here against a real test Worker
 // with an in-memory database. Without it, a plan could pass its unit tests and still leave the
 // story in another state than its name says.
@@ -66,16 +68,18 @@ describe("seed plans against a Worker", () => {
     expect(view.passages).toHaveLength(2);
   });
 
-  // About 90 requests through the test Worker: half a second on a quiet machine, past the
-  // default 5 seconds while dev servers and simulators share it.
-  it("long leaves the opening and every passage, and my turn", async () => {
-    const { me, storyId } = await seed("long");
+  it(
+    "long leaves the opening and every passage, and my turn",
+    async () => {
+      const { me, storyId } = await seed("long");
 
-    const view = await me.steps.read(storyId);
+      const view = await me.steps.read(storyId);
 
-    expect(view.passages).toHaveLength(LONG_STORY_PASSAGES + 1);
-    expect(view.turn.holderId).toBe(view.me);
-  }, 30_000);
+      expect(view.passages).toHaveLength(LONG_STORY_PASSAGES + 1);
+      expect(view.turn.holderId).toBe(view.me);
+    },
+    LONG_PLAN_TIMEOUT_ON_A_BUSY_MACHINE_MS,
+  );
 
   it("left refuses me the story as one I left", async () => {
     const { me, storyId } = await seed("left");

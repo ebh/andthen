@@ -14,6 +14,8 @@
     "src/client/api/live.test.ts",
     "src/client/logic/storyRules.ts",
     "src/entry.native.test.ts",
-    "testkit"
+    "testkit",
+    "tools/dev/seedPlan.ts",
+    "tools/dev/seedPlan.integration.test.ts"
   ]
 }

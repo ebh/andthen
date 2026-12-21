@@ -103,4 +103,30 @@ describe("createDeviceTokenSource", () => {
     await expect(source()).rejects.toThrow("keychain locked");
     expect(await source()).toBe(STORED);
   });
+
+  describe("replace", () => {
+    // Pins that a replaced token wins over the one already looked up. Without it the app would keep
+    // sending the old token until it restarted, and a development link would open the wrong user.
+    it("stores the token and returns it from then on", async () => {
+      const store = fakeStore(STORED);
+      const source = createDeviceTokenSource(store, countingBytes);
+      await source();
+
+      await source.replace("cd".repeat(32));
+
+      expect(store.state.value).toBe("cd".repeat(32));
+      expect(await source()).toBe("cd".repeat(32));
+    });
+
+    // Pins that a malformed token is refused before it is stored: the Worker would answer 400 to it.
+    it("refuses a malformed token and keeps the stored one", async () => {
+      const store = fakeStore(STORED);
+      const source = createDeviceTokenSource(store, countingBytes);
+
+      await expect(source.replace("abc")).rejects.toThrow("must match pattern");
+
+      expect(store.set).not.toHaveBeenCalled();
+      expect(await source()).toBe(STORED);
+    });
+  });
 });

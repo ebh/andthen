@@ -73,6 +73,11 @@ jobs:
       - name: Export the iOS bundle
         run: NODE_ENV=production node node_modules/expo/bin/cli export --platform ios --output-dir "$RUNNER_TEMP/ios-export"
 
+      # The development link sets the app's device token, so no release export may contain it. The
+      # web export in `dist/` is checked too.
+      - name: Release exports have no development link
+        run: pnpm check:release-export "$RUNNER_TEMP/ios-export" dist
+
       # Validates each deployed environment's config without credentials.
       - name: Dry-run deploy (preview)
         run: pnpm wrangler deploy --dry-run --env preview

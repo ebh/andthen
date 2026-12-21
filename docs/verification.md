@@ -19,6 +19,7 @@ Which check catches what, when it runs, and what it leaves for a person. Reach f
 | Legal versions       | `pnpm legal:check <base>`                                   | A merged legal document version that was edited, deleted or renamed.                                                   | CI, `check` job.                                                                  | The wording of a new version.                                                                                             |
 | Worker types         | `pnpm wrangler types --check`                               | `worker-configuration.d.ts` out of step with `wrangler.jsonc`.                                                         | CI, `check` job. Fix with `pnpm cf-typegen`.                                      |                                                                                                                           |
 | Build and bundle     | `pnpm build`, then `expo export --platform ios`             | A web build that fails, or a store app bundle that fails to build.                                                     | CI, `check` job.                                                                  | A crash at start-up: nothing runs the bundle.                                                                             |
+| Release exports      | `pnpm check:release-export <folder>...`                     | The development device-token link in a release export: the iOS bundle or `dist/`.                                      | CI, `check` job.                                                                  | A release build made some other way.                                                                                      |
 | Deploy dry runs      | `wrangler deploy --dry-run` for `preview` and `production`  | Invalid environment config.                                                                                            | CI, `check` job.                                                                  | Missing credentials, secrets or remote state.                                                                             |
 | Web end to end       | `pnpm e2e` (`e2e/web/`)                                     | What only a real browser shows: the live socket, the service worker, the push contract, real CSS layout and scrolling. | Locally. CI, `e2e` job.                                                           | Safari, Firefox and real devices (Chromium only). Notifications from a real push service.                                 |
 | Store app end to end | `pnpm maestro` (`e2e/store-app/`)                           | The store app on the iOS Simulator: join, write, skip, leave, sign-in, keyboard over the passage box.                  | Locally, on a Mac. Not in CI ([#110](https://github.com/ebh/andthen/issues/110)). | Android. Universal links. A real device.                                                                                  |
@@ -101,6 +102,27 @@ To run them:
 Some behaviour only a person can check. [Smoke tests](deployment.md#smoke-tests) lists the steps after a deploy, and [Proven only locally](deployment.md#proven-only-locally) lists what no run has shown on a deployed environment or a real device. Examples are notifications on real devices, universal links and sign-in on the deployed apps.
 
 A change a person can see is not verified by passing tests alone. Run the app (`pnpm dev` for the web, a simulator build for the store apps) and use the screens the change touches.
+
+### Seeding a story
+
+With `pnpm dev` running (and `pnpm db:migrate:local` done once), `pnpm dev:seed <state>` starts a story in that state and prints a web link, an app link and a device token. The device token belongs to the writer the state is seen as ("me"); another writer, with a token made up per run, takes the other part.
+
+| State        | What it leaves                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| `holder`     | Me holding the turn, with only the opening written.                                                 |
+| `not-holder` | Me having written once, so the other writer holds the turn.                                         |
+| `long`       | The opening and 30 passages (about 2,300 characters), enough to scroll on a phone. Ends on my turn. |
+| `left`       | Me having joined and left, so the link shows the rejoin offer.                                      |
+
+The links carry `?devDeviceToken=<token>`. A development build applies the token before its first request, so the story opens as that writer: open the app link with `xcrun simctl openurl booted '<app link>'`. On the web the token becomes the device token cookie, which a page script can set only in a browser that has none yet, so open the web link in a private window. Only a development build does this: the root layout loads the code under `__DEV__`, and `pnpm check:release-export` fails CI when a release export contains the parameter name.
+
+### Cleaning up
+
+`pnpm dev:clean` stops what deleted worktrees left running and removes what they made. `pnpm dev:clean --dry-run` prints the same list and changes nothing.
+
+- **Processes:** `node`, `pnpm`, `workerd` and `esbuild` processes whose folder was a worktree of this repository that no longer exists. Nothing outside the worktrees folder, or in a worktree that still exists, is touched.
+- **Simulators:** the entries of `~/Library/Caches/andthen/simulators.json` (`tools/dev/simulatorRegistry.ts` has the format) whose worktree is gone. Without the file it skips them.
+- **Clerk users:** users whose every address is a `name+clerk_test@host` test address and that were made more than 60 minutes ago, so a flow running in another worktree keeps its user. Deleted through `@clerk/backend` when `.dev.vars` has `CLERK_SECRET_KEY`; `--dry-run` lists them. Without the key it says it skipped them, and it refuses a production (`sk_live_`) key.
 
 ## Test helpers
 

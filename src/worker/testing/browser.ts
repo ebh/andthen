@@ -1,13 +1,8 @@
 import type { Hono } from "hono";
 import { expect } from "vitest";
 
-import {
-  createStoryResponseSchema,
-  errorBodySchema,
-  joinResponseSchema,
-  storyViewSchema,
-  type StoryView,
-} from "../../shared/api";
+import { storySteps, type StorySteps, type Transport } from "../../../testkit/storySteps.ts";
+import { errorBodySchema, type StoryView } from "../../shared/api";
 import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
 import { createApp } from "../app";
@@ -64,6 +59,11 @@ export interface Browser {
    * has one name in every story, so the helpers send a name only while this is null.
    */
   displayName: string | null;
+  /**
+   * The story steps (start, join, write, skip, leave, read) as this browser: its cookies, tokens
+   * and headers go with every request. They are the steps the Playwright and Maestro tests use too.
+   */
+  steps: StorySteps;
   /** Raw cookie values by name. */
   cookies: Map<string, string>;
   /** Promises the app passed to `waitUntil`, in order. A hung one stays pending forever. */
@@ -165,6 +165,7 @@ export function createBrowser(app: TestApp, env: Env, origin = "http://localhost
     };
 
   const browser: Browser = {
+    steps: storySteps({ origin, send: sendThrough(() => browser, origin) }),
     sessionToken: null,
     deviceToken: null,
     displayName: null,
@@ -177,6 +178,20 @@ export function createBrowser(app: TestApp, env: Env, origin = "http://localhost
   };
 
   return browser;
+}
+
+// A step's request goes out as this browser's own get or post, looked up on each call so that a
+// phone's wrappers (`createPhone`) apply to it.
+function sendThrough(browser: () => Browser, origin: string): Transport {
+  return async (request) => {
+    const path = request.url.slice(origin.length);
+    const headers = Object.fromEntries(request.headers);
+    if (request.method === "GET") {
+      return browser().get(path, { headers });
+    }
+
+    return browser().post(path, undefined, { rawBody: await request.text(), headers });
+  };
 }
 
 /**
@@ -264,21 +279,14 @@ export async function createStory(
   displayName = newDisplayName(),
   opening = "Once upon a time.",
 ): Promise<string> {
-  const response = await browser.post("/api/stories", {
-    ...nameToSend(browser, displayName),
-    opening,
-  });
-  expectStatus(response, 201);
+  const storyId = await browser.steps.start(opening, nameToSend(browser, displayName));
   browser.displayName ??= displayName;
 
-  return createStoryResponseSchema.parse(await response.json()).storyId;
+  return storyId;
 }
 
-export async function readStory(browser: Browser, storyId: string): Promise<StoryView> {
-  const response = await browser.get(`/api/stories/${storyId}`);
-  expectStatus(response, 200);
-
-  return storyViewSchema.parse(await response.json());
+export function readStory(browser: Browser, storyId: string): Promise<StoryView> {
+  return browser.steps.read(storyId);
 }
 
 export async function readError(response: Response): Promise<string> {
@@ -290,25 +298,15 @@ export async function joinStory(
   storyId: string,
   displayName = newDisplayName(),
 ): Promise<string> {
-  const response = await browser.post(
-    `/api/stories/${storyId}/participants`,
-    nameToSend(browser, displayName),
-  );
-  expectStatus(response, 201);
+  const participantId = await browser.steps.join(storyId, nameToSend(browser, displayName));
   browser.displayName ??= displayName;
 
-  return joinResponseSchema.parse(await response.json()).participantId;
+  return participantId;
 }
 
 // A user who already has a name must send none, so the name goes out only on a browser's first request.
-function nameToSend(browser: Browser, displayName: string): { displayName?: string } {
-  return browser.displayName === null ? { displayName } : {};
-}
-
-function expectStatus(response: Response, status: number): void {
-  if (response.status !== status) {
-    throw new Error(`Expected ${String(status)}, got ${String(response.status)}`);
-  }
+function nameToSend(browser: Browser, displayName: string): string | undefined {
+  return browser.displayName === null ? displayName : undefined;
 }
 
 // Only `waitUntil` is real. Hono reads nothing else, and building the rest of the Workers

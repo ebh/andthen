@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { PageScroll } from "./PageScroll";
 import { renderPage } from "../testing/testRender";
 
+vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
+
 describe("PageScroll", () => {
   it("reports how far the page has scrolled", () => {
     const onScrollPosition = vi.fn<(position: object) => void>();

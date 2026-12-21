@@ -48,5 +48,7 @@ export const routerStub = {
       };
     }, [callback]);
   },
+  /** A test renders one screen, which is always the focused one. */
+  useIsFocused: () => true,
   useLocalSearchParams: () => params,
 };

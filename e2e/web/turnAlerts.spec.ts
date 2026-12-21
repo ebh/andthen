@@ -1,12 +1,6 @@
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContextOptions,
-  type Page,
-} from "@playwright/test";
+import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 
-import { names, openSheet, startStory } from "./writers.ts";
+import { openSheet, startStory, test } from "./writers.ts";
 
 // What these tests prove: the switch in the story sheet, and the app's calls to the real Worker
 // (key, PUT, DELETE) with the real service worker registered. What they cannot prove: a push
@@ -23,6 +17,7 @@ const SUBSCRIPTION_URL =
 
 async function writerOn(
   browser: Browser,
+  name: string,
   options: BrowserContextOptions = {},
   standIn = false,
 ): Promise<Page> {
@@ -35,7 +30,7 @@ async function writerOn(
   if (standIn) {
     await standInForPushService(page);
   }
-  await startStory(page, names.ana, "The lighthouse went dark at noon.");
+  await startStory(page, name, "The lighthouse went dark at noon.");
 
   return page;
 }
@@ -91,8 +86,9 @@ function notifySwitch(page: Page) {
 
 test("the notification switch is in the story sheet, which the writers' row opens", async ({
   browser,
+  names,
 }) => {
-  const page = await writerOn(browser);
+  const page = await writerOn(browser, names.ana);
 
   await expect(notifySwitch(page)).toHaveCount(0);
   await openSheet(page);
@@ -101,8 +97,9 @@ test("the notification switch is in the story sheet, which the writers' row open
 
 test("with a stand-in for the push service: on sends the subscription, a reload sends it again, off deletes it", async ({
   browser,
+  names,
 }) => {
-  const page = await writerOn(browser, {}, true);
+  const page = await writerOn(browser, names.ana, {}, true);
   await openSheet(page);
   await expect(notifySwitch(page)).toBeEnabled();
   await expect(notifySwitch(page)).not.toBeChecked();

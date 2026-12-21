@@ -17,6 +17,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
+import { buildMaestroScripts } from "../build/maestroScripts.ts";
 import { apiOrigin, maestroArguments } from "./maestroCommand.ts";
 
 const MAESTRO_VERSION = "2.13.0";
@@ -29,6 +30,7 @@ const stagingDir = fileURLToPath(new URL("../../.maestro-cli.staging/", import.m
 const binary = fileURLToPath(new URL("../../.maestro-cli/maestro/bin/maestro", import.meta.url));
 const versionFile = fileURLToPath(new URL("../../.maestro-cli/version", import.meta.url));
 const flowsDir = fileURLToPath(new URL("../../e2e/store-app/", import.meta.url));
+const scriptsDir = fileURLToPath(new URL("../../e2e/store-app/scripts/", import.meta.url));
 const outputDir = fileURLToPath(new URL("../../.maestro-output/", import.meta.url));
 
 const [command, ...rest] = process.argv.slice(2);
@@ -90,6 +92,9 @@ function run(args: string[]): void {
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
+
+  // The flows run these scripts. They come from the TypeScript in e2e/store-app/entries/.
+  buildMaestroScripts(scriptsDir);
 
   const child = spawn(binary, maestroArgs, {
     stdio: "inherit",

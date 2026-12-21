@@ -1,6 +1,9 @@
-# One call as another writer. Needs ACTION, DEVICE_TOKEN, and per action NAME and TEXT (start),
-# STORY_ID and NAME (join) or STORY_ID and TEXT (write). API_ORIGIN and API_LEVEL come from `pnpm maestro`.
+# One call as another writer. Needs ACTION (start, join, write, skip or leave), DEVICE_TOKEN, and per
+# action NAME and TEXT (start), STORY_ID and NAME (join), STORY_ID and TEXT (write) or STORY_ID (skip, leave).
+# API_ORIGIN and API_LEVEL come from `pnpm maestro`.
 appId: page.andthen.app
 ---
 - runScript:
     file: ../scripts/second-writer.js
+# The script cannot fail the flow itself (see entries/second-writer.ts), so the flow checks the step.
+- assertTrue: ${output.secondWriterError === ""}

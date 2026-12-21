@@ -1,8 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { names } from "./writers.ts";
+import { test } from "./writers.ts";
 
 test("a writer starts a story, the Worker creates it, and the browser's back button returns to the start page", async ({
+  names,
   page,
 }) => {
   await page.goto("/");

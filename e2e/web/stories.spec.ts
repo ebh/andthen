@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   closeSheet,
   expectPageNotReloaded,
   joinStory,
-  names,
+  test,
   newWriter,
   openSheet,
   startStory,
@@ -14,6 +14,7 @@ import {
 } from "./writers.ts";
 
 test("a writer finds and switches between their stories without remembering a link", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);
@@ -34,6 +35,7 @@ test("a writer finds and switches between their stories without remembering a li
 });
 
 test("a writer who holds the turn can leave, the turn moves on live, and they can rejoin", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);

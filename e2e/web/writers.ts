@@ -1,5 +1,12 @@
+import { randomBytes } from "node:crypto";
+
 import type { Browser, Locator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
+
+import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel.ts";
+import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
+import { storySteps, type StorySteps } from "../../testkit/storySteps.ts";
+import { E2E_PORT } from "./server.ts";
 
 interface Viewport {
   width: number;
@@ -26,26 +33,40 @@ interface WriterNames {
 }
 
 /**
- * The writers' display names for the running test. A name is unique across all users, and every
- * test shares one database, so each test gets names no other test uses. Read them as `names.ana`.
+ * A test that takes `names` gets display names no other test uses. A name is unique across all
+ * users, and every test shares one database, so the names carry a tag made from the test's ID and
+ * retry. A fixture, because only a running test has an ID to make the tag from.
  */
-export const names: WriterNames = {
-  get ana() {
-    return namesForTest().ana;
+export const test = base.extend<{ names: WriterNames }>({
+  // Playwright reads the fixtures a callback uses from its first parameter, so it must destructure.
+  // oxlint-disable-next-line no-empty-pattern
+  names: async ({}, use, testInfo) => {
+    const tag = `${testInfo.testId.slice(-8)}${String(testInfo.retry)}`;
+    await use({ ana: `Ana ${tag}`, ben: `Ben ${tag}`, cy: `Cy ${tag}` });
   },
-  get ben() {
-    return namesForTest().ben;
-  },
-  get cy() {
-    return namesForTest().cy;
-  },
-};
+});
 
-function namesForTest(): WriterNames {
-  const { testId, retry } = test.info();
-  const tag = `${testId.slice(-8)}${String(retry)}`;
+/**
+ * A writer with no browser: the story steps sent to the e2e server with a device token of their
+ * own, as a store app sends them. Use it for a writer whose pages the test never looks at. A user
+ * names themselves once, so only the writer's first `start` or `join` takes a name.
+ */
+export function apiWriter(): StorySteps {
+  const deviceToken = randomBytes(32).toString("hex");
 
-  return { ana: `Ana ${tag}`, ben: `Ben ${tag}`, cy: `Cy ${tag}` };
+  return storySteps({
+    origin: `http://localhost:${E2E_PORT.toString()}`,
+    send: async (request) =>
+      fetch(request.url, {
+        method: request.method,
+        headers: {
+          ...Object.fromEntries(request.headers),
+          [DEVICE_TOKEN_HEADER]: deviceToken,
+          [API_LEVEL_HEADER]: API_LEVEL.toString(),
+        },
+        body: request.method === "GET" ? null : await request.text(),
+      }),
+  });
 }
 
 /** Starts a story and returns its invite link. */

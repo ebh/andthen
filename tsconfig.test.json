@@ -13,6 +13,7 @@
     "src/client/api/live.ts",
     "src/client/api/live.test.ts",
     "src/client/logic/storyRules.ts",
-    "src/entry.native.test.ts"
+    "src/entry.native.test.ts",
+    "testkit"
   ]
 }

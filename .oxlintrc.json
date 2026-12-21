@@ -25,7 +25,7 @@
     ".wrangler/**",
     "test-results/**",
     "playwright-report/**",
-    // Run by Maestro's own JavaScript engine, which provides `http` and `output` as globals.
+    // Built by `pnpm maestro` from e2e/store-app/entries/.
     "e2e/store-app/scripts/**"
   ],
   "overrides": [

@@ -1,73 +1,31 @@
 import { Hono } from "hono";
 
 import {
-  createPassageRequestSchema,
   createStoryRequestSchema,
-  emptyRequestSchema,
-  joinRequestSchema,
   myStoriesQuerySchema,
-  skipRequestSchema,
-  type CreatePassageResponse,
   type CreateStoryResponse,
-  type JoinResponse,
   type MyStoriesResponse,
-  type SuggestionsResponse,
 } from "../../shared/api";
+import { newStoryState } from "../../shared/turnOrder";
+import { validatePassage } from "../../shared/validation";
+import { STORY_ID_ATTEMPTS } from "../config";
 import {
-  afterContribution,
-  newStoryState,
-  onJoin,
-  onRejoin,
-  resolveTurn,
-  skip,
-} from "../../shared/turnOrder";
-import {
-  chooseDisplayName,
-  joinRefusalBeforeWrite,
-  MAX_PARTICIPANTS,
-  normaliseStoryId,
-  validatePassage,
-} from "../../shared/validation";
-import { STORY_ID_ATTEMPTS, SUGGESTION_LIMIT, SUGGESTION_WINDOW_MS } from "../config";
-import type { ParticipantRow, UserRow } from "../db/rows";
-import { releaseSuggestion, reserveSuggestion } from "../db/suggestionRepo";
-import {
-  addParticipant,
-  appendPassage,
   createStory,
   isHeldByAnotherUser,
   loadMyStories,
-  loadOpening,
-  loadStory,
   loadStoryWithPassages,
-  rejoinStory,
-  saveTurn,
   type Db,
 } from "../db/storyRepo";
-import type { CreateStoryInput, LoadedStory, NewDisplayName } from "../db/typeSchemas";
-import {
-  ApiError,
-  LeftStoryError,
-  parseJsonBody,
-  parseQuery,
-  requireTrustedOrigin,
-  type AppContext,
-} from "../http/http";
+import type { CreateStoryInput, NewDisplayName } from "../db/typeSchemas";
+import { ApiError, parseJsonBody, parseQuery } from "../http/http";
 import { newId } from "../ids";
 import { decodeStoryCursor } from "../stories/storyCursor";
-import { leaveAsParticipant } from "../stories/leave";
-import { notifyRoom, upgradeRequestForRoom } from "../http/live";
 import { requireOrCreateMe, resolveMe, type MeDeps } from "../http/me";
 import type { PushSender } from "../push/push";
 import { buildStoryView } from "../stories/storyView";
 import { summariseMyStories } from "../stories/storySummaries";
-import { storyTextWithParagraphBreaks } from "../suggestions/prompt";
-import {
-  askProvider,
-  failureRefundsQuotaSlot,
-  type SuggestionProvider,
-} from "../suggestions/provider";
-import { notifyTurnHolder } from "../push/turnPush";
+import { chooseDisplayNameFor, parseStoryId, requireParticipant } from "../stories/storyRequest";
+import type { SuggestionProvider } from "../suggestions/provider";
 
 export interface StoryDeps extends MeDeps {
   /** A fresh story ID; called again after a collision. */
@@ -141,260 +99,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     return c.json(buildStoryView(found.loaded, found.passages, me, deps.now()));
   });
 
-  routes.post("/api/stories/:storyId/participants", async (c) => {
-    const storyId = parseStoryId(c.req.param("storyId"));
-    const body = await parseJsonBody(c, joinRequestSchema);
-    const loaded = await requireStory(c, storyId);
-    const displayName = chooseDisplayNameFor(await resolveMe(c, deps), body.displayName);
-
-    const now = deps.now();
-    const me = await requireOrCreateMe(c, deps);
-    const refusal = joinRefusalBeforeWrite({
-      alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
-      nameHeld: await isHeldByAnotherUser(c.env.DB, displayName, me.id),
-      activeWriterCount: loaded.activeParticipants.length,
-    });
-    if (refusal !== null) {
-      throw new ApiError(refusal);
-    }
-
-    const joinedState = onJoin(loaded.state, loaded.nextPosition, now);
-    const participant = { id: newId(), position: loaded.nextPosition, userId: me.id };
-    const saved = await addParticipant(c.env.DB, {
-      storyId,
-      loadedVersion: loaded.state.turnVersion,
-      next: joinedState,
-      participant,
-      displayName,
-      joinedAt: now,
-    });
-    if (saved === "name_taken") {
-      throw new ApiError("name_taken");
-    }
-    if (saved === "refused") {
-      throw await joinRefusal(c, storyId);
-    }
-
-    notifyRoom(c, storyId, joinedState);
-    notifyTurnHolder(c, deps.pushSender, {
-      storyId,
-      loaded,
-      saved: joinedState,
-      requesterUserId: me.id,
-      now,
-    });
-
-    const response: JoinResponse = { participantId: participant.id };
-
-    c.header("Location", `/api/stories/${storyId}/participants/${participant.id}`);
-
-    return c.json(response, 201);
-  });
-
-  routes.post("/api/stories/:storyId/leave", async (c) => {
-    const storyId = parseStoryId(c.req.param("storyId"));
-    await parseJsonBody(c, emptyRequestSchema);
-    const loaded = await requireStory(c, storyId);
-    const me = await requireParticipant(c, deps, loaded);
-
-    if (!(await leaveAsParticipant(c, deps, loaded, me))) {
-      throw new ApiError("stale_turn");
-    }
-
-    return c.body(null, 204);
-  });
-
-  routes.post("/api/stories/:storyId/rejoin", async (c) => {
-    const storyId = parseStoryId(c.req.param("storyId"));
-    await parseJsonBody(c, emptyRequestSchema);
-    const loaded = await requireStory(c, storyId);
-    const me = await findParticipant(c, deps, loaded);
-    if (me === undefined) {
-      throw new ApiError("not_participant");
-    }
-    if (me.leftAt === null) {
-      throw new ApiError("already_joined");
-    }
-    if (loaded.activeParticipants.length >= MAX_PARTICIPANTS) {
-      throw new ApiError("story_full");
-    }
-
-    const now = deps.now();
-    const next = onRejoin(
-      loaded.state,
-      { previousPosition: me.position, position: loaded.nextPosition },
-      now,
-    );
-    const saved = await rejoinStory(c.env.DB, {
-      storyId,
-      loadedVersion: loaded.state.turnVersion,
-      next,
-      participantId: me.id,
-      position: loaded.nextPosition,
-    });
-    if (!saved) {
-      throw await joinRefusal(c, storyId);
-    }
-
-    notifyRoom(c, storyId, next);
-    notifyTurnHolder(c, deps.pushSender, {
-      storyId,
-      loaded,
-      saved: next,
-      requesterUserId: me.userId,
-      now,
-    });
-
-    return c.body(null, 204);
-  });
-
-  routes.post("/api/stories/:storyId/passages", async (c) => {
-    const storyId = parseStoryId(c.req.param("storyId"));
-    const body = await parseJsonBody(c, createPassageRequestSchema);
-    const loaded = await requireStory(c, storyId);
-    const me = await requireParticipant(c, deps, loaded);
-    const passage = validatePassage(body.text);
-    if (!passage.ok) {
-      throw new ApiError("invalid_passage");
-    }
-
-    const now = deps.now();
-    const result = afterContribution(loaded.state, now, {
-      contributorPosition: me.position,
-      turnVersion: body.turnVersion,
-    });
-    if (!result.ok) {
-      throw new ApiError(result.reason);
-    }
-
-    const passageId = newId();
-    const saved = await appendPassage(c.env.DB, {
-      storyId,
-      loadedVersion: loaded.state.turnVersion,
-      next: result.state,
-      passage: {
-        id: passageId,
-        authorId: me.userId,
-        text: passage.value,
-        startsParagraph: body.startsParagraph,
-        createdAt: now,
-      },
-    });
-    if (!saved) {
-      throw new ApiError("stale_turn");
-    }
-
-    notifyRoom(c, storyId, result.state);
-    notifyTurnHolder(c, deps.pushSender, {
-      storyId,
-      loaded,
-      saved: result.state,
-      requesterUserId: me.userId,
-      now,
-    });
-
-    const response: CreatePassageResponse = { passageId };
-
-    c.header("Location", `/api/stories/${storyId}/passages/${passageId}`);
-
-    return c.json(response, 201);
-  });
-
-  routes.post("/api/stories/:storyId/skip", async (c) => {
-    const storyId = parseStoryId(c.req.param("storyId"));
-    const body = await parseJsonBody(c, skipRequestSchema);
-    const loaded = await requireStory(c, storyId);
-    const me = await requireParticipant(c, deps, loaded);
-
-    const now = deps.now();
-    const result = skip(loaded.state, now, {
-      skipperPosition: me.position,
-      turnVersion: body.turnVersion,
-    });
-    if (!result.ok) {
-      throw new ApiError(result.reason);
-    }
-
-    const saved = await saveTurn(c.env.DB, storyId, loaded.state.turnVersion, result.state);
-    if (!saved) {
-      throw new ApiError("stale_turn");
-    }
-
-    notifyRoom(c, storyId, result.state);
-    notifyTurnHolder(c, deps.pushSender, {
-      storyId,
-      loaded,
-      saved: result.state,
-      requesterUserId: me.userId,
-      now,
-    });
-
-    return c.body(null, 204);
-  });
-
-  // Reads the story and writes only the quota row: no text, no turn change, no version bump.
-  routes.post("/api/stories/:storyId/suggestions", async (c) => {
-    const storyId = parseStoryId(c.req.param("storyId"));
-    const found = await loadStoryWithPassages(c.env.DB, storyId);
-    if (found === null) {
-      throw new ApiError("not_found");
-    }
-    const me = await requireParticipant(c, deps, found.loaded);
-
-    // The stored holder may have timed out; only the resolved turn says who holds it now.
-    const now = deps.now();
-    if (resolveTurn(found.loaded.state, now).state.currentPosition !== me.position) {
-      throw new ApiError("not_your_turn");
-    }
-
-    // Built before reserving, so a bad AI config fails the request without using up quota.
-    const provider = deps.suggestionProvider(c.env);
-    const request = { id: newId(), participantId: me.id, now };
-    const reserved = await reserveSuggestion(c.env.DB, {
-      ...request,
-      windowMs: SUGGESTION_WINDOW_MS,
-      limit: SUGGESTION_LIMIT,
-    });
-    if (!reserved) {
-      throw new ApiError("ai_rate_limited");
-    }
-
-    const result = await askProvider(provider, storyTextWithParagraphBreaks(found.passages));
-    if (!result.ok) {
-      if (failureRefundsQuotaSlot(result.failure)) {
-        await releaseQuietly(c.env.DB, request.id);
-      }
-      throw new ApiError("ai_unavailable");
-    }
-    const response: SuggestionsResponse = { suggestions: result.suggestions };
-
-    return c.json(response);
-  });
-
-  // Same checks as reading the story, so a socket never hears about a story its browser can't read.
-  routes.get("/api/stories/:storyId/live", async (c) => {
-    if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") {
-      return c.text("Expected a WebSocket upgrade", 426);
-    }
-    requireTrustedOrigin(c);
-
-    const storyId = parseStoryId(c.req.param("storyId"));
-    const loaded = await requireStory(c, storyId);
-    await requireParticipant(c, deps, loaded);
-
-    return c.env.STORY_ROOM.getByName(storyId).fetch(upgradeRequestForRoom(c.req.raw));
-  });
-
   return routes;
-}
-
-// If the refund itself fails the participant loses one slot for an hour; the 503 still goes out.
-async function releaseQuietly(db: Db, id: string): Promise<void> {
-  try {
-    await releaseSuggestion(db, id);
-  } catch (error) {
-    console.error("Releasing a suggestion slot failed", error);
-  }
 }
 
 // Retries with a new ID on a collision, one attempt at a time.
@@ -420,20 +125,6 @@ async function createUnderFreeId(
   return createUnderFreeId(db, newStoryId, attemptsLeft - 1, input);
 }
 
-// What the request's display name means for `known`, the requesting user as read without creating
-// one, which depends on whether they already have a name.
-function chooseDisplayNameFor(
-  known: UserRow | null,
-  requested: string | undefined,
-): NewDisplayName | null {
-  const choice = chooseDisplayName(requested, known?.displayName ?? null);
-  if (!choice.ok) {
-    throw new ApiError(choice.reason);
-  }
-
-  return choice.value;
-}
-
 // The friendly path; the write itself still refuses a name that another request took in between.
 async function requireFreeDisplayName(
   db: Db,
@@ -443,67 +134,4 @@ async function requireFreeDisplayName(
   if (await isHeldByAnotherUser(db, displayName, userId)) {
     throw new ApiError("name_taken");
   }
-}
-
-// An ID that can't be a story ID is an unknown story.
-function parseStoryId(raw: string): string {
-  const storyId = normaliseStoryId(raw);
-  if (storyId === null) {
-    throw new ApiError("not_found");
-  }
-
-  return storyId;
-}
-
-async function requireStory(c: AppContext, storyId: string): Promise<LoadedStory> {
-  const loaded = await loadStory(c.env.DB, storyId);
-  if (loaded === null) {
-    throw new ApiError("not_found");
-  }
-
-  return loaded;
-}
-
-// The write can't say why it was refused. A join that won the race may have taken the last place.
-async function joinRefusal(c: AppContext, storyId: string): Promise<ApiError> {
-  const current = await requireStory(c, storyId);
-
-  return new ApiError(
-    current.activeParticipants.length >= MAX_PARTICIPANTS ? "story_full" : "stale_turn",
-  );
-}
-
-// The caller is the participant in the story who has not left, as the requesting user.
-async function requireParticipant(
-  c: AppContext,
-  deps: MeDeps,
-  loaded: LoadedStory,
-): Promise<ParticipantRow> {
-  const me = await findParticipant(c, deps, loaded);
-  if (me === undefined) {
-    throw new ApiError("not_participant");
-  }
-  if (me.leftAt !== null) {
-    const opening = await loadOpening(c.env.DB, loaded.story.id);
-    throw new LeftStoryError(me.displayName, opening.text, opening.authorId);
-  }
-
-  return me;
-}
-
-// The requesting user's participant row: the one who has not left, else the one that joined last.
-// Positions only grow, so the highest position joined last.
-async function findParticipant(
-  c: AppContext,
-  deps: MeDeps,
-  loaded: LoadedStory,
-): Promise<ParticipantRow | undefined> {
-  const me = await resolveMe(c, deps);
-  if (me === null) {
-    return undefined;
-  }
-
-  const rows = loaded.participants.filter((p) => p.userId === me.id);
-
-  return rows.find((p) => p.leftAt === null) ?? rows.at(-1);
 }

@@ -11,6 +11,8 @@ paths:
 
 Write source code so the logic in it is tested by fast unit tests. `testing.md` says which level tests what.
 
+`docs/verification.md` lists every check, what it catches and how to run it.
+
 ## Logic leaves components and hooks
 
 A component or hook renders and wires. Branching on data, deriving state, choosing a message and classifying a result belong in a pure function in `src/client/logic/` or `src/shared/`, with its own unit test.

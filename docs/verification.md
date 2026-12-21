@@ -127,6 +127,10 @@ With `pnpm dev` running (and `pnpm db:migrate:local` done once), `pnpm dev:seed 
 
 The links carry `?devDeviceToken=<token>`. A development build applies the token before its first request, so the story opens as that writer: open the app link with `xcrun simctl openurl <simulator id> '<app link>'`. On the web the token becomes the device token cookie, which a page script can set only in a browser that has none yet, so open the web link in a private window. Only a development build does this: the root layout loads the code under `__DEV__`, and `pnpm check:release-export` fails CI when a release export contains the parameter name.
 
+### Driving the web app
+
+`pnpm dev:web <state>` runs a signed-in check in a real browser against the running `pnpm dev`. It seeds a story as above, opens it as the seeded writer and as a second writer who joins, and signs the first in through Clerk's own form as a test user made for the run. Then it screenshots the page at 375px and desktop width, light and dark, into `~/Downloads`, and deletes the user. It needs the development `CLERK_SECRET_KEY` in `.dev.vars` (`.dev.vars.example` says why) and refuses any key that is not `sk_test_`. `testkit/browserWriters.ts` has the pieces for a check of your own, and `.claude/skills/manual-test-web/SKILL.md` the steps.
+
 ### Cleaning up
 
 `pnpm dev:clean` stops what deleted worktrees left running and removes what they made. `pnpm dev:clean --dry-run` prints the same list and changes nothing.

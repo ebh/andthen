@@ -1,31 +1,7 @@
 appId: page.andthen.app
 ---
-- runFlow:
-    file: subflows/start-story.yaml
-    env:
-      OPENING: The orchard gate was open again.
-- runScript:
-    file: scripts/new-writer.js
-    env:
-      WHO: bea
-      BASE: Bea
-- runFlow:
-    file: subflows/second-writer.yaml
-    env:
-      ACTION: join
-      STORY_ID: ${output.storyId}
-      DEVICE_TOKEN: ${output.beaToken}
-      NAME: ${output.beaName}
-- runFlow:
-    file: subflows/second-writer.yaml
-    env:
-      ACTION: write
-      STORY_ID: ${output.storyId}
-      DEVICE_TOKEN: ${output.beaToken}
-      TEXT: A ladder leaned against the tallest tree.
-- extendedWaitUntil:
-    visible: "It’s your turn"
-    timeout: 15000
+# Starts from a story with the phone holding the turn, seeded by `pnpm maestro` on the local Worker.
+- runFlow: subflows/open-seeded-story.yaml
 - runFlow:
     file: subflows/type-passage.yaml
     env:
@@ -34,8 +10,9 @@ appId: page.andthen.app
 - takeScreenshot: keyboard-over-passage-box
 # The button is tapped with the keyboard still up. The page moves it clear of the keyboard, so the passage is sent.
 - tapOn: "Add to the story"
-# Sending shortens the page and can leave the writers' row above the top edge.
+# Sending hands the turn to the other writer, and shortens the page, which can leave the writers' row
+# above the top edge.
 - scrollUntilVisible:
-    element: "It’s ${output.beaName}’s turn"
+    element: "It’s ${SEED_OTHER_NAME}’s turn"
     direction: UP
     timeout: 10000

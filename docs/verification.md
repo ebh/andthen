@@ -89,13 +89,24 @@ How the flows are built:
 
 To run them:
 
-1. **Install Maestro into the repository.** `pnpm maestro:install` downloads the pinned release (the version and SHA-256 are in `tools/dev/maestro.ts`), checks the checksum and unzips it into `.maestro-cli/`, which git ignores, with a `version` file written last. `pnpm maestro` refuses to run when that file does not match the pinned version. It uses the `unzip` that macOS ships and installs nothing machine-wide. Maestro needs Java 17 or later on the `PATH`.
-2. **Build the app and install it.** For a run against `pnpm dev`, use a development build (`pnpm dev` sets `EXPO_PUBLIC_API_ORIGIN` for Metro to its Worker, `http://localhost:8787` unless that port was taken; read the Worker port from `.local/ports.json`) and point it at your Metro server. Otherwise follow [Make a preview build from a clean clone](deployment.md#make-a-preview-build-from-a-clean-clone): `pnpm eas build --local --profile preview --platform ios`, then `xcrun simctl install booted <path to .app>` on a booted simulator. The app talks to the Worker its `EXPO_PUBLIC_API_ORIGIN` names. A run against a preview build creates its stories on the preview Worker. One against `pnpm dev` creates them in the local database.
-3. **Run the flows.** `API_ORIGIN=<that Worker's origin> pnpm maestro` runs every flow in `e2e/store-app/`. The flows call the Worker's API for the second writer, so `API_ORIGIN` must be the origin the app was built with: https, or the Worker's origin from `.local/ports.json` (`http://localhost:8787` by default) for a development build.
-   - With more than one simulator booted, put Maestro's `--udid <id>` before `test`.
-   - `API_ORIGIN=<origin> pnpm maestro test e2e/store-app/03-skip-the-turn.yaml` runs one flow.
+1. **Install Maestro.** `pnpm maestro:install` downloads the pinned release (the version and SHA-256 are in `tools/dev/maestroInstall.ts`), checks the checksum and unzips it into `~/Library/Caches/andthen/maestro/<version>/`, with a `version` file written last. Every worktree shares that folder, so the download happens once per pinned version. `pnpm maestro` refuses to run when that file does not match the pinned version. It uses the `unzip` that macOS ships and installs nothing machine-wide. Maestro needs Java 17 or later on the `PATH`.
+2. **Build the app and install it.** For a run against `pnpm dev`, run `pnpm dev:ios` (see [Running the store app](#running-the-store-app-on-a-simulator)). Otherwise follow [Make a preview build from a clean clone](deployment.md#make-a-preview-build-from-a-clean-clone): `pnpm eas build --local --profile preview --platform ios`, then `xcrun simctl install booted <path to .app>` on a booted simulator. The app talks to the Worker its `EXPO_PUBLIC_API_ORIGIN` names. A run against a preview build creates its stories on the preview Worker. One against `pnpm dev` creates them in the local database.
+3. **Run the flows.** `pnpm maestro` runs every flow in `e2e/store-app/`. With `pnpm dev` running in this folder it needs no setup: the flows use that Worker (`.local/ports.json`) and the simulator `pnpm dev:ios` made for this worktree. Set `API_ORIGIN` to run against another Worker, such as a preview one with an https origin: the flows call its API for the second writer, so it must be the origin the app was built with. Flow 07 starts from the seeded story, which only the Worker of `pnpm dev` gets, so it fails against another Worker.
+   - Against the Worker of `pnpm dev`, `pnpm maestro` first seeds a story in the `holder` state and gives the flows `SEED_STORY_ID`, `SEED_DEVICE_TOKEN` and `SEED_OTHER_NAME`. A flow starts from it with `subflows/open-seeded-story.yaml`, which opens the story's app link as that writer.
+   - `SIGN_IN_EMAIL` in the environment sets the address flow 06 signs in with. Without it the flow uses a fixed test address.
+   - Put Maestro's `--device <id>` (or `--udid`) before `test` to run on another simulator.
+   - `pnpm maestro test e2e/store-app/03-skip-the-turn.yaml` runs one flow.
    - A `test` run always gets `API_ORIGIN`, the Worker's API level (`API_LEVEL`, from `src/shared/apiLevel.ts`) and an output folder. Any other Maestro command works as `pnpm maestro <command>`.
-   - Results and failure screenshots go to `.maestro-output/`, which git ignores. `pnpm maestro` switches off Maestro's usage reporting.
+   - Results and failure screenshots go to `.maestro-output/`, which git ignores. `pnpm maestro` switches off Maestro's usage reporting and its upgrade notice.
+
+### Running the store app on a simulator
+
+`pnpm dev:ios [--ipad] [--keep]` takes a worktree from nothing to the app running on a simulator, against the `pnpm dev` in the same folder. Start `pnpm dev` first: the command reads Metro's port from `.local/ports.json`, and stops with a hint when nothing answers there, as `pnpm dev:seed` and `pnpm maestro` do for the Worker.
+
+- **One simulator per worktree.** The first run makes it (`andthen-<worktree folder>`, an iPhone, or an 11-inch iPad Pro with `--ipad`, on the newest iOS runtime installed), boots it and records it in `~/Library/Caches/andthen/simulators.json`, which `pnpm dev:clean` reads. Later runs reuse it. Asking for the other kind replaces it.
+- **The development client is built once per native fingerprint.** `expo prebuild` makes the git-ignored `ios/`, then `xcodebuild` builds a Debug app for the simulator, and the app is kept in `~/Library/Caches/andthen/builds/<fingerprint>/`. The fingerprint is the one `expo-updates fingerprint:generate --platform ios` prints, so a second worktree on the same native code installs the cached app instead of building. A build takes a few minutes. The app is signed ad hoc, because an unsigned one has no keychain entitlement and `expo-secure-store` fails in it.
+- **A clean start unless `--keep`.** The command shuts down this worktree's simulator, erases it and installs the app, so it starts as a new device, signed out of Clerk (the keychain survives an uninstall, so an uninstall alone would not do it). `--keep` boots the simulator as it is and leaves an installed app alone.
+- **The links.** The command opens `andthen://expo-development-client/?url=<Metro>` and runs `subflows/open-dev-client.yaml`, which taps iOS's "Open" prompt, the client's "Continue" and closes the developer menu.
 
 ## Manual checks
 
@@ -114,7 +125,7 @@ With `pnpm dev` running (and `pnpm db:migrate:local` done once), `pnpm dev:seed 
 | `long`       | The opening and 30 passages (about 2,300 characters), enough to scroll on a phone. Ends on my turn. |
 | `left`       | Me having joined and left, so the link shows the rejoin offer.                                      |
 
-The links carry `?devDeviceToken=<token>`. A development build applies the token before its first request, so the story opens as that writer: open the app link with `xcrun simctl openurl booted '<app link>'`. On the web the token becomes the device token cookie, which a page script can set only in a browser that has none yet, so open the web link in a private window. Only a development build does this: the root layout loads the code under `__DEV__`, and `pnpm check:release-export` fails CI when a release export contains the parameter name.
+The links carry `?devDeviceToken=<token>`. A development build applies the token before its first request, so the story opens as that writer: open the app link with `xcrun simctl openurl <simulator id> '<app link>'`. On the web the token becomes the device token cookie, which a page script can set only in a browser that has none yet, so open the web link in a private window. Only a development build does this: the root layout loads the code under `__DEV__`, and `pnpm check:release-export` fails CI when a release export contains the parameter name.
 
 ### Cleaning up
 

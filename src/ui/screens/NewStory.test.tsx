@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Keyboard } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
@@ -9,7 +10,7 @@ import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk } from "../testing/clerkStub";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
-import { fakeBlocks, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -149,12 +150,35 @@ describe("NewStory", () => {
       expect(start).toBeEnabled();
     });
 
-    // Sent again, the request carries no name and the app opens the story.
+    // Sent again, the request carries no name, the keyboard goes down and the app opens the story.
+    // A keyboard left up would still cover this page when the writer swipes back to it.
+    const dismiss = vi.spyOn(Keyboard, "dismiss");
     await user.click(start);
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/abc12");
     });
+    expect(dismiss).toHaveBeenCalledTimes(1);
     expect(api.sent("create")[2]?.body).toBe(JSON.stringify({ opening: "It began." }));
+  });
+
+  // Pins that signing in gives the page a new scroll view. On iOS the old one, revealed again by
+  // `dismissTo` from /sign-in, hit-tests the page too high until it is scrolled, so the first tap
+  // after signing in (such as Sign out) lands on nothing. The page's state resets with it.
+  it("starts the page afresh when sign-in state changes", async () => {
+    const api = stubApi();
+    api.queue("stories", jsonResponse(200, { stories: [], nextCursor: null }));
+    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
+    const { rerender } = renderPage(<NewStory />);
+    const user = userEvent.setup();
+    const opening = await screen.findByLabelText("Opening passage");
+    await user.type(opening, "A draft.");
+    expect(opening).toHaveValue("A draft.");
+
+    clerk.isSignedIn = true;
+    clerk.email = "ana@example.com";
+    rerender(inTheme(<NewStory />));
+
+    expect(await screen.findByLabelText("Opening passage")).toHaveValue("");
   });
 
   // Pins what a returning writer sees on a wide screen: their stories in place of the pitch, a

@@ -1,6 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { z } from "zod";
+
+import { cacheDir } from "./cachePaths.ts";
 
 /**
  * The simulators a worktree made, so `pnpm dev:clean` can delete the ones whose worktree is gone.
@@ -24,7 +26,7 @@ export type RegisteredSimulator = SimulatorRegistry["simulators"][number];
 
 /** `~/Library/Caches/andthen/simulators.json`. */
 export function simulatorRegistryPath(home: string): string {
-  return join(home, "Library", "Caches", "andthen", "simulators.json");
+  return `${cacheDir(home)}/simulators.json`;
 }
 
 export function parseSimulatorRegistry(text: string): SimulatorRegistry {
@@ -64,7 +66,13 @@ export function readSimulatorRegistry(path: string): SimulatorRegistry | null {
   return parseSimulatorRegistry(text);
 }
 
+/**
+ * Writes a temporary file beside the registry and renames it into place, so a run that reads the
+ * registry while another writes it sees the old file or the new one, never half of one.
+ */
 export function writeSimulatorRegistry(path: string, registry: SimulatorRegistry): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, serialiseSimulatorRegistry(registry));
+  const temporary = `${path}.${process.pid.toString()}.tmp`;
+  writeFileSync(temporary, serialiseSimulatorRegistry(registry));
+  renameSync(temporary, path);
 }

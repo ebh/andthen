@@ -1,9 +1,10 @@
 # Signs in with a Clerk test address, whose code is always 424242 on the development instance
 # (https://clerk.com/docs/guides/development/testing/test-emails-and-phones). The first run on an
 # instance makes the account, which asks for a password; later runs find it and skip that step.
+# SIGN_IN_EMAIL in the environment of `pnpm maestro` gives the address; the default is a fixed one.
 appId: page.andthen.app
 env:
-  EMAIL: andthen-maestro+clerk_test@example.com
+  SIGN_IN_EMAIL: andthen-maestro+clerk_test@example.com
 ---
 - launchApp:
     stopApp: true
@@ -23,7 +24,7 @@ env:
     visible: "Email"
     timeout: 10000
 - tapOn: "Email"
-- inputText: ${EMAIL}
+- inputText: ${SIGN_IN_EMAIL}
 - hideKeyboard
 - tapOn: "Continue"
 - runFlow:
@@ -46,7 +47,7 @@ env:
     text: "Sign in"
     index: 1
 - extendedWaitUntil:
-    visible: ${EMAIL}
+    visible: ${SIGN_IN_EMAIL}
     timeout: 20000
 - assertVisible: "Sign out"
 # The email and "Sign out" come from Clerk alone, so also wait for the list to load: it needs the
@@ -63,4 +64,4 @@ env:
 - extendedWaitUntil:
     visible: "Sign in"
     timeout: 15000
-- assertNotVisible: ${EMAIL}
+- assertNotVisible: ${SIGN_IN_EMAIL}

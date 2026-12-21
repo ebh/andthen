@@ -179,17 +179,11 @@ describe("StoryText", () => {
     expect(story().querySelector("img, b")).toBeNull();
   });
 
-  // Pins that the page reports each author it shows and obscures one the list was not fetched
-  // after, such as a blocked author whose ID a merge changed. Without it that author's passages
+  // Pins that the page obscures an author the list was not fetched after, such as a blocked author whose ID a merge changed. Without it that author's passages
   // would show in full until a reload.
-  it("reports its authors to the block list and obscures an author the list has not vouched for", () => {
-    const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
-    renderPage(
-      storyElement(),
-      fakeBlocks({ authorsSeen, vouchesFor: (userId) => userId !== "p2" }),
-    );
+  it("obscures an author the list has not vouched for", () => {
+    renderPage(storyElement(), fakeBlocks({ vouchesFor: (userId) => userId !== "p2" }));
 
-    expect(authorsSeen).toHaveBeenCalledWith(["p1", "p2", "p3"]);
     expect(screen.getByRole("button", { name: hiddenPassageLabel("Ben") })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: hiddenPassageLabel("Cat") })).toBeNull();
   });

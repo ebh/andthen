@@ -1,8 +1,7 @@
-import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setSessionSource } from "../services/sessionToken";
-import { useStoryLive } from "./useStoryLive";
+import { setSessionSource } from "./sessionToken";
+import { startStoryLive } from "./storyLive";
 
 const sockets: FakeSocket[] = [];
 
@@ -54,19 +53,14 @@ async function settle(): Promise<void> {
 
 async function live(endsAt: number | null = null) {
   const refetch = vi.fn<() => void>();
-  const hook = renderHook(
-    (props) => {
-      useStoryLive(props);
-    },
-    { initialProps: { storyId: "abc12", endsAt, refetch } },
-  );
+  const storyLive = startStoryLive("abc12", endsAt, refetch);
 
   await settle();
 
-  return { refetch, ...hook };
+  return { refetch, ...storyLive };
 }
 
-describe("useStoryLive socket", () => {
+describe("startStoryLive socket", () => {
   it("connects to the story's live address on the page's own host", async () => {
     await live();
 
@@ -119,36 +113,13 @@ describe("useStoryLive socket", () => {
     expect(refetch).toHaveBeenCalledOnce();
   });
 
-  it("closes the socket on unmount and does not reconnect", async () => {
-    const { unmount } = await live();
+  it("closes the socket when stopped and does not reconnect", async () => {
+    const { stop } = await live();
 
-    unmount();
+    stop();
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(sockets).toHaveLength(1);
-    expect(sockets[0]?.closed).toBe(true);
-  });
-
-  it("keeps the same socket when only the refetch callback changes, and calls the latest one", async () => {
-    const { rerender, refetch } = await live();
-    const newer = vi.fn<() => void>();
-
-    rerender({ storyId: "abc12", endsAt: null, refetch: newer });
-    await settle();
-    sockets[0]?.open();
-
-    expect(sockets).toHaveLength(1);
-    expect(newer).toHaveBeenCalledOnce();
-    expect(refetch).not.toHaveBeenCalled();
-  });
-
-  it("opens a new socket for another story and closes the old one", async () => {
-    const { rerender, refetch } = await live();
-
-    rerender({ storyId: "zzzzz", endsAt: null, refetch });
-    await settle();
-
-    expect(sockets.map((socket) => socket.url.split("/").at(-2))).toEqual(["abc12", "zzzzz"]);
     expect(sockets[0]?.closed).toBe(true);
   });
 
@@ -162,7 +133,7 @@ describe("useStoryLive socket", () => {
   });
 });
 
-describe("useStoryLive turn end", () => {
+describe("startStoryLive turn end", () => {
   it("refetches shortly after the turn ends, since no message announces a timeout", async () => {
     const { refetch } = await live(1_000_000 + 60_000);
 
@@ -182,9 +153,9 @@ describe("useStoryLive turn end", () => {
   });
 
   it("drops the pending timer when the turn moves on, and times the new turn", async () => {
-    const { rerender, refetch } = await live(1_000_000 + 60_000);
+    const { setTurnEnd, refetch } = await live(1_000_000 + 60_000);
 
-    rerender({ storyId: "abc12", endsAt: 1_000_000 + 120_000, refetch });
+    setTurnEnd(1_000_000 + 120_000);
     await settle();
     await vi.advanceTimersByTimeAsync(61_000);
     expect(refetch).not.toHaveBeenCalled();
@@ -193,10 +164,28 @@ describe("useStoryLive turn end", () => {
     expect(refetch).toHaveBeenCalledOnce();
   });
 
-  it("drops the pending timer on unmount", async () => {
-    const { unmount, refetch } = await live(1_000_000 + 60_000);
+  // Pins that a refetch which finds the same turn leaves the timer's own retry running: starting
+  // it afresh each time would refetch every second for as long as the client's clock runs ahead.
+  it("keeps its retry pace while the turn's end stays the same", async () => {
+    const { setTurnEnd, refetch } = await live(1_000_000 + 60_000);
+    refetch.mockImplementation(() => {
+      setTurnEnd(1_000_000 + 60_000);
+    });
 
-    unmount();
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(refetch).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(refetch).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the pending timer when stopped", async () => {
+    const { stop, refetch } = await live(1_000_000 + 60_000);
+
+    stop();
     await vi.advanceTimersByTimeAsync(120_000);
 
     expect(refetch).not.toHaveBeenCalled();

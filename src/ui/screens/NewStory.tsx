@@ -1,6 +1,6 @@
 import { useAuth } from "@clerk/expo";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useNavigation, useRouter } from "expo-router";
+import { useId, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import {
   Button,
@@ -18,15 +18,16 @@ import {
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../../shared/validation";
 import { createStory } from "../../client/api/api";
-import { takeLeftStoryNote } from "../../client/logic/leftStoryNote";
 import {
   NAME_FAILURE_MESSAGES,
   describeFailure,
   describeNameProblem,
 } from "../../client/logic/messages";
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { useLeftStoryNote } from "../../client/hooks/useLeftStoryNote";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useUserName } from "../../client/hooks/useUserName";
+import { onScreenReturn } from "../../client/services/screenReturn";
 import { LengthLine } from "../domain-components/LengthLine";
 import { NameField } from "../domain-components/NameField";
 import { PassageField } from "../domain-components/PassageField";
@@ -59,39 +60,23 @@ function NewStoryPage() {
   const router = useRouter();
   const openingId = useId();
   const lengthLabelId = useId();
-  const { load: userName, reload: reloadUserName } = useUserName();
+  const navigation = useNavigation();
+  // The native stack keeps this page mounted under a story, so coming back shows what it held
+  // when the story opened. Each of these reloads what the story may have changed.
+  const onReturn = (listener: () => void): (() => void) => onScreenReturn(navigation, listener);
+  const { load: userName, reload: reloadUserName } = useUserName(onReturn);
   const [name, setName] = useState("");
   const [opening, setOpening] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const { load: stories, reload, loadMore, moreStatus } = useMyStories();
-  const [leftAStory, setLeftAStory] = useState(takeLeftStoryNote);
-  const onRefocus = useRef(() => {});
+  const { load: stories, reload, loadMore, moreStatus } = useMyStories(onReturn);
+  const leftAStory = useLeftStoryNote(onReturn);
   const form = useRef<unknown>(null);
   const { onFocus, onBlur } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
-
-  // The native stack keeps this page mounted under a story, so coming back shows what it held
-  // when the story opened. Reload what the story may have changed.
-  useEffect(() => {
-    onRefocus.current = () => {
-      setLeftAStory(takeLeftStoryNote());
-      reload();
-      reloadUserName();
-    };
-  });
-  const hasFocused = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (hasFocused.current) {
-        onRefocus.current();
-      }
-      hasFocused.current = true;
-    }, []),
-  );
 
   const start = (): void => {
     const toSend = nameToSend(userName, name);

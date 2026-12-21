@@ -23,7 +23,7 @@ A component or hook renders and wires. Branching on data, deriving state, choosi
 - A function a test needs is exported. A file-local rule that cannot be reached is a rule that is tested through the slowest layer.
 - Two components that share a rule share the function. `JoinForm` and `Rejoin` classifying a join result is one rule.
 
-Copy these existing pairs: `live.ts` with `useStoryLive.ts`, `turnAlerts.ts` with its hook, `appUpdate.ts` with its hook.
+Copy these existing pairs: `live.ts` with `storyLive.ts`, `myStories.ts` with `useMyStories.ts`, `turnAlerts.ts` with its hook, `appUpdate.ts` with its hook.
 
 ## Routes stay thin
 

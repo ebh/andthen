@@ -1,4 +1,4 @@
-import { cloneElement, useEffect } from "react";
+import { cloneElement } from "react";
 import type { ReactElement } from "react";
 import { vi } from "vitest";
 
@@ -11,12 +11,14 @@ export const replace = vi.fn<(path: string) => void>();
 /** Records the page a route is dismissed back to. */
 export const dismissTo = vi.fn<(path: string) => void>();
 
-const focusCallbacks = new Set<() => void>();
+const screenListeners = { focus: new Set<() => void>(), blur: new Set<() => void>() };
 
-/** Focuses every mounted screen again, as going back to it in the native stack does. */
+/** Covers every mounted screen and comes back to it, as the native stack does. */
 export function refocus(): void {
-  for (const callback of focusCallbacks) {
-    callback();
+  for (const type of ["blur", "focus"] as const) {
+    for (const listener of screenListeners[type]) {
+      listener();
+    }
   }
 }
 
@@ -37,17 +39,15 @@ export const routerStub = {
     return null;
   },
   useRouter: () => ({ push, replace, dismissTo }),
-  /** Runs the callback when the screen mounts, as a focused screen does; `refocus` runs it again. */
-  useFocusEffect: (callback: () => void) => {
-    useEffect(() => {
-      focusCallbacks.add(callback);
-      callback();
+  useNavigation: () => ({
+    addListener: (type: "focus" | "blur", listener: () => void) => {
+      screenListeners[type].add(listener);
 
       return () => {
-        focusCallbacks.delete(callback);
+        screenListeners[type].delete(listener);
       };
-    }, [callback]);
-  },
+    },
+  }),
   /** A test renders one screen, which is always the focused one. */
   useIsFocused: () => true,
   useLocalSearchParams: () => params,

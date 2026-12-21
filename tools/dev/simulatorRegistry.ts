@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { z } from "zod";
+
+import { cacheDir } from "./cachePaths.ts";
 
 /**
  * The simulators a worktree made, so `pnpm dev:clean` can delete the ones whose worktree is gone.
@@ -24,7 +26,7 @@ export type RegisteredSimulator = SimulatorRegistry["simulators"][number];
 
 /** `~/Library/Caches/andthen/simulators.json`. */
 export function simulatorRegistryPath(home: string): string {
-  return join(home, "Library", "Caches", "andthen", "simulators.json");
+  return `${cacheDir(home)}/simulators.json`;
 }
 
 export function parseSimulatorRegistry(text: string): SimulatorRegistry {

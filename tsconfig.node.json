@@ -24,5 +24,7 @@
     "src/shared/legalPages.ts",
     "src/shared/legalVersionCheck.ts",
     "src/shared/validation.ts"
-  ]
+  ],
+  // Typechecked with the Worker tests, which it needs the Worker types for.
+  "exclude": ["tools/dev/seedPlan.integration.test.ts"]
 }

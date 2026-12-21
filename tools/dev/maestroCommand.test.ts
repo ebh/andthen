@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { API_LEVEL } from "../../src/shared/apiLevel.ts";
-import { apiOrigin, maestroArguments } from "./maestroCommand.ts";
+import { DEFAULT_DEV_PORTS } from "./devPorts.ts";
+import {
+  apiOrigin,
+  isTestRun,
+  maestroArguments,
+  passedOnVariables,
+  resolveApiOrigin,
+  seedVariables,
+} from "./maestroCommand.ts";
 
 const origin = (): string => "https://example.com";
 const noOrigin = (): string => {
@@ -106,4 +114,105 @@ describe("maestroArguments", () => {
   it("passes other commands through without needing an origin", () => {
     expect(maestroArguments(["--version"], "/out", "/flows", noOrigin)).toEqual(["--version"]);
   });
+});
+
+describe("maestroArguments with a simulator and extra values", () => {
+  it("runs on the simulator and passes the values after the built-in ones", () => {
+    expect(
+      maestroArguments(["test", "f.yaml"], "/out", "/flows", origin, {
+        device: "SIM-1",
+        variables: { SEED_STORY_ID: "abc12" },
+      }),
+    ).toEqual([
+      "--device",
+      "SIM-1",
+      "test",
+      "--test-output-dir",
+      "/out",
+      "-e",
+      "API_ORIGIN=https://example.com",
+      "-e",
+      `API_LEVEL=${API_LEVEL.toString()}`,
+      "-e",
+      "SEED_STORY_ID=abc12",
+      "f.yaml",
+    ]);
+  });
+
+  it.each([
+    [["--udid", "OTHER", "test", "f.yaml"]],
+    [["--device=OTHER", "test", "f.yaml"]],
+    [["--device", "OTHER", "test", "f.yaml"]],
+  ])("leaves a simulator the caller chose alone: %j", (args) => {
+    const result = maestroArguments(args, "/out", "/flows", origin, { device: "SIM-1" });
+
+    expect(result).not.toContain("SIM-1");
+    expect(result.join(" ")).toContain("OTHER");
+  });
+
+  it("does not add a simulator to a command that is not a test run", () => {
+    expect(
+      maestroArguments(["hierarchy"], "/out", "/flows", noOrigin, { device: "SIM-1" }),
+    ).toEqual(["hierarchy"]);
+  });
+});
+
+describe("resolveApiOrigin", () => {
+  it("prefers API_ORIGIN", () => {
+    expect(resolveApiOrigin("https://example.com/x", DEFAULT_DEV_PORTS)).toBe(
+      "https://example.com",
+    );
+  });
+
+  it.each([undefined, ""])("falls back to the Worker of pnpm dev when API_ORIGIN is %j", (raw) => {
+    expect(resolveApiOrigin(raw, { ...DEFAULT_DEV_PORTS, worker: 8790 })).toBe(
+      "http://localhost:8790",
+    );
+  });
+
+  it("asks for API_ORIGIN or pnpm dev when it has neither", () => {
+    expect(() => resolveApiOrigin(undefined, null)).toThrow("start `pnpm dev`");
+  });
+});
+
+describe("isTestRun", () => {
+  it.each([
+    [[], true],
+    [["test", "f.yaml"], true],
+    [["--udid", "A", "test"], true],
+    [["hierarchy"], false],
+  ])("reads %j as %s", (args, expected) => {
+    expect(isTestRun(args)).toBe(expected);
+  });
+});
+
+describe("seedVariables", () => {
+  it("names the story, its device token and the other writer", () => {
+    expect(
+      seedVariables({
+        storyId: "abc12",
+        deviceToken: "tok",
+        names: { me: "Dev me x", other: "Dev other x" },
+      }),
+    ).toEqual({
+      SEED_STORY_ID: "abc12",
+      SEED_DEVICE_TOKEN: "tok",
+      SEED_OTHER_NAME: "Dev other x",
+    });
+  });
+});
+
+describe("passedOnVariables", () => {
+  it("hands on the sign-in address", () => {
+    expect(passedOnVariables({ SIGN_IN_EMAIL: "a+clerk_test@example.com", PATH: "/bin" })).toEqual({
+      SIGN_IN_EMAIL: "a+clerk_test@example.com",
+    });
+  });
+
+  it.each([{}, { SIGN_IN_EMAIL: "" }, { SIGN_IN_EMAIL: undefined }])(
+    "hands on nothing for %j",
+    (env) => {
+      expect(passedOnVariables(env)).toEqual({});
+    },
+  );
 });

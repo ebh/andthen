@@ -1,9 +1,13 @@
 import { API_LEVEL } from "../../src/shared/apiLevel.ts";
+import { originOf, type DevPorts } from "./devPorts.ts";
+import type { SeededStory } from "./seedStory.ts";
 
 /** The origin of the Worker the app under test talks to, as `URL.origin` writes it. */
 export function apiOrigin(raw: string | undefined): string {
   if (raw === undefined || raw === "") {
-    throw new Error("Set API_ORIGIN to the Worker the installed app talks to, with no path.");
+    throw new Error(
+      "Set API_ORIGIN to the Worker the installed app talks to, with no path, or start `pnpm dev` in this folder.",
+    );
   }
 
   let url: URL;
@@ -23,16 +27,65 @@ export function apiOrigin(raw: string | undefined): string {
 }
 
 /**
+ * The Worker the flows talk to: the one in `API_ORIGIN` when set, else this worktree's own `pnpm dev`
+ * Worker from `.local/ports.json`. `ports` is null when `pnpm dev` is not running.
+ */
+export function resolveApiOrigin(raw: string | undefined, ports: DevPorts | null): string {
+  if (raw !== undefined && raw !== "") {
+    return apiOrigin(raw);
+  }
+
+  return apiOrigin(ports === null ? undefined : originOf(ports.worker));
+}
+
+/** Whether `args` run flows, which the values below are for. No arguments runs every flow. */
+export function isTestRun(args: string[]): boolean {
+  return args.length === 0 || args.includes("test");
+}
+
+/** What a flow that starts from a seeded story reads: the story, who opens it, and the other writer. */
+export function seedVariables(seeded: SeededStory): Record<string, string> {
+  return {
+    SEED_STORY_ID: seeded.storyId,
+    SEED_DEVICE_TOKEN: seeded.deviceToken,
+    SEED_OTHER_NAME: seeded.names.other,
+  };
+}
+
+/** The environment variables of the caller that `pnpm maestro` hands on to the flows. */
+export const PASSED_ON_VARIABLES = ["SIGN_IN_EMAIL"] as const;
+
+/** The variables in `env` that flows read, when set and not empty. */
+export function passedOnVariables(env: Record<string, string | undefined>): Record<string, string> {
+  return Object.fromEntries(
+    PASSED_ON_VARIABLES.flatMap((name) => {
+      const value = env[name];
+
+      return value === undefined || value === "" ? [] : [[name, value]];
+    }),
+  );
+}
+
+export interface MaestroExtras {
+  /** The simulator to run on, unless the arguments already name one. */
+  device?: string | undefined;
+  /** More `-e` values for the flows. */
+  variables?: Record<string, string>;
+}
+
+/**
  * The arguments for the Maestro binary. A `test` run gets the output folder and the values the
  * flows read (`API_ORIGIN`, `API_LEVEL`) right after `test`; whatever stands before `test` is
  * Maestro's global options (such as `--udid`) and stays where it is. Any other Maestro command
- * passes through as typed. `origin` is read only when a `test` run needs it.
+ * passes through as typed. `origin` is read only when a `test` run needs it. `extras.device` goes
+ * before `test` as `--device`, unless the caller gave `--device` or `--udid`.
  */
 export function maestroArguments(
   args: string[],
   outputDir: string,
   flowsDir: string,
   origin: () => string,
+  extras: MaestroExtras = {},
 ): string[] {
   const given = args.length === 0 ? ["test", flowsDir] : args;
   const testAt = given.indexOf("test");
@@ -45,14 +98,23 @@ export function maestroArguments(
     (argument) => argument === "--test-output-dir" || argument.startsWith("--test-output-dir="),
   );
 
+  const before = given.slice(0, testAt);
+  const namesDevice = before.some((argument) => /^--(device|udid)(=|$)/.test(argument));
+  const variables = Object.entries(extras.variables ?? {}).flatMap(([name, value]) => [
+    "-e",
+    `${name}=${value}`,
+  ]);
+
   return [
-    ...given.slice(0, testAt),
+    ...before,
+    ...(extras.device === undefined || namesDevice ? [] : ["--device", extras.device]),
     "test",
     ...(hasOutputDir ? [] : ["--test-output-dir", outputDir]),
     "-e",
     `API_ORIGIN=${origin()}`,
     "-e",
     `API_LEVEL=${API_LEVEL.toString()}`,
+    ...variables,
     ...after,
   ];
 }

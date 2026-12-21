@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { requireTestKey, testUserEmail, withTestUser, type TestUserApi } from "./clerkUsers.ts";
+import {
+  isNotFound,
+  requireTestKey,
+  testUserEmail,
+  withTestUser,
+  type TestUserApi,
+} from "./clerkUsers.ts";
 import { isClerkTestUser } from "./devClean.ts";
 
 function fakeApi(): TestUserApi & { calls: string[] } {
@@ -48,7 +54,44 @@ describe("testUserEmail", () => {
   });
 });
 
+describe("isNotFound", () => {
+  it.each([
+    [{ status: 404, clerkError: true }, true],
+    [{ status: 500 }, false],
+    [new Error("404"), false],
+    [null, false],
+  ])("%j is %s", (error, expected) => {
+    expect(isNotFound(error)).toBe(expected);
+  });
+});
+
 describe("withTestUser", () => {
+  it("keeps the work's error and says the delete failed too", async () => {
+    const api: TestUserApi = {
+      ...fakeApi(),
+      remove: () => Promise.reject(new Error("rate limited")),
+    };
+    const failure = await withTestUser(api, "a+clerk_test@example.com", () =>
+      Promise.reject(new Error("boom")),
+    ).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({
+      message: "boom (The test user user_1 was not deleted: rate limited)",
+      cause: new Error("boom"),
+    });
+  });
+
+  it("throws the delete's error when the work succeeded", async () => {
+    const api: TestUserApi = {
+      ...fakeApi(),
+      remove: () => Promise.reject(new Error("rate limited")),
+    };
+
+    await expect(
+      withTestUser(api, "a+clerk_test@example.com", () => Promise.resolve(1)),
+    ).rejects.toThrow("rate limited");
+  });
+
   it("makes the user, runs the work with it and deletes the user", async () => {
     const api = fakeApi();
 

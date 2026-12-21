@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { createClerkClient } from "@clerk/backend";
+import { z } from "zod";
 
 import {
   CLERK_TEST_EMAIL_MARKER,
@@ -78,8 +79,26 @@ export function clerkTestUserApi(secretKey: string): TestUserApi {
     remove: async (userId) => {
       await users.deleteUser(userId);
     },
-    exists: async (userId) => (await listUsers(users, 0)).some(({ id }) => id === userId),
+    exists: async (userId) => {
+      try {
+        await users.getUser(userId);
+
+        return true;
+      } catch (error) {
+        if (isNotFound(error)) {
+          return false;
+        }
+        throw error;
+      }
+    },
   };
+}
+
+const notFoundSchema = z.object({ status: z.literal(404) });
+
+/** Clerk answers a user that does not exist with a 404 `ClerkAPIResponseError`. */
+export function isNotFound(error: unknown): boolean {
+  return notFoundSchema.safeParse(error).success;
 }
 
 export interface TestUserRun<T> {
@@ -105,10 +124,34 @@ export async function withTestUser<T>(
     (result) => ({ ok: true as const, result }),
     (error: unknown) => ({ ok: false as const, error }),
   );
-  await api.remove(id);
+  const removal = await api.remove(id).then(
+    () => null,
+    (error: unknown) => ({ error }),
+  );
   if (!outcome.ok) {
-    throw outcome.error instanceof Error ? outcome.error : new Error(String(outcome.error));
+    throw asError(
+      outcome.error,
+      removal === null
+        ? undefined
+        : `The test user ${id} was not deleted: ${describe(removal.error)}`,
+    );
+  }
+  if (removal !== null) {
+    throw asError(removal.error);
   }
 
   return { result: outcome.result, removed: !(await api.exists(id)) };
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** `error` as an `Error`, with `note` added to its message and `error` kept as the `cause`. */
+function asError(error: unknown, note?: string): Error {
+  if (note === undefined) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+
+  return new Error(`${describe(error)} (${note})`, { cause: error });
 }

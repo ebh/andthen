@@ -5,16 +5,15 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { maestroBinary, maestroDir } from "./cachePaths.ts";
+import { publishFolder } from "./publishFolder.ts";
 
 export const MAESTRO_VERSION = "2.13.0";
 // From checksums_sha256.txt of the cli-2.13.0 release. Update both together.
@@ -82,9 +81,7 @@ export async function ensureMaestro(): Promise<string> {
     }
 
     writeFileSync(`${unpacked}/version`, MAESTRO_VERSION);
-    mkdirSync(dirname(finalDir), { recursive: true });
-    rmSync(finalDir, { recursive: true, force: true });
-    renameSync(unpacked, finalDir);
+    publishFolder(unpacked, finalDir, isMaestroInstalled);
   } finally {
     rmSync(stagingDir, { recursive: true, force: true });
   }

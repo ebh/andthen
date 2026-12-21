@@ -99,6 +99,20 @@ describe("createAppTurnAlerts", () => {
       expect(api.saveStoreAppPushToken).toHaveBeenCalledWith(TOKEN);
     });
 
+    // Pins #414: a switch-on sent before Clerk loads would register the token to the anonymous
+    // device user, and the signed-in account would never be pushed to.
+    it("sends nothing and shows failed when Clerk has not loaded", async () => {
+      session.sessionIsLoaded.mockResolvedValue(false);
+      const { environment, saved } = phone();
+      const alerts = createAppTurnAlerts(environment);
+
+      await alerts.turnOn();
+
+      expect(alerts.getSnapshot()).toEqual({ ...READY_OFF, failed: true });
+      expect(api.saveStoreAppPushToken).not.toHaveBeenCalled();
+      expect(saved.token).toBeUndefined();
+    });
+
     it("shows busy while it works and tells listeners of each change", async () => {
       worker();
       const alerts = createAppTurnAlerts(phone().environment);
@@ -229,6 +243,23 @@ describe("createAppTurnAlerts", () => {
       expect(api.removeStoreAppPushToken).toHaveBeenCalledWith(TOKEN);
       expect(saved.token).toBeUndefined();
       expect(alerts.getSnapshot()).toEqual(READY_OFF);
+    });
+
+    // Pins #414: a switch-off sent before Clerk loads is answered 204 by the Worker without
+    // deleting the signed-in account's token, so the phone would forget a token still pushed to.
+    it("sends nothing, keeps the token and stays on when Clerk has not loaded", async () => {
+      worker();
+      const { environment, saved } = phone({ saved: TOKEN, permission: "granted" });
+      const alerts = createAppTurnAlerts(environment);
+      await alerts.start();
+      session.sessionIsLoaded.mockResolvedValue(false);
+
+      const off = await alerts.turnOff();
+
+      expect(off).toBe(false);
+      expect(api.removeStoreAppPushToken).not.toHaveBeenCalled();
+      expect(saved.token).toBe(TOKEN);
+      expect(alerts.getSnapshot()).toEqual({ ...READY_ON, failed: true });
     });
 
     it("reports false while a request is in flight, so a sign-out waits", async () => {
@@ -392,23 +423,23 @@ describe("createAppTurnAlerts", () => {
       });
     });
 
-    // Pins that the late refresh respects a switch-off made while Clerk was loading.
-    it("does not refresh once Clerk loads if the switch was turned off meanwhile", async () => {
+    // Pins that a switch-off refused while Clerk was loading leaves the switch on, so the late
+    // refresh still runs and the Worker's copy of the token keeps up.
+    it("refreshes once Clerk loads when a switch-off could not be sent meanwhile", async () => {
       worker();
       session.sessionIsLoaded.mockResolvedValue(false);
       const { environment, pushToken } = phone({ saved: TOKEN, permission: "granted" });
       const alerts = createAppTurnAlerts(environment);
       await alerts.start();
-      await alerts.turnOff();
+      expect(await alerts.turnOff()).toBe(false);
       session.sessionIsLoaded.mockResolvedValue(true);
 
       loadClerk();
       await vi.waitFor(() => {
-        expect(session.sessionIsLoaded).toHaveBeenCalledTimes(1);
+        expect(pushToken).toHaveBeenCalled();
       });
 
-      expect(pushToken).not.toHaveBeenCalled();
-      expect(api.saveStoreAppPushToken).not.toHaveBeenCalled();
+      expect(api.saveStoreAppPushToken).toHaveBeenCalledWith(TOKEN);
     });
 
     it("keeps one pending refresh when it has to wait twice", async () => {

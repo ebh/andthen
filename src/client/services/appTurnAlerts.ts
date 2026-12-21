@@ -101,8 +101,7 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
   }
 
   // Runs after `start` has settled, so it holds the switch busy itself: a switch-off in the middle
-  // would otherwise be undone by the refresh. It reads the token afresh, since the switch may have
-  // been turned off while Clerk loaded.
+  // would otherwise be undone by the refresh.
   async function refreshWhenIdle(): Promise<void> {
     if (state.type !== "ready" || state.busy || !state.on) {
       return;
@@ -122,6 +121,11 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
     }
 
     setReady({ busy: true });
+    if (!(await sessionIsLoaded())) {
+      setReady({ busy: false, failed: true });
+      return;
+    }
+
     let permission: NotificationPermissionState;
     try {
       permission = await environment.requestPermission();
@@ -193,12 +197,14 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
   }
 
   // If the Worker is not told, the switch stays on: unlike a browser, an app that forgets its token
-  // locally still receives pushes to it, and nothing would ever clear them.
+  // locally still receives pushes to it, and nothing would ever clear them. It waits for Clerk, as
+  // `refreshToken` does: sent before, the request goes out as the anonymous device user, and the
+  // Worker deletes only the tokens the requester owns, so a signed-in account would keep its pushes.
   async function unregisterToken(): Promise<boolean> {
     try {
       const saved = await environment.savedToken();
       if (saved !== undefined) {
-        if (!(await removeStoreAppPushToken(saved)).ok) {
+        if (!(await sessionIsLoaded()) || !(await removeStoreAppPushToken(saved)).ok) {
           return false;
         }
         await environment.forgetToken();

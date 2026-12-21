@@ -4,8 +4,10 @@ import { createClerkClient } from "@clerk/backend";
 
 import {
   CLERK_TEST_EMAIL_MARKER,
+  CLERK_TEST_KEY_PREFIX,
   type ClerkUserSummary,
   isClerkTestUser,
+  isTestClerkKey,
   readEnvValue,
 } from "./devClean.ts";
 
@@ -40,18 +42,15 @@ export function readClerkSecretKey(): string | null {
   }
 }
 
-const TEST_KEY_PREFIX = "sk_test_";
-
-/**
- * The key, once it is a development instance's. Creating and deleting users is only safe there, so
- * anything else, a production `sk_live_` key included, is refused.
- */
+/** The key, once it is a development instance's: anything else, a production key included, is refused. */
 export function requireTestKey(secretKey: string | null): string {
   if (secretKey === null) {
     throw new Error("CLERK_SECRET_KEY is not in .dev.vars. See .dev.vars.example.");
   }
-  if (!secretKey.startsWith(TEST_KEY_PREFIX)) {
-    throw new Error(`CLERK_SECRET_KEY must be the development instance's ${TEST_KEY_PREFIX} key.`);
+  if (!isTestClerkKey(secretKey)) {
+    throw new Error(
+      `CLERK_SECRET_KEY must be the development instance's ${CLERK_TEST_KEY_PREFIX} key.`,
+    );
   }
 
   return secretKey;

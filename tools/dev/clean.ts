@@ -7,9 +7,10 @@ import { createClerkClient } from "@clerk/backend";
 
 import {
   CLERK_TEST_EMAIL_MARKER,
+  CLERK_TEST_KEY_PREFIX,
   CLERK_TEST_USER_MIN_AGE_MS,
   deleteClerkTestUsers,
-  isLiveClerkKey,
+  isTestClerkKey,
   parseLsofCwd,
   staleProcesses,
   staleSimulators,
@@ -111,8 +112,10 @@ async function cleanClerkUsers(): Promise<void> {
 
     return;
   }
-  if (isLiveClerkKey(secretKey)) {
-    console.log("Skipped Clerk users: the key in .dev.vars is a production key.");
+  if (!isTestClerkKey(secretKey)) {
+    console.log(
+      `Skipped Clerk users: the key in .dev.vars does not start with ${CLERK_TEST_KEY_PREFIX}.`,
+    );
 
     return;
   }

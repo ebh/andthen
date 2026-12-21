@@ -137,7 +137,7 @@ The links carry `?devDeviceToken=<token>`. A development build applies the token
 
 - **Processes:** `node`, `pnpm`, `workerd` and `esbuild` processes whose folder was a worktree of this repository that no longer exists. Nothing outside the worktrees folder, or in a worktree that still exists, is touched.
 - **Simulators:** the entries of `~/Library/Caches/andthen/simulators.json` (`tools/dev/simulatorRegistry.ts` has the format) whose worktree is gone. Without the file it skips them.
-- **Clerk users:** users whose every address is a `name+clerk_test@host` test address and that were made more than 60 minutes ago, so a flow running in another worktree keeps its user. Deleted through `@clerk/backend` when `.dev.vars` has `CLERK_SECRET_KEY`; `--dry-run` lists them. Without the key it says it skipped them, and it refuses a production (`sk_live_`) key.
+- **Clerk users:** users whose every address is a `name+clerk_test@host` test address and that were made more than 60 minutes ago, so a flow running in another worktree keeps its user. Deleted through `@clerk/backend` when `.dev.vars` has `CLERK_SECRET_KEY`; `--dry-run` lists them. Without the key it says it skipped them, and it skips a key that is not a development (`sk_test_`) key.
 
 ## Test helpers
 

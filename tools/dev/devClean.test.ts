@@ -4,7 +4,7 @@ import {
   CLERK_TEST_USER_MIN_AGE_MS,
   deleteClerkTestUsers,
   isClerkTestUser,
-  isLiveClerkKey,
+  isTestClerkKey,
   parseLsofCwd,
   readEnvValue,
   staleClerkTestUsers,
@@ -167,9 +167,13 @@ describe("Clerk test users", () => {
     ]);
   });
 
-  it("recognises a production key", () => {
-    expect(isLiveClerkKey("sk_live_abc")).toBe(true);
-    expect(isLiveClerkKey("sk_test_abc")).toBe(false);
+  it.each([
+    ["sk_test_abc", true],
+    ["sk_live_abc", false],
+    ["abc", false],
+    ["", false],
+  ])("accepts only a development key: %j is %s", (key, expected) => {
+    expect(isTestClerkKey(key)).toBe(expected);
   });
 
   describe("deleteClerkTestUsers", () => {

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
 
@@ -66,7 +66,13 @@ export function readSimulatorRegistry(path: string): SimulatorRegistry | null {
   return parseSimulatorRegistry(text);
 }
 
+/**
+ * Writes a temporary file beside the registry and renames it into place, so a run that reads the
+ * registry while another writes it sees the old file or the new one, never half of one.
+ */
 export function writeSimulatorRegistry(path: string, registry: SimulatorRegistry): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, serialiseSimulatorRegistry(registry));
+  const temporary = `${path}.${process.pid.toString()}.tmp`;
+  writeFileSync(temporary, serialiseSimulatorRegistry(registry));
+  renameSync(temporary, path);
 }

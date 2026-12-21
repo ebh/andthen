@@ -26,14 +26,25 @@ export function DevDeviceTokenGate({ children }: { children: ReactNode }) {
       return true;
     };
 
+    // A link that cannot be read or applied is logged and skipped, so the app still opens as
+    // whoever it was before, rather than staying blank.
     void (async () => {
-      await apply(await Linking.getInitialURL());
-      setReady(true);
+      try {
+        await apply(await Linking.getInitialURL());
+      } catch (error) {
+        console.warn("The development device-token link was not applied:", error);
+      } finally {
+        setReady(true);
+      }
     })();
     const subscription = Linking.addEventListener("url", ({ url }) => {
       void (async () => {
-        if (await apply(url)) {
-          setGeneration((current) => current + 1);
+        try {
+          if (await apply(url)) {
+            setGeneration((current) => current + 1);
+          }
+        } catch (error) {
+          console.warn("The development device-token link was not applied:", error);
         }
       })();
     });

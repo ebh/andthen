@@ -105,4 +105,44 @@ describe("DevDeviceTokenGate", () => {
 
     expect(replaceDeviceToken).not.toHaveBeenCalled();
   });
+
+  // Pins that a failure never blanks the app: when the opening link cannot be read or applied, the
+  // screens still show, and the reason is logged. Without it a dev build would stay white.
+  it.each([
+    [
+      "reading the opening link",
+      () => vi.spyOn(Linking, "getInitialURL").mockRejectedValue(new Error("no link")),
+    ],
+    [
+      "storing the token",
+      () => {
+        vi.spyOn(Linking, "getInitialURL").mockResolvedValue(devAppLink("abc12", TOKEN));
+        vi.mocked(replaceDeviceToken).mockRejectedValue(new Error("keychain locked"));
+      },
+    ],
+  ])("shows the screens and logs when %s fails", async (_name, arrange) => {
+    arrange();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    render(
+      <DevDeviceTokenGate>
+        <p>screen</p>
+      </DevDeviceTokenGate>,
+    );
+
+    expect(await screen.findByText("screen")).toBeInTheDocument();
+    expect(warn).toHaveBeenCalledOnce();
+
+    // A later link that fails is logged too, and the screens stay.
+    vi.mocked(replaceDeviceToken).mockRejectedValue(new Error("keychain locked"));
+    await act(async () => {
+      onUrl({ url: devAppLink("abc12", OTHER_TOKEN) });
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(warn).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByText("screen")).toBeInTheDocument();
+  });
 });

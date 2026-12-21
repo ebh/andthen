@@ -1,0 +1,22 @@
+# Opens the development client on the bundle from Metro, after `pnpm dev:ios` has opened the
+# client's link with `simctl openurl`. Taps the dialogs that stand in the way: iOS asks to open the
+# app, the client's first-run notice has a "Continue" button, and the developer menu then opens
+# over the app until it is closed.
+appId: page.andthen.app
+---
+- runFlow:
+    when:
+      visible: "Open in “And then”?"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 30000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 15000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Fast refresh"
+    timeout: 5000

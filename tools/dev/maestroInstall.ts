@@ -93,3 +93,17 @@ export async function ensureMaestro(): Promise<string> {
 
   return pinnedMaestroBinary();
 }
+
+/**
+ * The environment for a Maestro run. Maestro reports usage by default, prints a notice that
+ * promotes `maestro test --analyze`, and nags about newer versions; none belongs in a test run,
+ * and the pinned version changes only with the checksum above.
+ */
+export function maestroEnvironment(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    MAESTRO_CLI_NO_ANALYTICS: "1",
+    MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true",
+    MAESTRO_DISABLE_UPDATE_CHECK: "true",
+  };
+}

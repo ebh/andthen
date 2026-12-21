@@ -10,6 +10,7 @@ import { apiOrigin, maestroArguments } from "./maestroCommand.ts";
 import {
   ensureMaestro,
   isMaestroInstalled,
+  maestroEnvironment,
   MAESTRO_VERSION,
   pinnedMaestroBinary,
 } from "./maestroInstall.ts";
@@ -44,13 +45,7 @@ function run(args: string[]): void {
 
   const child = spawn(pinnedMaestroBinary(), maestroArgs, {
     stdio: "inherit",
-    // Maestro reports usage by default, and prints a notice that promotes `maestro test
-    // --analyze`; neither belongs in a test run.
-    env: {
-      ...process.env,
-      MAESTRO_CLI_NO_ANALYTICS: "1",
-      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true",
-    },
+    env: maestroEnvironment(),
   });
   child.on("error", (error) => {
     fail(`Could not start Maestro (${pinnedMaestroBinary()}): ${error.message}`);

@@ -26,3 +26,4 @@ playwright-report/
 .maestro-output/
 # Built by `pnpm maestro` from e2e/store-app/entries/.
 e2e/store-app/scripts/
+/ios/

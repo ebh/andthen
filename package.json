@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node tools/dev/dev.ts",
     "dev:clean": "node tools/dev/clean.ts",
+    "dev:ios": "node tools/dev/ios.ts",
     "dev:seed": "node tools/dev/seed.ts",
     "build": "tamagui build --target web ./src/ui -- expo export --platform web --output-dir dist && node tools/build/buildLegalPages.ts && node tools/build/buildServiceWorker.ts",
     "cf-typegen": "wrangler types",

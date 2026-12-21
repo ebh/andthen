@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, request, type IncomingMessage } from "node:http";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
+
+import { chooseDevPorts, originOf, PORTS_FILE, wranglerDevArgs } from "./devPorts.ts";
+import { isPortFree } from "./isPortFree.ts";
 
 /**
  * `pnpm dev`: the Expo dev server and `wrangler dev` behind one origin.
@@ -9,35 +13,31 @@ import { connect } from "node:net";
  * The browser must see a single origin, or the API's same-origin check and the `SameSite=Lax`
  * cookie reject its calls. `/api/*`, including the live WebSocket upgrade, goes to the Worker and
  * everything else goes to Metro.
+ *
+ * Each server takes its usual port when that is free and the next free one otherwise, so
+ * worktrees can run `pnpm dev` side by side. The choice is written to `.local/ports.json` and
+ * removed on exit; wrangler keeps its database under `.local/` too, one per worktree.
  */
 
-const PROXY_PORT = 5173;
-const WORKER_PORT = 8787;
-const METRO_PORT = 8081;
+const ports = await chooseDevPorts(isPortFree);
+mkdirSync(".local", { recursive: true });
+writeFileSync(PORTS_FILE, `${JSON.stringify(ports, null, 2)}\n`);
 
 // The `AI` binding is always remote, so wrangler can only start without Cloudflare credentials
 // with remote bindings off. `AI_REMOTE=1 pnpm dev` (after `wrangler login`) turns them on.
 const remoteAi = process.env["AI_REMOTE"] === "1";
 
 const children: ChildProcess[] = [
-  spawn(
-    "pnpm",
-    [
-      "exec",
-      "wrangler",
-      "dev",
-      ...(remoteAi ? [] : ["--local"]),
-      "--config",
-      "wrangler.jsonc",
-      "--port",
-      WORKER_PORT.toString(),
-    ],
-    { stdio: "inherit" },
-  ),
-  spawn("pnpm", ["exec", "expo", "start", "--web", "--port", METRO_PORT.toString()], {
+  spawn("pnpm", wranglerDevArgs(ports, remoteAi), { stdio: "inherit" }),
+  spawn("pnpm", ["exec", "expo", "start", "--web", "--port", ports.metro.toString()], {
     stdio: "inherit",
-    // `expo start` would otherwise rewrite tsconfig.json.
-    env: { ...process.env, EXPO_NO_TYPESCRIPT_SETUP: "1" },
+    env: {
+      ...process.env,
+      // `expo start` would otherwise rewrite tsconfig.json.
+      EXPO_NO_TYPESCRIPT_SETUP: "1",
+      // A store app on the simulator reaches this worktree's Worker, whatever port it got.
+      EXPO_PUBLIC_API_ORIGIN: originOf(ports.worker),
+    },
   }),
 ];
 
@@ -84,11 +84,12 @@ server.on("upgrade", (clientReq, clientSocket, head) => {
   clientSocket.on("error", () => upstreamSocket.destroy());
 });
 
-server.listen(PROXY_PORT, "localhost", () => {
-  console.log(`Open http://localhost:${PROXY_PORT.toString()}`);
+server.listen(ports.proxy, "localhost", () => {
+  console.log(`Open ${originOf(ports.proxy)}`);
 });
 
 function stop(): void {
+  rmSync(PORTS_FILE, { force: true });
   for (const child of children) {
     child.kill();
   }
@@ -96,7 +97,7 @@ function stop(): void {
 }
 
 function upstreamPort(req: IncomingMessage): number {
-  return req.url?.startsWith("/api/") === true ? WORKER_PORT : METRO_PORT;
+  return req.url?.startsWith("/api/") === true ? ports.worker : ports.metro;
 }
 
 function pairs(flat: string[]): [string, string][] {

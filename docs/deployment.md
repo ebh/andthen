@@ -4,20 +4,22 @@ The app is one Cloudflare Worker with static assets, a D1 database, a `StoryRoom
 
 ## Local, preview, production
 
-|                  | Local                           | Preview                                           | Production                             |
-| ---------------- | ------------------------------- | ------------------------------------------------- | -------------------------------------- |
-| `wrangler.jsonc` | top level                       | `env.preview`                                     | `env.production`                       |
-| Worker name      | `andthen-dev`                   | `andthen-preview`                                 | `andthen`                              |
-| Address          | `http://localhost:5173`         | `andthen-preview.<account-subdomain>.workers.dev` | `https://app.andthen.page`             |
-| D1               | local file in `.wrangler/state` | `andthen-preview`                                 | `andthen-prod`                         |
-| Suggestions      | `AI_PROVIDER=fake`              | `workers-ai`                                      | `workers-ai`                           |
-| Cookie           | `andthen_bt`, no `Secure`       | `__Host-andthen_bt`                               | `__Host-andthen_bt`                    |
-| Clerk instance   | development                     | development                                       | production                             |
-| Deployed by      | nobody                          | `deploy.yml` on a pull request                    | `deploy.yml` after CI passes on `main` |
+|                  | Local                                 | Preview                                           | Production                             |
+| ---------------- | ------------------------------------- | ------------------------------------------------- | -------------------------------------- |
+| `wrangler.jsonc` | top level                             | `env.preview`                                     | `env.production`                       |
+| Worker name      | `andthen-dev`                         | `andthen-preview`                                 | `andthen`                              |
+| Address          | `http://localhost:5173`               | `andthen-preview.<account-subdomain>.workers.dev` | `https://app.andthen.page`             |
+| D1               | local file in `.local/wrangler-state` | `andthen-preview`                                 | `andthen-prod`                         |
+| Suggestions      | `AI_PROVIDER=fake`                    | `workers-ai`                                      | `workers-ai`                           |
+| Cookie           | `andthen_bt`, no `Secure`             | `__Host-andthen_bt`                               | `__Host-andthen_bt`                    |
+| Clerk instance   | development                           | development                                       | production                             |
+| Deployed by      | nobody                                | `deploy.yml` on a pull request                    | `deploy.yml` after CI passes on `main` |
 
 - **The build is the same for every environment; the environment is chosen when you deploy.** `pnpm build` exports the Expo web app into `dist/`: the wrapped command `tamagui build --target web ./src/ui -- expo export --platform web --output-dir dist`. Plain `expo export` leaves the app unstyled, because only `tamagui build` writes the CSS. `wrangler.jsonc` points `assets.directory` at `dist/`, and `pnpm wrangler deploy --env preview` (or `production`) uploads it with the Worker. `/api/*` reaches the Worker first; any other path that is not a file in `dist/` gets `index.html`, and the app shows its not-found page.
 - **Migrations take `--env` too.** `deploy.yml` runs them before the build and the deploy.
 - **Local runs two servers behind one address.** `pnpm dev` (`tools/dev/dev.ts`) starts Metro (the Expo dev server) and `wrangler dev --local`, then proxies `localhost:5173`: `/api/*`, including the live WebSocket, goes to the Worker and everything else to Metro. One origin keeps the API's same-origin check and the cookie working. The compiler is off in dev, so styles come from the generated `tamagui.generated.css` of the last `pnpm build`; run it once on a fresh checkout. The e2e run is different: it builds, then serves `dist/` from `wrangler dev --local` on port 4173.
+- **Each worktree gets its own ports and its own database.** `pnpm dev` gives the proxy, the Worker, Metro and the wrangler inspector their usual ports (5173, 8787, 8081 and 9229) when they are free, and the next free port otherwise, so a second worktree can run `pnpm dev` at the same time. It prints the proxy's address and records all four ports in `.local/ports.json` at the worktree's root (`parseDevPorts` in `tools/dev/devPorts.ts` reads it back), and removes the file when it stops. A `pnpm dev` that is killed outright leaves the file behind, so treat it as current only while that worktree's server runs. The choice happens once at start, so two servers started in the same instant can pick the same port; the second then fails to bind and stops. Wrangler's local D1 lives in `.local/wrangler-state`, which `pnpm db:migrate:local` also uses. A database made by an earlier `pnpm dev` stays in `.wrangler/state` and is not read; run `pnpm db:migrate:local` for the new one. `.local/` is git-ignored. Metro gets `EXPO_PUBLIC_API_ORIGIN` set to this worktree's Worker, which beats the committed `.env`.
+- **Worktrees share one sign-in in a browser profile.** Cookies are scoped to the host, not the port, so `localhost:5173` and `localhost:5174` read and write the same session cookie. Two worktrees opened in one browser profile share a sign-in, and signing in or out on one changes the other. Use a separate browser profile or a private window for each, or sign in again after switching.
 - **A leftover `.wrangler/deploy/config.json` breaks wrangler.** Builds of the earlier Vite client wrote it, and it points at a `dist/andthen_dev/wrangler.json` that no longer exists. Delete `.wrangler/deploy/` once if wrangler reports a missing redirected configuration.
 - **Preview is one shared Worker.** Every same-repo pull request deploys over the last one, and they all share the preview database. Treat it as a scratch space.
 

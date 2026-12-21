@@ -31,5 +31,6 @@
   "htmlReporter": {
     "fileName": "reports/mutation/index.html"
   },
+  "ignorePatterns": ["/.local"],
   "tempDirName": ".stryker-tmp"
 }

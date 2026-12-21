@@ -30,16 +30,13 @@ export const unstable_settings = { anchor: "index" };
 const publishableKey = readPublishableKey();
 
 // Required inside the `__DEV__` check, not imported: Metro drops the branch and the module with
-// it from a release build, which the CI release-export check relies on.
-function loadDevDeviceTokenGate(): typeof DevDeviceTokenGateType | null {
-  if (!__DEV__) {
-    return null;
-  }
-  // oxlint-disable-next-line typescript/no-require-imports, typescript/no-unsafe-member-access, typescript/no-unsafe-return -- `require` is untyped, and an import cannot sit in a branch
-  return require("../ui/shell/DevDeviceTokenGate").DevDeviceTokenGate;
-}
-
-const DevDeviceTokenGate = loadDevDeviceTokenGate();
+// it from a release build, which the CI release-export check relies on. A function around the
+// check keeps the module in the build, so this stays one expression.
+// oxlint-disable typescript/no-require-imports, typescript/no-unsafe-assignment, typescript/no-unsafe-member-access -- `require` is untyped, and an import cannot sit in a branch
+const DevDeviceTokenGate: typeof DevDeviceTokenGateType | null = __DEV__
+  ? require("../ui/shell/DevDeviceTokenGate").DevDeviceTokenGate
+  : null;
+// oxlint-enable typescript/no-require-imports, typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
 
 export default function Layout() {
   const scheme = useColorScheme();

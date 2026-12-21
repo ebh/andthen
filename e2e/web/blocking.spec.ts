@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import { joinStory, newWriter, startStory, storyText, test } from "./writers.ts";
+import { apiWriter, joinStory, newWriter, storyText, test } from "./writers.ts";
 
 const DESKTOP = { width: 1280, height: 800 };
 const HIDDEN_PASSAGE = /^Passage by .*, hidden because you blocked them$/;
@@ -10,11 +10,11 @@ test("a writer blocks another, sees their passages hidden in every story after a
   browser,
 }) => {
   const ana = await newWriter(browser, DESKTOP);
-  const ben = await newWriter(browser, DESKTOP);
+  const ben = apiWriter();
   const firstOpening = "A boat drifted in with no one aboard.";
   const secondOpening = "The clock struck thirteen.";
-  const firstLink = await startStory(ben, names.ben, firstOpening);
-  const secondLink = await startStory(ben, names.ben, secondOpening);
+  const firstLink = `/${await ben.start(firstOpening, names.ben)}`;
+  const secondLink = `/${await ben.start(secondOpening)}`;
   await joinStory(ana, firstLink, names.ana);
   await joinStory(ana, secondLink, names.ana);
   await ana.goto(firstLink);

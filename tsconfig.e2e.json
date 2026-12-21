@@ -8,5 +8,14 @@
     // `prepare.ts` runs under Node's type stripping, which needs the extension in imports.
     "allowImportingTsExtensions": true
   },
-  "include": ["e2e/web"]
+  "include": [
+    "e2e/web",
+    "testkit",
+    "src/shared/api.ts",
+    "src/shared/apiLevel.ts",
+    "src/shared/deviceToken.ts",
+    "src/shared/legalDocuments.ts",
+    "src/shared/validation.ts"
+  ],
+  "exclude": ["testkit/**/*.test.ts"]
 }

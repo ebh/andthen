@@ -1,5 +1,12 @@
+import { randomBytes } from "node:crypto";
+
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
+
+import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel.ts";
+import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
+import { storySteps, type StorySteps } from "../../testkit/storySteps.ts";
+import { E2E_PORT } from "./server.ts";
 
 interface Viewport {
   width: number;
@@ -38,6 +45,29 @@ export const test = base.extend<{ names: WriterNames }>({
     await use({ ana: `Ana ${tag}`, ben: `Ben ${tag}`, cy: `Cy ${tag}` });
   },
 });
+
+/**
+ * A writer with no browser: the story steps sent to the e2e server with a device token of their
+ * own, as a store app sends them. Use it for a writer whose pages the test never looks at. A user
+ * names themselves once, so only the writer's first `start` or `join` takes a name.
+ */
+export function apiWriter(): StorySteps {
+  const deviceToken = randomBytes(32).toString("hex");
+
+  return storySteps({
+    origin: `http://localhost:${E2E_PORT.toString()}`,
+    send: async (request) =>
+      fetch(request.url, {
+        method: request.method,
+        headers: {
+          ...Object.fromEntries(request.headers),
+          [DEVICE_TOKEN_HEADER]: deviceToken,
+          [API_LEVEL_HEADER]: API_LEVEL.toString(),
+        },
+        body: request.method === "GET" ? null : await request.text(),
+      }),
+  });
+}
 
 /** Starts a story and returns its invite link. */
 export async function startStory(page: Page, name: string, opening: string): Promise<string> {

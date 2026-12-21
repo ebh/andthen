@@ -15,8 +15,8 @@ export const SIGN_IN_CODE = "424242";
  */
 export const LOCAL_TOKEN_COOKIE = "andthen_bt";
 
-/** Long enough for Metro to bundle the sign-in screen on the first visit, which can take over 30 seconds. */
-const SIGN_IN_TIMEOUT_MS = 60_000;
+/** The first visit waits for Metro to bundle the app, which can take well over Playwright's 30 seconds. */
+const FIRST_LOAD_TIMEOUT_MS = 60_000;
 
 export interface Viewport {
   width: number;
@@ -84,6 +84,8 @@ export async function openWriter(browser: Browser, options: WriterOptions): Prom
     baseURL: origin,
     ...(viewport === undefined ? {} : { viewport }),
   });
+  context.setDefaultTimeout(FIRST_LOAD_TIMEOUT_MS);
+  context.setDefaultNavigationTimeout(FIRST_LOAD_TIMEOUT_MS);
   if (deviceToken !== undefined) {
     await context.addCookies([deviceTokenCookie(origin, deviceToken)]);
   }
@@ -109,7 +111,7 @@ export async function signIn(page: Page, email: string): Promise<void> {
   await codeSent;
   await page.getByText(/Resend \(\d+\)/).waitFor();
   await page.keyboard.type(SIGN_IN_CODE);
-  await page.getByRole("button", { name: "Sign out" }).waitFor({ timeout: SIGN_IN_TIMEOUT_MS });
+  await page.getByRole("button", { name: "Sign out" }).waitFor();
 }
 
 /**

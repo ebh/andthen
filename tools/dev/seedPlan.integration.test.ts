@@ -66,6 +66,8 @@ describe("seed plans against a Worker", () => {
     expect(view.passages).toHaveLength(2);
   });
 
+  // About 90 requests through the test Worker: half a second on a quiet machine, past the
+  // default 5 seconds while dev servers and simulators share it.
   it("long leaves the opening and every passage, and my turn", async () => {
     const { me, storyId } = await seed("long");
 
@@ -73,7 +75,7 @@ describe("seed plans against a Worker", () => {
 
     expect(view.passages).toHaveLength(LONG_STORY_PASSAGES + 1);
     expect(view.turn.holderId).toBe(view.me);
-  });
+  }, 30_000);
 
   it("left refuses me the story as one I left", async () => {
     const { me, storyId } = await seed("left");

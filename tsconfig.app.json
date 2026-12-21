@@ -19,5 +19,5 @@
     "css.d.ts"
   ],
   // live.test.ts belongs to tsconfig.test.json, which types it without the DOM.
-  "exclude": ["src/client/live.test.ts"]
+  "exclude": ["src/client/api/live.test.ts"]
 }

@@ -13,7 +13,7 @@ Write source code so the logic in it is tested by fast unit tests. `testing.md` 
 
 ## Logic leaves components and hooks
 
-A component or hook renders and wires. Branching on data, deriving state, choosing a message and classifying a result belong in a pure function in `src/client/` or `src/shared/`, with its own unit test.
+A component or hook renders and wires. Branching on data, deriving state, choosing a message and classifying a result belong in a pure function in `src/client/logic/` or `src/shared/`, with its own unit test.
 
 - A component calls the function and renders what it returns. Its component test then checks the wiring once.
 - A new component gets no test file of its own by default. The component that renders it checks its wiring; `component-tests.md` says when a component keeps its own file.

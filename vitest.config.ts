@@ -1,7 +1,9 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
-// Component tests (*.test.tsx) opt into jsdom with a `@vitest-environment jsdom` docblock; the
-// rest run in plain Node.
+// Stryker runs from a sandbox under the gitignored .stryker-tmp, where git lists no tracked files,
+// so the tools tests that read the repo fail there. Stryker mutates only src, so it skips them.
+const underStryker = process.env.STRYKER_MUTATOR_WORKER !== undefined;
+
 export default defineConfig({
   resolve: {
     // The Expo UI under src/ui renders on react-native-web in jsdom, as the web export does.
@@ -9,18 +11,46 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "test/**/*.test.ts", "scripts/**/*.test.ts"],
-    setupFiles: ["src/client/testSetup.ts", "src/ui/testSetup.ts"],
+    setupFiles: ["src/client/testing/testSetup.ts", "src/ui/testing/testSetup.ts"],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: ["src/**/*.test.ts"],
+          exclude: [
+            ...configDefaults.exclude,
+            "src/**/*.integration.test.ts",
+            "src/**/*.jsdom.test.ts",
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "component",
+          include: ["src/**/*.test.tsx", "src/**/*.jsdom.test.ts"],
+          environment: "jsdom",
+        },
+      },
+      {
+        extends: true,
+        test: { name: "integration", include: ["src/**/*.integration.test.ts"] },
+      },
+      ...(underStryker
+        ? []
+        : [{ extends: true, test: { name: "tools", include: ["scripts/**/*.test.ts"] } }]),
+    ],
     coverage: {
       provider: "v8",
       include: ["src/ui/**/*.{ts,tsx}"],
       exclude: [
         "**/*.test.{ts,tsx}",
-        "src/ui/routerStub.tsx",
-        "src/ui/clerkStub.ts",
-        "src/ui/testRender.tsx",
-        "src/ui/testScreen.ts",
-        "src/ui/testSetup.ts",
+        "src/ui/testing/routerStub.tsx",
+        "src/ui/testing/clerkStub.ts",
+        "src/ui/testing/testRender.tsx",
+        "src/ui/testing/testScreen.ts",
+        "src/ui/testing/testSetup.ts",
       ],
       reporter: ["text"],
       thresholds: { perFile: true, lines: 95, branches: 75 },

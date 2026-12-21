@@ -31,8 +31,88 @@
   "overrides": [
     {
       // Tests run steps in order on purpose: each one reads what the one before wrote.
-      "files": ["test/**", "**/*.test.ts"],
+      "files": ["src/worker/testing/**", "**/*.test.ts"],
       "rules": { "no-await-in-loop": "off" }
+    },
+    {
+      "files": ["src/worker/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(client|ui)/",
+                "message": "The Worker must not import app code from src/client or src/ui."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(worker|client|ui)/",
+                "message": "src/shared runs in both the Worker and the app, so it imports neither."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/client/**",
+        "src/ui/**",
+        "src/app/**",
+        "src/service-worker/**",
+        "src/entry*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+worker/",
+                "message": "The app must not import Worker code; shared contracts live in src/shared."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/worker/routes/users.account.integration.test.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "The app calls the server only through src/client/api, which parses every answer."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/worker/**",
+        "src/client/api/**",
+        "src/**/testing/**",
+        "**/*.test.ts",
+        "**/*.test.tsx"
+      ],
+      "rules": { "no-restricted-globals": "off" }
     }
   ],
   "rules": {

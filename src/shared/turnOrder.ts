@@ -16,7 +16,7 @@
  * Every action takes the state as loaded from storage and resolves expiry itself.
  * docs/turn-persistence.md says how to persist the result.
  */
-import { TURN_WINDOW_MS } from "./validation";
+import { TURN_WINDOW_MS } from "./validation.ts";
 
 /** Mirrors the `stories` row plus its participants' positions. */
 export type TurnState = {

@@ -1,7 +1,7 @@
 ---
 paths:
   - "migrations/**"
-  - "test/migrations.*.test.ts"
+  - "src/worker/db/migrations.*.integration.test.ts"
 ---
 
 # Migration rules
@@ -26,8 +26,8 @@ How to write the SQL of a migration. `database.md` covers the other half: keepin
   - Order by a stable key and break ties with `id`.
   - Make new IDs with `lower(hex(randomblob(16)))`.
 - **Name an index `<table>_by_<columns>`,** and comment the query that needs it.
-- **A migration that moves or derives data has `test/migrations.<name>.test.ts`.**
-  - Model it on `test/migrations.users.test.ts`: `createTestEnv({ migrateBefore })`, seed rows, `applyMigration`, then check the rows.
+- **A migration that moves or derives data has `src/worker/db/migrations.<name>.integration.test.ts`.**
+  - Model it on `src/worker/db/migrations.users.integration.test.ts`: `createTestEnv({ migrateBefore })`, seed rows, `applyMigration`, then check the rows.
   - Seed the awkward cases: a row with nothing to move, a tie, a left participant.
 - **When a backfill depends on what live data holds, check live data before merge.**
   - Examples: name clashes, nulls, lengths.

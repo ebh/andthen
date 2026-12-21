@@ -1,3 +1,3 @@
-import { NewStory } from "../ui/NewStory";
+import { NewStory } from "../ui/screens/NewStory";
 
 export default NewStory;

@@ -52,22 +52,22 @@ import {
   parseQuery,
   requireTrustedOrigin,
   type AppContext,
-} from "../http";
+} from "../http/http";
 import { newId } from "../ids";
-import { decodeStoryCursor } from "../storyCursor";
-import { leaveAsParticipant } from "../leave";
-import { notifyRoom, upgradeRequestForRoom } from "../live";
-import { requireOrCreateMe, resolveMe, type MeDeps } from "../me";
-import type { PushSender } from "../push";
-import { buildStoryView } from "../storyView";
-import { summariseMyStories } from "../storySummaries";
+import { decodeStoryCursor } from "../stories/storyCursor";
+import { leaveAsParticipant } from "../stories/leave";
+import { notifyRoom, upgradeRequestForRoom } from "../http/live";
+import { requireOrCreateMe, resolveMe, type MeDeps } from "../http/me";
+import type { PushSender } from "../push/push";
+import { buildStoryView } from "../stories/storyView";
+import { summariseMyStories } from "../stories/storySummaries";
 import { storyTextWithParagraphBreaks } from "../suggestions/prompt";
 import {
   askProvider,
   failureRefundsQuotaSlot,
   type SuggestionProvider,
 } from "../suggestions/provider";
-import { notifyTurnHolder } from "../turnPush";
+import { notifyTurnHolder } from "../push/turnPush";
 
 export interface StoryDeps extends MeDeps {
   /** A fresh story ID; called again after a collision. */

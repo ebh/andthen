@@ -9,10 +9,10 @@ import {
   type Browser,
   type Clock,
   nameInTest,
-} from "../../../test/support/browser";
-import { insertBlock } from "../../../test/support/blocks";
-import { createTestEnv, type TestEnv } from "../../../test/support/testEnv";
-import { insertUser, userIdOf } from "../../../test/support/users";
+} from "../testing/browser";
+import { insertBlock } from "../testing/blocks";
+import { createTestEnv, type TestEnv } from "../testing/testEnv";
+import { insertUser, userIdOf } from "../testing/users";
 import { blocksResponseSchema, blockUserResponseSchema } from "../../shared/api";
 
 describe("blocking a user", () => {

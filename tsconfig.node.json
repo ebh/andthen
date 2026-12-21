@@ -12,12 +12,14 @@
     "*.config.ts",
     "eslint.config.ts",
     "scripts",
+    "src/shared/api.ts",
     "src/shared/apiLevel.ts",
     "src/client/api/apiOrigin.ts",
-    "src/worker/vapidKeys.ts",
+    "src/worker/push/vapidKeys.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",
     "src/shared/legalPages.ts",
-    "src/shared/legalVersionCheck.ts"
+    "src/shared/legalVersionCheck.ts",
+    "src/shared/validation.ts"
   ]
 }

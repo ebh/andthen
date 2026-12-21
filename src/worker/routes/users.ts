@@ -18,10 +18,16 @@ import {
 import { loadStory } from "../db/storyRepo";
 import * as userRepo from "../db/userRepo";
 import type { UserRow } from "../db/rows";
-import { ApiError, parseJsonBody, type AppContext } from "../http";
+import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
-import { leaveAsParticipant, type LeaveDeps } from "../leave";
-import { findDeviceUser, requireOrCreateMe, requireSession, resolveMe, type MeDeps } from "../me";
+import { leaveAsParticipant, type LeaveDeps } from "../stories/leave";
+import {
+  findDeviceUser,
+  requireOrCreateMe,
+  requireSession,
+  resolveMe,
+  type MeDeps,
+} from "../http/me";
 
 export type UserDeps = MeDeps & LeaveDeps;
 

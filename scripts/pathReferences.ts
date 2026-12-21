@@ -29,6 +29,7 @@ export const ALLOWED_PATHS: ReadonlyArray<{ path: string; reason: string }> = [
   { path: "src/entry", reason: "`main` in package.json: Metro resolves the file extension." },
   { path: "assets/fonts", reason: "Where a custom font will go; documented before it exists." },
   { path: "assets/store", reason: "Where store listing art will go; documented before it exists." },
+  { path: "tools", reason: "The name of the Vitest project that runs the tests in scripts/." },
 ];
 
 /**
@@ -111,6 +112,14 @@ export function pathOfWord(word: string, rootNames: ReadonlySet<string>): string
   const first = value.split("/")[0] ?? "";
 
   return rootNames.has(first) ? value : undefined;
+}
+
+/**
+ * In prose and package scripts a bare word such as `test` is a command, not the folder, so there a
+ * word counts only when it has a slash or an extension.
+ */
+export function pathOfProseWord(word: string, rootNames: ReadonlySet<string>): string | undefined {
+  return /\/|\.\w/.test(word) ? pathOfWord(word, rootNames) : undefined;
 }
 
 function isGlob(value: string): boolean {

@@ -1,3 +1,3 @@
-import { Story } from "../ui/Story";
+import { Story } from "../ui/screens/Story";
 
 export default Story;

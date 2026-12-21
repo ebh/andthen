@@ -40,7 +40,7 @@ Someone on an iPhone should think this is an iOS app, someone on Android an Andr
 - **The brand colour feeds each platform's own theme.** A native control takes the colour through the theme, so it follows the system's own look without being restyled.
   - Both schemes share the brand ramp, and contrast is checked per scheme to WCAG AA. `.claude/rules/design-system.md` holds the values.
   - The brand colour wins over the wallpaper's colours on Android, so two people comparing phones still see And then.
-- **Platform differences come from the stock components, which draw each platform's own control, from the few `.native.tsx` files already in `src/ui`, and from `platform*.ts` pairs in `src/client`.** A domain component or screen has no platform twin, so one tree serves every platform. The sign-in form is the one place a screen differs: Clerk draws it on the web and the apps draw their own.
+- **Platform differences come from the stock components, which draw each platform's own control, from the few `.native.tsx` files already in `src/ui`, and from `platform*.ts` pairs in `src/client/platform`.** A domain component or screen has no platform twin, so one tree serves every platform. The sign-in form is the one place a screen differs: Clerk draws it on the web and the apps draw their own.
 
 ## Layers
 
@@ -50,11 +50,13 @@ Three layers, each built from the one before:
 - **Domain component:** knows about stories, writers, turns or passages, and is built from UI components. It carries no platform branch of its own.
 - **Screen:** a page put together from both, with a route.
 
+Each layer has a folder in `src/ui`: `ui-components/custom/` for the few UI components we write (a stock one needs no file), `domain-components/` and `screens/`. `shell/` holds what belongs to no layer: the app frame, navigation, services mounted once, page layout, and story-unaware wrappers that are not custom UI components.
+
 A responsive screen sets values with media conditions and branches on `useMedia` only where the tree itself differs. Conditions keep one tree for every size, which is what keeps platforms and sizes from drifting apart.
 
 ## Component library
 
-The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/custom-ui-components/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
+The library lists the kinds of UI component the app uses. Each row is a kind of control, drawn by a stock component used with its documented props, such as a `Button`'s `theme` and `variant`, and not a file we own. A stock component follows its platform for free, so a custom one is allowed only where no stock one can do the job. It lives in `src/ui/ui-components/custom/`, needs the owner's approval through a hook, and needs an entry in `allowed.json` with the reason.
 
 An entry holds four things:
 

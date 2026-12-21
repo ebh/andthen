@@ -10,10 +10,9 @@
     "worker-configuration.d.ts",
     "src/worker",
     "src/shared",
-    "src/client/live.ts",
-    "src/client/live.test.ts",
-    "src/client/storyRules.ts",
-    "src/entry.native.test.ts",
-    "test"
+    "src/client/api/live.ts",
+    "src/client/api/live.test.ts",
+    "src/client/logic/storyRules.ts",
+    "src/entry.native.test.ts"
   ]
 }

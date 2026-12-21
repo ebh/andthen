@@ -1,0 +1,289 @@
+import { z } from "zod";
+
+import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
+import {
+  blocksResponseSchema,
+  blockUserResponseSchema,
+  createPassageResponseSchema,
+  createStoryResponseSchema,
+  errorBodySchema,
+  errorCodeSchema,
+  joinResponseSchema,
+  meResponseSchema,
+  myStoriesResponseSchema,
+  vapidPublicKeyResponseSchema,
+  storyViewSchema,
+  suggestionsResponseSchema,
+  type BlocksResponse,
+  type BlockUserRequest,
+  type BlockUserResponse,
+  type CreatePassageRequest,
+  type CreatePassageResponse,
+  type CreateStoryRequest,
+  type CreateStoryResponse,
+  type JoinRequest,
+  type JoinResponse,
+  type MeResponse,
+  type MyStoriesResponse,
+  type PlainErrorCode,
+  type VapidPublicKeyResponse,
+  type StoreAppPushTokenRequest,
+  type PushSubscriptionRequest,
+  type StoryView,
+  type SuggestionsResponse,
+} from "../../shared/api";
+import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
+import { pushSubscriptionIdOf } from "../../shared/pushSubscriptionId";
+import { platformSha256 } from "../platform/platformSha256";
+import { setClientOutdated } from "../services/clientOutdated";
+import { storeAppConnection } from "../platform/storeAppConnection";
+import { apiUrl, storeAppHeaders } from "./storeAppRequest";
+import { getSessionToken } from "../services/sessionToken";
+
+export type ApiFailure =
+  | { type: "network" }
+  // A success status whose body isn't the documented shape, or an error status whose body isn't
+  // an error code (a proxy's HTML page, say).
+  | { type: "unreadable"; status: number }
+  | { type: "rejected"; status: number; code: PlainErrorCode }
+  // An error body whose code this build doesn't know, from a newer Worker.
+  | { type: "unknown_code"; status: number; code: string }
+  // 426: the Worker no longer accepts this build's API level, so the app must be reloaded.
+  | { type: "client_outdated" }
+  // 403 `left_story`: this browser was in the story and left it.
+  | {
+      type: "left_story";
+      displayName: string;
+      opening: string;
+      openingAuthorId: string | undefined;
+    };
+
+export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
+
+type Init = Omit<RequestInit, "headers"> & { headers?: Record<string, string> };
+
+/** One page of the user's stories: the first, or the one after `cursor`. */
+export function listMyStories(cursor?: string): Promise<ApiResult<MyStoriesResponse>> {
+  const query = cursor === undefined ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+
+  return call(`/api/stories${query}`, { method: "GET" }, myStoriesResponseSchema);
+}
+
+export function createStory(request: CreateStoryRequest): Promise<ApiResult<CreateStoryResponse>> {
+  return call("/api/stories", postJson(request), createStoryResponseSchema);
+}
+
+/** The requesting user's display name; null until they have chosen one. Creates no user. */
+export function fetchMe(): Promise<ApiResult<MeResponse>> {
+  return call("/api/users/me", { method: "GET" }, meResponseSchema);
+}
+
+export function fetchStory(storyId: string): Promise<ApiResult<StoryView>> {
+  return call(storyPath(storyId), { method: "GET" }, storyViewSchema);
+}
+
+export function joinStory(storyId: string, request: JoinRequest): Promise<ApiResult<JoinResponse>> {
+  return call(`${storyPath(storyId)}/participants`, postJson(request), joinResponseSchema);
+}
+
+export function createPassage(
+  storyId: string,
+  request: CreatePassageRequest,
+): Promise<ApiResult<CreatePassageResponse>> {
+  return call(`${storyPath(storyId)}/passages`, postJson(request), createPassageResponseSchema);
+}
+
+export function skipTurn(storyId: string, turnVersion: number): Promise<ApiResult<null>> {
+  return call(`${storyPath(storyId)}/skip`, postJson({ turnVersion }), noBodySchema);
+}
+
+export function leaveStory(storyId: string): Promise<ApiResult<null>> {
+  return call(`${storyPath(storyId)}/leave`, postJson({}), noBodySchema);
+}
+
+export function rejoinStory(storyId: string): Promise<ApiResult<null>> {
+  return call(`${storyPath(storyId)}/rejoin`, postJson({}), noBodySchema);
+}
+
+export function requestSuggestions(storyId: string): Promise<ApiResult<SuggestionsResponse>> {
+  return call(`${storyPath(storyId)}/suggestions`, postJson({}), suggestionsResponseSchema);
+}
+
+export function fetchVapidPublicKey(): Promise<ApiResult<VapidPublicKeyResponse>> {
+  return call("/api/vapid-public-key", { method: "GET" }, vapidPublicKeyResponseSchema);
+}
+
+export async function savePushSubscription(
+  subscription: PushSubscriptionRequest,
+): Promise<ApiResult<null>> {
+  return call(
+    await pushSubscriptionPath(subscription.endpoint),
+    jsonRequest("PUT", subscription),
+    noBodySchema,
+  );
+}
+
+export async function removePushSubscription(endpoint: string): Promise<ApiResult<null>> {
+  return call(await pushSubscriptionPath(endpoint), { method: "DELETE" }, noBodySchema);
+}
+
+/** Gives the Worker this install's push token, so it can send "your turn" to the app. */
+export async function saveStoreAppPushToken(token: string): Promise<ApiResult<null>> {
+  return call(
+    await storeAppPushTokenPath(token),
+    jsonRequest("PUT", { token } satisfies StoreAppPushTokenRequest),
+    noBodySchema,
+  );
+}
+
+export async function removeStoreAppPushToken(token: string): Promise<ApiResult<null>> {
+  return call(await storeAppPushTokenPath(token), { method: "DELETE" }, noBodySchema);
+}
+
+/** The users the requester has blocked, oldest block first. Empty for a requester with no user. */
+export function listBlocks(): Promise<ApiResult<BlocksResponse>> {
+  return call("/api/users/me/blocks", { method: "GET" }, blocksResponseSchema);
+}
+
+/** A new block answers 201 and a repeat 200, both with the block's ID, so any success counts. */
+export function blockUser(request: BlockUserRequest): Promise<ApiResult<BlockUserResponse>> {
+  return call("/api/users/me/blocks", postJson(request), blockUserResponseSchema);
+}
+
+export function unblockUser(blockId: string): Promise<ApiResult<null>> {
+  return call(
+    `/api/users/me/blocks/${encodeURIComponent(blockId)}`,
+    { method: "DELETE" },
+    noBodySchema,
+  );
+}
+
+/** Brings this device's stories into the signed-in account. Needs a session token; safe to repeat. */
+export function requestAddDeviceUserToAccount(): Promise<ApiResult<null>> {
+  return call("/api/users/me/account", jsonRequest("PUT", {}), noBodySchema);
+}
+
+// Mutating routes answer 204, so reading the body fails and yields null.
+const noBodySchema = z.null();
+
+const anyErrorBodySchema = z.object({ error: z.string() });
+
+// A token that expired between being fetched and arriving is rejected once; a fresh one fixes it.
+async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<ApiResult<T>> {
+  const token = await getSessionToken();
+  const result = await send(path, init, schema, token);
+  if (token === null || !isRejectedSessionToken(result)) {
+    return result;
+  }
+
+  const fresh = await getSessionToken({ fresh: true });
+
+  return fresh === null ? result : send(path, init, schema, fresh);
+}
+
+function isRejectedSessionToken(result: ApiResult<unknown>): boolean {
+  return (
+    !result.ok &&
+    result.failure.type === "rejected" &&
+    result.failure.code === "invalid_session_token"
+  );
+}
+
+async function send<T>(
+  path: string,
+  init: Init,
+  schema: z.ZodType<T>,
+  sessionToken: string | null,
+): Promise<ApiResult<T>> {
+  let deviceHeaders: Record<string, string>;
+  try {
+    deviceHeaders = await storeAppHeaders(storeAppConnection);
+  } catch {
+    // Secure storage or the random source failed, so no request can go out, as when offline.
+    return { ok: false, failure: { type: "network" } };
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path, storeAppConnection), {
+      ...init,
+      headers: {
+        ...init.headers,
+        ...deviceHeaders,
+        [API_LEVEL_HEADER]: String(API_LEVEL),
+        ...(sessionToken !== null && { Authorization: `Bearer ${sessionToken}` }),
+      },
+    });
+  } catch {
+    // React Native's fetch rejects with a plain Error ("Network request failed" or the
+    // system's own message), not the TypeError a browser throws, so any rejection means the
+    // request never got a response. Nothing here aborts a request.
+    return { ok: false, failure: { type: "network" } };
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = errorBodySchema.safeParse(body);
+    if (!error.success) {
+      return { ok: false, failure: unrecognisedError(response.status, body) };
+    }
+
+    const { data } = error;
+    if (data.error === "client_outdated") {
+      setClientOutdated(true);
+
+      return { ok: false, failure: { type: "client_outdated" } };
+    }
+    if (data.error === "left_story") {
+      const { displayName, opening, openingAuthorId } = data;
+
+      return {
+        ok: false,
+        failure: { type: "left_story", displayName, opening, openingAuthorId },
+      };
+    }
+
+    return { ok: false, failure: { type: "rejected", status: response.status, code: data.error } };
+  }
+
+  const parsed = schema.safeParse(body);
+
+  return parsed.success
+    ? { ok: true, value: parsed.data }
+    : { ok: false, failure: { type: "unreadable", status: response.status } };
+}
+
+function unrecognisedError(status: number, body: unknown): ApiFailure {
+  const parsed = anyErrorBodySchema.safeParse(body);
+  // A known code that failed errorBodySchema is a malformed body, not a newer Worker's code.
+  if (!parsed.success || errorCodeSchema.safeParse(parsed.data.error).success) {
+    return { type: "unreadable", status };
+  }
+
+  return { type: "unknown_code", status, code: parsed.data.error };
+}
+
+async function storeAppPushTokenPath(token: string): Promise<string> {
+  return `/api/store-app-push-tokens/${await storeAppPushTokenIdOf(token, platformSha256)}`;
+}
+
+async function pushSubscriptionPath(endpoint: string): Promise<string> {
+  return `/api/push-subscriptions/${await pushSubscriptionIdOf(endpoint, platformSha256)}`;
+}
+
+function storyPath(storyId: string): string {
+  return `/api/stories/${storyId}`;
+}
+
+function postJson(body: object): Init {
+  return jsonRequest("POST", body);
+}
+
+function jsonRequest(method: "POST" | "PUT" | "DELETE", body: object): Init {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}

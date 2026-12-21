@@ -15,12 +15,15 @@ const TOKEN = "ab".repeat(32);
 const OTHER_TOKEN = "cd".repeat(32);
 
 let onUrl: (event: { url: string }) => void = () => undefined;
+const subscribedTo: string[] = [];
 const remove = vi.fn<() => void>();
 
 beforeEach(() => {
   vi.mocked(replaceDeviceToken).mockReset().mockResolvedValue(undefined);
   remove.mockReset();
-  vi.spyOn(Linking, "addEventListener").mockImplementation((_type, handler) => {
+  subscribedTo.length = 0;
+  vi.spyOn(Linking, "addEventListener").mockImplementation((type, handler) => {
+    subscribedTo.push(type);
     onUrl = handler;
 
     return { remove };
@@ -54,6 +57,7 @@ describe("DevDeviceTokenGate", () => {
     expect(screen.queryByText("screen")).not.toBeInTheDocument();
     expect(await screen.findByText("screen")).toBeInTheDocument();
     expect(replaceDeviceToken).toHaveBeenCalledExactlyOnceWith(TOKEN);
+    expect(subscribedTo).toEqual(["url"]);
     expect(mounted).toHaveBeenCalledOnce();
 
     await act(async () => {
@@ -67,6 +71,15 @@ describe("DevDeviceTokenGate", () => {
     await waitFor(() => {
       expect(mounted).toHaveBeenCalledTimes(2);
     });
+
+    // A link with no token swaps nothing and remounts nothing.
+    await act(async () => {
+      onUrl({ url: "andthen://abc12" });
+      await Promise.resolve();
+    });
+
+    expect(replaceDeviceToken).toHaveBeenCalledTimes(2);
+    expect(mounted).toHaveBeenCalledTimes(2);
 
     unmount();
 

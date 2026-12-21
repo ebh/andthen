@@ -11,11 +11,11 @@ import { replaceDeviceToken } from "../../client/platform/storeAppConnection";
  * and remounts the screens, so they fetch again as the new writer.
  */
 export function DevDeviceTokenGate({ children }: { children: ReactNode }) {
-  // Null until the opening link is read; then a count that a later link raises to remount.
-  const [generation, setGeneration] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+  // Raised by each link opened while the app runs, to remount the screens.
+  const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
-    const lifecycle = { mounted: true };
     const apply = async (url: string | null | undefined): Promise<boolean> => {
       const token = devDeviceTokenFromUrl(url ?? null);
       if (token === null) {
@@ -28,23 +28,20 @@ export function DevDeviceTokenGate({ children }: { children: ReactNode }) {
 
     void (async () => {
       await apply(await Linking.getInitialURL());
-      if (lifecycle.mounted) {
-        setGeneration((current) => current ?? 0);
-      }
+      setReady(true);
     })();
     const subscription = Linking.addEventListener("url", ({ url }) => {
       void (async () => {
-        if ((await apply(url)) && lifecycle.mounted) {
-          setGeneration((current) => (current ?? 0) + 1);
+        if (await apply(url)) {
+          setGeneration((current) => current + 1);
         }
       })();
     });
 
     return () => {
-      lifecycle.mounted = false;
       subscription.remove();
     };
   }, []);
 
-  return generation === null ? null : <Fragment key={generation}>{children}</Fragment>;
+  return ready ? <Fragment key={generation}>{children}</Fragment> : null;
 }

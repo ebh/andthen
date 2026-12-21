@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, resolve } from "node:path";
 import { createClerkClient } from "@clerk/backend";
@@ -8,14 +8,13 @@ import { createClerkClient } from "@clerk/backend";
 import {
   CLERK_TEST_EMAIL_MARKER,
   CLERK_TEST_USER_MIN_AGE_MS,
-  type ClerkUserSummary,
   deleteClerkTestUsers,
   isLiveClerkKey,
   parseLsofCwd,
-  readEnvValue,
   staleProcesses,
   staleSimulators,
 } from "./devClean.ts";
+import { listUsers, readClerkSecretKey } from "./clerkUsers.ts";
 import {
   readSimulatorRegistry,
   simulatorRegistryPath,
@@ -103,28 +102,6 @@ function cleanSimulators(): void {
   writeSimulatorRegistry(path, withoutSimulators(readSimulatorRegistry(path) ?? registry, deleted));
 }
 
-const PAGE_SIZE = 500;
-
-type ClerkUsers = ReturnType<typeof createClerkClient>["users"];
-
-/** Every user whose address matches the test marker, a page at a time. */
-async function listUsers(users: ClerkUsers, offset: number): Promise<ClerkUserSummary[]> {
-  const { data } = await users.getUserList({
-    query: CLERK_TEST_EMAIL_MARKER,
-    limit: PAGE_SIZE,
-    offset,
-  });
-  const page = data.map(({ id, emailAddresses, createdAt }) => ({
-    id,
-    emailAddresses: emailAddresses.map(({ emailAddress }) => emailAddress),
-    createdAt,
-  }));
-
-  return data.length < PAGE_SIZE
-    ? page
-    : [...page, ...(await listUsers(users, offset + PAGE_SIZE))];
-}
-
 async function cleanClerkUsers(): Promise<void> {
   const secretKey = readClerkSecretKey();
   if (secretKey === null) {
@@ -155,13 +132,5 @@ async function cleanClerkUsers(): Promise<void> {
   );
   if (deleted.length === 0) {
     console.log("None.");
-  }
-}
-
-function readClerkSecretKey(): string | null {
-  try {
-    return readEnvValue(readFileSync(".dev.vars", "utf8"), "CLERK_SECRET_KEY");
-  } catch {
-    return null;
   }
 }

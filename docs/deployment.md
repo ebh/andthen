@@ -95,7 +95,7 @@ Then, for each of `preview` and `production`:
 
 1. Put the `VAPID_PUBLIC_KEY` line's value in that environment's `vars` in `wrangler.jsonc`.
 2. Store the private key, pasting it at the prompt: `pnpm wrangler secret put VAPID_PRIVATE_KEY --env preview` (or `production`).
-3. Run `pnpm cf-typegen` and commit `worker-configuration.d.ts` if it changed. Run it without a `.dev.vars` file, or the secret would be written into the generated types and CI's `wrangler types --check` would fail.
+3. Run `pnpm cf-typegen` and commit `worker-configuration.d.ts` if it changed. It reads only the committed `.env`, never `.dev.vars`, so a local secret stays out of the generated types.
 
 - **Set the secret before the Worker with the push code deploys.** Without it nothing crashes: the key route and every story route keep working, and each push that would be sent is skipped with a "Turn push failed" error in the logs that names `VAPID_PRIVATE_KEY`. But no one is notified until the secret is set. `wrangler secret put` on an environment whose Worker does not exist yet offers to create it.
 - **The public and private key must be a pair.** A mismatch is not detected here: the push service rejects the signature (usually 401 or 403) and the Worker logs `Push to <host> answered <status>`. Change both together.

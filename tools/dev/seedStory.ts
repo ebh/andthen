@@ -19,7 +19,7 @@ export interface SeededStory {
 const newToken = (): string => randomBytes(32).toString("hex");
 
 /** The story steps sent to the Worker with a device token of their own, as a store app sends them. */
-function writerWith(origin: string, deviceToken: string): StorySteps {
+export function writerWith(origin: string, deviceToken: string): StorySteps {
   return storySteps({
     origin,
     send: async (request) =>

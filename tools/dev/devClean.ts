@@ -142,9 +142,11 @@ export function staleClerkTestUsers(users: ClerkUserSummary[], now: number): Cle
   );
 }
 
-/** A production key must never delete users: only a development instance's key is used. */
-export function isLiveClerkKey(secretKey: string): boolean {
-  return secretKey.startsWith("sk_live_");
+export const CLERK_TEST_KEY_PREFIX = "sk_test_";
+
+/** Only a development instance's key may make or delete users, so a production key is never used. */
+export function isTestClerkKey(secretKey: string): boolean {
+  return secretKey.startsWith(CLERK_TEST_KEY_PREFIX);
 }
 
 export interface ClerkTestUsers {

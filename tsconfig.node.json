@@ -16,6 +16,7 @@
     "src/shared/apiLevel.ts",
     "src/shared/devDeviceTokenLink.ts",
     "src/shared/deviceToken.ts",
+    "testkit/browserWriters.ts",
     "testkit/storySteps.ts",
     "src/client/api/apiOrigin.ts",
     "src/worker/push/vapidKeys.ts",

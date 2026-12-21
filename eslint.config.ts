@@ -30,6 +30,8 @@ export default defineConfig(
     "test-results/**",
     "playwright-report/**",
     "maestro/scripts/**",
+    // Plain CommonJS that Expo loads; no tsconfig covers it.
+    "fingerprint.config.cjs",
     "worker-configuration.d.ts",
   ]),
   tseslint.configs.strictTypeChecked,

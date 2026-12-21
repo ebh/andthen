@@ -10,6 +10,7 @@ import {
   findPrRaise,
   hookOutput,
   parseHookInput,
+  targetBranchOf,
   type DecideInput,
   type Verdict,
 } from "./mutationPassHook.ts";
@@ -21,6 +22,7 @@ describe("findPrRaise", () => {
     ["cd x; gh pr create", ["gh", "pr", "create"]],
     ["FOO=1 gh pr create", ["gh", "pr", "create"]],
     ["gh stack submit --auto", ["gh", "stack", "submit"]],
+    ["gh stack link a b", ["gh", "stack", "link"]],
     ["(gh pr create)", ["gh", "pr", "create"]],
     ["pnpm test || gh pr create --draft", ["gh", "pr", "create"]],
     ["echo done | gh pr create --body-file -", ["gh", "pr", "create"]],
@@ -52,6 +54,8 @@ describe("findPrRaise", () => {
     "gh pr create --help",
     "gh pr create -h",
     "gh stack submit --help",
+    "gh stack link --help",
+    "gh stack view",
     "/opt/homebrew/bin/gh pr create --help",
   ])("finds no raise in %j", (command) => {
     expect(findPrRaise(command)).toBeUndefined();
@@ -64,8 +68,10 @@ describe("decide", () => {
   const base: DecideInput = {
     command: "gh pr create --draft",
     scope: files,
-    record: "abc",
+    record: { base: "origin/main", patchId: "abc" },
     currentId: "abc",
+    targetBranch: "main",
+    baseRef: "origin/main",
   };
 
   it("allows a command that raises no PR", () => {
@@ -87,14 +93,36 @@ describe("decide", () => {
   });
 
   it.each([
-    ["a stale record", files, "old"],
+    ["a stale record", files, { base: "origin/main", patchId: "old" }],
     ["a missing record", files, undefined],
     ["a full scope and a missing record", full, undefined],
   ])("denies %s", (_name, scope, record) => {
     const verdict = decide({ ...base, scope, record });
 
     expect(verdict.allow).toBe(false);
-    expect(denyReason(verdict)).toContain("`pnpm stryker:changed`");
+    expect(denyReason(verdict)).toContain("`pnpm stryker:changed --base origin/main`");
+  });
+
+  it("allows a record whatever base it names, because equal patch-ids mean an equal diff", () => {
+    expect(
+      decide({
+        ...base,
+        record: { base: "origin/lower", patchId: "abc" },
+        targetBranch: "main",
+        baseRef: "origin/main",
+      }),
+    ).toEqual({ allow: true });
+  });
+
+  it("suggests the ref that was resolved, which is local when the branch is not pushed", () => {
+    const verdict = decide({
+      ...base,
+      record: undefined,
+      targetBranch: "parent",
+      baseRef: "parent",
+    });
+
+    expect(denyReason(verdict)).toContain("`pnpm stryker:changed --base parent`");
   });
 
   it("names the blocked raise in the reason", () => {
@@ -105,6 +133,39 @@ describe("decide", () => {
     });
 
     expect(denyReason(verdict)).toContain("`gh stack submit`");
+  });
+});
+
+function noParent(): undefined {
+  return undefined;
+}
+
+describe("targetBranchOf", () => {
+  it.each([
+    [["gh", "pr", "create", "--draft"], "main"],
+    [["gh", "pr", "create", "--base", "parent"], "parent"],
+    [["gh", "pr", "create", "--base=parent", "--draft"], "parent"],
+    [["gh", "pr", "create", "-B", "parent"], "parent"],
+    [["gh", "pr", "create", "-Bparent"], "parent"],
+    [["gh", "pr", "create", "--base"], "main"],
+    [["gh", "pr", "create", "--base="], "main"],
+    [["gh", "pr", "create", "--base", "p", "--base", "q"], "q"],
+    [["gh", "pr", "create", "-B", "p", "--base=q"], "q"],
+    [["gh", "pr", "create", "--base", "p", "--base="], "main"],
+    [["gh", "pr", "create", "-dB", "parent"], "parent"],
+  ])("reads the base of %j as %s", (words, expected) => {
+    expect(targetBranchOf(words, noParent)).toBe(expected);
+  });
+
+  it("uses the stack's parent for gh stack submit, and main when it is unknown", () => {
+    const submit = ["gh", "stack", "submit", "--auto"];
+
+    expect(targetBranchOf(submit, () => "parent")).toBe("parent");
+    expect(targetBranchOf(submit, noParent)).toBe("main");
+  });
+
+  it("ignores --base on gh stack submit, which takes its base from the stack", () => {
+    expect(targetBranchOf(["gh", "stack", "submit", "--base", "x"], () => "parent")).toBe("parent");
   });
 });
 
@@ -213,6 +274,220 @@ describe("evaluateStdin on a real repo", () => {
     expect(raise(repo)).toEqual({ allow: true });
   });
 
+  function stackedBranch(): { repo: TestRepo; parentTip: string } {
+    const repo = branchRepo();
+    repo.git("checkout", "-q", "-b", "parent");
+    repo.write("stryker.config.json", JSON.stringify({ mutate: ["src/shared/**/*.ts"] }));
+    repo.commit("parent changes the Stryker config");
+    const parentTip = repo.git("rev-parse", "HEAD").trim();
+    repo.git("update-ref", "refs/remotes/origin/parent", parentTip);
+    repo.git("checkout", "-q", "-b", "child");
+    commitSourceChange(repo);
+
+    return { repo, parentTip };
+  }
+
+  describe("on a stacked branch", () => {
+    it("allows a record made against the PR's base", () => {
+      const { repo, parentTip } = stackedBranch();
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh pr create --draft --base parent")).toEqual({ allow: true });
+    });
+
+    it("denies a record made against main when the PR targets the parent", () => {
+      const { repo } = stackedBranch();
+      recordPass(repo);
+
+      const verdict = raiseAgainst(repo, "gh pr create --draft --base parent");
+
+      expect(verdict.allow).toBe(false);
+      expect(denyReason(verdict)).toContain("against parent");
+    });
+
+    it("allows main as the target once the lower branch is merged and deleted, with the diff unchanged", () => {
+      const { repo, parentTip } = stackedBranch();
+      writeStackFile(repo, true);
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+      repo.git("checkout", "-q", "main");
+      repo.git("merge", "-q", "--no-ff", "-m", "merge parent", "parent");
+      repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+      repo.git("branch", "-q", "-D", "parent");
+      repo.git("update-ref", "-d", "refs/remotes/origin/parent");
+      repo.git("checkout", "-q", "child");
+
+      expect(raiseAgainst(repo, "gh stack submit --auto")).toEqual({ allow: true });
+    });
+
+    it("denies a record made against the parent when the PR targets main", () => {
+      const { repo, parentTip } = stackedBranch();
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh pr create --draft").allow).toBe(false);
+    });
+
+    it("reads the base of gh stack submit from the stack file when the branch below has a PR", () => {
+      const { repo, parentTip } = stackedBranch();
+      writeStackFile(repo, true);
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh stack submit --auto")).toEqual({ allow: true });
+    });
+
+    it("checks against main when gh stack submit would raise a branch below that has no PR", () => {
+      const { repo, parentTip } = stackedBranch();
+      writeStackFile(repo, false);
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh stack submit --auto").allow).toBe(false);
+    });
+
+    it("denies gh stack submit when a branch above has no PR, because submit would raise it unchecked", () => {
+      const { repo, parentTip } = stackedBranch();
+      repo.git("branch", "top");
+      writeStackFile(repo, true, [{ branch: "top" }]);
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      const verdict = raiseAgainst(repo, "gh stack submit --auto");
+
+      expect(verdict.allow).toBe(false);
+      expect(denyReason(verdict)).toContain("top");
+      expect(denyReason(verdict)).toContain("from the top branch");
+    });
+
+    it("ignores a branch above that is gone", () => {
+      const { repo, parentTip } = stackedBranch();
+      writeStackFile(repo, true, [{ branch: "gone" }]);
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh stack submit --auto")).toEqual({ allow: true });
+    });
+
+    it("denies gh stack link outright, even from a branch that only changes docs", () => {
+      const repo = branchRepo();
+      repo.write("docs/notes.md", "notes\n");
+      repo.commit("docs");
+
+      const verdict = raiseAgainst(repo, "gh stack link a b");
+
+      expect(verdict.allow).toBe(false);
+      expect(denyReason(verdict)).toContain("`gh stack submit`");
+      expect(denyReason(verdict)).toContain("`gh pr create --base <parent>`");
+    });
+
+    it.each([
+      "gh pr create --head other",
+      "gh pr create --head=other",
+      "gh pr create -H other",
+      "gh pr create -Hother",
+      "gh pr create --head owner:other --draft",
+      "gh pr create --head child --head other",
+    ])("denies %s, because the check covers only the current branch", (command) => {
+      const { repo, parentTip } = stackedBranch();
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      const verdict = raiseAgainst(repo, command);
+
+      expect(verdict.allow).toBe(false);
+      expect(denyReason(verdict)).toContain("other");
+      expect(denyReason(verdict)).toContain("from that branch");
+    });
+
+    it.each(["--head child", "--head=child", "-H child", "--head owner:child"])(
+      "treats gh pr create %s as a raise of the current branch",
+      (head) => {
+        const { repo, parentTip } = stackedBranch();
+        writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+        expect(raiseAgainst(repo, `gh pr create --base parent ${head}`)).toEqual({ allow: true });
+        expect(raiseAgainst(repo, `gh pr create ${head}`).allow).toBe(false);
+      },
+    );
+
+    it("names one branch above with has, and several with have", () => {
+      const { repo } = stackedBranch();
+      repo.git("branch", "top");
+      repo.git("branch", "tip");
+      writeStackFile(repo, true, [{ branch: "top" }]);
+      const one = denyReason(raiseAgainst(repo, "gh stack submit --auto"));
+      writeStackFile(repo, true, [{ branch: "top" }, { branch: "tip" }]);
+      const two = denyReason(raiseAgainst(repo, "gh stack submit --auto"));
+
+      expect(one).toContain("top, which has no PR");
+      expect(two).toContain("top, tip, which have no PR");
+    });
+
+    it("denies gh stack submit when the branch is in two stacks, because the branches above are unknown", () => {
+      const { repo } = stackedBranch();
+      repo.write(
+        ".git/gh-stack",
+        JSON.stringify({
+          stacks: [
+            { trunk: { branch: "main" }, branches: [{ branch: "child" }] },
+            { trunk: { branch: "main" }, branches: [{ branch: "child" }] },
+          ],
+        }),
+      );
+
+      const verdict = raiseAgainst(repo, "gh stack submit --auto");
+
+      expect(verdict.allow).toBe(false);
+      expect(denyReason(verdict)).toContain("more than one stack");
+    });
+
+    it("treats a null pull request above as no PR", () => {
+      const { repo } = stackedBranch();
+      repo.git("branch", "top");
+      writeStackFile(repo, true, [{ branch: "top", pullRequest: null }]);
+
+      expect(raiseAgainst(repo, "gh stack submit --auto").allow).toBe(false);
+    });
+
+    it("lets gh stack submit through when the branches above have PRs", () => {
+      const { repo, parentTip } = stackedBranch();
+      repo.git("branch", "top");
+      writeStackFile(repo, true, [
+        {
+          branch: "top",
+          pullRequest: { number: 3, id: "PR_y", url: "https://github.com/o/r/pull/3" },
+        },
+      ]);
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh stack submit --auto")).toEqual({ allow: true });
+    });
+
+    it("targets main when the branch below was merged into origin/main", () => {
+      const { repo } = stackedBranch();
+      writeStackFile(repo, true);
+      repo.git("update-ref", "refs/remotes/origin/main", repo.git("rev-parse", "parent").trim());
+      recordPass(repo);
+
+      const verdict = raiseAgainst(repo, "gh stack submit --auto");
+
+      expect(verdict.allow).toBe(false);
+      expect(denyReason(verdict)).toContain("against main");
+    });
+
+    it("falls back to main for gh stack submit when no stack file names the branch", () => {
+      const { repo, parentTip } = stackedBranch();
+      writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
+
+      expect(raiseAgainst(repo, "gh stack submit --auto").allow).toBe(false);
+    });
+
+    it("fails when the base is not an ancestor of the branch", () => {
+      const { repo } = stackedBranch();
+      repo.git("checkout", "-q", "parent");
+      repo.write("src/shared/p.ts", "export const p = 1;\n");
+      repo.commit("parent moves on");
+      repo.git("update-ref", "refs/remotes/origin/parent", "HEAD");
+      repo.git("checkout", "-q", "child");
+
+      expect(() => raiseAgainst(repo, "gh pr create --base parent")).toThrow("not an ancestor");
+    });
+  });
+
   it("allows a docs-only branch with no record", () => {
     const repo = branchRepo();
     repo.write("docs/notes.md", "notes\n");
@@ -222,6 +497,29 @@ describe("evaluateStdin on a real repo", () => {
   });
 });
 
+function writeStackFile(
+  repo: TestRepo,
+  parentHasPullRequest: boolean,
+  above: Array<{ branch: string; pullRequest?: unknown }> = [],
+): void {
+  const parent = parentHasPullRequest
+    ? {
+        branch: "parent",
+        pullRequest: { number: 1, id: "PR_x", url: "https://github.com/o/r/pull/1" },
+      }
+    : { branch: "parent" };
+  repo.write(
+    ".git/gh-stack",
+    JSON.stringify({
+      stacks: [{ trunk: { branch: "main" }, branches: [parent, { branch: "child" }, ...above] }],
+    }),
+  );
+}
+
+function raiseAgainst(repo: TestRepo, command: string): Verdict {
+  return evaluateStdin(JSON.stringify({ tool_input: { command }, cwd: repo.dir }));
+}
+
 function raise(repo: TestRepo): Verdict {
   return evaluateStdin(
     JSON.stringify({ tool_input: { command: "gh pr create --draft" }, cwd: repo.dir }),
@@ -229,7 +527,7 @@ function raise(repo: TestRepo): Verdict {
 }
 
 function recordPass(repo: TestRepo): void {
-  writePassRecord(repo.dir, patchId(repo.dir, repo.base));
+  writePassRecord(repo.dir, { base: "origin/main", patchId: patchId(repo.dir, repo.base) });
 }
 
 function commitSourceChange(repo: TestRepo): void {

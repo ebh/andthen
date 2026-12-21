@@ -28,6 +28,7 @@ function scopeOf(
     baseDependencies: { vitest: "4.0.0", zod: "4.0.0" },
     currentDependencies: { vitest: "4.0.0", zod: "4.0.0" },
     exists: (path) => existing.includes(path),
+    changesOnlyImportSpecifiers: () => false,
     ...rest,
   });
 }
@@ -235,6 +236,145 @@ describe("a branch with nothing to mutate", () => {
     ]);
 
     expect(scope).toEqual({ kind: "skip" });
+  });
+});
+
+describe("a branch that moves files", () => {
+  const moved: FileChange = { status: "R", from: "src/shared/a.ts", path: "src/shared/deep/a.ts" };
+
+  it("skips a pure move", () => {
+    expect(scopeOf([moved], { changesOnlyImportSpecifiers: () => true })).toEqual({
+      kind: "skip",
+    });
+  });
+
+  it("mutates a moved file that has other edits", () => {
+    expect(scopeOf([moved], { changesOnlyImportSpecifiers: () => false })).toEqual({
+      kind: "files",
+      files: ["src/shared/deep/a.ts"],
+    });
+  });
+
+  it("skips a modified file whose only edits are import specifiers", () => {
+    const edited: FileChange = { status: "M", path: "src/shared/b.ts" };
+
+    expect(scopeOf([edited], { changesOnlyImportSpecifiers: () => true })).toEqual({
+      kind: "skip",
+    });
+  });
+
+  it("mutates a file moved in from outside the mutated set, because it is new to it", () => {
+    const fromOutside: FileChange = { status: "R", from: "scripts/a.ts", path: "src/shared/a.ts" };
+
+    expect(scopeOf([fromOutside], { changesOnlyImportSpecifiers: () => true })).toEqual({
+      kind: "files",
+      files: ["src/shared/a.ts"],
+    });
+  });
+
+  it("skips a pure move of a test file, and mutates the source of one with edits", () => {
+    const testMoved: FileChange = {
+      status: "R",
+      from: "src/shared/a.test.ts",
+      path: "src/shared/deep/a.test.ts",
+    };
+    const existing = ["src/shared/deep/a.ts"];
+
+    expect(scopeOf([testMoved], { changesOnlyImportSpecifiers: () => true, existing })).toEqual({
+      kind: "skip",
+    });
+    expect(scopeOf([testMoved], { changesOnlyImportSpecifiers: () => false, existing })).toEqual({
+      kind: "files",
+      files: ["src/shared/deep/a.ts"],
+    });
+  });
+
+  it("mutates the old source of a renamed test that has edits, as well as the new one", () => {
+    const renamedTest: FileChange = {
+      status: "R",
+      from: "src/shared/turnOrder.test.ts",
+      path: "src/shared/skip.test.ts",
+    };
+    const existing = ["src/shared/turnOrder.ts", "src/shared/skip.ts"];
+
+    expect(scopeOf([renamedTest], { existing })).toEqual({
+      kind: "files",
+      files: ["src/shared/skip.ts", "src/shared/turnOrder.ts"],
+    });
+  });
+
+  it("mutates only the sources that still exist for a renamed test", () => {
+    const renamedTest: FileChange = {
+      status: "R",
+      from: "src/shared/turnOrder.test.ts",
+      path: "src/shared/other.test.ts",
+    };
+
+    expect(scopeOf([renamedTest], { existing: ["src/shared/turnOrder.ts"] })).toEqual({
+      kind: "files",
+      files: ["src/shared/turnOrder.ts"],
+    });
+  });
+
+  it.each([
+    ["a lock file", { status: "M", path: "pnpm-lock.yaml" }],
+    ["a Markdown file", { status: "M", path: "docs/a.md" }],
+    ["a source file that is not mutated", { status: "M", path: "src/worker/index.ts" }],
+    ["a renamed file of that kind", { status: "R", from: "docs/a.md", path: "docs/b.md" }],
+  ] as const)("never reads %s", (_name, change) => {
+    const scope = scopeOf([change], {
+      changesOnlyImportSpecifiers: () => {
+        throw new Error("read a file that cannot be mutated");
+      },
+    });
+
+    expect(scope.kind).not.toBe("full");
+  });
+
+  it("reads a mutated source file and a test file", () => {
+    const asked: string[] = [];
+    const record = (change: FileChange): boolean => {
+      asked.push(change.path);
+      return false;
+    };
+
+    scopeOf(
+      [
+        { status: "M", path: "src/shared/a.ts" },
+        { status: "M", path: "src/shared/a.test.ts" },
+      ],
+      { changesOnlyImportSpecifiers: record },
+    );
+
+    expect(asked).toEqual(["src/shared/a.ts", "src/shared/a.test.ts"]);
+  });
+
+  it("asks the check about the change it is deciding", () => {
+    const asked: FileChange[] = [];
+    scopeOf([moved], {
+      changesOnlyImportSpecifiers: (change) => {
+        asked.push(change);
+        return true;
+      },
+    });
+
+    expect(asked).toEqual([moved]);
+  });
+
+  it.each([
+    ["the Stryker config", "stryker.config.json"],
+    ["the Vitest config", "vitest.config.ts"],
+    ["a local plugin", "scripts/strykerStylePropIgnorer.ts"],
+  ])("still runs everything when %s is moved away or edited only in imports", (_name, path) => {
+    const allSpecifiersOnly = { changesOnlyImportSpecifiers: () => true };
+
+    expect(scopeOf([{ status: "M", path }], allSpecifiersOnly).kind).toBe("full");
+    expect(
+      scopeOf([{ status: "R", from: path, path: `moved/${path}` }], allSpecifiersOnly).kind,
+    ).toBe("full");
+    expect(scopeOf([{ status: "R", from: `old/${path}`, path }], allSpecifiersOnly).kind).toBe(
+      "full",
+    );
   });
 });
 

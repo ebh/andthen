@@ -1,4 +1,4 @@
-import { useAppUpdate } from "./platformAppUpdate";
+import { applyAppUpdate } from "../services/appUpdate";
 
 /**
  * What the update screen needs. The browser always has its update to apply, because a refused
@@ -8,14 +8,7 @@ import { useAppUpdate } from "./platformAppUpdate";
 export function useUpdateRequired(): {
   updateReady: boolean;
   applyUpdate: () => Promise<void>;
-  checkForUpdate: () => Promise<void>;
   openStore: undefined;
 } {
-  const { applyUpdate } = useAppUpdate();
-
-  return { updateReady: true, applyUpdate, checkForUpdate: skipCheck, openStore: undefined };
-}
-
-function skipCheck(): Promise<void> {
-  return Promise.resolve();
+  return { updateReady: true, applyUpdate: applyAppUpdate, openStore: undefined };
 }

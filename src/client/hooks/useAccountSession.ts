@@ -1,0 +1,21 @@
+import { createContext, useContext } from "react";
+
+import type { SessionState } from "../services/accountSession";
+import type { Store } from "../services/store";
+
+export interface AccountSessionValue extends SessionState {
+  /** The session itself, for a service that follows it. */
+  session: Store<SessionState>;
+}
+
+export const AccountSessionContext = createContext<AccountSessionValue | null>(null);
+
+/** Whether someone is signed in. Throws outside an `AccountSessionProvider`. */
+export function useAccountSession(): AccountSessionValue {
+  const value = useContext(AccountSessionContext);
+  if (value === null) {
+    throw new Error("useAccountSession needs an AccountSessionProvider above it");
+  }
+
+  return value;
+}

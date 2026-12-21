@@ -1,5 +1,4 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { useEffect } from "react";
 import { Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,15 +41,15 @@ describe("DevDeviceTokenGate", () => {
   it("applies the opening link's token before it shows the screens, and again for a later link", async () => {
     vi.spyOn(Linking, "getInitialURL").mockResolvedValue(devAppLink("abc12", TOKEN));
     const mounted = vi.fn<() => void>();
-    function Screen() {
-      useEffect(mounted, []);
-
-      return <p>screen</p>;
-    }
+    const countMount = (element: HTMLElement | null) => {
+      if (element !== null) {
+        mounted();
+      }
+    };
 
     const { unmount } = render(
       <DevDeviceTokenGate>
-        <Screen />
+        <p ref={countMount}>screen</p>
       </DevDeviceTokenGate>,
     );
 

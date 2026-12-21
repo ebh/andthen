@@ -17,7 +17,7 @@ const waiting = new Set<() => void>();
 const signedInListeners = new Set<() => void>();
 const loadedListeners = new Set<() => void>();
 
-/** Called by the component inside `ClerkProvider` each time Clerk's auth state changes. */
+/** Called by the account session each time Clerk's auth state changes. */
 export function setSessionSource(next: SessionSource | null): void {
   const previous = source;
   source = next;

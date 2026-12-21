@@ -6,13 +6,11 @@ import { renderPage } from "../testing/testRender";
 import { UpdateRequired } from "./UpdateRequired";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
-const appUpdate = vi.hoisted(() => ({ applyUpdate: vi.fn<() => Promise<void>>() }));
-vi.mock("../../client/platform/platformAppUpdate", () => ({
-  useAppUpdate: () => ({ updateReady: false, ...appUpdate }),
-}));
+const applyAppUpdate = vi.hoisted(() => vi.fn<() => Promise<void>>());
+vi.mock("../../client/services/appUpdate", () => ({ applyAppUpdate }));
 
 describe("UpdateRequired in a browser", () => {
-  // Pins that the browser offers the update at once, whatever the update state says: a reload is
+  // Pins that the browser offers the update at once, without waiting for one: a reload is
   // all a refused page needs, so it never shows the store apps' "install" text or store button.
   it("offers to update now and applies the update on press", async () => {
     renderPage(<UpdateRequired />);
@@ -21,6 +19,6 @@ describe("UpdateRequired in a browser", () => {
     expect(screen.queryByText(/Install the latest version/)).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Update now" }));
 
-    expect(appUpdate.applyUpdate).toHaveBeenCalledTimes(1);
+    expect(applyAppUpdate).toHaveBeenCalledTimes(1);
   });
 });

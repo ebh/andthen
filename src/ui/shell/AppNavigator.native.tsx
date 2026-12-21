@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import { useTheme } from "tamagui";
 
+import { openNotifiedStory } from "../../client/platform/platformNotificationTap.native";
+
 /**
  * The iOS native stack: a header with a large title, the system back button and swipe back. Each
  * route sets its own title; the story has none, so the story is the page and the header stays
@@ -11,6 +13,7 @@ export function AppNavigator() {
 
   return (
     <Stack
+      screenListeners={{ focus: openNotifiedStory }}
       // No `headerStyle.backgroundColor`: on iOS 26 a set header colour hides the large title.
       screenOptions={{
         headerTintColor: theme.primary.val,

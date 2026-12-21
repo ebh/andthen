@@ -1,37 +1,25 @@
 import * as Notifications from "expo-notifications";
-import { useRootNavigationState, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { router } from "expo-router";
 
-import { notifiedStoryPath } from "../logic/notifiedStory";
+import { createNotificationTaps } from "../services/notificationTaps";
 
-/**
- * Opens the story of a tapped "your turn" notification, whether the tap launched the app or came
- * while it ran. It waits for the router, which has no pages to open before its navigator mounts.
- */
-export function useOpenNotifiedStory(): void {
-  const response = Notifications.useLastNotificationResponse();
-  const router = useRouter();
-  const routerReady = hasKey(useRootNavigationState());
+/** Opens the story of a tapped notification. `AppNavigator.native.tsx` calls it as pages show. */
+export const openNotifiedStory = createNotificationTaps({
+  lastTap: () => {
+    const response = Notifications.getLastNotificationResponse();
 
-  useEffect(() => {
-    if (
-      !routerReady ||
-      !response ||
-      response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
-    ) {
-      return;
-    }
-
-    const path = notifiedStoryPath(response.notification.request.content.data);
-    if (path !== undefined) {
-      router.push(path);
-    }
-    // The hook keeps returning the last response, so a reload would open the story again.
-    Notifications.clearLastNotificationResponse();
-  }, [response, routerReady, router]);
-}
-
-// The hook's type says the state is always there, but it has no key until the navigator mounts.
-function hasKey(state: { key?: string } | undefined): boolean {
-  return state?.key !== undefined;
-}
+    return response === null
+      ? null
+      : {
+          opensApp: response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER,
+          data: response.notification.request.content.data,
+        };
+  },
+  clearLastTap: Notifications.clearLastNotificationResponse,
+  onTap: (listener) => {
+    Notifications.addNotificationResponseReceivedListener(listener);
+  },
+  openPage: (path) => {
+    router.push(path);
+  },
+});

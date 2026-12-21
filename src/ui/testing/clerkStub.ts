@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+import type { ClerkClient, ClerkSession, SessionState } from "../../client/services/accountSession";
+import { createStore } from "../../client/services/store";
 import type { SignInAttempt, SignUpAttempt } from "../../client/services/emailSignIn";
 
 export interface FakeClerk {
@@ -44,10 +46,19 @@ export const clerk: FakeClerk = {
   },
 };
 
+/** The account session `inTheme` gives a page. Change it with `setSignedIn`. */
+export const accountSession = createStore<SessionState>({ isLoaded: true, isSignedIn: false });
+
+/** Signs someone in or out, or puts Clerk back to loading with undefined, and tells the page. */
+export function setSignedIn(isSignedIn: boolean | undefined): void {
+  clerk.isLoaded = isSignedIn !== undefined;
+  clerk.isSignedIn = isSignedIn === true;
+  accountSession.update(() => ({ isLoaded: clerk.isLoaded, isSignedIn }));
+}
+
 /** Puts `clerk` back to a loaded page with nobody signed in. */
 export function resetClerk(): void {
-  clerk.isLoaded = true;
-  clerk.isSignedIn = false;
+  setSignedIn(false);
   clerk.userId = null;
   clerk.email = null;
   vi.mocked(clerk.getToken).mockReset().mockResolvedValue(null);
@@ -66,6 +77,29 @@ export function resetClerk(): void {
   }
 }
 
+function currentSession(): ClerkSession | null | undefined {
+  if (!clerk.isLoaded) {
+    return undefined;
+  }
+
+  return clerk.isSignedIn ? { status: "active", getToken: clerk.getToken } : null;
+}
+
+const clerkClient: ClerkClient = {
+  get session() {
+    return currentSession();
+  },
+  addListener(listener) {
+    if (clerk.isLoaded) {
+      listener({ session: currentSession() });
+    }
+
+    return accountSession.subscribe(() => {
+      listener({ session: currentSession() });
+    });
+  },
+};
+
 /**
  * Stands in for `@clerk/expo` in component tests, which have no Clerk instance:
  * `vi.mock("@clerk/expo", async () => (await import("./clerkStub")).clerkModule)`.
@@ -78,6 +112,7 @@ export const clerkModule = {
     getToken: clerk.getToken,
     signOut: clerk.signOut,
   }),
+  useClerk: () => clerkClient,
   useUser: () => ({
     isLoaded: clerk.isLoaded,
     user: clerk.email === null ? null : { primaryEmailAddress: { emailAddress: clerk.email } },

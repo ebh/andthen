@@ -66,21 +66,30 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, "serviceWorker");
 });
 
-describe("startAppUpdates", () => {
+/** Waits out the promises between the first use of the hook and the registration. */
+async function registered(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+  });
+}
+
+describe("useAppUpdate, starting", () => {
   it("registers no service worker outside a production build", async () => {
     supportServiceWorkers();
-    const { startAppUpdates } = await loadAppUpdate();
+    const { useAppUpdate } = await loadAppUpdate();
 
-    await startAppUpdates();
+    renderHook(() => useAppUpdate());
+    await registered();
 
     expect(serwists.instances).toHaveLength(0);
   });
 
   it("registers no service worker in a browser without them", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const { startAppUpdates } = await loadAppUpdate();
+    const { useAppUpdate } = await loadAppUpdate();
 
-    await startAppUpdates();
+    renderHook(() => useAppUpdate());
+    await registered();
 
     expect(serwists.instances).toHaveLength(0);
   });
@@ -88,9 +97,10 @@ describe("startAppUpdates", () => {
   it("registers /sw.js as a classic script for the whole site in a production build", async () => {
     vi.stubEnv("NODE_ENV", "production");
     supportServiceWorkers();
-    const { startAppUpdates } = await loadAppUpdate();
+    const { useAppUpdate } = await loadAppUpdate();
 
-    await startAppUpdates();
+    renderHook(() => useAppUpdate());
+    await registered();
 
     expect(serwists.instances).toHaveLength(1);
     expect(serwists.instances[0]?.scriptUrl).toBe("/sw.js");
@@ -101,8 +111,9 @@ describe("startAppUpdates", () => {
   it("checks for an update only when the page becomes visible", async () => {
     vi.stubEnv("NODE_ENV", "production");
     supportServiceWorkers();
-    const { startAppUpdates } = await loadAppUpdate();
-    await startAppUpdates();
+    const { useAppUpdate } = await loadAppUpdate();
+    renderHook(() => useAppUpdate());
+    await registered();
     const worker = serwists.instances[0];
     const visibility = vi.spyOn(document, "visibilityState", "get");
 
@@ -120,9 +131,9 @@ describe("useAppUpdate", () => {
   it("reports that a newer version is waiting once the worker says so", async () => {
     vi.stubEnv("NODE_ENV", "production");
     supportServiceWorkers();
-    const { startAppUpdates, useAppUpdate } = await loadAppUpdate();
+    const { useAppUpdate } = await loadAppUpdate();
     const { result } = renderHook(() => useAppUpdate());
-    await startAppUpdates();
+    await registered();
     expect(result.current.updateReady).toBe(false);
 
     act(() => {
@@ -136,9 +147,9 @@ describe("useAppUpdate", () => {
     vi.stubEnv("NODE_ENV", "production");
     supportServiceWorkers();
     serwists.state.updateWaiting = true;
-    const { startAppUpdates, useAppUpdate } = await loadAppUpdate();
+    const { useAppUpdate } = await loadAppUpdate();
     const { result } = renderHook(() => useAppUpdate());
-    await startAppUpdates();
+    await registered();
     const worker = serwists.instances[0];
 
     const applied = result.current.applyUpdate();
@@ -175,10 +186,9 @@ describe("useAppUpdate", () => {
   it("without cache storage, applying still reloads", async () => {
     vi.stubGlobal("caches", undefined);
     Reflect.deleteProperty(globalThis, "caches");
-    const { useAppUpdate } = await loadAppUpdate();
-    const { result } = renderHook(() => useAppUpdate());
+    const { applyAppUpdate } = await loadAppUpdate();
 
-    await result.current.applyUpdate();
+    await applyAppUpdate();
 
     expect(reload).toHaveBeenCalledTimes(1);
   });

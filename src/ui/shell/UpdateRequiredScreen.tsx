@@ -1,42 +1,25 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, H2, Paragraph, YStack } from "tamagui";
 
 import { SimplePage } from "./SimplePage";
 import { pageTitleStyle } from "./textStyles";
 
-// Updates are meant to be published minutes after the Worker deploys (#110), so a raised minimum
-// reaches open apps before its fix does. A minute finds the fix soon after it appears and costs one
-// small request while the screen is showing.
-const RECHECK_INTERVAL_MS = 60_000;
-
 /**
  * The update screen, shown on both platforms. An update that has been downloaded fixes a refused
- * build, so the screen offers that, and looks for one while it is shown. With none waiting, only a
- * newer store build helps in a store app, and this tells the reader to install it. Where the app
- * has a store page to open (`openStore`), a button opens it.
+ * build, so the screen offers that. With none waiting, only a newer store build helps in a store
+ * app, and this tells the reader to install it. Where the app has a store page to open
+ * (`openStore`), a button opens it.
  */
 export function UpdateRequiredScreen({
   updateReady,
   applyUpdate,
-  checkForUpdate,
   openStore,
 }: {
   updateReady: boolean;
   applyUpdate: () => Promise<void>;
-  checkForUpdate: () => Promise<void>;
   openStore?: (() => Promise<void>) | undefined;
 }) {
   const [storeFailed, setStoreFailed] = useState(false);
-
-  // An open app has not been backgrounded, so no foreground check will find the fix.
-  useEffect(() => {
-    void checkForUpdate();
-    const timer = setInterval(() => void checkForUpdate(), RECHECK_INTERVAL_MS);
-
-    return () => {
-      clearInterval(timer);
-    };
-  }, [checkForUpdate]);
 
   return (
     <SimplePage>

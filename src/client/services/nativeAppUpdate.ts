@@ -28,7 +28,7 @@ export function createNativeAppUpdate(environment: NativeAppUpdateEnvironment): 
   const listeners = new Set<() => void>();
   let waiting = false;
   let checking = false;
-  let started = false;
+  let started: Promise<void> | undefined;
 
   async function checkForUpdate(): Promise<void> {
     if (!environment.isEnabled || checking) {
@@ -61,21 +61,28 @@ export function createNativeAppUpdate(environment: NativeAppUpdateEnvironment): 
     }
   }
 
-  return {
-    start() {
-      if (!environment.isEnabled || started) {
-        return Promise.resolve();
+  function start(): Promise<void> {
+    started ??= lookForUpdates();
+
+    return started;
+  }
+
+  function lookForUpdates(): Promise<void> {
+    if (!environment.isEnabled) {
+      return Promise.resolve();
+    }
+
+    environment.onAppStateChange((state) => {
+      if (state === "active") {
+        void checkForUpdate();
       }
+    });
 
-      started = true;
-      environment.onAppStateChange((state) => {
-        if (state === "active") {
-          void checkForUpdate();
-        }
-      });
+    return checkForUpdate();
+  }
 
-      return checkForUpdate();
-    },
+  return {
+    start,
     checkForUpdate,
     async apply() {
       if (!waiting) {
@@ -91,6 +98,7 @@ export function createNativeAppUpdate(environment: NativeAppUpdateEnvironment): 
     },
     subscribe(listener) {
       listeners.add(listener);
+      void start();
 
       return () => {
         listeners.delete(listener);
@@ -100,13 +108,43 @@ export function createNativeAppUpdate(environment: NativeAppUpdateEnvironment): 
   };
 }
 
+// Updates are meant to be published minutes after the Worker deploys (#110), so a raised minimum
+// reaches open apps before its fix does. A minute finds the fix soon after it appears and costs one
+// small request while the update screen is showing.
+const RECHECK_INTERVAL_MS = 60_000;
+
+/**
+ * `appUpdate` for the update screen: while someone subscribes, it looks for an update at once and
+ * then every minute. An open app has not been backgrounded, so no foreground check would find the
+ * fix.
+ */
+export function createWatchedAppUpdate(
+  appUpdate: AppUpdate,
+): Pick<AppUpdate, "subscribe" | "getSnapshot" | "apply"> {
+  return {
+    subscribe(listener) {
+      const leave = appUpdate.subscribe(listener);
+      void appUpdate.checkForUpdate();
+      const timer = setInterval(() => void appUpdate.checkForUpdate(), RECHECK_INTERVAL_MS);
+
+      return () => {
+        clearInterval(timer);
+        leave();
+      };
+    },
+    getSnapshot: appUpdate.getSnapshot,
+    apply: appUpdate.apply,
+  };
+}
+
 /** Whether a newer version is waiting in `appUpdate`, and the function that switches to it. */
-export function useAppUpdateState(appUpdate: AppUpdate): {
+export function useAppUpdateState(
+  appUpdate: Pick<AppUpdate, "subscribe" | "getSnapshot" | "apply">,
+): {
   updateReady: boolean;
   applyUpdate: () => Promise<void>;
-  checkForUpdate: () => Promise<void>;
 } {
   const updateReady = useSyncExternalStore(appUpdate.subscribe, appUpdate.getSnapshot);
 
-  return { updateReady, applyUpdate: appUpdate.apply, checkForUpdate: appUpdate.checkForUpdate };
+  return { updateReady, applyUpdate: appUpdate.apply };
 }

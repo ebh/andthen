@@ -1,14 +1,16 @@
 import { render, type RenderResult } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { TamaguiProvider } from "tamagui";
 
 import { tamaguiConfig } from "../../../tamagui.config";
 import { blockIdFor, type Block } from "../../client/logic/blocks";
+import { AccountSessionContext } from "../../client/hooks/useAccountSession";
 import { BlocksContext, type BlocksValue } from "../../client/hooks/useBlocks";
+import { accountSession } from "./clerkStub";
 
 /**
  * Renders a page inside the app's Tamagui provider and `light` theme, as the root layout does,
- * with a user who blocks nobody. Pass `blocks` to stand in for a user who does.
+ * with the session `setSignedIn` last set and a user who blocks nobody. Pass `blocks` to stand in for a user who does.
  */
 export function renderPage(page: ReactElement, blocks: BlocksValue = fakeBlocks()): RenderResult {
   return render(inTheme(page, blocks));
@@ -18,9 +20,18 @@ export function renderPage(page: ReactElement, blocks: BlocksValue = fakeBlocks(
 export function inTheme(page: ReactElement, blocks: BlocksValue = fakeBlocks()): ReactElement {
   return (
     <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
-      <BlocksContext.Provider value={blocks}>{page}</BlocksContext.Provider>
+      <FakeAccountSession>
+        <BlocksContext.Provider value={blocks}>{page}</BlocksContext.Provider>
+      </FakeAccountSession>
     </TamaguiProvider>
   );
+}
+
+function FakeAccountSession({ children }: { children: ReactNode }) {
+  const state = useSyncExternalStore(accountSession.subscribe, accountSession.getSnapshot);
+  const value = useMemo(() => ({ ...state, session: accountSession }), [state]);
+
+  return <AccountSessionContext.Provider value={value}>{children}</AccountSessionContext.Provider>;
 }
 
 /** A user whose blocks have loaded and who has changed nothing. Pass fields to override them. */

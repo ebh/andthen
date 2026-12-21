@@ -1,4 +1,3 @@
-import { useAuth } from "@clerk/expo";
 import { useNavigation, useRouter } from "expo-router";
 import { useId, useRef, useState } from "react";
 import { Keyboard } from "react-native";
@@ -24,6 +23,7 @@ import {
   describeNameProblem,
 } from "../../client/logic/messages";
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useLeftStoryNote } from "../../client/hooks/useLeftStoryNote";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useUserName } from "../../client/hooks/useUserName";
@@ -41,7 +41,7 @@ import { landingHeadlineStyle, pageTitleStyle } from "../shell/textStyles";
 
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useAccountSession();
 
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something

@@ -16,8 +16,10 @@ import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 
-// The story board opens a live socket; its logic is covered in live.test.ts and useStoryLive.test.tsx.
-vi.mock("../../client/hooks/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
+// A loaded story opens a live socket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
+vi.mock("../../client/services/storyLive", () => ({
+  startStoryLive: () => ({ setTurnEnd: () => undefined, stop: () => undefined }),
+}));
 
 beforeEach(() => {
   params["storyId"] = "abc12";

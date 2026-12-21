@@ -1,5 +1,3 @@
-import { useEffect, useEffectEvent } from "react";
-
 import {
   keepSocketOpen,
   liveUrl,
@@ -11,34 +9,48 @@ import {
 } from "../api/live";
 import { storeAppConnection } from "../platform/storeAppConnection";
 import { livePage, storeAppHeaders } from "../api/storeAppRequest";
-import { getSessionToken } from "../services/sessionToken";
+import { getSessionToken } from "./sessionToken";
 
-interface StoryLiveOptions {
-  storyId: string;
-  /** When the current turn ends, in epoch ms; null while the story waits for a joiner. */
-  endsAt: number | null;
-  /** Reloads the story. Called on connect, on every live message and when the turn ends. */
-  refetch: () => void;
+/** What keeps an open story page up to date. */
+export interface StoryLive {
+  /** Says when the current turn ends, in epoch ms, or null while the story waits for a joiner. */
+  setTurnEnd: (endsAt: number | null) => void;
+  /** Closes the socket and drops the timer. */
+  stop: () => void;
 }
 
-/** Refetches the story whenever it may have changed: a push from the server, a reconnect, or a turn timing out. */
-export function useStoryLive({ storyId, endsAt, refetch }: StoryLiveOptions): void {
-  // The latest callback without re-running the effects (and reconnecting) on every render.
-  const refetchLatest = useEffectEvent(refetch);
-
-  useEffect(
-    () =>
-      keepSocketOpen(
-        {
-          url: liveUrl(livePage(storeAppConnection, window.location), storyId),
-          refetch: refetchLatest,
-        },
-        browserDeps,
-      ),
-    [storyId],
+/**
+ * Calls `refetch` whenever the story may have changed: a push from the server, a reconnect, or a
+ * turn timing out. Runs until it is stopped.
+ */
+export function startStoryLive(
+  storyId: string,
+  endsAt: number | null,
+  refetch: () => void,
+): StoryLive {
+  const closeSocket = keepSocketOpen(
+    { url: liveUrl(livePage(storeAppConnection, window.location), storyId), refetch },
+    browserDeps,
   );
+  let timedEnd = endsAt;
+  let cancelTimer = refetchWhenTurnEnds(endsAt, refetch, browserDeps);
 
-  useEffect(() => refetchWhenTurnEnds(endsAt, refetchLatest, browserDeps), [endsAt]);
+  return {
+    setTurnEnd(next) {
+      // The timer re-arms itself while the turn stays the same, so only a new end restarts it.
+      if (next === timedEnd) {
+        return;
+      }
+
+      timedEnd = next;
+      cancelTimer();
+      cancelTimer = refetchWhenTurnEnds(next, refetch, browserDeps);
+    },
+    stop() {
+      closeSocket();
+      cancelTimer();
+    },
+  };
 }
 
 const browserDeps: LiveDeps<ReturnType<typeof setTimeout>> = {

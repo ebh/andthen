@@ -11,7 +11,7 @@ import {
 import { blocksNotice, hiddenPassageLabel } from "../../client/logic/blockMessages";
 import { isObscured, revealFor, type Reveal } from "../../client/logic/blocks";
 import { blockOffer } from "../../client/logic/storyRules";
-import { useAuthorsSeen, useBlocks, type BlocksValue } from "../../client/hooks/useBlocks";
+import { useBlocks, type BlocksValue } from "../../client/hooks/useBlocks";
 import type { PassageView } from "../../shared/api";
 import { groupParagraphs } from "../../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";
@@ -53,10 +53,6 @@ const HighlightedTurn = styled(Text, { render: "mark", bg: "highlight", color: "
 export function StoryText({ passages, myUserId, showAuthors }: StoryTextProps) {
   const media = useMedia();
   const blocks = useBlocks();
-  useAuthorsSeen(
-    blocks,
-    passages.map((passage) => passage.authorId),
-  );
   const [previewed, setPreviewed] = useState<AuthorInParagraph | null>(null);
   const [pinned, setPinned] = useState<AuthorInParagraph | null>(null);
 

@@ -1,4 +1,4 @@
-// Browser-free so it runs under Node tests: the hook in useStoryLive.ts supplies the real
+// Browser-free so it runs under Node tests: storyLive.ts supplies the real
 // WebSocket, timers and clock.
 
 import { liveSubprotocolsFor } from "../../shared/liveSubprotocol";

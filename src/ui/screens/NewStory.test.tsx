@@ -248,8 +248,8 @@ describe("NewStory", () => {
         name: OPENING_HIDDEN_LABEL,
       }),
     ).toBeInTheDocument();
-    // Each opening reports its author, so a list that predates seeing one is fetched again.
-    expect(authorsSeen).toHaveBeenCalledWith(["u2"]);
+    // The openings' authors are reported, so a list that predates seeing one is fetched again.
+    expect(authorsSeen).toHaveBeenCalledWith(expect.arrayContaining(["u2"]));
     expect(links[2]).toHaveTextContent("Waiting for someone to join");
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();

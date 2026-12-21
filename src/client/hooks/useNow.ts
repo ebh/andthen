@@ -1,18 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-/** The current time in epoch ms, refreshed every `intervalMs`. */
+import { createClock } from "../services/clock";
+
+/** The current time in epoch ms, refreshed every `intervalMs`. The interval is read once, on mount. */
 export function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [clock] = useState(() => createClock(intervalMs));
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, intervalMs);
-
-    return () => {
-      clearInterval(timer);
-    };
-  }, [intervalMs]);
-
-  return now;
+  return useSyncExternalStore(clock.subscribe, clock.getSnapshot);
 }

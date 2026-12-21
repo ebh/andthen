@@ -32,7 +32,6 @@ import {
 } from "../../client/logic/storyRules";
 import { useNow } from "../../client/hooks/useNow";
 import { passageLength, validatePassage } from "../../shared/validation";
-import { useStoryLive } from "../../client/hooks/useStoryLive";
 import type { StoryView } from "../../shared/api";
 import { AddBar } from "./AddBar";
 import { Composer } from "./Composer";
@@ -75,7 +74,6 @@ const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of
 
 /** A joined participant's page: the writers' row above the story, and the story sheet behind it. */
 export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoardProps) {
-  useStoryLive({ storyId, endsAt: view.turn.endsAt, refetch });
   const media = useMedia();
   const router = useRouter();
   const now = useNow(CLOCK_TICK_MS);

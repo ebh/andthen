@@ -12,16 +12,12 @@ import {
   noContentResponse,
   storyView,
 } from "../../client/testing/testFixtures";
-import { useStoryLive } from "../../client/hooks/useStoryLive";
 import { dismissTo } from "../testing/routerStub";
 import { StoryBoard } from "./StoryBoard";
 import { inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
-
-// The hook opens a real WebSocket; its logic is covered in live.test.ts and useStoryLive.test.tsx.
-vi.mock("../../client/hooks/useStoryLive", () => ({ useStoryLive: vi.fn<() => void>() }));
 
 // A shared CI runner under coverage runs the long flows here about ten times slower than a laptop,
 // which can pass the 5s default.
@@ -101,11 +97,6 @@ describe("StoryBoard", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["Me (you)", "Sam (has the turn)", "Kim"]);
-    expect(useStoryLive).toHaveBeenCalledWith({
-      storyId: "abc12",
-      endsAt: someoneElsesTurn.turn.endsAt,
-      refetch,
-    });
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Nobody else has joined yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();

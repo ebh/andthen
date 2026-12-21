@@ -19,7 +19,7 @@ export type SeedStep =
   | { actor: SeedActor; kind: "leave" };
 
 /**
- * How many passages the `long` story gets after its opening. About 90 characters each, so the
+ * How many passages the `long` story gets after its opening. About 75 characters each, so the
  * text runs to well over a phone screen's height (800 points holds roughly 25 lines), and a
  * check of scrolling and of the bottom of the page has something to scroll.
  */

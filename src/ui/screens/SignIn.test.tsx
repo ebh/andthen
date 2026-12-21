@@ -1,15 +1,15 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { addDeviceUserToAccount } from "../../client/services/account";
 import type { StartSSOFlow } from "../../client/services/googleSignIn";
-import { clerk, resetClerk } from "../testing/clerkStub";
+import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { dismissTo, routerStub } from "../testing/routerStub";
 import { SignIn } from "./SignIn";
 import { SignIn as NativeSignIn } from "./SignIn.native";
-import { inTheme, renderPage } from "../testing/testRender";
+import { renderPage } from "../testing/testRender";
 
 const clerkSignIn = vi.hoisted(() => vi.fn<(props: unknown) => void>());
 const startSSOFlow = vi.hoisted(() => vi.fn<StartSSOFlow>());
@@ -66,8 +66,8 @@ describe("SignIn", () => {
   // the account once Clerk has loaded, and only after that the home page. Without it a sign-in
   // could open the home page before the merge, or never leave this page.
   it("hosts Clerk's form until someone signs in, then adds the device's stories and opens the home page", async () => {
-    clerk.isLoaded = false;
-    const { rerender } = renderPage(<SignIn />);
+    setSignedIn(undefined);
+    renderPage(<SignIn />);
 
     // Clerk is still loading: the form shows, set up for sign-in or sign-up.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
@@ -77,10 +77,13 @@ describe("SignIn", () => {
     expect(addDeviceUserToAccount).not.toHaveBeenCalled();
     expect(dismissTo).not.toHaveBeenCalled();
 
-    // A session shows before Clerk reports itself loaded: the writer sees the status line, but
-    // nothing is merged or opened until Clerk has loaded.
-    clerk.isSignedIn = true;
-    rerender(inTheme(<SignIn />));
+    // Someone signs in and the merge is held: the status line replaces the form, the merge starts
+    // once, and the page stays put until it finishes.
+    const added = Promise.withResolvers<undefined>();
+    vi.mocked(addDeviceUserToAccount).mockReturnValue(added.promise);
+    act(() => {
+      setSignedIn(true);
+    });
 
     expect(
       within(screen.getByRole("status", { name: "Signing you in" })).getByRole("progressbar", {
@@ -88,15 +91,6 @@ describe("SignIn", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-sign-in")).not.toBeInTheDocument();
-    expect(addDeviceUserToAccount).not.toHaveBeenCalled();
-
-    // Clerk has loaded while the merge is held: it starts once, and the page stays put until it
-    // finishes.
-    const added = Promise.withResolvers<undefined>();
-    vi.mocked(addDeviceUserToAccount).mockReturnValue(added.promise);
-    clerk.isLoaded = true;
-    rerender(inTheme(<SignIn />));
-
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
     expect(dismissTo).not.toHaveBeenCalled();
 

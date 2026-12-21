@@ -7,10 +7,10 @@ import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
 import { setLeftStoryNote, takeLeftStoryNote } from "../../client/logic/leftStoryNote";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
-import { clerk, resetClerk } from "../testing/clerkStub";
+import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -168,15 +168,16 @@ describe("NewStory", () => {
     const api = stubApi();
     api.queue("stories", jsonResponse(200, { stories: [], nextCursor: null }));
     api.queue("me", jsonResponse(200, { displayName: "Ana" }));
-    const { rerender } = renderPage(<NewStory />);
+    renderPage(<NewStory />);
     const user = userEvent.setup();
     const opening = await screen.findByLabelText("Opening passage");
     await user.type(opening, "A draft.");
     expect(opening).toHaveValue("A draft.");
 
-    clerk.isSignedIn = true;
     clerk.email = "ana@example.com";
-    rerender(inTheme(<NewStory />));
+    act(() => {
+      setSignedIn(true);
+    });
 
     expect(await screen.findByLabelText("Opening passage")).toHaveValue("");
   });
@@ -186,7 +187,7 @@ describe("NewStory", () => {
   // lines or the reload after sign-out could break unnoticed.
   it("lists a signed-in writer's stories on a wide screen, pages through them, then signs out", async () => {
     setScreen({ wide: true, hover: true });
-    clerk.isSignedIn = true;
+    setSignedIn(true);
     clerk.email = "ana@example.com";
     vi.mocked(clerk.signOut).mockImplementation(() => {
       clerk.isSignedIn = false;

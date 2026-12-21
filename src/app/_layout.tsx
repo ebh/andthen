@@ -14,12 +14,10 @@ import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
 import { themeNameFor } from "../client/logic/themeName";
+import { AccountSessionProvider } from "../client/hooks/AccountSessionProvider";
 import { BlocksProvider } from "../client/hooks/useBlocks";
 import type { DevDeviceTokenGate as DevDeviceTokenGateType } from "../ui/shell/DevDeviceTokenGate";
-import { AddDeviceUserOnLoad } from "../ui/shell/AddDeviceUserOnLoad";
-import { BrowserServices } from "../ui/shell/BrowserServices";
 import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";
-import { ShareClerkSessionToken } from "../ui/shell/ShareClerkSessionToken";
 import { UpdateGate } from "../ui/shell/UpdateGate";
 import { UpdateReady } from "../ui/shell/UpdateReady";
 
@@ -50,10 +48,7 @@ export default function Layout() {
   });
 
   const app = (
-    <>
-      <BrowserServices />
-      <ShareClerkSessionToken />
-      <AddDeviceUserOnLoad />
+    <AccountSessionProvider>
       <TamaguiProvider config={tamaguiConfig} defaultTheme={themeNameFor(scheme)}>
         <BlocksProvider>
           <SafeAreaFrame>
@@ -62,7 +57,7 @@ export default function Layout() {
           </SafeAreaFrame>
         </BlocksProvider>
       </TamaguiProvider>
-    </>
+    </AccountSessionProvider>
   );
 
   return (

@@ -1,6 +1,5 @@
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setClientOutdated } from "../../client/services/clientOutdated";
@@ -8,29 +7,20 @@ import { renderPage } from "../testing/testRender";
 import { UpdateGate } from "./UpdateGate";
 
 const unmounted = vi.hoisted(() => vi.fn<() => void>());
-const applyUpdate = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const whileMounted = () => unmounted;
+const applyAppUpdate = vi.hoisted(() => vi.fn<() => Promise<void>>());
 
 vi.mock("expo-router", async () => ({
   ...(await import("../testing/routerStub")).routerStub,
-  Slot: () => {
-    // Stands in for a story page, whose live socket closes when the page unmounts.
-    useEffect(() => unmounted, []);
-
-    return <p>The routed page</p>;
-  },
+  // Stands in for a story page, whose live socket closes when the page unmounts.
+  Slot: () => <p ref={whileMounted}>The routed page</p>,
 }));
-vi.mock("../../client/platform/platformAppUpdate", () => ({
-  useAppUpdate: () => ({
-    updateReady: false,
-    applyUpdate,
-    checkForUpdate: vi.fn<() => Promise<void>>(),
-  }),
-}));
+vi.mock("../../client/services/appUpdate", () => ({ applyAppUpdate }));
 
 afterEach(() => {
   setClientOutdated(false);
   unmounted.mockClear();
-  applyUpdate.mockReset();
+  applyAppUpdate.mockReset();
 });
 
 describe("UpdateGate", () => {
@@ -58,6 +48,6 @@ describe("UpdateGate", () => {
 
     await user.click(screen.getByRole("button", { name: "Update now" }));
 
-    expect(applyUpdate).toHaveBeenCalledTimes(1);
+    expect(applyAppUpdate).toHaveBeenCalledTimes(1);
   });
 });

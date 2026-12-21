@@ -9,17 +9,27 @@ import { Wordmark as NativeWordmark } from "./Wordmark.native";
 import { YourStoriesLink as NativeYourStoriesLink } from "../domain-components/YourStoriesLink.native";
 
 const screens = vi.hoisted(() => new Map<string, { title?: string; headerBackTitle?: string }>());
+const stack = vi.hoisted((): { listeners: object } => ({ listeners: {} }));
+const openNotifiedStory = vi.hoisted(() => vi.fn<() => void>());
 
 vi.mock("expo-router", () => ({
   Slot: () => <p>the routed page</p>,
-  Stack: Object.assign(({ children }: { children: ReactNode }) => <>{children}</>, {
-    Screen: ({ name, options }: { name: string; options: object }) => {
-      screens.set(name, options);
+  Stack: Object.assign(
+    ({ children, screenListeners }: { children: ReactNode; screenListeners: object }) => {
+      stack.listeners = screenListeners;
 
-      return null;
+      return <>{children}</>;
     },
-  }),
+    {
+      Screen: ({ name, options }: { name: string; options: object }) => {
+        screens.set(name, options);
+
+        return null;
+      },
+    },
+  ),
 }));
+vi.mock("../../client/platform/platformNotificationTap.native", () => ({ openNotifiedStory }));
 
 describe("app navigation", () => {
   it("renders the routed page in place in a browser, which has its own history and URLs", () => {
@@ -41,6 +51,14 @@ describe("app navigation", () => {
     expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
     expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
     expect(screens.get("+not-found")).toMatchObject({ title: "Not found" });
+  });
+
+  // Pins that a page coming into view opens a tapped notification's story: a tap that launched the
+  // app waits for the first page, because the router can open nothing before it.
+  it("looks for a tapped notification each time a page comes into view on iOS", () => {
+    renderPage(<NativeAppNavigator />);
+
+    expect(stack.listeners).toEqual({ focus: openNotifiedStory });
   });
 
   // Pins that the pages draw no name or way back of their own on iOS, where the header owns both.

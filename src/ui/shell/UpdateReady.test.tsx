@@ -9,7 +9,6 @@ import { UpdateReady } from "./UpdateReady";
 const appUpdate = vi.hoisted(() => ({
   updateReady: false,
   applyUpdate: vi.fn<() => Promise<void>>(),
-  checkForUpdate: vi.fn<() => Promise<void>>(),
 }));
 vi.mock("../../client/platform/platformAppUpdate", () => ({ useAppUpdate: () => appUpdate }));
 

@@ -1,7 +1,11 @@
 import { AppState } from "react-native";
 import { checkForUpdateAsync, fetchUpdateAsync, isEnabled, reloadAsync } from "expo-updates";
 
-import { createNativeAppUpdate, useAppUpdateState } from "../services/nativeAppUpdate";
+import {
+  createNativeAppUpdate,
+  createWatchedAppUpdate,
+  useAppUpdateState,
+} from "../services/nativeAppUpdate";
 
 const appUpdate = createNativeAppUpdate({
   isEnabled,
@@ -13,11 +17,14 @@ const appUpdate = createNativeAppUpdate({
   },
 });
 
-/** Starts checking for an update published over the air. */
-export function startAppUpdates(): Promise<void> {
-  return appUpdate.start();
-}
+const watchedAppUpdate = createWatchedAppUpdate(appUpdate);
 
+/** The over-the-air update state. Its first use starts the checks for one. */
 export function useAppUpdate(): ReturnType<typeof useAppUpdateState> {
   return useAppUpdateState(appUpdate);
+}
+
+/** The same state for the update screen, which keeps looking for an update while it shows. */
+export function useWatchedAppUpdate(): ReturnType<typeof useAppUpdateState> {
+  return useAppUpdateState(watchedAppUpdate);
 }

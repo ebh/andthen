@@ -1,9 +1,10 @@
-import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
-import { useEffect, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Spinner, YStack } from "tamagui";
 
+import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { addDeviceUserToAccount } from "../../client/services/account";
+import { createSignInCompletion } from "../../client/services/signInCompletion";
 import { SimplePage } from "../shell/SimplePage";
 
 /**
@@ -12,22 +13,20 @@ import { SimplePage } from "../shell/SimplePage";
  */
 export function SignInPage({ form }: { form: ReactNode }) {
   const router = useRouter();
-  const { isLoaded, isSignedIn } = useAuth();
-
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn) {
-      return;
-    }
-
-    void (async () => {
-      await addDeviceUserToAccount();
-      router.dismissTo("/");
-    })();
-  }, [isLoaded, isSignedIn, router]);
+  const { session } = useAccountSession();
+  const [completion] = useState(() =>
+    createSignInCompletion(session, {
+      addDeviceUser: addDeviceUserToAccount,
+      openHome: () => {
+        router.dismissTo("/");
+      },
+    }),
+  );
+  const finishing = useSyncExternalStore(completion.subscribe, completion.getSnapshot);
 
   return (
     <SimplePage>
-      {isSignedIn === true ? (
+      {finishing ? (
         <YStack role="status" aria-label="Signing you in" items="flex-start">
           <Spinner color="primary" aria-label="Signing you in" />
         </YStack>

@@ -3,7 +3,10 @@ import { useSyncExternalStore } from "react";
 
 /** What a page needs to know about a newer version of the app, and how to switch to it. */
 export interface AppUpdate {
-  /** Starts looking for a newer version, now and each time the app comes back into view. */
+  /**
+   * Starts looking for a newer version, now and each time the app comes back into view. The first
+   * subscriber starts it too, and it starts only once.
+   */
   start: () => Promise<void>;
   /** Looks for a newer version once, now. Failures, such as being offline, are swallowed. */
   checkForUpdate: () => Promise<void>;
@@ -63,6 +66,7 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
   const listeners = new Set<() => void>();
   let registration: ServiceWorkerRegistrationHandle | undefined;
   let waiting = false;
+  let started: Promise<void> | undefined;
 
   function markWaiting(): void {
     waiting = true;
@@ -79,7 +83,13 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
     }
   }
 
-  async function start(): Promise<void> {
+  function start(): Promise<void> {
+    started ??= lookForUpdates();
+
+    return started;
+  }
+
+  async function lookForUpdates(): Promise<void> {
     if (worker === undefined) {
       return;
     }
@@ -124,6 +134,7 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
     apply,
     subscribe(listener) {
       listeners.add(listener);
+      void start();
 
       return () => {
         listeners.delete(listener);
@@ -168,21 +179,20 @@ async function handOver(handle: ServiceWorkerHandle): Promise<boolean> {
   return settlesWithin(tookOver, HANDOVER_TIMEOUT_MS);
 }
 
-/** Registers the service worker, in a production build of a browser that has them. */
-export function startAppUpdates(): Promise<void> {
-  return browserAppUpdate().start();
-}
-
-/** Whether a newer version of the app is waiting, and the function that switches to it. */
-export function useAppUpdate(): {
-  updateReady: boolean;
-  applyUpdate: () => Promise<void>;
-  checkForUpdate: () => Promise<void>;
-} {
+/**
+ * Whether a newer version of the app is waiting, and the function that switches to it. Its first
+ * use registers the service worker, in a production build of a browser that has them.
+ */
+export function useAppUpdate(): { updateReady: boolean; applyUpdate: () => Promise<void> } {
   const appUpdate = browserAppUpdate();
   const updateReady = useSyncExternalStore(appUpdate.subscribe, appUpdate.getSnapshot);
 
-  return { updateReady, applyUpdate: appUpdate.apply, checkForUpdate: appUpdate.checkForUpdate };
+  return { updateReady, applyUpdate: appUpdate.apply };
+}
+
+/** Switches the browser to the newest version, for a page that must update whether or not one is waiting. */
+export function applyAppUpdate(): Promise<void> {
+  return browserAppUpdate().apply();
 }
 
 // Created on first use, because it reads `navigator`, which the test and server environments may lack.

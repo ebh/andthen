@@ -9,6 +9,7 @@
   },
   "include": [
     "src/entry.ts",
+    "src/entry.test.ts",
     "src/entry.native.ts",
     "src/app",
     "src/ui",

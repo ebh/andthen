@@ -1,8 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import type { AppUpdate } from "./appUpdate";
 import {
   createNativeAppUpdate,
+  createWatchedAppUpdate,
   useAppUpdateState,
   type NativeAppUpdateEnvironment,
 } from "./nativeAppUpdate";
@@ -181,9 +183,10 @@ describe("createNativeAppUpdate, update already downloaded or reload refused", (
   // Pins that a check asked for by a screen, not by the foreground, does the same work.
   it("checks on demand, and not at all when updates are disabled", async () => {
     const enabled = setUp();
+    await enabled.appUpdate.start();
     await enabled.appUpdate.checkForUpdate();
 
-    expect(enabled.appUpdate.getSnapshot()).toBe(true);
+    expect(enabled.environment.checkForUpdate).toHaveBeenCalledTimes(2);
 
     const disabled = setUp({ isEnabled: false });
     await disabled.appUpdate.checkForUpdate();
@@ -193,15 +196,14 @@ describe("createNativeAppUpdate, update already downloaded or reload refused", (
 });
 
 describe("useAppUpdateState", () => {
-  // Pins that the hook follows the update's snapshot and hands back its apply and check
-  // functions. Without it a store app's bar would never show or act.
-  it("reports readiness and exposes apply and check", async () => {
+  // Pins that the hook follows the update's snapshot and hands back its apply function. Without it
+  // a store app's bar would never show or act.
+  it("reports readiness and exposes apply", async () => {
     const { appUpdate } = setUp();
     const { result } = renderHook(() => useAppUpdateState(appUpdate));
 
     expect(result.current.updateReady).toBe(false);
     expect(result.current.applyUpdate).toBe(appUpdate.apply);
-    expect(result.current.checkForUpdate).toBe(appUpdate.checkForUpdate);
 
     await act(async () => {
       await appUpdate.checkForUpdate();
@@ -257,5 +259,51 @@ describe("createNativeAppUpdate, repeated starts and later updates", () => {
     expect(environment.checkForUpdate).toHaveBeenCalledTimes(2);
     expect(appUpdate.getSnapshot()).toBe(true);
     expect(notified).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createNativeAppUpdate, first subscriber", () => {
+  // Pins what starts the checks: nothing else in the app calls `start`.
+  it("looks for an update once, however many subscribe", () => {
+    const { appUpdate, environment } = setUp();
+
+    appUpdate.subscribe(() => undefined);
+
+    expect(environment.checkForUpdate).toHaveBeenCalledOnce();
+    expect(environment.onAppStateChange).toHaveBeenCalledOnce();
+  });
+});
+
+describe("createWatchedAppUpdate", () => {
+  // Pins the re-check while the update screen shows: the fix is published minutes after the
+  // minimum level is raised, so one check on opening would miss it. It must stop when the screen
+  // goes, or the app would keep calling the update server.
+  it("checks at once and every minute while someone subscribes, then stops", () => {
+    vi.useFakeTimers();
+    const checkForUpdate = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    const leave = vi.fn<() => void>();
+    const listener = vi.fn<() => void>();
+    const appUpdate = {
+      ...setUp().appUpdate,
+      checkForUpdate,
+      subscribe: vi.fn<AppUpdate["subscribe"]>(() => leave),
+    };
+    const stop = createWatchedAppUpdate(appUpdate).subscribe(listener);
+
+    expect(appUpdate.subscribe).toHaveBeenCalledExactlyOnceWith(listener);
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(59_999);
+    expect(checkForUpdate).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1);
+    expect(checkForUpdate).toHaveBeenCalledTimes(2);
+
+    stop();
+    vi.advanceTimersByTime(180_000);
+
+    expect(checkForUpdate).toHaveBeenCalledTimes(2);
+    expect(leave).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

@@ -25,11 +25,10 @@ vi.mock(
   "../../client/platform/platformUpdateRequired",
   async () => await import("../../client/platform/platformUpdateRequired.native"),
 );
-vi.mock("../../client/platform/platformAppUpdate", () => ({
-  useAppUpdate: () => ({
+vi.mock("../../client/platform/platformAppUpdate.native", () => ({
+  useWatchedAppUpdate: () => ({
     updateReady: platform.updateReady,
     applyUpdate: vi.fn<() => Promise<void>>(),
-    checkForUpdate: vi.fn<() => Promise<void>>(),
   }),
 }));
 

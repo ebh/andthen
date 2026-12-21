@@ -97,7 +97,11 @@ describe("StoryBoard", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(["Me (you)", "Sam (has the turn)", "Kim"]);
+    // Waits off screen, so it slides in when the turn arrives.
     expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Write your passage", hidden: true }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Nobody else has joined yet/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Suggest" })).not.toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import type { TextInputInstance } from "react-native";
 import { Button, Paragraph, type TamaguiElement, XStack, YStack, useMedia } from "tamagui";
 
@@ -31,6 +31,8 @@ import {
   turnPassedLine,
 } from "../../client/logic/storyRules";
 import { useNow } from "../../client/hooks/useNow";
+import { updateThen } from "../../client/platform/platformCommit";
+import { createStore, type Store } from "../../client/services/store";
 import { passageLength, validatePassage } from "../../shared/validation";
 import type { StoryView } from "../../shared/api";
 import { AddBar } from "./AddBar";
@@ -66,7 +68,7 @@ interface YourTurnProps {
   sendError: string | null;
   fieldRef: RefObject<TextInputInstance | null>;
   lengthLabelId: string;
-  addBarHeight: number;
+  addBarRoom: Store<number>;
 }
 
 const CLOCK_TICK_MS = 10_000;
@@ -97,9 +99,11 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
 
   const field = useRef<TextInputInstance>(null);
   const lengthLabelId = useId();
-  const suggestions = useSuggestions(storyId, refetch);
   const [addBarHeight, setAddBarHeight] = useState(0);
+  // The room the page has made under the story for the bar, once it is laid out.
+  const [addBarRoom] = useState(() => createStore(0));
   const myTurn = isMyTurn(view);
+  const suggestions = useSuggestions(storyId, myTurn, refetch);
   // A turn that ends while the writer types never hides what they wrote: the field stays until it holds no text.
   // Not while the passage is being sent: the story may show the turn moved on before the send's answer clears the draft.
   const composerShown = myTurn || (draft.trim() !== "" && !sending);
@@ -111,37 +115,10 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   });
   const writersRowButton = useRef<TamaguiElement>(null);
   const settingsButton = useRef<TamaguiElement>(null);
-  const returnFocusTo = useRef<RefObject<TamaguiElement | null> | null>(null);
-  const focusFieldAfterSheet = useRef(false);
   const suggestButton = useRef<TamaguiElement>(null);
-
-  // Focus goes back to what opened the sheet or dialog once it has gone and the page is no longer inert.
-  useEffect(() => {
-    if (
-      !sheetOpen &&
-      !leaveOpen &&
-      !settingsOpen &&
-      !suggestionsOpen &&
-      returnFocusTo.current !== null
-    ) {
-      returnFocusTo.current.current?.focus();
-      returnFocusTo.current = null;
-    }
-    // A picked suggestion sends the writer back to their passage, once the page is no longer inert.
-    if (!suggestionsOpen && focusFieldAfterSheet.current) {
-      focusFieldAfterSheet.current = false;
-      field.current?.focus();
-    }
-  }, [sheetOpen, leaveOpen, settingsOpen, suggestionsOpen]);
 
   // The sheet goes with the turn; adjusting state while rendering skips a frame showing it. Every
   // press of "Suggest" asks afresh, so suggestions from an earlier turn are never shown.
-  const { reset: resetSuggestions } = suggestions;
-  useEffect(() => {
-    if (!myTurn) {
-      resetSuggestions();
-    }
-  }, [myTurn, resetSuggestions]);
   if (!myTurn && suggestionsOpen) {
     setSuggestionsOpen(false);
   }
@@ -283,7 +260,7 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
             sendError={noticeAt("composer")}
             fieldRef={field}
             lengthLabelId={lengthLabelId}
-            addBarHeight={addBarHeight}
+            addBarRoom={addBarRoom}
           />
         </YStack>
       )}
@@ -334,15 +311,28 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
               />
               {main}
               {/* Room under the story for the floating bar, so the end of the page is never behind it. */}
-              {composerShown && <YStack h={addBarHeight} />}
+              {composerShown && (
+                <YStack
+                  h={addBarHeight}
+                  onLayout={(event) => {
+                    const { height } = event.nativeEvent.layout;
+                    addBarRoom.update(() => height);
+                  }}
+                />
+              )}
             </YStack>
           </YStack>
         </YStack>
         <LeaveDialog
           open={leaveOpen}
           onOpenChange={(open) => {
-            returnFocusTo.current = open ? null : writersRowButton;
-            setLeaveOpen(open);
+            if (open) {
+              setLeaveOpen(true);
+            } else {
+              closeThenFocus(() => {
+                setLeaveOpen(false);
+              }, writersRowButton);
+            }
           }}
           turnAfterLeaving={turnAfterLeaving(view)}
           onConfirm={confirmLeave}
@@ -350,8 +340,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         {sheetOpen && (
           <StorySheet
             onClose={() => {
-              returnFocusTo.current = writersRowButton;
-              setSheetOpen(false);
+              closeThenFocus(() => {
+                setSheetOpen(false);
+              }, writersRowButton);
             }}
             view={view}
             now={now}
@@ -370,21 +361,24 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           <SuggestionsSheet
             state={suggestions.state}
             onPick={(text) => {
-              setDraftState((state) => applySuggestion(state, text));
-              focusFieldAfterSheet.current = true;
-              setSuggestionsOpen(false);
+              closeThenFocus(() => {
+                setDraftState((state) => applySuggestion(state, text));
+                setSuggestionsOpen(false);
+              }, field);
             }}
             onClose={() => {
-              returnFocusTo.current = suggestButton;
-              setSuggestionsOpen(false);
+              closeThenFocus(() => {
+                setSuggestionsOpen(false);
+              }, suggestButton);
             }}
           />
         )}
         {settingsOpen && (
           <SettingsSheet
             onClose={() => {
-              returnFocusTo.current = settingsButton;
-              setSettingsOpen(false);
+              closeThenFocus(() => {
+                setSettingsOpen(false);
+              }, settingsButton);
             }}
             showAuthors={showAuthors}
             onShowAuthorsChange={setShowAuthors}
@@ -415,9 +409,9 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           onHeight={setAddBarHeight}
         />
       )}
-      {isMyTurn(view) && !media.md && (
+      {!media.md && (
         <WriteButton
-          visible={showWriteButton}
+          visible={myTurn && showWriteButton}
           onPress={() => {
             field.current?.focus();
           }}
@@ -444,7 +438,7 @@ function YourTurn(props: YourTurnProps) {
         onSubmit={props.onSubmit}
         fieldRef={props.fieldRef}
         lengthLabelId={props.lengthLabelId}
-        addBarHeight={props.addBarHeight}
+        addBarRoom={props.addBarRoom}
         error={props.sendError}
       />
       {props.replacedDraft !== null && (
@@ -457,4 +451,12 @@ function YourTurn(props: YourTurnProps) {
       )}
     </YStack>
   );
+}
+
+// Focus moves once the sheet or dialog has gone: until then the page behind it is inert.
+function closeThenFocus(
+  close: () => void,
+  target: RefObject<Pick<TamaguiElement, "focus"> | null>,
+): void {
+  updateThen(close, () => target.current?.focus());
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Paragraph, Text, type TamaguiTextElement, YStack, styled, useMedia } from "tamagui";
 
 import {
@@ -12,6 +12,7 @@ import { blocksNotice, hiddenPassageLabel } from "../../client/logic/blockMessag
 import { isObscured, revealFor, type Reveal } from "../../client/logic/blocks";
 import { blockOffer } from "../../client/logic/storyRules";
 import { useBlocks, type BlocksValue } from "../../client/hooks/useBlocks";
+import { updateThen } from "../../client/platform/platformCommit";
 import type { PassageView } from "../../shared/api";
 import { groupParagraphs } from "../../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";
@@ -218,11 +219,14 @@ function Turn({
   const { shown } = reveal;
 
   // Pressing the stand-in removes the focused element; the text that replaces it takes the focus.
-  useEffect(() => {
-    if (shown) {
-      revealedText.current?.focus();
-    }
-  }, [shown]);
+  const showText = (): void => {
+    updateThen(
+      () => {
+        setReveal({ blockId, shown: true });
+      },
+      () => revealedText.current?.focus(),
+    );
+  };
 
   const text = shown ? { ref: revealedText, tabIndex: -1 } : {};
 
@@ -239,9 +243,7 @@ function Turn({
         <ObscuredPassage
           text={turn.text}
           label={hiddenPassageLabel(turn.authorName)}
-          onReveal={() => {
-            setReveal({ blockId, shown: true });
-          }}
+          onReveal={showText}
         />
       ) : highlighted ? (
         <HighlightedTurn {...text}>{turn.text}</HighlightedTurn>

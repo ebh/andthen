@@ -76,13 +76,13 @@ The flows are in `e2e/store-app/`, one happy-path flow per journey, as `.claude/
 
 How the flows are built:
 
-- `subflows/` holds the steps the flows share, such as starting a story on the phone. `e2e/store-app/scripts/` holds the JavaScript Maestro runs.
+- `subflows/` holds the steps the flows share, such as starting a story on the phone. `e2e/store-app/entries/` holds the TypeScript behind the scripts the flows run. `pnpm maestro` bundles it into `e2e/store-app/scripts/` (git-ignored) before it starts Maestro. Maestro's JavaScript engine is neither a browser nor Node, so a bundle must be one classic script with no Node built-in and no top-level await, and `tools/build/maestroScripts.test.ts` runs each one in a `vm` context that has no `fetch`, `URL`, `require` or `process`.
 - `e2e/store-app/config.yaml` fixes the order, so the first flow joins on a simulator whose user may still have no name.
 - The phone's name is made up per run, because display names are unique across users. A simulator whose user already has a name keeps it. The rejoin flow taps "Rejoin as <name>" by pattern.
 - The turn order, Skip and Leave are in the story sheet, which the writers' row opens. A flow taps the row's headline first.
 - On a phone with nothing written and the passage box below the screen, the Write button stands in for the length line and buttons. `subflows/type-passage.yaml` taps it first.
 - The flows target on-screen text. Each field is found by its accessible name, which is its label.
-- The other writers are device tokens the flow makes up (`e2e/store-app/scripts/new-writer.js`) and sends in `X-Device-Token`. The Worker creates the user on the first join.
+- The other writers are device tokens the flow makes up (`e2e/store-app/entries/new-writer.ts`) and sends in `X-Device-Token`. The Worker creates the user on the first join.
 - Joining opens the app's own `andthen://<storyId>` link. The share sheet sends the https link, which opens the app through universal links. Apple fetches the association file ahead of time, and the flows can't tap a link in another app. So no flow carries the shared link from one phone to another. Universal links are checked by hand (see [Universal links](deployment.md#universal-links)).
 
 To run them:
@@ -103,4 +103,4 @@ A change a person can see is not verified by passing tests alone. Run the app (`
 
 ## Test helpers
 
-The Worker test helpers (`createApp`, `createBrowser`, `gateLoads`) are described in [api.md](api.md#testing). The rules for writing a test are in `.claude/rules/testing.md` and the level files it names.
+The Worker test helpers (`createApp`, `createBrowser`, `gateLoads`) are described in [api.md](api.md#testing). Starting, joining, writing, skipping and leaving a story are written once, in `testkit/storySteps.ts`, and the integration tests, the Playwright specs (`apiWriter` in `e2e/web/writers.ts`) and the Maestro scripts all send them. A step takes a transport, a function from `Request` to `Response`, so the caller decides who is asking: a `Browser` with its cookies, a `fetch` with a device token, or Maestro's `http`. The rules for writing a test are in `.claude/rules/testing.md` and the level files it names.

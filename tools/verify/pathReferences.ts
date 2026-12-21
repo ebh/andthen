@@ -4,6 +4,11 @@ import { z } from "zod";
 
 /** An entry ending in `/` matches by prefix, one ending in `*` by its start; any other entry matches exactly. */
 export const ALLOWED_PATHS: ReadonlyArray<{ path: string; reason: string }> = [
+  {
+    path: "e2e/store-app/scripts/",
+    reason:
+      "The Maestro scripts, bundled by `pnpm maestro` from `e2e/store-app/entries/`; ignored by git.",
+  },
   { path: "dist/", reason: "The web build output, made by `pnpm build`." },
   { path: "reports/", reason: "Mutation and incremental reports, written by Stryker runs." },
   { path: ".wrangler/", reason: "Wrangler's local state, made by `pnpm dev`." },

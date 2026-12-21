@@ -30,6 +30,7 @@ export default defineConfig(
     ".local/**",
     "test-results/**",
     "playwright-report/**",
+    // Built by `pnpm maestro`.
     "e2e/store-app/scripts/**",
     // Plain CommonJS that Expo loads; no tsconfig covers it.
     "fingerprint.config.cjs",

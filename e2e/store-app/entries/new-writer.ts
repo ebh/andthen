@@ -3,13 +3,18 @@
 // "Identity"), and output[WHO + "Name"]. Display names are unique across all users on the Worker,
 // so a time stamp and random letters keep one run from meeting a name another run took.
 // BASE plus the 12-character suffix stays far under the 40-character display-name limit.
-function random(characters, length) {
+
+declare const WHO: string;
+declare const BASE: string;
+
+function random(characters: string, length: number): string {
   let text = "";
   for (let i = 0; i < length; i++) {
     text += characters.charAt(Math.floor(Math.random() * characters.length));
   }
+
   return text;
 }
 
-output[WHO + "Token"] = random("0123456789abcdef", 64);
-output[WHO + "Name"] = BASE + Date.now().toString(36) + random("abcdefghijklmnopqrstuvwxyz", 4);
+output[`${WHO}Token`] = random("0123456789abcdef", 64);
+output[`${WHO}Name`] = BASE + Date.now().toString(36) + random("abcdefghijklmnopqrstuvwxyz", 4);

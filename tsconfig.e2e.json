@@ -10,6 +10,7 @@
   },
   "include": [
     "e2e/web",
+    "e2e/store-app/entries",
     "testkit",
     "src/shared/api.ts",
     "src/shared/apiLevel.ts",

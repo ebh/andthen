@@ -232,6 +232,20 @@ test("on a short phone screen the write button takes the writer to the composer 
 
   await expect(ben.getByLabel("Your passage")).toBeFocused();
   await expect(write).toBeHidden();
+
+  // Pins that the button leaves the page in place once the turn passes: the reader can scroll all
+  // the way back up.
+  await ben.getByLabel("Your passage").fill("The keeper struck a match.");
+  await ben.getByRole("button", { name: "Add to the story" }).click();
+  await expect(turnBanner(ben)).toContainText(`It’s ${names.ana}’s turn`);
+  await ben.mouse.move(100, 100);
+  await ben.mouse.wheel(0, -2000);
+  await expect(turnBanner(ben)).toBeInViewport({ ratio: 1 });
+
+  // The button is for the writer whose turn it is, however much of the page is below the screen.
+  await ben.reload();
+  await expect(turnBanner(ben)).toBeInViewport({ ratio: 1 });
+  await expect(write).toBeHidden();
 });
 
 test("a writer whose turn is skipped while they type keeps their text and cannot add it", async ({

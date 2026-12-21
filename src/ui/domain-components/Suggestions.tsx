@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import type { RefObject } from "react";
 import { Button, type TamaguiElement } from "tamagui";
 
@@ -8,42 +8,47 @@ import { suggestionsOutcome, type SuggestionsState } from "../../client/logic/su
 interface SuggestionsControl {
   state: SuggestionsState;
   ask: () => void;
-  /** Forgets what was asked, such as when the turn passes to someone else. */
-  reset: () => void;
 }
+
+/** One press of "Suggest" and what is shown for it. `request` is a token no other press shares. */
+interface AskedSuggestions {
+  request: object | null;
+  state: SuggestionsState;
+}
+
+const NOTHING_ASKED: AskedSuggestions = { request: null, state: { type: "idle" } };
 
 /**
  * Holder-only. Asks the server for three continuations, only when `ask` is called, never
- * automatically. The button is `SuggestButton`; what comes back is shown in `SuggestionsSheet`.
+ * automatically, and forgets them once it is not the reader's turn. The button is
+ * `SuggestButton`; what comes back is shown in `SuggestionsSheet`.
  */
-export function useSuggestions(storyId: string, onTurnLost: () => void): SuggestionsControl {
-  const [state, setState] = useState<SuggestionsState>({ type: "idle" });
-  // Only the latest request's response is shown; a reset or a newer ask makes earlier ones stale.
-  const latestRequest = useRef(0);
+export function useSuggestions(
+  storyId: string,
+  myTurn: boolean,
+  onTurnLost: () => void,
+): SuggestionsControl {
+  const [asked, setAsked] = useState(NOTHING_ASKED);
+  if (!myTurn && asked !== NOTHING_ASKED) {
+    setAsked(NOTHING_ASKED);
+  }
 
   const ask = (): void => {
-    latestRequest.current += 1;
-    const request = latestRequest.current;
-    setState({ type: "loading" });
+    const request = {};
+    setAsked({ request, state: { type: "loading" } });
     void (async () => {
-      const result = await requestSuggestions(storyId);
-      if (request !== latestRequest.current) {
-        return;
-      }
-      const outcome = suggestionsOutcome(result);
+      const outcome = suggestionsOutcome(await requestSuggestions(storyId));
       if (outcome.turnLost) {
         onTurnLost();
       }
-      setState(outcome.state);
+      // A newer press or a passed turn has replaced the token, so an overtaken reply is not shown.
+      setAsked((current) =>
+        current.request === request ? { request, state: outcome.state } : current,
+      );
     })();
   };
 
-  const reset = useCallback((): void => {
-    latestRequest.current += 1;
-    setState({ type: "idle" });
-  }, []);
-
-  return { state, ask, reset };
+  return { state: asked.state, ask };
 }
 
 interface SuggestButtonProps {

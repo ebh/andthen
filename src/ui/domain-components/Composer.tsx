@@ -4,6 +4,7 @@ import type { TextInputInstance } from "react-native";
 import { Label, Paragraph, type TamaguiElement, VisuallyHidden, YStack } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH, passageLength } from "../../shared/validation";
+import type { Store } from "../../client/services/store";
 import { PassageField } from "./PassageField";
 import { useKeepAboveKeyboard } from "../shell/useKeepAboveKeyboard";
 
@@ -16,8 +17,8 @@ interface ComposerProps {
   fieldRef: Ref<TextInputInstance>;
   /** The id of the length label in `AddBar`, which the field names with `aria-describedby`. */
   lengthLabelId: string;
-  /** The height of `AddBar`, which floats over the keyboard's top edge under the field. */
-  addBarHeight: number;
+  /** The height of the room under the story for `AddBar`, which floats over the keyboard's top edge. */
+  addBarRoom: Store<number>;
   /** Why the last send failed, or null. It sits under the field so it scrolls into view with it. */
   error: string | null;
 }
@@ -34,12 +35,12 @@ export function Composer({
   onSubmit,
   fieldRef,
   lengthLabelId,
-  addBarHeight,
+  addBarRoom,
   error,
 }: ComposerProps) {
   const fieldId = useId();
   const field = useRef<TamaguiElement>(null);
-  const { onFocus, onBlur } = useKeepAboveKeyboard(field, addBarHeight);
+  const { onFocus, onBlur } = useKeepAboveKeyboard(field, addBarRoom);
 
   return (
     <YStack ref={field} gap="2" w="100%">

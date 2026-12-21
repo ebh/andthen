@@ -1,9 +1,15 @@
 import type { RefObject } from "react";
-import { useContext, useEffect, useRef } from "react";
-import type { EventSubscription } from "react-native";
+import { useContext, useState } from "react";
 import { Keyboard } from "react-native";
 
+import type { Store } from "../../client/services/store";
 import { PageScrollContext } from "./PageScrollContext";
+
+/** Handlers for the field: `onFocus` and `onBlur`. */
+interface KeyboardClearance {
+  onFocus: () => void;
+  onBlur: () => void;
+}
 
 interface KeyboardScroller {
   measureInWindow: (callback: (x: number, y: number) => void) => void;
@@ -20,74 +26,71 @@ interface KeyboardScroller {
  * The page's own `automaticallyAdjustKeyboardInsets` only brings the field itself into view, so a
  * button below the field would stay behind the keyboard.
  *
- * `clearanceBelow` is the height of what floats above the keyboard under the target, such as
- * `AddBar`. The target ends that far above the keyboard, so the floating bar never covers it.
+ * `clearanceBelow` holds the height of what floats above the keyboard under the target, such as
+ * `AddBar`. The target ends that far above the keyboard, so the floating bar never covers it, and
+ * moves up again when that grows while the writer types.
  */
 export function useKeepAboveKeyboard(
   target: RefObject<unknown>,
-  clearanceBelow = 0,
-): {
-  onFocus: () => void;
-  onBlur: () => void;
-} {
+  clearanceBelow?: Store<number>,
+): KeyboardClearance {
   const page = useContext(PageScrollContext);
-  const waiting = useRef<EventSubscription | null>(null);
-  // Read when the scroll runs: the bar may be measured only after focus, once the page has scrolled to the field.
-  const clearance = useRef(clearanceBelow);
-  const focused = useRef(false);
+  const [clearance] = useState(() => keepAboveKeyboard(page, target, clearanceBelow));
 
-  const stopWaiting = (): void => {
-    waiting.current?.remove();
-    waiting.current = null;
-  };
+  return clearance;
+}
 
-  // A field that loses focus before the keyboard opens, or unmounts, must not scroll the page for
-  // the next field that opens it.
-  useEffect(() => {
-    const subscription = waiting;
-    return () => {
-      subscription.current?.remove();
-    };
-  }, []);
+function keepAboveKeyboard(
+  page: RefObject<unknown>,
+  target: RefObject<unknown>,
+  clearanceBelow: Store<number> | undefined,
+): KeyboardClearance {
+  let stopFollowing: (() => void) | null = null;
 
-  const scrollTargetIntoView = (): void => {
-    scrollAboveKeyboard(page.current, target.current, clearance.current);
-  };
+  function onFocus(): void {
+    onBlur();
 
-  // What floats above the keyboard can grow while the writer types, such as a line added to the
-  // bar. The target must stay above it, or the last lines of the text end up under it.
-  useEffect(() => {
-    clearance.current = clearanceBelow;
-    if (focused.current && Keyboard.isVisible()) {
-      scrollAboveKeyboard(page.current, target.current, clearanceBelow);
-    }
-  }, [clearanceBelow, page, target]);
-
-  const onFocus = (): void => {
-    focused.current = true;
-    stopWaiting();
-
+    const stopClearance = clearanceBelow?.subscribe(() => {
+      if (Keyboard.isVisible()) {
+        scrollTargetIntoView();
+      }
+    });
     if (Keyboard.isVisible()) {
+      stopFollowing = () => stopClearance?.();
       scrollTargetIntoView();
       return;
     }
 
-    waiting.current = Keyboard.addListener("keyboardDidShow", () => {
-      stopWaiting();
+    const opening = Keyboard.addListener("keyboardDidShow", () => {
+      opening.remove();
       scrollTargetIntoView();
     });
-  };
+    stopFollowing = () => {
+      opening.remove();
+      stopClearance?.();
+    };
+  }
 
-  const onBlur = (): void => {
-    focused.current = false;
-    stopWaiting();
-  };
+  function onBlur(): void {
+    stopFollowing?.();
+    stopFollowing = null;
+  }
+
+  function scrollTargetIntoView(): void {
+    // A field that unmounts with the focus gets no blur event.
+    if (target.current === null) {
+      onBlur();
+      return;
+    }
+
+    scrollAboveKeyboard(page.current, target.current, clearanceBelow?.getSnapshot() ?? 0);
+  }
 
   return { onFocus, onBlur };
 }
 
 function scrollAboveKeyboard(scroller: unknown, node: unknown, clearance: number): void {
-  if (isKeyboardScroller(scroller) && node !== null) {
+  if (isKeyboardScroller(scroller)) {
     // React Native measures the target from the top of the scrolled content but compares it
     // with the keyboard's position on screen, so it stops short by the height of what sits
     // above the page: the status bar and the native header. That distance is passed in as the extra offset.

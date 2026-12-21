@@ -2,30 +2,41 @@ import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createStore } from "../../client/services/store";
 import { PageScrollContext } from "./PageScrollContext";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard.native";
 
 const keyboard = vi.hoisted(() => ({
   visible: false,
-  listeners: new Map<string, () => void>(),
-  removed: vi.fn<() => void>(),
+  listeners: new Set<() => void>(),
 }));
 
 vi.mock("react-native", () => ({
   Keyboard: {
     isVisible: () => keyboard.visible,
     addListener: (event: string, listener: () => void) => {
-      keyboard.listeners.set(event, listener);
-      return { remove: keyboard.removed };
+      if (event === "keyboardDidShow") {
+        keyboard.listeners.add(listener);
+      }
+
+      return { remove: () => keyboard.listeners.delete(listener) };
     },
   },
 }));
 
 const PAGE_TOP = 59;
 
-function setUp(page: unknown, clearanceBelow?: number) {
+function openKeyboard(): void {
+  keyboard.visible = true;
+  for (const listener of keyboard.listeners) {
+    listener();
+  }
+}
+
+function setUp(page: unknown, clearanceBelow = 0) {
   const scrollToKeyboard = vi.fn<(node: unknown, offset: number, prevent: boolean) => void>();
-  const target = { current: { name: "form" } };
+  const target: { current: { name: string } | null } = { current: { name: "form" } };
+  const clearance = createStore(clearanceBelow);
   const pageRef = {
     current:
       page === "scroller"
@@ -40,18 +51,14 @@ function setUp(page: unknown, clearanceBelow?: number) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <PageScrollContext value={pageRef}>{children}</PageScrollContext>
   );
-  const { result, unmount, rerender } = renderHook(
-    ({ clearance }: { clearance: number | undefined }) => useKeepAboveKeyboard(target, clearance),
-    { wrapper, initialProps: { clearance: clearanceBelow } },
-  );
+  const { result } = renderHook(() => useKeepAboveKeyboard(target, clearance), { wrapper });
 
   return {
     ...result.current,
     scrollToKeyboard,
     target,
-    unmount,
-    setClearance: (clearance: number) => {
-      rerender({ clearance });
+    setClearance: (height: number) => {
+      clearance.update(() => height);
     },
   };
 }
@@ -60,7 +67,6 @@ describe("useKeepAboveKeyboard on a phone", () => {
   beforeEach(() => {
     keyboard.visible = false;
     keyboard.listeners.clear();
-    keyboard.removed.mockClear();
   });
 
   // Pins that the whole form, not just the focused field, is scrolled above the keyboard, and that
@@ -93,7 +99,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
 
     onFocus();
     setClearance(200);
-    keyboard.listeners.get("keyboardDidShow")?.();
+    openKeyboard();
 
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 200, true);
   });
@@ -129,10 +135,10 @@ describe("useKeepAboveKeyboard on a phone", () => {
     onFocus();
     expect(scrollToKeyboard).not.toHaveBeenCalled();
 
-    keyboard.listeners.get("keyboardDidShow")?.();
+    openKeyboard();
 
     expect(scrollToKeyboard).toHaveBeenCalledTimes(1);
-    expect(keyboard.removed).toHaveBeenCalledTimes(1);
+    expect(keyboard.listeners.size).toBe(0);
   });
 
   // Pins that a field which loses focus before the keyboard opens stops waiting, so the next field
@@ -143,17 +149,55 @@ describe("useKeepAboveKeyboard on a phone", () => {
     onFocus();
     onBlur();
 
-    expect(keyboard.removed).toHaveBeenCalledTimes(1);
+    expect(keyboard.listeners.size).toBe(0);
   });
 
-  // Pins that a form that unmounts while waiting leaves no listener behind.
-  it("stops waiting when the form unmounts", () => {
-    const { onFocus, unmount } = setUp("scroller");
+  // Pins that the bar growing after the writer has left the field scrolls nothing.
+  it("does not scroll for the clearance once the field has lost focus", () => {
+    keyboard.visible = true;
+    const { onFocus, onBlur, scrollToKeyboard, setClearance } = setUp("scroller", 200);
+    onFocus();
+    onBlur();
+    scrollToKeyboard.mockClear();
+
+    setClearance(240);
+
+    expect(scrollToKeyboard).not.toHaveBeenCalled();
+  });
+
+  // Pins that a bar which appears before the keyboard has opened does not scroll the page twice.
+  it("leaves the scroll to the keyboard when the clearance changes before it has opened", () => {
+    const { onFocus, scrollToKeyboard, setClearance } = setUp("scroller", 0);
+    onFocus();
+
+    setClearance(200);
+
+    expect(scrollToKeyboard).not.toHaveBeenCalled();
+  });
+
+  // Pins that a second focus with no blur between does not leave the first one's listener behind.
+  it("waits once however often the field takes focus", () => {
+    const { onFocus } = setUp("scroller");
 
     onFocus();
-    unmount();
+    onFocus();
 
-    expect(keyboard.removed).toHaveBeenCalledTimes(1);
+    expect(keyboard.listeners.size).toBe(1);
+  });
+
+  // Pins that a field which unmounts with the focus, and so gets no blur event, scrolls nothing and
+  // stops listening: the next field to open the keyboard would otherwise move the page.
+  it("scrolls nothing and stops listening once the field has gone", () => {
+    const { onFocus, target, scrollToKeyboard, setClearance } = setUp("scroller", 200);
+    onFocus();
+    target.current = null;
+
+    openKeyboard();
+    target.current = { name: "next form" };
+    setClearance(240);
+
+    expect(keyboard.listeners.size).toBe(0);
+    expect(scrollToKeyboard).not.toHaveBeenCalled();
   });
 
   // Pins that a page without the scroll method, such as a test render, is left alone instead of

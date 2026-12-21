@@ -50,7 +50,7 @@ describe("maestroArguments", () => {
   });
 
   it("gives one flow the same output folder and values", () => {
-    expect(maestroArguments(["test", "maestro/03.yaml"], "/out", "/flows", origin)).toEqual([
+    expect(maestroArguments(["test", "e2e/store-app/03.yaml"], "/out", "/flows", origin)).toEqual([
       "test",
       "--test-output-dir",
       "/out",
@@ -58,7 +58,7 @@ describe("maestroArguments", () => {
       "API_ORIGIN=https://example.com",
       "-e",
       `API_LEVEL=${API_LEVEL.toString()}`,
-      "maestro/03.yaml",
+      "e2e/store-app/03.yaml",
     ]);
   });
 
@@ -76,7 +76,7 @@ describe("maestroArguments", () => {
 
   it("keeps Maestro's global options before test and adds the values after it", () => {
     expect(
-      maestroArguments(["--udid", "ABC", "test", "maestro/"], "/out", "/flows", origin),
+      maestroArguments(["--udid", "ABC", "test", "e2e/store-app/"], "/out", "/flows", origin),
     ).toEqual([
       "--udid",
       "ABC",
@@ -87,7 +87,7 @@ describe("maestroArguments", () => {
       "API_ORIGIN=https://example.com",
       "-e",
       `API_LEVEL=${API_LEVEL.toString()}`,
-      "maestro/",
+      "e2e/store-app/",
     ]);
   });
 

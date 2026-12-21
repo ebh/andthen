@@ -13,7 +13,7 @@ The app has two forms of its name. Each has a fixed job.
 
 - **The ellipsis belongs to the display form only.** It says the story carries on. Inside a sentence an ellipsis reads as missing words, so the sentence form drops it. A new place for the display form is added to the table first.
 - **Other pages' titles need not carry the name.** The legal pages' titles, such as "Privacy policy, version 2", are fine as they are.
-- **`name` in `app.json` also fills text iOS shows**, such as the "Open in “And then”?" prompt for an app link. The Maestro flows in `maestro/` assert that prompt, so change them with `name`.
+- **`name` in `app.json` also fills text iOS shows**, such as the "Open in “And then”?" prompt for an app link. The Maestro flows in `e2e/store-app/` assert that prompt, so change them with `name`.
 - **The ellipsis is one character, `…` (U+2026)**, never three full stops.
 - **Sentence case, always**: `And then`, never `And Then` or `AND THEN`. This holds in the store listings too.
 - **The App Store name is `And then: Write together`.** The part after the colon says what the app does, in sentence case.

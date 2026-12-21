@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `pnpm maestro:install` downloads the pinned Maestro CLI into .maestro-cli/, like `pnpm e2e:install`
 // does for Playwright's browser, so nothing is installed machine-wide. `pnpm maestro [args]` runs
-// that binary; with no arguments it runs every flow in maestro/ against the Worker in API_ORIGIN.
+// that binary; with no arguments it runs every flow in e2e/store-app/ against the Worker in API_ORIGIN.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -28,7 +28,7 @@ const cliDir = fileURLToPath(new URL("../../.maestro-cli/", import.meta.url));
 const stagingDir = fileURLToPath(new URL("../../.maestro-cli.staging/", import.meta.url));
 const binary = fileURLToPath(new URL("../../.maestro-cli/maestro/bin/maestro", import.meta.url));
 const versionFile = fileURLToPath(new URL("../../.maestro-cli/version", import.meta.url));
-const flowsDir = fileURLToPath(new URL("../../maestro/", import.meta.url));
+const flowsDir = fileURLToPath(new URL("../../e2e/store-app/", import.meta.url));
 const outputDir = fileURLToPath(new URL("../../.maestro-output/", import.meta.url));
 
 const [command, ...rest] = process.argv.slice(2);

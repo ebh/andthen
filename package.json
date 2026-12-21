@@ -16,7 +16,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e": "playwright test -c e2e/web/playwright.config.ts",
     "e2e:install": "playwright install chromium",
     "maestro": "node tools/dev/maestro.ts",
     "maestro:install": "node tools/dev/maestro.ts install",

@@ -49,11 +49,11 @@ try {
     async ({ email }) => {
       const me = await openWriter(browser, { origin, deviceToken: seeded.deviceToken });
       await me.goto(`/${seeded.storyId}`);
-      await me.getByRole("region", { name: "Turn" }).waitFor();
+      await waitForFirstWriterScreen(me);
       const second = await openSecondWriter(seeded.storyId, name);
       await signIn(me, email);
       await me.goto(`/${seeded.storyId}`);
-      await me.getByRole("region", { name: "Turn" }).waitFor();
+      await waitForFirstWriterScreen(me);
       await second.getByRole("region", { name: "Turn" }).waitFor();
 
       return await screenshotVariants(me, outputDirectory, `web-${state}`);
@@ -67,6 +67,15 @@ try {
   process.exitCode = removed ? 0 : 1;
 } finally {
   await browser.close();
+}
+
+/** The seeded writer sees the story, or the offer to rejoin it in the `left` state. */
+async function waitForFirstWriterScreen(page: Page): Promise<void> {
+  const screen =
+    state === "left"
+      ? page.getByRole("button", { name: /^Rejoin as / })
+      : page.getByRole("region", { name: "Turn" });
+  await screen.waitFor();
 }
 
 /** A second writer who joins the story over the API, then opens it in a browser of their own. */

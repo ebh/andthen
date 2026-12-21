@@ -1,3 +1,4 @@
+import { useAuth } from "@clerk/expo";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -38,8 +39,15 @@ import { landingHeadlineStyle, pageTitleStyle } from "../shell/textStyles";
 
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
+  const { isSignedIn } = useAuth();
+
+  // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
+  // reporting and hit-testing the page about the header's height too high until something
+  // scrolls it, so the first tap lands on nothing. A new scroll view on each change of sign-in
+  // state starts the page at its true position, at the cost of a name or passage typed before
+  // signing in.
   return (
-    <PageScroll>
+    <PageScroll key={isSignedIn === true ? "signed-in" : "signed-out"}>
       <NewStoryPage />
     </PageScroll>
   );

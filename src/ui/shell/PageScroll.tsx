@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
@@ -16,7 +17,9 @@ import { PageScrollContext } from "./PageScrollContext";
  * `automaticallyAdjustKeyboardInsets` leaves room under the page for the keyboard, and
  * `keyboardShouldPersistTaps="handled"` lets the first tap on a button land with the keyboard up
  * instead of only closing it. `keyboardDismissMode="interactive"` lets a drag down the page close the
- * keyboard. The web ignores all four. A form scrolls itself clear of the
+ * keyboard. The web ignores all four. The keyboard inset is set only while the page is the focused
+ * screen: a page under another screen takes the keyboard's inset too, and stays scrolled when the
+ * screen above it closes. A form scrolls itself clear of the
  * keyboard through `PageScrollContext`. Android is not covered.
  */
 interface PageScrollProps {
@@ -26,6 +29,7 @@ interface PageScrollProps {
 }
 
 export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
+  const isFocused = useIsFocused();
   const pageScroll = useRef<unknown>(null);
   const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
 
@@ -43,7 +47,7 @@ export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
         flex={1}
         contentContainerStyle={{ flexGrow: 1 }}
         contentInsetAdjustmentBehavior="automatic"
-        automaticallyAdjustKeyboardInsets
+        automaticallyAdjustKeyboardInsets={isFocused}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         scrollEventThrottle={16}

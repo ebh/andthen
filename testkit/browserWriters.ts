@@ -104,11 +104,15 @@ export async function signIn(page: Page, email: string): Promise<void> {
   // Clerk shows the code boxes before it has sent the code, and a code typed in that gap is
   // refused ("You need to send a verification code before attempting to verify"). The code is
   // sent when Clerk's `prepare_first_factor` call answers, so the page waits for that.
-  const codeSent = page.waitForResponse(
-    (response) => response.url().includes("prepare_first_factor") && response.ok(),
-  );
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await codeSent;
+  const [codeRequest] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes("prepare_first_factor")),
+    page.getByRole("button", { name: "Continue", exact: true }).click(),
+  ]);
+  if (!codeRequest.ok()) {
+    throw new Error(
+      `Clerk would not send the sign-in code: it answered ${codeRequest.status().toString()}.`,
+    );
+  }
   await page.getByText(/Resend \(\d+\)/).waitFor();
   await page.keyboard.type(SIGN_IN_CODE);
   await page.getByRole("button", { name: "Sign out" }).waitFor();

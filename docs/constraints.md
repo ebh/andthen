@@ -35,6 +35,7 @@ What the tools and platforms force on the code, each with the file that carries 
 
 ## Lint and format
 
+- **An oxlint override replaces a rule's options and does not merge them.** The ban on effects is therefore repeated in each app override of `no-restricted-imports` in `.oxlintrc.json`.
 - **oxlint owns every rule it implements, ESLint runs the rest** (`eslint.config.ts`). `eslint-plugin-oxlint` switches off in ESLint every rule that `.oxlintrc.json` runs. Oxlint lacks `@typescript-eslint/no-unnecessary-condition`, so ESLint runs that one.
 - **`eslint-plugin-oxlint` must match oxlint's minor version.** It declares a peer range of that minor.
 - **Type-aware oxlint uses typescript-go (TypeScript 7), while `tsc` and ESLint use TypeScript 6.** They may disagree on edge cases.

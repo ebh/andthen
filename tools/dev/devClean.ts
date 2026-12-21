@@ -109,16 +109,37 @@ export function readEnvValue(text: string, key: string): string | null {
   return null;
 }
 
-/** The email marker that Clerk's test mode gives to addresses that need no real mailbox. */
+/** What Clerk's test mode calls an address that needs no real mailbox: `name+clerk_test@host`. */
 export const CLERK_TEST_EMAIL_MARKER = "+clerk_test";
+
+const CLERK_TEST_ADDRESS = /^[^@]+\+clerk_test@[^@]+$/i;
+
+/**
+ * A test user is only cleaned once it is older than this. A user made a moment ago may belong to a
+ * flow that is running in another worktree right now.
+ */
+export const CLERK_TEST_USER_MIN_AGE_MS = 60 * 60 * 1000;
 
 export interface ClerkUserSummary {
   id: string;
   emailAddresses: string[];
+  /** When Clerk made the user, in milliseconds since the epoch. */
+  createdAt: number;
 }
 
+/** A user whose every address is a test address. One real address keeps the user. */
 export function isClerkTestUser(user: ClerkUserSummary): boolean {
-  return user.emailAddresses.some((email) => email.toLowerCase().includes(CLERK_TEST_EMAIL_MARKER));
+  return (
+    user.emailAddresses.length > 0 &&
+    user.emailAddresses.every((email) => CLERK_TEST_ADDRESS.test(email))
+  );
+}
+
+/** The test users that are old enough to clean. */
+export function staleClerkTestUsers(users: ClerkUserSummary[], now: number): ClerkUserSummary[] {
+  return users.filter(
+    (user) => isClerkTestUser(user) && now - user.createdAt > CLERK_TEST_USER_MIN_AGE_MS,
+  );
 }
 
 /** A production key must never delete users: only a development instance's key is used. */
@@ -131,17 +152,27 @@ export interface ClerkTestUsers {
   remove: (userId: string) => Promise<void>;
 }
 
-/** Deletes the test users the Clerk instance holds, and returns their IDs. */
+/**
+ * Deletes the stale test users the Clerk instance holds, and returns their IDs. With `dryRun` it
+ * reports each as one it would delete, and deletes none.
+ */
 export async function deleteClerkTestUsers(
   clerk: ClerkTestUsers,
+  options: { now: number; dryRun: boolean },
   report: (line: string) => void,
 ): Promise<string[]> {
-  const doomed = (await clerk.list()).filter(isClerkTestUser);
+  const doomed = staleClerkTestUsers(await clerk.list(), options.now);
   // Deleted one at a time: Clerk rate-limits writes, and a failure stops with the list so far.
   await doomed.reduce(async (previous, user) => {
     await previous;
+    const names = `${user.id} (${user.emailAddresses.join(", ")})`;
+    if (options.dryRun) {
+      report(`Would delete Clerk user ${names}`);
+
+      return;
+    }
     await clerk.remove(user.id);
-    report(`Deleted Clerk user ${user.id} (${user.emailAddresses.join(", ")})`);
+    report(`Deleted Clerk user ${names}`);
   }, Promise.resolve());
 
   return doomed.map(({ id }) => id);

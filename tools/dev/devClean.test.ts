@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CLERK_TEST_USER_MIN_AGE_MS,
   deleteClerkTestUsers,
   isClerkTestUser,
   isLiveClerkKey,
   parseLsofCwd,
   readEnvValue,
+  staleClerkTestUsers,
   staleProcesses,
   staleSimulators,
   worktreeFolderOf,
@@ -108,17 +110,61 @@ describe("readEnvValue", () => {
   });
 });
 
-const user = (id: string, ...emailAddresses: string[]): ClerkUserSummary => ({
+const NOW = 10_000_000_000;
+const OLD = NOW - CLERK_TEST_USER_MIN_AGE_MS - 1;
+
+const user = (id: string, createdAt: number, ...emailAddresses: string[]): ClerkUserSummary => ({
   id,
   emailAddresses,
+  createdAt,
 });
 
+function fakeClerk() {
+  const removed: string[] = [];
+  const lines: string[] = [];
+  const clerk = {
+    list: () =>
+      Promise.resolve([
+        user("a", OLD, "a+clerk_test@example.com"),
+        user("b", OLD, "person@example.com"),
+        user("c", NOW, "c+clerk_test@example.com"),
+        user("d", OLD, "d+clerk_test@example.com"),
+      ]),
+    remove: (id: string) => {
+      removed.push(id);
+
+      return Promise.resolve();
+    },
+  };
+
+  return { clerk, removed, lines, report: (line: string) => lines.push(line) };
+}
+
 describe("Clerk test users", () => {
-  it("marks a user with a +clerk_test address, in any case, on any of their addresses", () => {
-    expect(isClerkTestUser(user("1", "a+clerk_test@example.com"))).toBe(true);
-    expect(isClerkTestUser(user("2", "real@example.com", "b+CLERK_TEST@example.com"))).toBe(true);
-    expect(isClerkTestUser(user("3", "clerk_test@example.com"))).toBe(false);
-    expect(isClerkTestUser(user("4"))).toBe(false);
+  // Pins what a test address is. A looser match would delete a real person, or a user who merely
+  // has "clerk_test" somewhere in an address.
+  it.each([
+    ["a test address", ["a+clerk_test@example.com"], true],
+    ["a test address in any case", ["A+CLERK_TEST@Example.com"], true],
+    ["only test addresses", ["a+clerk_test@example.com", "b+clerk_test@example.com"], true],
+    ["a test address beside a real one", ["a+clerk_test@example.com", "real@example.com"], false],
+    ["a longer marker", ["x+clerk_testing@example.com"], false],
+    ["the marker in the host", ["x@+clerk_test.example.com"], false],
+    ["no marker", ["clerk_test@example.com"], false],
+    ["no address", [], false],
+  ])("treats a user with %s", (_name, emails, expected) => {
+    expect(isClerkTestUser(user("u", OLD, ...emails))).toBe(expected);
+  });
+
+  // Pins the age rule: a user made in the last hour may belong to a flow running right now.
+  it("keeps a test user until it is older than the minimum age", () => {
+    const exactly = user("exact", NOW - CLERK_TEST_USER_MIN_AGE_MS, "a+clerk_test@example.com");
+    const older = user("older", OLD, "b+clerk_test@example.com");
+    const fresh = user("fresh", NOW - 1000, "c+clerk_test@example.com");
+
+    expect(staleClerkTestUsers([exactly, older, fresh], NOW).map(({ id }) => id)).toEqual([
+      "older",
+    ]);
   });
 
   it("recognises a production key", () => {
@@ -126,31 +172,32 @@ describe("Clerk test users", () => {
     expect(isLiveClerkKey("sk_test_abc")).toBe(false);
   });
 
-  // Pins that only test users go: a real user in the same instance must survive a clean.
-  it("deletes only the test users and reports each", async () => {
-    const removed: string[] = [];
-    const lines: string[] = [];
-    const clerk = {
-      list: () =>
-        Promise.resolve([
-          user("a", "a+clerk_test@example.com"),
-          user("b", "person@example.com"),
-          user("c", "c+clerk_test@example.com"),
-        ]),
-      remove: (id: string) => {
-        removed.push(id);
+  describe("deleteClerkTestUsers", () => {
+    // Pins that only old test users go: a real user, and a test user made just now, survive.
+    it("deletes only the old test users and reports each", async () => {
+      const { clerk, removed, lines, report } = fakeClerk();
 
-        return Promise.resolve();
-      },
-    };
+      const ids = await deleteClerkTestUsers(clerk, { now: NOW, dryRun: false }, report);
 
-    const ids = await deleteClerkTestUsers(clerk, (line) => lines.push(line));
+      expect(ids).toEqual(["a", "d"]);
+      expect(removed).toEqual(["a", "d"]);
+      expect(lines).toEqual([
+        "Deleted Clerk user a (a+clerk_test@example.com)",
+        "Deleted Clerk user d (d+clerk_test@example.com)",
+      ]);
+    });
 
-    expect(ids).toEqual(["a", "c"]);
-    expect(removed).toEqual(["a", "c"]);
-    expect(lines).toEqual([
-      "Deleted Clerk user a (a+clerk_test@example.com)",
-      "Deleted Clerk user c (c+clerk_test@example.com)",
-    ]);
+    it("lists what it would delete in a dry run, and deletes none", async () => {
+      const { clerk, removed, lines, report } = fakeClerk();
+
+      const ids = await deleteClerkTestUsers(clerk, { now: NOW, dryRun: true }, report);
+
+      expect(ids).toEqual(["a", "d"]);
+      expect(removed).toEqual([]);
+      expect(lines).toEqual([
+        "Would delete Clerk user a (a+clerk_test@example.com)",
+        "Would delete Clerk user d (d+clerk_test@example.com)",
+      ]);
+    });
   });
 });

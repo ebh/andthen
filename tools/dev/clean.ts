@@ -7,6 +7,8 @@ import { createClerkClient } from "@clerk/backend";
 
 import {
   CLERK_TEST_EMAIL_MARKER,
+  CLERK_TEST_USER_MIN_AGE_MS,
+  type ClerkUserSummary,
   deleteClerkTestUsers,
   isLiveClerkKey,
   parseLsofCwd,
@@ -105,18 +107,16 @@ const PAGE_SIZE = 500;
 type ClerkUsers = ReturnType<typeof createClerkClient>["users"];
 
 /** Every user whose address matches the test marker, a page at a time. */
-async function listUsers(
-  users: ClerkUsers,
-  offset: number,
-): Promise<{ id: string; emailAddresses: string[] }[]> {
+async function listUsers(users: ClerkUsers, offset: number): Promise<ClerkUserSummary[]> {
   const { data } = await users.getUserList({
     query: CLERK_TEST_EMAIL_MARKER,
     limit: PAGE_SIZE,
     offset,
   });
-  const page = data.map(({ id, emailAddresses }) => ({
+  const page = data.map(({ id, emailAddresses, createdAt }) => ({
     id,
     emailAddresses: emailAddresses.map(({ emailAddress }) => emailAddress),
+    createdAt,
   }));
 
   return data.length < PAGE_SIZE
@@ -133,17 +133,15 @@ async function cleanClerkUsers(): Promise<void> {
 
     return;
   }
-  if (dryRun) {
-    console.log(`Skipped Clerk ${CLERK_TEST_EMAIL_MARKER} users: a dry run does not call Clerk.`);
-
-    return;
-  }
   if (isLiveClerkKey(secretKey)) {
     console.log("Skipped Clerk users: the key in .dev.vars is a production key.");
 
     return;
   }
   const { users } = createClerkClient({ secretKey });
+  console.log(
+    `Clerk ${CLERK_TEST_EMAIL_MARKER} users made more than ${(CLERK_TEST_USER_MIN_AGE_MS / 60_000).toString()} minutes ago:`,
+  );
   const deleted = await deleteClerkTestUsers(
     {
       list: () => listUsers(users, 0),
@@ -151,10 +149,11 @@ async function cleanClerkUsers(): Promise<void> {
         await users.deleteUser(userId);
       },
     },
+    { now: Date.now(), dryRun },
     console.log,
   );
   if (deleted.length === 0) {
-    console.log(`No Clerk ${CLERK_TEST_EMAIL_MARKER} users.`);
+    console.log("None.");
   }
 }
 

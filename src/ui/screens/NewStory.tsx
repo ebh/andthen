@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Keyboard } from "react-native";
 import {
   Button,
   Form,
@@ -100,6 +101,9 @@ function NewStoryPage() {
     void (async () => {
       const result = await createStory({ ...toSend.request, opening: checkedOpening.value });
       if (result.ok) {
+        // The story page opens over this one. Left up, the keyboard would still be there, with this
+        // page scrolled to the form, when the writer swipes back.
+        Keyboard.dismiss();
         router.push(`/${result.value.storyId}`);
         setSubmitting(false);
         setOpening("");

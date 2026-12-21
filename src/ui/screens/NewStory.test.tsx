@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Keyboard } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
@@ -149,11 +150,14 @@ describe("NewStory", () => {
       expect(start).toBeEnabled();
     });
 
-    // Sent again, the request carries no name and the app opens the story.
+    // Sent again, the request carries no name, the keyboard goes down and the app opens the story.
+    // A keyboard left up would still cover this page when the writer swipes back to it.
+    const dismiss = vi.spyOn(Keyboard, "dismiss");
     await user.click(start);
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/abc12");
     });
+    expect(dismiss).toHaveBeenCalledTimes(1);
     expect(api.sent("create")[2]?.body).toBe(JSON.stringify({ opening: "It began." }));
   });
 

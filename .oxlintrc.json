@@ -56,7 +56,36 @@
         "no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect",
+                  "useImperativeHandle",
+                  "Component",
+                  "PureComponent",
+                  "default"
+                ],
+                "message": "Effects are banned, with no exceptions, and so are class components, useImperativeHandle and the default import, which reach the same thing. .claude/rules/effects.md says what to write instead."
+              }
+            ],
             "patterns": [
+              {
+                "regex": "^expo-router(/|$)",
+                "importNames": ["useFocusEffect"],
+                "message": "Effects are banned, with no exceptions. Use onScreenReturn. .claude/rules/effects.md says more."
+              },
+              {
+                "regex": "^(tamagui|@tamagui/[^/]+)(/|$)",
+                "importNames": ["useIsomorphicLayoutEffect"],
+                "message": "Effects are banned, with no exceptions. .claude/rules/effects.md says what to write instead."
+              },
+              {
+                "regex": "^expo-router/build/",
+                "message": "Import from expo-router itself: its build folder reaches effects, which are banned. .claude/rules/effects.md says what to write instead."
+              },
               {
                 "regex": "^(\\.\\./)+(worker|client|ui)/",
                 "message": "src/shared runs in both the Worker and the app, so it imports neither."
@@ -78,7 +107,36 @@
         "no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect",
+                  "useImperativeHandle",
+                  "Component",
+                  "PureComponent",
+                  "default"
+                ],
+                "message": "Effects are banned, with no exceptions, and so are class components, useImperativeHandle and the default import, which reach the same thing. .claude/rules/effects.md says what to write instead."
+              }
+            ],
             "patterns": [
+              {
+                "regex": "^expo-router(/|$)",
+                "importNames": ["useFocusEffect"],
+                "message": "Effects are banned, with no exceptions. Use onScreenReturn. .claude/rules/effects.md says more."
+              },
+              {
+                "regex": "^(tamagui|@tamagui/[^/]+)(/|$)",
+                "importNames": ["useIsomorphicLayoutEffect"],
+                "message": "Effects are banned, with no exceptions. .claude/rules/effects.md says what to write instead."
+              },
+              {
+                "regex": "^expo-router/build/",
+                "message": "Import from expo-router itself: its build folder reaches effects, which are banned. .claude/rules/effects.md says what to write instead."
+              },
               {
                 "regex": "^(\\.\\./)+worker/",
                 "message": "The app must not import Worker code; shared contracts live in src/shared."
@@ -116,6 +174,43 @@
     }
   ],
   "rules": {
+    // An override's options replace these, so each app override that sets this rule repeats the ban.
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": [
+              "useEffect",
+              "useLayoutEffect",
+              "useInsertionEffect",
+              "useImperativeHandle",
+              "Component",
+              "PureComponent",
+              "default"
+            ],
+            "message": "Effects are banned, with no exceptions, and so are class components, useImperativeHandle and the default import, which reach the same thing. .claude/rules/effects.md says what to write instead."
+          }
+        ],
+        "patterns": [
+          {
+            "regex": "^expo-router(/|$)",
+            "importNames": ["useFocusEffect"],
+            "message": "Effects are banned, with no exceptions. Use onScreenReturn. .claude/rules/effects.md says more."
+          },
+          {
+            "regex": "^(tamagui|@tamagui/[^/]+)(/|$)",
+            "importNames": ["useIsomorphicLayoutEffect"],
+            "message": "Effects are banned, with no exceptions. .claude/rules/effects.md says what to write instead."
+          },
+          {
+            "regex": "^expo-router/build/",
+            "message": "Import from expo-router itself: its build folder reaches effects, which are banned. .claude/rules/effects.md says what to write instead."
+          }
+        ]
+      }
+    ],
     "no-var": "error",
     "prefer-const": "error",
     "prefer-rest-params": "error",

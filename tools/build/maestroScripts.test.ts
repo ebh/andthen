@@ -24,6 +24,14 @@ interface Answer {
   body: string;
 }
 
+const STORY_VIEW = JSON.stringify({
+  passages: [],
+  participants: [],
+  turn: { holderId: "p1", endsAt: 5, version: 9 },
+  me: "p1",
+});
+const DEVICE_TOKEN = "d".repeat(64);
+
 let outdir = "";
 
 beforeAll(() => {
@@ -78,6 +86,12 @@ async function runScript(
   return { output, sent, logs, globals };
 }
 
+const SECOND_WRITER = {
+  API_ORIGIN: "http://worker.test",
+  API_LEVEL: "4",
+  DEVICE_TOKEN,
+};
+
 describe("the Maestro scripts", () => {
   it("make a writer's device token and a name that fits the limit", async () => {
     const { output, globals } = await runScript("new-writer", { WHO: "bea", BASE: "Bea" });
@@ -92,5 +106,81 @@ describe("the Maestro scripts", () => {
     for (const name of ["new-writer", "second-writer"]) {
       expect(readFileSync(join(outdir, `${name}.js`), "utf8")).not.toMatch(/node:|require\(/);
     }
+  });
+
+  it("start a story as the writer, sending the device token and API level", async () => {
+    const { output, sent, globals } = await runScript(
+      "second-writer",
+      { ...SECOND_WRITER, ACTION: "start", NAME: "Bea", TEXT: "Once." },
+      [{ status: 201, body: '{"storyId":"abc12"}' }],
+    );
+
+    expect(globals).toEqual([]);
+    expect(output["startedStoryId"]).toBe("abc12");
+    expect(output["secondWriterError"]).toBe("");
+    expect(sent).toEqual([
+      {
+        method: "POST",
+        path: "/api/stories",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Device-Token": DEVICE_TOKEN,
+          "X-Api-Level": "4",
+        },
+        body: '{"displayName":"Bea","opening":"Once."}',
+      },
+    ]);
+  });
+
+  it("join, write, skip and leave a story", async () => {
+    const view = { status: 200, body: STORY_VIEW };
+    const steps: [string, Answer[]][] = [
+      ["join", [{ status: 201, body: '{"participantId":"p2"}' }]],
+      ["write", [view, { status: 201, body: '{"passageId":"x1"}' }]],
+      ["skip", [view, { status: 204, body: "" }]],
+      ["leave", [{ status: 204, body: "" }]],
+    ];
+    const sent: Sent[] = [];
+    for (const [action, answers] of steps) {
+      const result = await runScript(
+        "second-writer",
+        { ...SECOND_WRITER, ACTION: action, STORY_ID: "abc12", NAME: "Bea", TEXT: "Next." },
+        answers,
+      );
+      expect(result.output["secondWriterError"]).toBe("");
+      sent.push(...result.sent);
+    }
+
+    expect(sent.map(({ method, path, body }) => ({ method, path, body }))).toEqual([
+      { method: "POST", path: "/api/stories/abc12/participants", body: '{"displayName":"Bea"}' },
+      { method: "GET", path: "/api/stories/abc12", body: undefined },
+      {
+        method: "POST",
+        path: "/api/stories/abc12/passages",
+        body: '{"text":"Next.","turnVersion":9,"startsParagraph":false}',
+      },
+      { method: "GET", path: "/api/stories/abc12", body: undefined },
+      { method: "POST", path: "/api/stories/abc12/skip", body: '{"turnVersion":9}' },
+      { method: "POST", path: "/api/stories/abc12/leave", body: "{}" },
+    ]);
+  });
+
+  it("report a refused step in output, for the flow to assert on", async () => {
+    const { output, logs } = await runScript(
+      "second-writer",
+      { ...SECOND_WRITER, ACTION: "join", STORY_ID: "abc12", NAME: "Bea" },
+      [{ status: 409, body: '{"error":"name_taken"}' }],
+    );
+
+    const message =
+      'POST /api/stories/abc12/participants answered 409, expected 201: {"error":"name_taken"}';
+    expect(output["secondWriterError"]).toBe(message);
+    expect(logs).toEqual([`second writer failed: ${message}`]);
+  });
+
+  it("report an unknown action", async () => {
+    const { output } = await runScript("second-writer", { ...SECOND_WRITER, ACTION: "bogus" });
+
+    expect(output["secondWriterError"]).toBe("Unknown ACTION bogus");
   });
 });

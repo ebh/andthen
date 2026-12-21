@@ -1,9 +1,15 @@
 // Acts as another writer through the Worker's API, so a flow needs only one device.
-// Env: API_ORIGIN, API_LEVEL, ACTION (start | join | write), DEVICE_TOKEN, and per action
-// NAME and TEXT (start: sets output.startedStoryId), STORY_ID and NAME (join), or STORY_ID and
-// TEXT (write). Throws on any non-2xx answer, which fails the flow.
+// Env: API_ORIGIN, API_LEVEL, ACTION (start | join | write | skip | leave), DEVICE_TOKEN, and per
+// action NAME and TEXT (start: sets output.startedStoryId), STORY_ID and NAME (join), STORY_ID and
+// TEXT (write), or STORY_ID (skip, leave). The steps are the ones the integration and Playwright
+// tests use (testkit/storySteps.ts).
+//
+// The steps are asynchronous and Maestro's engine runs them after the script returns, so a failure
+// cannot throw into the flow. It sets output.secondWriterError ("" on success) and logs it, and
+// subflows/second-writer.yaml asserts that it is empty.
 
-import { createStoryResponseSchema, storyViewSchema } from "../../../src/shared/api.ts";
+import { storySteps } from "../../../testkit/storySteps.ts";
+import { installRequestAndResponse, maestroTransport } from "./httpTransport.ts";
 
 declare const API_ORIGIN: string;
 declare const API_LEVEL: string;
@@ -13,40 +19,37 @@ declare const NAME: string;
 declare const TEXT: string;
 declare const STORY_ID: string;
 
-const headers = {
-  "Content-Type": "application/json",
-  "X-Device-Token": DEVICE_TOKEN,
-  "X-Api-Level": API_LEVEL,
-};
+installRequestAndResponse();
+const steps = storySteps({
+  origin: API_ORIGIN,
+  send: maestroTransport({ "X-Device-Token": DEVICE_TOKEN, "X-Api-Level": API_LEVEL }),
+});
 
-function call(method: string, path: string, body?: unknown): unknown {
-  const response = http.request(`${API_ORIGIN}/api/stories${path}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  if (!response.ok) {
-    throw new Error(`${method} ${path} failed: ${String(response.status)} ${response.body}`);
+async function act(): Promise<void> {
+  switch (ACTION) {
+    case "start":
+      output["startedStoryId"] = await steps.start(TEXT, NAME);
+      break;
+    case "join":
+      await steps.join(STORY_ID, NAME);
+      break;
+    case "write":
+      await steps.write(STORY_ID, TEXT);
+      break;
+    case "skip":
+      await steps.skip(STORY_ID);
+      break;
+    case "leave":
+      await steps.leave(STORY_ID);
+      break;
+    default:
+      throw new Error(`Unknown ACTION ${ACTION}`);
   }
-  const parsed: unknown = response.body === "" ? null : JSON.parse(response.body);
-
-  return parsed;
 }
 
-if (ACTION === "start") {
-  const created = createStoryResponseSchema.parse(
-    call("POST", "", { displayName: NAME, opening: TEXT }),
-  );
-  output["startedStoryId"] = created.storyId;
-} else if (ACTION === "join") {
-  call("POST", `/${STORY_ID}/participants`, { displayName: NAME });
-} else if (ACTION === "write") {
-  const story = storyViewSchema.parse(call("GET", `/${STORY_ID}`));
-  call("POST", `/${STORY_ID}/passages`, {
-    text: TEXT,
-    turnVersion: story.turn.version,
-    startsParagraph: false,
-  });
-} else {
-  throw new Error(`Unknown ACTION ${ACTION}`);
-}
+output["secondWriterError"] = "";
+act().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  output["secondWriterError"] = message;
+  console.log(`second writer failed: ${message}`);
+});

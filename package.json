@@ -10,7 +10,7 @@
     "dev:seed": "node tools/dev/seed.ts",
     "dev:web": "node tools/dev/webCheck.ts",
     "build": "tamagui build --target web ./src/ui -- expo export --platform web --output-dir dist && node tools/build/buildLegalPages.ts && node tools/build/buildServiceWorker.ts",
-    "cf-typegen": "wrangler types",
+    "cf-typegen": "wrangler types --env-file .env",
     "vapid-keys": "node tools/dev/generateVapidKeys.ts",
     "db:docs": "WRITE_DATABASE_DOC=1 vitest run src/worker/db/databaseDoc.integration.test.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --persist-to .local/wrangler-state",

@@ -23,6 +23,5 @@ AI_PROVIDER=fake
 # `pnpm dev:web` and `pnpm dev:clean` use it to make and delete Clerk test users. The Worker never
 # reads it (it verifies sessions with CLERK_JWT_KEY), and the tools refuse any key that is not
 # sk_test_. Write it unquoted, with no spaces. Find it in the Clerk dashboard under API keys, with
-# the development instance selected. While it is set, `pnpm cf-typegen` and `wrangler types --check`
-# put it in worker-configuration.d.ts: move .dev.vars aside before running them (docs/deployment.md).
+# the development instance selected.
 # CLERK_SECRET_KEY=

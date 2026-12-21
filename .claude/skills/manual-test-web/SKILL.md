@@ -16,7 +16,6 @@ Each step ends when its check passes; start the next one after.
 
 ## Gotchas
 
-- With the key in `.dev.vars`, `pnpm cf-typegen` writes it into `worker-configuration.d.ts` and `wrangler types --check` fails. Wrangler has no flag to skip `.dev.vars`, so move the file aside for those two commands (`docs/deployment.md`).
 - The page must be reached as `http://localhost:<proxy port>`: only there is the device token cookie plain (`docs/constraints.md`). `openWriter` refuses another origin.
 - Clerk shows the code boxes before it sends the code, and a code typed too early is refused. `signIn` waits for Clerk's `prepare_first_factor` answer; a script that signs in by hand must too.
 - `waitForLoadState("networkidle")` never settles under `pnpm dev`, because of the live socket and Metro. Wait for an element.

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import {
   PHONE,
@@ -6,7 +6,7 @@ import {
   closeSheet,
   expectPageNotReloaded,
   joinStory,
-  names,
+  test,
   openSheet,
   newWriter,
   setShowAuthors,
@@ -16,7 +16,10 @@ import {
   turnBanner,
 } from "./writers.ts";
 
-test("two writers take turns and each sees the other's passage live", async ({ browser }) => {
+test("two writers take turns and each sees the other's passage live", async ({
+  names,
+  browser,
+}) => {
   const ana = await newWriter(browser);
   const ben = await newWriter(browser);
 
@@ -44,7 +47,7 @@ test("two writers take turns and each sees the other's passage live", async ({ b
   await expectPageNotReloaded(ben);
 });
 
-test("a reload keeps the story and the writer's place in it", async ({ browser }) => {
+test("a reload keeps the story and the writer's place in it", async ({ names, browser }) => {
   const ana = await newWriter(browser);
   const ben = await newWriter(browser);
 
@@ -61,6 +64,7 @@ test("a reload keeps the story and the writer's place in it", async ({ browser }
 });
 
 test("with three writers, someone else can skip the writer whose turn it is", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);
@@ -87,6 +91,7 @@ test("with three writers, someone else can skip the writer whose turn it is", as
 });
 
 test("authors sit in a margin on wide screens and behind a toggle on phones", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);
@@ -109,6 +114,7 @@ test("authors sit in a margin on wide screens and behind a toggle on phones", as
 });
 
 test("turns share a paragraph until a writer starts a new one, and authors highlight their turns", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);
@@ -137,7 +143,7 @@ test("turns share a paragraph until a writer starts a new one, and authors highl
   await expect(storyText(ben).locator("mark")).toHaveText("The bridge hummed at dusk.");
 });
 
-test("a suggestion fills the composer but sends nothing", async ({ browser }) => {
+test("a suggestion fills the composer but sends nothing", async ({ names, browser }) => {
   const ana = await newWriter(browser);
   const ben = await newWriter(browser);
 
@@ -162,6 +168,7 @@ test("a suggestion fills the composer but sends nothing", async ({ browser }) =>
 });
 
 test("a second writer opens the invite link, joins by name and sees the story page", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);
@@ -182,7 +189,10 @@ test("a second writer opens the invite link, joins by name and sees the story pa
   await expect(ben.getByRole("heading", { name: "Join this story" })).toHaveCount(0);
 });
 
-test("a page taller than a short screen scrolls to its last control", async ({ browser }) => {
+test("a page taller than a short screen scrolls to its last control", async ({
+  names,
+  browser,
+}) => {
   // Short enough that the invite link falls below the fold before anyone has joined.
   const screenHeight = 400;
   const ana = await newWriter(browser, { width: 375, height: screenHeight });
@@ -207,6 +217,7 @@ test("a page taller than a short screen scrolls to its last control", async ({ b
 });
 
 test("on a short phone screen the write button takes the writer to the composer and steps aside", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);
@@ -224,6 +235,7 @@ test("on a short phone screen the write button takes the writer to the composer 
 });
 
 test("a writer whose turn is skipped while they type keeps their text and cannot add it", async ({
+  names,
   browser,
 }) => {
   const ana = await newWriter(browser);

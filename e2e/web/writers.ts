@@ -1,5 +1,5 @@
 import type { Browser, Locator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 
 interface Viewport {
   width: number;
@@ -26,27 +26,18 @@ interface WriterNames {
 }
 
 /**
- * The writers' display names for the running test. A name is unique across all users, and every
- * test shares one database, so each test gets names no other test uses. Read them as `names.ana`.
+ * A test that takes `names` gets display names no other test uses. A name is unique across all
+ * users, and every test shares one database, so the names carry a tag made from the test's ID and
+ * retry. A fixture, because only a running test has an ID to make the tag from.
  */
-export const names: WriterNames = {
-  get ana() {
-    return namesForTest().ana;
+export const test = base.extend<{ names: WriterNames }>({
+  // Playwright reads the fixtures a callback uses from its first parameter, so it must destructure.
+  // oxlint-disable-next-line no-empty-pattern
+  names: async ({}, use, testInfo) => {
+    const tag = `${testInfo.testId.slice(-8)}${String(testInfo.retry)}`;
+    await use({ ana: `Ana ${tag}`, ben: `Ben ${tag}`, cy: `Cy ${tag}` });
   },
-  get ben() {
-    return namesForTest().ben;
-  },
-  get cy() {
-    return namesForTest().cy;
-  },
-};
-
-function namesForTest(): WriterNames {
-  const { testId, retry } = test.info();
-  const tag = `${testId.slice(-8)}${String(retry)}`;
-
-  return { ana: `Ana ${tag}`, ben: `Ben ${tag}`, cy: `Cy ${tag}` };
-}
+});
 
 /** Starts a story and returns its invite link. */
 export async function startStory(page: Page, name: string, opening: string): Promise<string> {

@@ -5,6 +5,7 @@ import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
 import { storySteps, type StorySteps } from "../../testkit/storySteps.ts";
 import { originOf, type DevPorts } from "./devPorts.ts";
 import { runSeedPlan, seedPlan, type SeedState } from "./seedPlan.ts";
+import { assertAnswers } from "./serverProbe.ts";
 
 /** A story seeded on a running `pnpm dev`, and who to open it as. */
 export interface SeededStory {
@@ -37,6 +38,8 @@ function writerWith(origin: string, deviceToken: string): StorySteps {
 /** Starts a story in `state` on the Worker `ports` names. Throws when the Worker refuses a step. */
 export async function seedStory(state: SeedState, ports: DevPorts): Promise<SeededStory> {
   const origin = originOf(ports.worker);
+  // A `.local/ports.json` left by a `pnpm dev` that was killed names a Worker that is gone.
+  await assertAnswers("Worker", origin, "/api/health");
   const deviceToken = newToken();
   // A display name is unique across all users, and the database keeps the users of earlier runs.
   const tag = randomBytes(3).toString("hex");

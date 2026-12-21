@@ -29,7 +29,7 @@ try {
   );
 } catch (error) {
   fail(
-    `Seeding failed. Is \`pnpm dev\` running, and is the database migrated (\`pnpm db:migrate:local\`)?\n${String(error)}`,
+    `Seeding failed. Is the database migrated (\`pnpm db:migrate:local\`)?\n${error instanceof Error ? error.message : String(error)}`,
   );
 }
 

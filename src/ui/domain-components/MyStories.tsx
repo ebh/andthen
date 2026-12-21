@@ -5,7 +5,7 @@ import type { MoreStoriesStatus } from "../../client/hooks/useMyStories";
 import { useNow } from "../../client/hooks/useNow";
 import type { StorySummary } from "../../shared/api";
 import { Opening } from "./Opening";
-import { RouteLink } from "../shell/RouteLink";
+import { RouteRowLink } from "../shell/RouteRowLink";
 import { pageTitleStyle } from "../shell/textStyles";
 
 interface MyStoriesProps {
@@ -35,7 +35,7 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
               bg={story.isMyTurn ? "background" : "transparent"}
             >
               <YStack w="1" bg={story.isMyTurn ? "primary" : "transparent"} />
-              <RouteLink href={`/${story.id}`} textDecorationLine="none" py="0" flex={1}>
+              <RouteRowLink href={`/${story.id}`}>
                 <YStack gap="1" py="4" px="4">
                   <Paragraph
                     fontSize="sm"
@@ -54,7 +54,7 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
                     <Opening text={story.opening} authorId={story.openingAuthorId} />
                   </Paragraph>
                 </YStack>
-              </RouteLink>
+              </RouteRowLink>
             </XStack>
           </YStack>
         ))}

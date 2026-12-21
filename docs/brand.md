@@ -83,6 +83,6 @@ No superlatives such as "the best way to…", and no exclamation marks.
 
 These are set in code, and this doc does not repeat them.
 
-- Colours: the colour tokens in `tamagui.config.ts`. The icon background is `BACKGROUND_COLOUR` in `scripts/icons.ts`.
+- Colours: the colour tokens in `tamagui.config.ts`. The icon background is `BACKGROUND_COLOUR` in `tools/build/icons.ts`.
 - Fonts: `story` (the wordmark and the story text) and `body` in `tamagui.config.ts`.
 - The icon: `assets/brand/`, made into every size as `docs/assets.md` describes.

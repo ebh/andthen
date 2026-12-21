@@ -12,9 +12,9 @@ on:
       - package.json
       - pnpm-lock.yaml
       - assets/**
-      - scripts/ensureGeneratedCss.ts
-      - scripts/icons.ts
-      - scripts/renderIcons.ts
+      - tools/build/ensureGeneratedCss.ts
+      - tools/build/icons.ts
+      - tools/build/renderIcons.ts
       - .github/workflows/native-build.yml
 
 permissions:

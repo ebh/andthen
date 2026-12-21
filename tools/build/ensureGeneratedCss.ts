@@ -4,7 +4,7 @@
 // Native ignores CSS, so an empty file is enough.
 import { existsSync, writeFileSync } from "node:fs";
 
-const path = new URL("../tamagui.generated.css", import.meta.url);
+const path = new URL("../../tamagui.generated.css", import.meta.url);
 
 if (!existsSync(path)) {
   writeFileSync(path, "");

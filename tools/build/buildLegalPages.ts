@@ -2,8 +2,8 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { legalDocumentPath } from "../src/shared/legalDocuments.ts";
-import { legalPages, renderLegalPage, type LegalPage } from "../src/shared/legalPages.ts";
+import { legalDocumentPath } from "../../src/shared/legalDocuments.ts";
+import { legalPages, renderLegalPage, type LegalPage } from "../../src/shared/legalPages.ts";
 
 /**
  * Turns every legal document's Markdown into a static HTML page under `dist/legal/`. Runs after

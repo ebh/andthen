@@ -37,5 +37,5 @@ function write(path: string, contents: string | Uint8Array): void {
 }
 
 function repoFile(path: string): string {
-  return fileURLToPath(new URL(`../${path}`, import.meta.url));
+  return fileURLToPath(new URL(`../../${path}`, import.meta.url));
 }

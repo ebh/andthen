@@ -3,7 +3,7 @@ dist/
 .expo/
 .tamagui/
 tamagui.generated.css
-# Made by scripts/renderIcons.ts from assets/brand/ on `pnpm install`
+# Made by tools/build/renderIcons.ts from assets/brand/ on `pnpm install`
 assets/generated/
 public/icon.svg
 public/favicon.ico

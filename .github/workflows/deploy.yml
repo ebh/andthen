@@ -175,7 +175,7 @@ jobs:
 
       # The export imports the generated CSS that `pnpm build` writes. Native ignores it, so an
       # empty file does, as in the EAS cloud build.
-      - run: node scripts/ensureGeneratedCss.ts
+      - run: node tools/build/ensureGeneratedCss.ts
         if: steps.latest.outputs.current == 'true'
 
       # A bundle made without the production values breaks every installed app: the origin and the

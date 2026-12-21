@@ -39,7 +39,12 @@ export default defineConfig({
       },
       ...(underStryker
         ? []
-        : [{ extends: true, test: { name: "tools", include: ["scripts/**/*.test.ts"] } }]),
+        : [
+            {
+              extends: true,
+              test: { name: "tools", include: ["tools/**/*.test.ts"] },
+            },
+          ]),
     ],
     coverage: {
       provider: "v8",

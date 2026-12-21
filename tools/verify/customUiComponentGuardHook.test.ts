@@ -26,7 +26,7 @@ function repoWithComponent(): TestRepo {
   repos.push(repo);
   repo.write("src/ui/ui-components/custom/Existing.tsx", "export const a = 1;\n");
   repo.write("src/ui/ui-components/custom/allowed.json", "{}\n");
-  repo.write("scripts/customUiComponentGuard.ts", "\n");
+  repo.write("tools/verify/customUiComponentGuard.ts", "\n");
   repo.commit("components");
 
   return repo;
@@ -78,10 +78,10 @@ describe("evaluateStdin", () => {
     "src/ui/ui-components/custom/allowed.json",
     "src/ui/ui-components/custom/allowed.test.ts",
     ".claude/settings.json",
-    "scripts/customUiComponentGuard.ts",
-    "scripts/customUiComponentGuard.test.ts",
-    "scripts/customUiComponentGuardHook.ts",
-    "scripts/customUiComponentGuardHook.test.ts",
+    "tools/verify/customUiComponentGuard.ts",
+    "tools/verify/customUiComponentGuard.test.ts",
+    "tools/verify/customUiComponentGuardHook.ts",
+    "tools/verify/customUiComponentGuardHook.test.ts",
   ])("asks about %s even when it exists", (path) => {
     const repo = repoWithComponent();
     repo.write(path, "{}\n");
@@ -100,7 +100,7 @@ describe("evaluateStdin", () => {
   it.each([
     "src/UI/UI-Components/Custom/New.tsx",
     "src/ui/ui-components/CUSTOM/allowed.json",
-    "SCRIPTS/customuicomponentguard.ts",
+    "TOOLS/Verify/customuicomponentguard.ts",
   ])("asks about %s whatever its letter case", (path) => {
     const repo = repoWithComponent();
 

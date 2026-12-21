@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -60,6 +60,15 @@ describe("simulator registry", () => {
     writeSimulatorRegistry(path, { simulators: [A] });
 
     expect(readSimulatorRegistry(path)).toEqual({ simulators: [A] });
+  });
+
+  it("replaces the file in one step and leaves no temporary file beside it", () => {
+    const path = join(dir, "again.json");
+    writeSimulatorRegistry(path, { simulators: [A] });
+    writeSimulatorRegistry(path, { simulators: [B] });
+
+    expect(readSimulatorRegistry(path)).toEqual({ simulators: [B] });
+    expect(readdirSync(dir).filter((name) => name.startsWith("again"))).toEqual(["again.json"]);
   });
 
   // Pins that a damaged file is an error, not "no simulators": dev:clean must not carry on

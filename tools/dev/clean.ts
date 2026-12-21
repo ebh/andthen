@@ -99,7 +99,8 @@ function cleanSimulators(): void {
       console.log(`Could not delete simulator ${udid}: ${String(error)}`);
     }
   }
-  writeSimulatorRegistry(path, withoutSimulators(registry, deleted));
+  // Read again: a `pnpm dev:ios` in another worktree may have registered a simulator meanwhile.
+  writeSimulatorRegistry(path, withoutSimulators(readSimulatorRegistry(path) ?? registry, deleted));
 }
 
 const PAGE_SIZE = 500;

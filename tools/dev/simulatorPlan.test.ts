@@ -204,6 +204,19 @@ describe("registerSimulator", () => {
   });
 });
 
+describe("registerSimulator after another worktree registered meanwhile", () => {
+  it("keeps the entry the other worktree added when it is applied to the registry read last", () => {
+    const readFirst = { simulators: [{ udid: "A", worktree: "/w/a" }] };
+    const readLast = { simulators: [...readFirst.simulators, { udid: "B", worktree: "/w/b" }] };
+
+    expect(registerSimulator(readLast, "/w/c", "C").simulators.map(({ udid }) => udid)).toEqual([
+      "A",
+      "B",
+      "C",
+    ]);
+  });
+});
+
 describe("simulatorName", () => {
   it.each([
     ["/repo/.claude/worktrees/dev-ios", "andthen-dev-ios"],

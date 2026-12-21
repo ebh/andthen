@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { builtAppDir } from "./cachePaths.ts";
-import { parseDevPorts, PORTS_FILE } from "./devPorts.ts";
+import { originOf, parseDevPorts, PORTS_FILE } from "./devPorts.ts";
 import {
   APP_ID,
   builtAppPath,
@@ -17,6 +17,8 @@ import {
   xcodebuildArgs,
 } from "./iosCommands.ts";
 import { ensureMaestro, maestroEnvironment } from "./maestroInstall.ts";
+import { publishFolder } from "./publishFolder.ts";
+import { assertAnswers } from "./serverProbe.ts";
 import {
   chooseNewSimulator,
   decideSimulator,
@@ -38,8 +40,9 @@ import {
  *   `pnpm dev:clean` reads.
  * - The development client is built once per native fingerprint and kept in the shared cache, so
  *   a second worktree with the same fingerprint installs the same app.
- * - A clean install unless `--keep`, then the link that points the client at Metro, and a Maestro
- *   subflow that taps the dialogs iOS and the client show.
+ * - A clean start unless `--keep` (the simulator is erased, then the app installed), then the
+ *   link that points the client at Metro, and a Maestro subflow that taps the dialogs iOS and
+ *   the client show.
  * The decisions are in `simulatorPlan.ts` and `iosCommands.ts`.
  */
 
@@ -63,9 +66,16 @@ try {
   fail(`${PORTS_FILE} is missing or unreadable. Start \`pnpm dev\` in this folder first.`);
 }
 
+try {
+  await assertAnswers("Metro server", originOf(metroPort), "/status");
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
+}
+
 const maestro = await ensureMaestro();
 const udid = ensureSimulator(options.ipad ? "iPad" : "iPhone");
 const app = ensureBuiltApp();
+prepareSimulator(udid, options.keep);
 installApp(udid, app, options.keep);
 openDevClient(udid, maestro);
 console.log(
@@ -94,13 +104,26 @@ function ensureSimulator(family: "iPhone" | "iPad"): string {
     );
     simulator = simctl(createSimulatorArgs(wanted.name, wanted.deviceType, wanted.runtime)).trim();
     console.log(`Created simulator ${wanted.name} (${simulator}).`);
-    writeSimulatorRegistry(registryPath, registerSimulator(registry, repoRoot, simulator));
+    // Read again: another worktree may have registered a simulator while this one was being made.
+    const latest = readSimulatorRegistry(registryPath) ?? { simulators: [] };
+    writeSimulatorRegistry(registryPath, registerSimulator(latest, repoRoot, simulator));
   }
 
+  return simulator;
+}
+
+/**
+ * Leaves the simulator booted. Without `--keep` it is erased first: the keychain survives an
+ * uninstall, so a Clerk session from an earlier run would stay signed in. This worktree's own
+ * simulator is the only one erased.
+ */
+function prepareSimulator(simulator: string, keep: boolean): void {
+  if (!keep) {
+    trySimctl(["shutdown", simulator]);
+    simctl(["erase", simulator]);
+  }
   // Boots the simulator if it is not booted, and returns once it has finished booting.
   simctl(["bootstatus", simulator, "-b"]);
-
-  return simulator;
 }
 
 /** The development client for this checkout's native fingerprint, built when the cache has none. */
@@ -128,8 +151,7 @@ function ensureBuiltApp(): string {
     run("xcodebuild", xcodebuildArgs(derivedData, process.arch), { cwd: repoRoot });
     run("ditto", [builtAppPath(derivedData), `${staging}/Andthen.app`]);
     rmSync(derivedData, { recursive: true, force: true });
-    rmSync(builtAppDir(home, fingerprint), { recursive: true, force: true });
-    renameSync(staging, builtAppDir(home, fingerprint));
+    publishFolder(staging, builtAppDir(home, fingerprint), () => existsSync(cached));
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
@@ -143,7 +165,6 @@ function installApp(simulator: string, appPath: string, keep: boolean): void {
 
     return;
   }
-  trySimctl(["uninstall", simulator, APP_ID]);
   simctl(["install", simulator, appPath]);
 }
 

@@ -1,0 +1,95 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
+import { Linking } from "react-native";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { devAppLink } from "../../shared/devDeviceTokenLink";
+import { replaceDeviceToken } from "../../client/platform/storeAppConnection";
+import { DevDeviceTokenGate } from "./DevDeviceTokenGate";
+
+vi.mock("../../client/platform/storeAppConnection", () => ({
+  replaceDeviceToken: vi.fn<(token: string) => Promise<void>>(),
+}));
+
+const TOKEN = "ab".repeat(32);
+const OTHER_TOKEN = "cd".repeat(32);
+
+let onUrl: (event: { url: string }) => void = () => undefined;
+const remove = vi.fn<() => void>();
+
+beforeEach(() => {
+  vi.mocked(replaceDeviceToken).mockReset().mockResolvedValue(undefined);
+  remove.mockReset();
+  vi.spyOn(Linking, "addEventListener").mockImplementation((_type, handler) => {
+    onUrl = handler;
+
+    return { remove };
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("DevDeviceTokenGate", () => {
+  // Pins the order that makes a development link work: the token is stored before the screens
+  // render, so their first request already carries it. Without it the story would open as the
+  // writer the app had before, and show the wrong state. A link opened while the app runs swaps
+  // the token and remounts the screens, so they fetch again.
+  it("applies the opening link's token before it shows the screens, and again for a later link", async () => {
+    vi.spyOn(Linking, "getInitialURL").mockResolvedValue(devAppLink("abc12", TOKEN));
+    const mounted = vi.fn<() => void>();
+    function Screen() {
+      useEffect(mounted, []);
+
+      return <p>screen</p>;
+    }
+
+    const { unmount } = render(
+      <DevDeviceTokenGate>
+        <Screen />
+      </DevDeviceTokenGate>,
+    );
+
+    expect(screen.queryByText("screen")).not.toBeInTheDocument();
+    expect(await screen.findByText("screen")).toBeInTheDocument();
+    expect(replaceDeviceToken).toHaveBeenCalledExactlyOnceWith(TOKEN);
+    expect(mounted).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      onUrl({ url: devAppLink("abc12", OTHER_TOKEN) });
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(replaceDeviceToken).toHaveBeenLastCalledWith(OTHER_TOKEN);
+    });
+    await waitFor(() => {
+      expect(mounted).toHaveBeenCalledTimes(2);
+    });
+
+    unmount();
+
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
+  // Pins that an ordinary link changes nothing: the screens show and no token is stored.
+  it("shows the screens without storing a token when the link carries none", async () => {
+    vi.spyOn(Linking, "getInitialURL").mockResolvedValue("andthen://abc12");
+
+    render(
+      <DevDeviceTokenGate>
+        <p>screen</p>
+      </DevDeviceTokenGate>,
+    );
+
+    expect(await screen.findByText("screen")).toBeInTheDocument();
+
+    await act(async () => {
+      onUrl({ url: "andthen://abc12" });
+      await Promise.resolve();
+    });
+
+    expect(replaceDeviceToken).not.toHaveBeenCalled();
+  });
+});

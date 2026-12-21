@@ -6,6 +6,12 @@ export interface DeviceTokenStore {
   set: (token: string) => Promise<void>;
 }
 
+/** The device token, with a way to swap it for a given one. */
+export type DeviceTokenSource = (() => Promise<string>) & {
+  /** Stores `token` and makes it the one `source()` returns from now on. Throws on a malformed token. */
+  replace: (token: string) => Promise<void>;
+};
+
 /** What a store app needs to reach the Worker: its origin and its device token. */
 export interface StoreAppConnection {
   /** The Worker's origin, with no path. */
@@ -22,10 +28,10 @@ export interface StoreAppConnection {
 export function createDeviceTokenSource(
   store: DeviceTokenStore,
   randomBytes: (count: number) => Uint8Array,
-): () => Promise<string> {
+): DeviceTokenSource {
   let pending: Promise<string> | null = null;
 
-  return () => {
+  const source = () => {
     pending ??= loadOrMake(store, randomBytes).catch((error: unknown) => {
       pending = null;
       throw error;
@@ -33,6 +39,13 @@ export function createDeviceTokenSource(
 
     return pending;
   };
+  const replace = async (token: string): Promise<void> => {
+    const valid = deviceTokenSchema.parse(token);
+    await store.set(valid);
+    pending = Promise.resolve(valid);
+  };
+
+  return Object.assign(source, { replace });
 }
 
 async function loadOrMake(

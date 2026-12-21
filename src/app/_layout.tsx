@@ -15,6 +15,7 @@ import { z } from "zod";
 import { tamaguiConfig } from "../../tamagui.config";
 import { themeNameFor } from "../client/logic/themeName";
 import { BlocksProvider } from "../client/hooks/useBlocks";
+import type { DevDeviceTokenGate as DevDeviceTokenGateType } from "../ui/shell/DevDeviceTokenGate";
 import { AddDeviceUserOnLoad } from "../ui/shell/AddDeviceUserOnLoad";
 import { BrowserServices } from "../ui/shell/BrowserServices";
 import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";
@@ -28,6 +29,18 @@ export const unstable_settings = { anchor: "index" };
 
 const publishableKey = readPublishableKey();
 
+// Required inside the `__DEV__` check, not imported: Metro drops the branch and the module with
+// it from a release build, which the CI release-export check relies on.
+function loadDevDeviceTokenGate(): typeof DevDeviceTokenGateType | null {
+  if (!__DEV__) {
+    return null;
+  }
+  // oxlint-disable-next-line typescript/no-require-imports, typescript/no-unsafe-member-access, typescript/no-unsafe-return -- `require` is untyped, and an import cannot sit in a branch
+  return require("../ui/shell/DevDeviceTokenGate").DevDeviceTokenGate;
+}
+
+const DevDeviceTokenGate = loadDevDeviceTokenGate();
+
 export default function Layout() {
   const scheme = useColorScheme();
   // Render at once and let the fonts swap in. Returning null until they load left the page white
@@ -39,8 +52,8 @@ export default function Layout() {
     SourceSerif4_600SemiBold: { uri: SourceSerif4_600SemiBold, display: FontDisplay.SWAP },
   });
 
-  return (
-    <ClerkProvider publishableKey={publishableKey} {...(tokenCache && { tokenCache })}>
+  const app = (
+    <>
       <BrowserServices />
       <ShareClerkSessionToken />
       <AddDeviceUserOnLoad />
@@ -52,6 +65,12 @@ export default function Layout() {
           </SafeAreaFrame>
         </BlocksProvider>
       </TamaguiProvider>
+    </>
+  );
+
+  return (
+    <ClerkProvider publishableKey={publishableKey} {...(tokenCache && { tokenCache })}>
+      {DevDeviceTokenGate === null ? app : <DevDeviceTokenGate>{app}</DevDeviceTokenGate>}
     </ClerkProvider>
   );
 }

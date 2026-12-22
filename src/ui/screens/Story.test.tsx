@@ -2,7 +2,6 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
 import {
   ME,
   OTHER,
@@ -237,7 +236,9 @@ describe("Story", () => {
     const blocked = fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }] });
     rerender(inTheme(<Story />, blocked));
     expect(screen.queryByText("“The bell rang once.”")).not.toBeInTheDocument();
-    expect(screen.getByRole("img", { name: OPENING_HIDDEN_LABEL })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Opening passage, hidden because you blocked its author" }),
+    ).toBeInTheDocument();
 
     // Held in flight: the button says so and can't be pressed again.
     await user.click(screen.getByRole("button", { name: "Rejoin as Ana" }));

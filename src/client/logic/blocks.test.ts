@@ -4,6 +4,7 @@ import {
   BLOCKS_LOADING,
   blockIdFor,
   blockRequest,
+  hiddenReason,
   isObscured,
   isOpeningObscured,
   isRevealKey,
@@ -24,6 +25,19 @@ describe("blockIdFor", () => {
     { title: "is null for no blocks at all", given: [], userId: "u2", expected: null },
   ])("$title", ({ given, userId, expected }) => {
     expect(blockIdFor(given, userId)).toBe(expected);
+  });
+});
+
+describe("hiddenReason", () => {
+  // Pins that a block is claimed only on the word of a list that has loaded: one that failed to load
+  // after an unblock still holds the block.
+  it.each([
+    { status: "ready", blockId: "b1", expected: "blocked" },
+    { status: "ready", blockId: null, expected: "blocksUnknown" },
+    { status: "failed", blockId: "b1", expected: "blocksUnknown" },
+    { status: "loading", blockId: null, expected: "blocksUnknown" },
+  ] as const)("is $expected for $status and block $blockId", ({ status, blockId, expected }) => {
+    expect(hiddenReason(status, blockId)).toBe(expected);
   });
 });
 

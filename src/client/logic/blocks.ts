@@ -7,6 +7,9 @@ import type { ApiResult } from "../api/api";
  */
 export type BlocksStatus = "loading" | "ready" | "failed";
 
+/** `blocksUnknown` covers a list that is loading, failed, or was fetched before the author was shown. */
+export type HiddenReason = "blocked" | "blocksUnknown" | "authorUnknown";
+
 export type BlockAction = "block" | "unblock";
 
 export type Block = BlocksResponse["blocks"][number];
@@ -138,4 +141,12 @@ export function unvouchedAuthors(
   userIds: readonly string[],
 ): string[] {
   return userIds.filter((userId) => !vouched.has(userId));
+}
+
+/** A list that is not `ready` may still hold a block the user has undone, so it proves nothing. */
+export function hiddenReason(
+  status: BlocksStatus,
+  blockId: string | null,
+): Exclude<HiddenReason, "authorUnknown"> {
+  return status === "ready" && blockId !== null ? "blocked" : "blocksUnknown";
 }

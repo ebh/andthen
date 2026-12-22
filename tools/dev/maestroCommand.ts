@@ -43,12 +43,21 @@ export function isTestRun(args: string[]): boolean {
   return args.length === 0 || args.includes("test");
 }
 
-/** What a flow that starts from a seeded story reads: the story, who opens it, and the other writer. */
-export function seedVariables(seeded: SeededStory): Record<string, string> {
+/**
+ * What a flow that starts from a seeded story reads: the story, who opens it, and the other writer.
+ * `holder` is a short story and `long` one that runs past the screen; both wait on the phone.
+ */
+export function seedVariables(seeded: {
+  holder: SeededStory;
+  long: SeededStory;
+}): Record<string, string> {
   return {
-    SEED_STORY_ID: seeded.storyId,
-    SEED_DEVICE_TOKEN: seeded.deviceToken,
-    SEED_OTHER_NAME: seeded.names.other,
+    SEED_STORY_ID: seeded.holder.storyId,
+    SEED_DEVICE_TOKEN: seeded.holder.deviceToken,
+    SEED_OTHER_NAME: seeded.holder.names.other,
+    SEED_LONG_STORY_ID: seeded.long.storyId,
+    SEED_LONG_DEVICE_TOKEN: seeded.long.deviceToken,
+    SEED_LONG_OTHER_NAME: seeded.long.names.other,
   };
 }
 

@@ -91,9 +91,9 @@ function simulatorOfThisWorktree(): string | undefined {
 }
 
 /**
- * A story in the `holder` state for the flows that start from one, made on this worktree's own
- * Worker. A run against another Worker (`API_ORIGIN`) has no such story, so those flows are left
- * without the values and fail where they read them.
+ * A story in the `holder` state and one in the `long` state for the flows that start from one, made
+ * on this worktree's own Worker. A run against another Worker (`API_ORIGIN`) has no such stories, so
+ * those flows are left without the values and fail where they read them.
  */
 async function seededVariables(
   ports: DevPorts | null,
@@ -103,7 +103,9 @@ async function seededVariables(
     return {};
   }
 
-  return seedVariables(await seedStory("holder", ports));
+  const [holder, long] = await Promise.all([seedStory("holder", ports), seedStory("long", ports)]);
+
+  return seedVariables({ holder, long });
 }
 
 function fail(message: string): never {

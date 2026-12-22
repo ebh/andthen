@@ -187,17 +187,27 @@ describe("isTestRun", () => {
 });
 
 describe("seedVariables", () => {
-  it("names the story, its device token and the other writer", () => {
+  it("names each story, its device token and the other writer", () => {
     expect(
       seedVariables({
-        storyId: "abc12",
-        deviceToken: "tok",
-        names: { me: "Dev me x", other: "Dev other x" },
+        holder: {
+          storyId: "abc12",
+          deviceToken: "tok",
+          names: { me: "Dev me x", other: "Dev other x" },
+        },
+        long: {
+          storyId: "def34",
+          deviceToken: "long-tok",
+          names: { me: "Dev me y", other: "Dev other y" },
+        },
       }),
     ).toEqual({
       SEED_STORY_ID: "abc12",
       SEED_DEVICE_TOKEN: "tok",
       SEED_OTHER_NAME: "Dev other x",
+      SEED_LONG_STORY_ID: "def34",
+      SEED_LONG_DEVICE_TOKEN: "long-tok",
+      SEED_LONG_OTHER_NAME: "Dev other y",
     });
   });
 });

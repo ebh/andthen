@@ -74,7 +74,8 @@ The flows are in `e2e/store-app/`, one happy-path flow per journey, as `.claude/
 - my stories after a relaunch
 - leave and rejoin
 - sign in with a Clerk test address (code 424242 on the development instance) and out again
-- the keyboard over the passage box (the button should stay above the open keyboard)
+- the keyboard over the passage box ("Add to the story" stays above the open keyboard, in a short story and in a long one, where "Write your passage" opens the keyboard)
+- swipe back from a story to your stories
 
 How the flows are built:
 
@@ -92,8 +93,8 @@ To run them:
 
 1. **Install Maestro.** `pnpm maestro:install` downloads the pinned release (the version and SHA-256 are in `tools/dev/maestroInstall.ts`), checks the checksum and unzips it into `~/Library/Caches/andthen/maestro/<version>/`, with a `version` file written last. Every worktree shares that folder, so the download happens once per pinned version. `pnpm maestro` refuses to run when that file does not match the pinned version. It uses the `unzip` that macOS ships and installs nothing machine-wide. Maestro needs Java 17 or later on the `PATH`.
 2. **Build the app and install it.** For a run against `pnpm dev`, run `pnpm dev:ios` (see [Running the store app](#running-the-store-app-on-a-simulator)). Otherwise follow [Make a preview build from a clean clone](deployment.md#make-a-preview-build-from-a-clean-clone): `pnpm eas build --local --profile preview --platform ios`, then `xcrun simctl install booted <path to .app>` on a booted simulator. The app talks to the Worker its `EXPO_PUBLIC_API_ORIGIN` names. A run against a preview build creates its stories on the preview Worker. One against `pnpm dev` creates them in the local database.
-3. **Run the flows.** `pnpm maestro` runs every flow in `e2e/store-app/`. With `pnpm dev` running in this folder it needs no setup: the flows use that Worker (`.local/ports.json`) and the simulator `pnpm dev:ios` made for this worktree. Set `API_ORIGIN` to run against another Worker, such as a preview one with an https origin: the flows call its API for the second writer, so it must be the origin the app was built with. Flow 07 starts from the seeded story, which only the Worker of `pnpm dev` gets, so it fails against another Worker.
-   - Against the Worker of `pnpm dev`, `pnpm maestro` first seeds a story in the `holder` state and gives the flows `SEED_STORY_ID`, `SEED_DEVICE_TOKEN` and `SEED_OTHER_NAME`. A flow starts from it with `subflows/open-seeded-story.yaml`, which opens the story's app link as that writer.
+3. **Run the flows.** `pnpm maestro` runs every flow in `e2e/store-app/`. With `pnpm dev` running in this folder it needs no setup: the flows use that Worker (`.local/ports.json`) and the simulator `pnpm dev:ios` made for this worktree. Set `API_ORIGIN` to run against another Worker, such as a preview one with an https origin: the flows call its API for the second writer, so it must be the origin the app was built with. Flow 07 starts from the seeded stories, which only the Worker of `pnpm dev` gets, so it fails against another Worker.
+   - Against the Worker of `pnpm dev`, `pnpm maestro` first seeds a story in the `holder` state and gives the flows `SEED_STORY_ID`, `SEED_DEVICE_TOKEN` and `SEED_OTHER_NAME`. It seeds one in the `long` state too, as `SEED_LONG_STORY_ID`, `SEED_LONG_DEVICE_TOKEN` and `SEED_LONG_OTHER_NAME`. A flow starts from the first with `subflows/open-seeded-story.yaml`, which opens the story's app link as that writer, and from the second by passing its values to that subflow.
    - `SIGN_IN_EMAIL` in the environment sets the address flow 06 signs in with. Without it the flow uses a fixed test address.
    - Put Maestro's `--device <id>` (or `--udid`) before `test` to run on another simulator.
    - `pnpm maestro test e2e/store-app/03-skip-the-turn.yaml` runs one flow.

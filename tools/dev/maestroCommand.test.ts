@@ -4,10 +4,13 @@ import { API_LEVEL } from "../../src/shared/apiLevel.ts";
 import { DEFAULT_DEV_PORTS } from "./devPorts.ts";
 import {
   apiOrigin,
+  clearScreenArgs,
+  endTestModeArgs,
   isTestRun,
   maestroArguments,
   passedOnVariables,
   resolveApiOrigin,
+  runDevices,
   seedVariables,
 } from "./maestroCommand.ts";
 
@@ -186,18 +189,64 @@ describe("isTestRun", () => {
   });
 });
 
+describe("runDevices", () => {
+  it.each([
+    [["--device", "OTHER", "test", "f.yaml"], ["OTHER"]],
+    [["--udid=OTHER", "test", "f.yaml"], ["OTHER"]],
+    [
+      ["--verbose", "--udid", "ONE,TWO", "test"],
+      ["ONE", "TWO"],
+    ],
+    [["test", "f.yaml"], ["SIM-1"]],
+    [["test", "--device", "OTHER", "f.yaml"], ["OTHER"]],
+    [["--udid", "ONE", "test", "--device=TWO", "f.yaml"], ["TWO"]],
+    [[], ["SIM-1"]],
+  ])("reads %j", (args, devices) => {
+    expect(runDevices(args, "SIM-1")).toEqual(devices);
+  });
+
+  it("is empty when nothing names a simulator", () => {
+    expect(runDevices(["test", "f.yaml"], undefined)).toEqual([]);
+    expect(runDevices(["--device"], undefined)).toEqual([]);
+  });
+});
+
+// The names below are iOS's and React Native's own, so a typo would switch a setting off with no error.
+describe("clearing the screen for a run", () => {
+  it("marks the typing tip as shown and leaves the banner out", () => {
+    expect(clearScreenArgs("SIM-1").map((args) => args.join(" "))).toEqual([
+      "spawn SIM-1 defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true",
+      "spawn SIM-1 launchctl setenv IS_TESTING 1",
+    ]);
+  });
+
+  it("ends test mode after the run", () => {
+    expect(endTestModeArgs("SIM-1").join(" ")).toBe("spawn SIM-1 launchctl unsetenv IS_TESTING");
+  });
+});
+
 describe("seedVariables", () => {
-  it("names the story, its device token and the other writer", () => {
+  it("names each story, its device token and the other writer", () => {
     expect(
       seedVariables({
-        storyId: "abc12",
-        deviceToken: "tok",
-        names: { me: "Dev me x", other: "Dev other x" },
+        holder: {
+          storyId: "abc12",
+          deviceToken: "tok",
+          names: { me: "Dev me x", other: "Dev other x" },
+        },
+        long: {
+          storyId: "def34",
+          deviceToken: "long-tok",
+          names: { me: "Dev me y", other: "Dev other y" },
+        },
       }),
     ).toEqual({
       SEED_STORY_ID: "abc12",
       SEED_DEVICE_TOKEN: "tok",
       SEED_OTHER_NAME: "Dev other x",
+      SEED_LONG_STORY_ID: "def34",
+      SEED_LONG_DEVICE_TOKEN: "long-tok",
+      SEED_LONG_OTHER_NAME: "Dev other y",
     });
   });
 });

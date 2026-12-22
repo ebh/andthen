@@ -2,32 +2,40 @@ import { describe, expect, it } from "vitest";
 
 import { composerBelowScreen, showWriteButton } from "./writeButton";
 
-const COMPOSER_HEIGHT = 300;
+const LONG = { columnHeight: 2000, composerHeight: 300 };
 
 function position(y: number) {
-  return { y, viewportHeight: 800, contentHeight: 2000 };
+  return { y, viewportHeight: 800 };
 }
 
 describe("composerBelowScreen", () => {
   it("is true while more than the composer's height of the page lies below the screen", () => {
-    expect(composerBelowScreen(position(0), COMPOSER_HEIGHT)).toBe(true);
-    expect(composerBelowScreen(position(899), COMPOSER_HEIGHT)).toBe(true);
+    expect(composerBelowScreen(position(0), LONG)).toBe(true);
+    expect(composerBelowScreen(position(899), LONG)).toBe(true);
   });
 
   it("is false once the top of the composer is on screen", () => {
-    expect(composerBelowScreen(position(900), COMPOSER_HEIGHT)).toBe(false);
-    expect(composerBelowScreen(position(1200), COMPOSER_HEIGHT)).toBe(false);
+    expect(composerBelowScreen(position(900), LONG)).toBe(false);
+    expect(composerBelowScreen(position(1200), LONG)).toBe(false);
   });
 
   it("is false before the page has been measured", () => {
-    expect(
-      composerBelowScreen({ y: 0, viewportHeight: 0, contentHeight: 2000 }, COMPOSER_HEIGHT),
-    ).toBe(false);
+    expect(composerBelowScreen({ y: 0, viewportHeight: 0 }, LONG)).toBe(false);
   });
 
   it("is false when the whole page fits the screen", () => {
+    expect(composerBelowScreen(position(0), { ...LONG, columnHeight: 600 })).toBe(false);
+  });
+
+  // The position and the composer's height are an iPhone 17 Pro's. The page starts at minus the
+  // header's height, so 116 points of the 840 it is stretched to lie below the screen, more than
+  // the composer's 96. The column is any height that ends above the bottom of the screen.
+  it("is false for a short story that iOS starts under the header", () => {
     expect(
-      composerBelowScreen({ y: 0, viewportHeight: 800, contentHeight: 600 }, COMPOSER_HEIGHT),
+      composerBelowScreen(
+        { y: -116, viewportHeight: 840 },
+        { columnHeight: 500, composerHeight: 96 },
+      ),
     ).toBe(false);
   });
 });

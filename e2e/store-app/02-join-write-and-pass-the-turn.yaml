@@ -43,9 +43,6 @@ appId: page.andthen.app
       LABEL: "Your passage.*"
       TEXT: Then the lamps came on.
 - assertVisible: "257 left"
-# On the iOS 26.3 simulator the keyboard covers the Add button, so it is closed first; flow 07 is
-# the one that checks the button above an open keyboard.
-- hideKeyboard
 - tapOn: "Add to the story"
 # Sending shortens the page and can leave the writers' row above the top edge.
 - scrollUntilVisible:

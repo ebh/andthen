@@ -1,14 +1,19 @@
 appId: page.andthen.app
 ---
-# Starts from a story with the phone holding the turn, seeded by `pnpm maestro` on the local Worker.
+# The "Add to the story" button stays above an open keyboard, whichever way the keyboard opened. Each
+# half taps the button with the keyboard still up, so a button behind the keyboard sends nothing and
+# the turn does not move. Both stories are seeded by `pnpm maestro` on the local Worker, with the
+# phone holding the turn.
+
+# A short story: the passage box is on screen, so the button is there before the keyboard opens.
 - runFlow: subflows/open-seeded-story.yaml
+- assertNotVisible: "Write your passage"
 - runFlow:
     file: subflows/type-passage.yaml
     env:
       LABEL: "Your passage.*"
       TEXT: I climbed it.
 - takeScreenshot: keyboard-over-passage-box
-# The button is tapped with the keyboard still up. The page moves it clear of the keyboard, so the passage is sent.
 - tapOn: "Add to the story"
 # Sending hands the turn to the other writer, and shortens the page, which can leave the writers' row
 # above the top edge.
@@ -16,3 +21,23 @@ appId: page.andthen.app
     element: "It’s ${SEED_OTHER_NAME}’s turn"
     direction: UP
     timeout: 10000
+
+# A long story: the passage box is below the screen, so "Write your passage" opens the keyboard and
+# the button arrives only after it.
+- runFlow:
+    file: subflows/open-seeded-story.yaml
+    env:
+      SEED_STORY_ID: ${SEED_LONG_STORY_ID}
+      SEED_DEVICE_TOKEN: ${SEED_LONG_DEVICE_TOKEN}
+- assertVisible: "Write your passage"
+- runFlow:
+    file: subflows/type-passage.yaml
+    env:
+      LABEL: "Your passage.*"
+      TEXT: The bridge held.
+- takeScreenshot: keyboard-opened-by-write-button
+- tapOn: "Add to the story"
+- scrollUntilVisible:
+    element: "It’s ${SEED_LONG_OTHER_NAME}’s turn"
+    direction: UP
+    timeout: 30000

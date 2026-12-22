@@ -43,12 +43,21 @@ export function isTestRun(args: string[]): boolean {
   return args.length === 0 || args.includes("test");
 }
 
-/** What a flow that starts from a seeded story reads: the story, who opens it, and the other writer. */
-export function seedVariables(seeded: SeededStory): Record<string, string> {
+/**
+ * What a flow that starts from a seeded story reads: the story, who opens it, and the other writer.
+ * `holder` is a short story and `long` one that runs past the screen; both wait on the phone.
+ */
+export function seedVariables(seeded: {
+  holder: SeededStory;
+  long: SeededStory;
+}): Record<string, string> {
   return {
-    SEED_STORY_ID: seeded.storyId,
-    SEED_DEVICE_TOKEN: seeded.deviceToken,
-    SEED_OTHER_NAME: seeded.names.other,
+    SEED_STORY_ID: seeded.holder.storyId,
+    SEED_DEVICE_TOKEN: seeded.holder.deviceToken,
+    SEED_OTHER_NAME: seeded.holder.names.other,
+    SEED_LONG_STORY_ID: seeded.long.storyId,
+    SEED_LONG_DEVICE_TOKEN: seeded.long.deviceToken,
+    SEED_LONG_OTHER_NAME: seeded.long.names.other,
   };
 }
 
@@ -64,6 +73,55 @@ export function passedOnVariables(env: Record<string, string | undefined>): Reco
       return value === undefined || value === "" ? [] : [[name, value]];
     }),
   );
+}
+
+/**
+ * The simulators a run uses: the ones `--device` or `--udid` names, else `fallback`, if any.
+ * Maestro takes the flag before and after `test`, and the one after wins.
+ */
+export function runDevices(args: string[], fallback: string | undefined): string[] {
+  const flagAt = args.findLastIndex((argument) => DEVICE_FLAG.test(argument));
+  if (flagAt === -1) {
+    return fallback === undefined ? [] : [fallback];
+  }
+
+  const flag = args[flagAt] ?? "";
+  const named = flag.includes("=") ? flag.slice(flag.indexOf("=") + 1) : (args[flagAt + 1] ?? "");
+
+  return named.split(",").filter((device) => device !== "");
+}
+
+const DEVICE_FLAG = /^--(device|udid)(=|$)/;
+
+/**
+ * `simctl` arguments for two things that can cover the app at a moment no flow can predict:
+ *
+ * - iOS's "Speed up your typing" tip, which a new simulator can show at a first use of the
+ *   keyboard. This marks it as already shown.
+ * - React Native's "Downloading…" and "Refreshing…" banner in a development build. Its window fills
+ *   the screen and takes every tap until the banner has gone. `IS_TESTING` puts React Native in its
+ *   test mode, which leaves the banner out. That mode also skips animations, the text cursor and
+ *   LogBox.
+ */
+export function clearScreenArgs(udid: string): string[][] {
+  return [
+    [
+      "spawn",
+      udid,
+      "defaults",
+      "write",
+      "com.apple.keyboard.preferences",
+      "DidShowContinuousPathIntroduction",
+      "-bool",
+      "true",
+    ],
+    ["spawn", udid, "launchctl", "setenv", "IS_TESTING", "1"],
+  ];
+}
+
+/** `simctl` arguments that end React Native's test mode for the apps opened from then on. */
+export function endTestModeArgs(udid: string): string[] {
+  return ["spawn", udid, "launchctl", "unsetenv", "IS_TESTING"];
 }
 
 export interface MaestroExtras {
@@ -99,7 +157,7 @@ export function maestroArguments(
   );
 
   const before = given.slice(0, testAt);
-  const namesDevice = before.some((argument) => /^--(device|udid)(=|$)/.test(argument));
+  const namesDevice = before.some((argument) => DEVICE_FLAG.test(argument));
   const variables = Object.entries(extras.variables ?? {}).flatMap(([name, value]) => [
     "-e",
     `${name}=${value}`,

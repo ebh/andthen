@@ -39,6 +39,7 @@ import { AddBar } from "./AddBar";
 import { Composer } from "./Composer";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
+import { AboveKeyboard } from "../shell/AboveKeyboard";
 import { PageScroll } from "../shell/PageScroll";
 import { SettingsButton } from "../shell/SettingsButton";
 import { SettingsSheet } from "./SettingsSheet";
@@ -94,7 +95,8 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [showAuthors, setShowAuthors] = useState(false);
   const [writeButtonShown, setWriteButtonShown] = useState(false);
-  const scrollPosition = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
+  const scrollPosition = useRef<ScrollPosition>({ y: 0, viewportHeight: 0 });
+  const columnHeight = useRef(0);
   const composerHeight = useRef(0);
 
   const field = useRef<TextInputInstance>(null);
@@ -126,7 +128,10 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
   // Only the answer is state, so scrolling re-renders the page when the button appears or goes, not on every event.
   const updateWriteButton = (): void => {
     setWriteButtonShown(
-      composerBelowScreen(scrollPosition.current, composerHeight.current + addBarHeight),
+      composerBelowScreen(scrollPosition.current, {
+        columnHeight: columnHeight.current,
+        composerHeight: composerHeight.current + addBarHeight,
+      }),
     );
   };
 
@@ -285,7 +290,16 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
         }}
       >
         <YStack bg="background" grow={1}>
-          <YStack p="5" gap="6" items="center">
+          <YStack
+            p="5"
+            gap="6"
+            items="center"
+            // The column, not the box around it, which is stretched to fill the screen (`composerBelowScreen`).
+            onLayout={(event) => {
+              columnHeight.current = event.nativeEvent.layout.height;
+              updateWriteButton();
+            }}
+          >
             <YStack w="100%" maxW="story" gap="6">
               <XStack w="100%" justify="space-between" items="center">
                 <Wordmark />
@@ -385,30 +399,32 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           />
         )}
       </PageScroll>
-      {composerShown && !showWriteButton && (
-        <AddBar
-          length={passageLength(draft)}
-          lengthLabelId={lengthLabelId}
-          ready={passageReady}
-          turnPassed={myTurn ? null : turnPassedLine(turnHolder(view)?.displayName ?? null)}
-          adding={sending}
-          onAdd={send}
-          newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
-          extraAction={
-            myTurn && (
-              <SuggestButton
-                loading={suggestions.state.type === "loading"}
-                buttonRef={suggestButton}
-                onPress={() => {
-                  suggestions.ask();
-                  setSuggestionsOpen(true);
-                }}
-              />
-            )
-          }
-          onHeight={setAddBarHeight}
-        />
-      )}
+      <AboveKeyboard>
+        {composerShown && !showWriteButton && (
+          <AddBar
+            length={passageLength(draft)}
+            lengthLabelId={lengthLabelId}
+            ready={passageReady}
+            turnPassed={myTurn ? null : turnPassedLine(turnHolder(view)?.displayName ?? null)}
+            adding={sending}
+            onAdd={send}
+            newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
+            extraAction={
+              myTurn && (
+                <SuggestButton
+                  loading={suggestions.state.type === "loading"}
+                  buttonRef={suggestButton}
+                  onPress={() => {
+                    suggestions.ask();
+                    setSuggestionsOpen(true);
+                  }}
+                />
+              )
+            }
+            onHeight={setAddBarHeight}
+          />
+        )}
+      </AboveKeyboard>
       {!media.md && (
         <WriteButton
           visible={myTurn && showWriteButton}

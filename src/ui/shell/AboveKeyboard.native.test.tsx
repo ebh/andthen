@@ -1,9 +1,10 @@
 import { screen } from "@testing-library/react";
 import { createElement, type ComponentProps } from "react";
+import { Text } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 
-import { AddBar } from "./AddBar";
 import { renderPage } from "../testing/testRender";
+import { AboveKeyboard } from "./AboveKeyboard.native";
 
 const avoiding = vi.hoisted(() => ({ props: new Array<unknown>() }));
 
@@ -20,7 +21,7 @@ vi.mock("react-native", async (importOriginal) => {
   };
 });
 
-describe("AddBar", () => {
+describe("AboveKeyboard in a store app", () => {
   // React Native's "padding" behaviour re-measures the keyboard on every frame change, so a taller
   // keyboard (the emoji keyboard, a suggestion strip) lifts the bar again with no code of ours.
   // Without it, or without the bar being anchored to the bottom edge, a keyboard that changes
@@ -28,20 +29,12 @@ describe("AddBar", () => {
   // on the simulator.
   it("is anchored to the bottom and padded by the keyboard's height as it changes", () => {
     renderPage(
-      <AddBar
-        length={0}
-        lengthLabelId="length"
-        ready
-        adding={false}
-        turnPassed={null}
-        onAdd={() => undefined}
-        newParagraph={{ checked: false, onChange: () => undefined }}
-        extraAction={null}
-        onHeight={() => undefined}
-      />,
+      <AboveKeyboard>
+        <Text>bar</Text>
+      </AboveKeyboard>,
     );
 
-    expect(screen.getByRole("button", { name: "Add to the story" })).toBeInTheDocument();
+    expect(screen.getByText("bar")).toBeInTheDocument();
     expect(avoiding.props.at(-1)).toMatchObject({
       behavior: "padding",
       style: { position: "absolute", left: 0, right: 0, bottom: 0 },

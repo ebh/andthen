@@ -17,6 +17,7 @@ Each step ends when its check passes; start the next one after.
 
 ## Gotchas
 
+- A flow leaves the app open in React Native's test mode, with no animations, text cursor or LogBox. Before judging a screen after a flow, run `xcrun simctl terminate <udid> page.andthen.app` and open the story link again.
 - A flow that fails after signing in leaves the simulator signed in, so the next signed-out flow fails at its first step. Run `pnpm dev:ios` again to start signed out.
 - Other agents share `$TMPDIR`. Keep a throwaway flow inside your worktree, under a name `git status` shows, and delete it when done.
 - Metro can serve a stale bundle after an edit in a worktree. Restart `pnpm dev` and run `pnpm dev:ios` again before judging a change.

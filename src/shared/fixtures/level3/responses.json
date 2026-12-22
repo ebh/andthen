@@ -109,5 +109,36 @@
   "meWithMissingLegalDocumentAcceptances": {
     "displayName": "Ana",
     "missingLegalDocumentAcceptances": [{ "legalDocumentId": "terms-of-service", "version": 1 }]
+  },
+  "storyViewWithLastReadPassage": {
+    "passages": [
+      {
+        "id": "c1",
+        "authorId": "u1",
+        "authorName": "Ana",
+        "text": "Once upon a time.",
+        "startsParagraph": true,
+        "createdAt": 1700000000000
+      }
+    ],
+    "participants": [
+      {
+        "id": "p1",
+        "userId": "u1",
+        "displayName": "Ana"
+      },
+      {
+        "id": "p2",
+        "userId": "u2",
+        "displayName": "Ben"
+      }
+    ],
+    "turn": {
+      "holderId": "p2",
+      "endsAt": 1700086400000,
+      "version": 1
+    },
+    "me": "p1",
+    "lastReadPassageId": "c1"
   }
 }

@@ -140,9 +140,10 @@ async function attachAccount(
   return mergeDeviceUserInto(c, deps, deviceUser, holder);
 }
 
-// A story can't hold both users as writers, so the device user leaves those first. Its rows then
-// move to the account user: the left row in a shared story ties it to the account user, which a
-// full merge of the two participants can later find.
+// A story can't hold both users as writers, so the device user leaves the shared ones. A leave
+// clears the last read passage, so each one hands it to the account user's participant. The device
+// user's rows then move to the account user: the left row in a shared story ties it to the account
+// user, which a full merge of the two participants can later find.
 async function mergeDeviceUserInto(
   c: AppContext,
   deps: UserDeps,
@@ -152,7 +153,7 @@ async function mergeDeviceUserInto(
   const shared = await userRepo.storiesWithBothActive(c.env.DB, deviceUser.id, accountUser.id);
   await Promise.all(
     shared.map((storyId) =>
-      leaveStoryAsUser(c, deps, storyId, deviceUser.id, MERGE_LEAVE_ATTEMPTS),
+      leaveStoryAsUser(c, deps, storyId, deviceUser.id, accountUser.id, MERGE_LEAVE_ATTEMPTS),
     ),
   );
 
@@ -166,6 +167,7 @@ async function leaveStoryAsUser(
   deps: UserDeps,
   storyId: string,
   userId: string,
+  intoUserId: string,
   attemptsLeft: number,
 ): Promise<void> {
   if (attemptsLeft === 0) {
@@ -178,7 +180,8 @@ async function leaveStoryAsUser(
     return;
   }
 
-  if (!(await leaveAsParticipant(c, deps, loaded, participant))) {
-    await leaveStoryAsUser(c, deps, storyId, userId, attemptsLeft - 1);
+  const heir = loaded.activeParticipants.find((p) => p.userId === intoUserId);
+  if (!(await leaveAsParticipant(c, deps, loaded, participant, heir?.id))) {
+    await leaveStoryAsUser(c, deps, storyId, userId, intoUserId, attemptsLeft - 1);
   }
 }

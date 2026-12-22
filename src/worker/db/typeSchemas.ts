@@ -100,6 +100,8 @@ const leaveStoryInputSchema = z.object({
   next: turnStateSchema,
   participantId: participantsTableSchema.shape.id,
   leftAt: participantsTableSchema.shape.leftAt.unwrap(),
+  /** Who takes over the leaver's last read passage when it is further on than theirs. */
+  carryLastReadToId: participantsTableSchema.shape.id.nullable(),
 });
 export type LeaveStoryInput = z.infer<typeof leaveStoryInputSchema>;
 

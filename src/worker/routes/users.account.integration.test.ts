@@ -10,6 +10,7 @@ import {
 } from "../../shared/api";
 import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../db/pushRepo";
+import { saveLastReadPassage } from "../db/storyRepo";
 import { findUserByClerkUserId } from "../db/userRepo";
 import {
   createBrowser,
@@ -133,6 +134,24 @@ describe("PUT /api/users/me/account", () => {
     const row = await testEnv.env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first();
 
     return z.object({ count: z.number() }).parse(row).count;
+  }
+
+  // Ben started the story, and the account and then an anonymous phone joined it. `save` stores the
+  // phone's place at the opening, as a request from the phone would.
+  async function sharedStory(clerkUserId: string) {
+    const laptop = await account(clerkUserId);
+    const ben = anonymous();
+    const storyId = await createStory(ben, nameInTest("Ben"));
+    await joinStory(laptop, storyId, nameInTest("Ana"));
+    const phone = anonymous();
+    const participantId = await joinStory(phone, storyId, nameInTest("Ana on phone"));
+    const [opening = ""] = await passageIds(laptop, storyId);
+    phone.sessionToken = await signSessionToken(clerkUserId, ORIGIN);
+    const save = async () => {
+      await saveLastReadPassage(testEnv.env.DB, storyId, participantId, opening);
+    };
+
+    return { laptop, ben, phone, storyId, opening, save };
   }
 
   describe("GET /api/users/me", () => {
@@ -435,6 +454,106 @@ describe("PUT /api/users/me/account", () => {
       expect(await storyIds(laptop)).toEqual([storyId]);
     });
 
+    it("keeps whichever last read passage is further on in each story", async () => {
+      setUp();
+      const laptop = await account("user_places");
+      const [laptopAhead, phoneAhead] = [
+        await createStory(laptop, nameInTest("Ana")),
+        await createStory(laptop, nameInTest("Ana")),
+      ];
+      const phone = anonymous();
+      await joinStory(phone, laptopAhead, nameInTest("Ana on phone"));
+      await joinStory(phone, phoneAhead, nameInTest("Ana on phone"));
+      const phoneOnly = await createStory(phone, nameInTest("Ana on phone"));
+      await writeAs(phone, laptopAhead, 1);
+      await writeAs(phone, phoneAhead, 1);
+      const [opening, reply] = await passageIds(laptop, laptopAhead);
+      const [otherOpening, otherReply] = await passageIds(laptop, phoneAhead);
+      const [alone] = await passageIds(phone, phoneOnly);
+      await saveLastRead(laptop, laptopAhead, reply);
+      await saveLastRead(phone, laptopAhead, opening);
+      await saveLastRead(laptop, phoneAhead, otherOpening);
+      await saveLastRead(phone, phoneAhead, otherReply);
+      await saveLastRead(phone, phoneOnly, alone);
+      await settle(laptop, phone);
+
+      expect((await signIn(phone, "user_places")).status).toBe(204);
+      await settle(phone);
+
+      const places = [laptopAhead, phoneAhead, phoneOnly].map(
+        async (storyId) => (await readStory(laptop, storyId)).lastReadPassageId,
+      );
+      expect(await Promise.all(places)).toEqual([reply, otherReply, alone]);
+    });
+
+    // The save lands after the merge has loaded the story and just before the leave is written, with
+    // nothing else changed. Only a carry inside the leave's own batch reads it.
+    it("keeps a place the device saves just before it leaves a shared story", async () => {
+      setUp();
+      const { laptop, ben, phone, storyId, opening, save } = await sharedStory("user_saved_late");
+
+      const response = await phone.put(PATH, {}, { env: beforeFirstLeave(env, save) });
+
+      expect(response.status).toBe(204);
+      expect((await readStory(laptop, storyId)).lastReadPassageId).toBe(opening);
+      expect((await readStory(ben, storyId)).lastReadPassageId).toBeNull();
+    });
+
+    // Another write moves the turn as the device saves, so the first leave is refused and the retry
+    // has to carry the place.
+    it("keeps a place the device saves when its first leave is refused", async () => {
+      setUp();
+      const { laptop, phone, storyId, opening, save } = await sharedStory("user_saved_clash");
+      const saveAndMoveTurn = async () => {
+        await save();
+        await testEnv.env.DB.prepare(
+          "UPDATE stories SET turn_version = turn_version + 1 WHERE id = ?",
+        )
+          .bind(storyId)
+          .run();
+      };
+
+      const response = await phone.put(PATH, {}, { env: beforeFirstLeave(env, saveAndMoveTurn) });
+
+      expect(response.status).toBe(204);
+      expect((await readStory(laptop, storyId)).lastReadPassageId).toBe(opening);
+    });
+
+    // The first device's merge leaves a left row for the account, ahead of its active one in the
+    // turn order. The second device's place must go to the active one.
+    it("hands the place to the account's active participant, not one that has left", async () => {
+      setUp();
+      const laptop = await account("user_left_row");
+      const storyId = await createStory(anonymous(), nameInTest("Ben"));
+      const firstPhone = anonymous();
+      await joinStory(firstPhone, storyId, nameInTest("Ana on first phone"));
+      await joinStory(laptop, storyId, nameInTest("Ana"));
+      expect((await signIn(firstPhone, "user_left_row")).status).toBe(204);
+      const secondPhone = anonymous();
+      await joinStory(secondPhone, storyId, nameInTest("Ana on second phone"));
+      const [opening] = await passageIds(secondPhone, storyId);
+      await saveLastRead(secondPhone, storyId, opening);
+
+      expect((await signIn(secondPhone, "user_left_row")).status).toBe(204);
+
+      expect((await readStory(laptop, storyId)).lastReadPassageId).toBe(opening);
+    });
+
+    it("keeps the device's place in a story the account has left", async () => {
+      setUp();
+      const laptop = await account("user_left_before");
+      const storyId = await createStory(laptop, nameInTest("Ana"));
+      expect((await laptop.post(`/api/stories/${storyId}/leave`, {})).status).toBe(204);
+      const phone = anonymous();
+      await joinStory(phone, storyId, nameInTest("Ana on phone"));
+      const [opening] = await passageIds(phone, storyId);
+      await saveLastRead(phone, storyId, opening);
+
+      expect((await signIn(phone, "user_left_before")).status).toBe(204);
+
+      expect((await readStory(laptop, storyId)).lastReadPassageId).toBe(opening);
+    });
+
     // The device wrote last, then left the story in the merge, so its passage is now the account
     // user's. Without moving the last contributor to the account user's active row, a skip of Ben
     // would hand the turn to the account user right after they wrote, while the client (which finds
@@ -717,6 +836,27 @@ function deviceLeavesAfterFirstLoad(base: Env, storyId: string, userId: string):
   return Object.assign(Object.create(null), base, { DB: racing });
 }
 
+// Runs `write` just before the merge's first leave is written. The merge's first batch loads the
+// story and its second is the leave.
+function beforeFirstLeave(base: Env, write: () => Promise<void>): Env {
+  const db = base.DB;
+  let batches = 0;
+  const racing = {
+    prepare: (query: string) => db.prepare(query),
+    batch: async <T>(statements: D1PreparedStatement[]) => {
+      batches += 1;
+      if (batches === 2) {
+        await write();
+      }
+
+      return db.batch<T>(statements);
+    },
+  };
+
+  // oxlint-disable-next-line typescript/no-unsafe-return -- a partial Env is the point
+  return Object.assign(Object.create(null), base, { DB: racing });
+}
+
 // The test bed's STORY_ROOM can't reach the Durable Object, so every write would log a failed
 // room notification. This room accepts and ignores them.
 function withQuietRoom(base: Env): Env {
@@ -730,6 +870,15 @@ async function signIn(browser: Browser, clerkUserId: string): Promise<Response> 
   browser.sessionToken = await signSessionToken(clerkUserId, ORIGIN);
 
   return browser.put(PATH, {});
+}
+
+async function passageIds(browser: Browser, storyId: string): Promise<string[]> {
+  return (await readStory(browser, storyId)).passages.map(({ id }) => id);
+}
+
+async function saveLastRead(browser: Browser, storyId: string, passageId = ""): Promise<void> {
+  const response = await browser.put(`/api/stories/${storyId}/last-read-passage`, { passageId });
+  expect(response.status).toBe(204);
 }
 
 async function writeAs(browser: Browser, storyId: string, turnVersion: number): Promise<void> {

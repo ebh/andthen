@@ -27,6 +27,7 @@ import {
   meResponseSchema,
   myStoriesResponseSchema,
   pushSubscriptionSchema,
+  saveLastReadPassageRequestSchema,
   skipRequestSchema,
   storyViewSchema,
   suggestionsResponseSchema,
@@ -41,6 +42,7 @@ const responseSchemas = {
   meWithMissingLegalDocumentAcceptances: meResponseSchema,
   createLegalDocumentAcceptance: createLegalDocumentAcceptanceResponseSchema,
   storyView: storyViewSchema,
+  storyViewWithLastReadPassage: storyViewSchema,
   myStories: myStoriesResponseSchema,
   myStoriesWithOpeningAuthor: myStoriesResponseSchema,
   suggestions: suggestionsResponseSchema,
@@ -61,6 +63,7 @@ const requestSchemas = {
   empty: emptyRequestSchema,
   blockUser: blockUserRequestSchema,
   createLegalDocumentAcceptance: createLegalDocumentAcceptanceRequestSchema,
+  saveLastReadPassage: saveLastReadPassageRequestSchema,
 };
 
 const responseFixtures = readFixture(3, "responses", z.record(z.string(), z.unknown()));

@@ -33,7 +33,7 @@ export type StoryRow = z.infer<typeof storyRowSchema>;
 
 /** A participant with their user's display name, which every participant's user has. */
 export const participantRowSchema = participantsTableSchema
-  .pick({ id: true, position: true, userId: true, leftAt: true })
+  .pick({ id: true, position: true, userId: true, leftAt: true, lastReadPassageId: true })
   .extend({ displayName: usersTableSchema.shape.displayName.unwrap() });
 export type ParticipantRow = z.infer<typeof participantRowSchema>;
 

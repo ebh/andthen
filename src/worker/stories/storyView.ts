@@ -22,8 +22,7 @@ export function buildStoryView(
     })),
     turn: buildTurnView(loaded, now),
     me: me.id,
-    // Not stored yet, so every reader's place is unknown.
-    lastReadPassageId: null,
+    lastReadPassageId: me.lastReadPassageId,
   };
 }
 

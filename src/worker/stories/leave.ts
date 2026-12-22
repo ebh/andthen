@@ -18,12 +18,14 @@ export interface LeaveDeps {
  * Takes `participant` out of the story as `loaded` found it: marks them left, passes the turn on
  * as a leave does, then tells the story's open sockets and the new turn holder. False when the
  * story moved on since it was loaded; nothing is written then, so the caller can reload and retry.
+ * `carryLastReadToId` is as in `leaveStory`.
  */
 export async function leaveAsParticipant(
   c: AppContext,
   deps: LeaveDeps,
   loaded: LoadedStory,
   participant: ParticipantRow,
+  carryLastReadToId: string | null = null,
 ): Promise<boolean> {
   const storyId = loaded.story.id;
   const now = deps.now();
@@ -35,6 +37,7 @@ export async function leaveAsParticipant(
     next,
     participantId: participant.id,
     leftAt: now,
+    carryLastReadToId,
   });
   if (!saved) {
     return false;

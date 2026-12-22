@@ -26,5 +26,8 @@
   "createLegalDocumentAcceptance": {
     "legalDocumentId": "terms-of-service",
     "version": 1
+  },
+  "saveLastReadPassage": {
+    "passageId": "c1"
   }
 }

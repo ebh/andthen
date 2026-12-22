@@ -11,6 +11,7 @@ const ana: ParticipantRow = {
   position: 0,
   userId: "u0",
   leftAt: null,
+  lastReadPassageId: null,
 };
 
 const ben: ParticipantRow = {
@@ -19,6 +20,7 @@ const ben: ParticipantRow = {
   position: 1,
   userId: "u1",
   leftAt: null,
+  lastReadPassageId: null,
 };
 
 const waiting: LoadedStory = {
@@ -66,6 +68,18 @@ describe("buildStoryView", () => {
       me: "p0",
       lastReadPassageId: null,
     });
+  });
+
+  // Each participant's place is private: only the caller's own goes out.
+  it("shows the caller their own last read passage and nobody else's", () => {
+    const read = { ...ana, lastReadPassageId: "c1" };
+    const both = [read, { ...ben, lastReadPassageId: "c2" }];
+    const loaded = { ...waiting, participants: both, activeParticipants: both };
+
+    const view = buildStoryView(loaded, [], read, 5);
+
+    expect(view.lastReadPassageId).toBe("c1");
+    expect(JSON.stringify(view)).not.toContain("c2");
   });
 
   it("leaves out participants who have left, and does not let them hold the turn", () => {

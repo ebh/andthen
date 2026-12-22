@@ -48,6 +48,10 @@ export const participantsTableSchema = z
     leftAt: countSchema.nullable().meta({
       description: "When the participant left the story, in epoch ms; null while they are in it.",
     }),
+    lastReadPassageId: idSchema.nullable().meta({
+      description:
+        "The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.",
+    }),
   })
   .meta({
     description:

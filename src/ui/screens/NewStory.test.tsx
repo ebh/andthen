@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Keyboard } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,11 +9,16 @@ import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
+import { keyboardClearance } from "../testing/keyboardClearanceStub";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
+vi.mock(
+  "../shell/useKeepAboveKeyboard",
+  async () => (await import("../testing/keyboardClearanceStub")).keyboardClearanceModule,
+);
 
 const HOUR_MS = 60 * 60 * 1000;
 const PITCH = /write it together/i;
@@ -163,6 +168,30 @@ describe("NewStory", () => {
   // Pins that signing in gives the page a new scroll view. On iOS the old one, revealed again by
   // `dismissTo` from /sign-in, hit-tests the page too high until it is scrolled, so the first tap
   // after signing in (such as Sign out) lands on nothing. The page's state resets with it.
+  // Pins that the form tells the keyboard hook all it scrolls by, for the opening passage only. Without it
+  // "Start the story" ends up behind the keyboard.
+  it("reports the opening's focus, typing, caret and size, and not the name's", async () => {
+    stubApi();
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByRole("textbox", { name: "Your name" }), "Ada");
+    expect(keyboardClearance.onFocus).not.toHaveBeenCalled();
+
+    const opening = screen.getByRole("textbox", { name: "Opening passage" });
+    await user.type(opening, "Once");
+    // jsdom reports no caret that only moves.
+    fireEvent.select(opening);
+    await user.tab();
+
+    expect(keyboardClearance.onFocus).toHaveBeenCalledOnce();
+    expect(keyboardClearance.onType).toHaveBeenLastCalledWith("Once");
+    expect(keyboardClearance.onCaretMove).toHaveBeenLastCalledWith(4);
+    // jsdom lays nothing out, so only the first layout arrives.
+    expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
+    expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
+  });
+
   it("starts the page afresh when sign-in state changes", async () => {
     const api = stubApi();
     api.queue("stories", jsonResponse(200, { stories: [], nextCursor: null }));

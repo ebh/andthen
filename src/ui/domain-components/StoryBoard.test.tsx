@@ -14,10 +14,15 @@ import {
 } from "../../client/testing/testFixtures";
 import { dismissTo } from "../testing/routerStub";
 import { StoryBoard } from "./StoryBoard";
+import { keyboardClearance } from "../testing/keyboardClearanceStub";
 import { inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
+vi.mock(
+  "../shell/useKeepAboveKeyboard",
+  async () => (await import("../testing/keyboardClearanceStub")).keyboardClearanceModule,
+);
 
 // A shared CI runner under coverage runs the long flows here about ten times slower than a laptop,
 // which can pass the 5s default.
@@ -63,6 +68,33 @@ describe("StoryBoard", () => {
 
     expect(screen.getByTestId("above-keyboard")).toBe(lift);
     expect(within(lift).getByRole("button", { name: "Add to the story" })).toBeInTheDocument();
+  });
+
+  // Pins that the composer tells the keyboard hook all it scrolls by. Without any one of these the line
+  // being typed can end up behind the bar.
+  it("reports the field's focus, typing, caret and size", async () => {
+    renderPage(
+      <StoryBoard
+        storyId="abc12"
+        view={myTurn}
+        refreshFailed={false}
+        refetch={vi.fn<() => void>()}
+      />,
+    );
+    const user = userEvent.setup();
+
+    const field = screen.getByLabelText("Your passage");
+    await user.type(field, "Hi");
+    // jsdom reports no caret that only moves.
+    fireEvent.select(field);
+    await user.tab();
+
+    expect(keyboardClearance.onFocus).toHaveBeenCalledOnce();
+    expect(keyboardClearance.onType).toHaveBeenLastCalledWith("Hi");
+    expect(keyboardClearance.onCaretMove).toHaveBeenLastCalledWith(2);
+    // jsdom lays nothing out, so only the first layout arrives.
+    expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
+    expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
   });
 
   it("shows a lone writer the invite link and no composer", async () => {

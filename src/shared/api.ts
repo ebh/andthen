@@ -156,13 +156,14 @@ export type BlocksResponse = z.infer<typeof blocksResponseSchema>;
 /**
  * A story the caller is in, as the list of their stories shows it. `opening` is the first passage
  * in full, and `openingAuthorId` its author's user ID; the page decides how much of it to show. An
- * older Worker omits `openingAuthorId`, and the page then hides the opening. A waiting story has no
- * holder and no end time.
+ * older Worker omits `openingAuthorId`, and the page then hides the opening. It omits
+ * `openingIsMine` too, which then counts as false. A waiting story has no holder and no end time.
  */
 export const storySummarySchema = z.object({
   id: storyIdSchema,
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
+  openingIsMine: z.boolean().optional(),
   holderName: z.string().nullable(),
   isMyTurn: z.boolean(),
   endsAt: timestampSchema.nullable(),
@@ -329,6 +330,7 @@ export const leftStoryErrorBodySchema = z.object({
   displayName: z.string(),
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
+  openingIsMine: z.boolean().optional(),
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;
 

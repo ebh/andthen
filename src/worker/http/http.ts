@@ -50,12 +50,19 @@ export class LeftStoryError extends Error {
   readonly displayName: string;
   readonly opening: string;
   readonly openingAuthorId: string;
+  readonly openingIsMine: boolean;
 
-  constructor(displayName: string, opening: string, openingAuthorId: string) {
+  constructor(
+    displayName: string,
+    opening: string,
+    openingAuthorId: string,
+    openingIsMine: boolean,
+  ) {
     super("left_story");
     this.displayName = displayName;
     this.opening = opening;
     this.openingAuthorId = openingAuthorId;
+    this.openingIsMine = openingIsMine;
   }
 }
 
@@ -222,6 +229,7 @@ export function handleError(error: Error, c: AppContext): Response {
       displayName: error.displayName,
       opening: error.opening,
       openingAuthorId: error.openingAuthorId,
+      openingIsMine: error.openingIsMine,
     };
     return c.json(body, ERROR_STATUS.left_story);
   }

@@ -24,13 +24,14 @@ interface DatedSummary {
  * sorted list, so a story can be skipped or repeated when turns or passages change between pages.
  */
 export function summariseMyStories(
+  userId: string,
   rows: MyStoryRows,
   now: number,
   page: StoriesPage,
 ): { stories: StorySummary[]; nextCursor: string | null } {
   const { after } = page;
   const sorted = rows.stories
-    .map((story) => summarise(story, rows, now))
+    .map((story) => summarise(userId, story, rows, now))
     .toSorted((a, b) => compareListOrder(listKey(a), listKey(b)));
   const remaining =
     after === null ? sorted : sorted.filter((story) => compareListOrder(listKey(story), after) > 0);
@@ -46,7 +47,12 @@ export function summariseMyStories(
   };
 }
 
-function summarise(story: MyStoryRow, rows: MyStoryRows, now: number): DatedSummary {
+function summarise(
+  userId: string,
+  story: MyStoryRow,
+  rows: MyStoryRows,
+  now: number,
+): DatedSummary {
   const writers = rows.writers.filter((writer) => writer.storyId === story.id);
   const passage = rows.passages.find((candidate) => candidate.storyId === story.id);
   if (passage === undefined) {
@@ -72,6 +78,7 @@ function summarise(story: MyStoryRow, rows: MyStoryRows, now: number): DatedSumm
       id: story.id,
       opening: passage.opening,
       openingAuthorId: passage.openingAuthorId,
+      openingIsMine: passage.openingAuthorId === userId,
       holderName: holder?.displayName ?? null,
       isMyTurn: state.currentPosition === story.myPosition,
       endsAt: turnEndsAt(state),

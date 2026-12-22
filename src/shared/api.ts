@@ -84,12 +84,17 @@ export const passageViewSchema = z.object({
 });
 export type PassageView = z.infer<typeof passageViewSchema>;
 
-/** Passages oldest first; participants in turn order; `me` is the caller's participant ID. */
+/**
+ * Passages oldest first; participants in turn order; `me` is the caller's participant ID.
+ * `lastReadPassageId` is how far the caller has read, or null while that is not known. An older
+ * Worker omits it.
+ */
 export const storyViewSchema = z.object({
   passages: z.array(passageViewSchema),
   participants: z.array(participantViewSchema),
   turn: turnViewSchema,
   me: idSchema,
+  lastReadPassageId: idSchema.nullable().default(null),
 });
 export type StoryView = z.infer<typeof storyViewSchema>;
 

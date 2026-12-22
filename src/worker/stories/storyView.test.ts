@@ -64,6 +64,7 @@ describe("buildStoryView", () => {
       participants: [{ id: "p0", userId: "u0", displayName: "Ana" }],
       turn: { holderId: "p0", endsAt: 100 + TURN_WINDOW_MS, version: 1 },
       me: "p0",
+      lastReadPassageId: null,
     });
   });
 

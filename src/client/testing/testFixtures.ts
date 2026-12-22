@@ -48,6 +48,7 @@ export function storyView({
     passages,
     participants: people,
     me: ME,
+    lastReadPassageId: null,
     turn:
       holderId === null
         ? { holderId: null, endsAt: null, version }

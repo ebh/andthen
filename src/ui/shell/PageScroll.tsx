@@ -24,14 +24,14 @@ import { PageScrollContext } from "./PageScrollContext";
  */
 interface PageScrollProps {
   children: ReactNode;
-  /** Called whenever the page scrolls, resizes or its content changes size. */
+  /** Called whenever the page scrolls or resizes. */
   onScrollPosition?: (position: ScrollPosition) => void;
 }
 
 export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
   const isFocused = useIsFocused();
   const pageScroll = useRef<unknown>(null);
-  const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
+  const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0 });
 
   const report = (change: Partial<ScrollPosition>): void => {
     position.current = { ...position.current, ...change };
@@ -56,9 +56,6 @@ export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
         }}
         onLayout={(event: LayoutChangeEvent) => {
           report({ viewportHeight: event.nativeEvent.layout.height });
-        }}
-        onContentSizeChange={(_width, height) => {
-          report({ contentHeight: height });
         }}
       >
         {children}

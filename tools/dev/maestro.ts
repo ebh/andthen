@@ -2,7 +2,7 @@
 // `pnpm maestro:install` downloads the pinned Maestro CLI into ~/Library/Caches/andthen/maestro/, one
 // folder per version that every worktree shares, so nothing is installed machine-wide. `pnpm maestro
 // [args]` runs that binary; with no arguments it runs every flow in e2e/store-app/ against the Worker in API_ORIGIN.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -10,10 +10,13 @@ import { fileURLToPath } from "node:url";
 import { buildMaestroScripts } from "../build/maestroScripts.ts";
 import { originOf, parseDevPorts, PORTS_FILE, type DevPorts } from "./devPorts.ts";
 import {
+  clearScreenArgs,
+  endTestModeArgs,
   isTestRun,
   maestroArguments,
   passedOnVariables,
   resolveApiOrigin,
+  runDevices,
   seedVariables,
 } from "./maestroCommand.ts";
 import {
@@ -43,11 +46,12 @@ async function run(args: string[]): Promise<void> {
   }
 
   const ports = readPorts();
+  const simulator = simulatorOfThisWorktree();
   let maestroArgs: string[] = [];
   try {
     const origin = (): string => resolveApiOrigin(process.env["API_ORIGIN"], ports);
     maestroArgs = maestroArguments(args, outputDir, flowsDir, origin, {
-      device: simulatorOfThisWorktree(),
+      device: simulator,
       variables: isTestRun(args)
         ? { ...passedOnVariables(process.env), ...(await seededVariables(ports, origin)) }
         : {},
@@ -59,16 +63,44 @@ async function run(args: string[]): Promise<void> {
   // The flows run these scripts. They come from the TypeScript in e2e/store-app/entries/.
   buildMaestroScripts(scriptsDir);
 
+  const devices = isTestRun(args) ? runDevices(args, simulator) : [];
+  if (isTestRun(args) && devices.length === 0) {
+    console.warn(
+      "No simulator is named, so iOS's typing tip may cover a flow. Name one with `--device <id>`.",
+    );
+  }
+  for (const device of devices) {
+    clearScreenArgs(device).forEach(simctl);
+  }
+  const endTestMode = (): void => {
+    for (const device of devices) {
+      simctl(endTestModeArgs(device));
+    }
+  };
+
   const child = spawn(pinnedMaestroBinary(), maestroArgs, {
     stdio: "inherit",
     env: maestroEnvironment(),
   });
+  // Ctrl-C reaches Maestro too, so this process only has to outlive it to end test mode.
+  process.on("SIGINT", () => undefined);
+  process.on("SIGTERM", () => child.kill());
   child.on("error", (error) => {
+    endTestMode();
     fail(`Could not start Maestro (${pinnedMaestroBinary()}): ${error.message}`);
   });
   child.on("exit", (code) => {
+    endTestMode();
     process.exit(code ?? 1);
   });
+}
+
+/** Runs `xcrun simctl`. A failure is only reported: the flows can pass without these settings. */
+function simctl(args: string[]): void {
+  const result = spawnSync("xcrun", ["simctl", ...args], { encoding: "utf8" });
+  if (result.status !== 0) {
+    console.warn(`xcrun simctl ${args.join(" ")} failed: ${result.stderr}`);
+  }
 }
 
 /** The `pnpm dev` ports of this folder, or null when `pnpm dev` is not running here. */

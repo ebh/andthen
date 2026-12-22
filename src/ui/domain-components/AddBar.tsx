@@ -1,6 +1,5 @@
 import { Checkbox, Host } from "@expo/ui";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView } from "react-native";
 import { Button, Paragraph, XStack, YStack, useTheme } from "tamagui";
 
 import { LengthLine } from "./LengthLine";
@@ -22,10 +21,10 @@ interface AddBarProps {
 }
 
 /**
- * The passage's length line and its buttons, pinned to the bottom of the screen and lifted above
- * the on-screen keyboard, so "Add to the story" is never hidden behind it. The main action comes
- * first in the tree, so a screen reader reads it before the secondary action; the row is reversed
- * to put the secondary action on the left.
+ * The passage's length line and its buttons. The page puts it in `AboveKeyboard`, so "Add to the
+ * story" is never hidden behind the on-screen keyboard. The main action comes first in the tree, so
+ * a screen reader reads it before the secondary action; the row is reversed to put the secondary
+ * action on the left.
  */
 export function AddBar({
   length,
@@ -41,57 +40,51 @@ export function AddBar({
   const theme = useTheme();
 
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      pointerEvents="box-none"
-      style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
-    >
-      <YStack pointerEvents="box-none" items="center">
-        <YStack
-          w="100%"
-          maxW="story"
-          bg="background"
-          borderTopWidth={1}
-          borderColor="border-color"
-          p="5"
-          gap="3"
-          onLayout={(event) => {
-            onHeight(event.nativeEvent.layout.height);
-          }}
-        >
-          {turnPassed !== null && (
-            <Paragraph role="status" color="muted">
-              {turnPassed}
-            </Paragraph>
-          )}
-          <LengthLine length={length} labelId={lengthLabelId} />
-          {/* On iOS this is a SwiftUI Toggle: only its switch responds to a press, not the label text. */}
-          <Host matchContents seedColor={theme.primary.val}>
-            <Checkbox
-              label="New paragraph"
-              value={newParagraph.checked}
-              onValueChange={newParagraph.onChange}
-            />
-          </Host>
-          <XStack flexDirection="row-reverse" gap="3" items="center">
-            <Button
-              size="xl"
-              theme="brand"
-              grow={1}
-              disabled={!ready}
-              aria-busy={adding}
-              onPress={() => {
-                if (!adding) {
-                  onAdd();
-                }
-              }}
-            >
-              {adding ? "Adding…" : "Add to the story"}
-            </Button>
-            {extraAction}
-          </XStack>
-        </YStack>
+    <YStack pointerEvents="box-none" items="center">
+      <YStack
+        w="100%"
+        maxW="story"
+        bg="background"
+        borderTopWidth={1}
+        borderColor="border-color"
+        p="5"
+        gap="3"
+        onLayout={(event) => {
+          onHeight(event.nativeEvent.layout.height);
+        }}
+      >
+        {turnPassed !== null && (
+          <Paragraph role="status" color="muted">
+            {turnPassed}
+          </Paragraph>
+        )}
+        <LengthLine length={length} labelId={lengthLabelId} />
+        {/* On iOS this is a SwiftUI Toggle: only its switch responds to a press, not the label text. */}
+        <Host matchContents seedColor={theme.primary.val}>
+          <Checkbox
+            label="New paragraph"
+            value={newParagraph.checked}
+            onValueChange={newParagraph.onChange}
+          />
+        </Host>
+        <XStack flexDirection="row-reverse" gap="3" items="center">
+          <Button
+            size="xl"
+            theme="brand"
+            grow={1}
+            disabled={!ready}
+            aria-busy={adding}
+            onPress={() => {
+              if (!adding) {
+                onAdd();
+              }
+            }}
+          >
+            {adding ? "Adding…" : "Add to the story"}
+          </Button>
+          {extraAction}
+        </XStack>
       </YStack>
-    </KeyboardAvoidingView>
+    </YStack>
   );
 }

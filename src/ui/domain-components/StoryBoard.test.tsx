@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
+import { createElement, StrictMode, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { takeLeftStoryNote } from "../../client/logic/leftStoryNote";
@@ -37,7 +37,50 @@ const someoneElsesTurn = storyView({
 });
 const myTurn = storyView({ participants: [ME, OTHER, THIRD], holderId: ME, lastWriterId: OTHER });
 
+const aboveKeyboard = vi.hoisted(() => ({ mounts: 0 }));
+
+vi.mock("../shell/AboveKeyboard", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../shell/AboveKeyboard")>();
+
+  return {
+    AboveKeyboard: (props: ComponentProps<typeof original.AboveKeyboard>) => {
+      useState(() => {
+        aboveKeyboard.mounts += 1;
+      });
+
+      return createElement(
+        "div",
+        { "data-testid": "above-keyboard" },
+        createElement(original.AboveKeyboard, null, props.children),
+      );
+    },
+  };
+});
+
 describe("StoryBoard", () => {
+  // Pins that what lifts the bar is on the page before the bar is. The bar arrives after the "Write
+  // your passage" button has opened the keyboard, and what mounts then never hears where the
+  // keyboard is, so on iOS the bar would sit behind it.
+  it("has the keyboard lift ready before the bar arrives", () => {
+    aboveKeyboard.mounts = 0;
+    const refetch = vi.fn<() => void>();
+    const board = (view: typeof myTurn) =>
+      inTheme(<StoryBoard storyId="abc12" view={view} refreshFailed={false} refetch={refetch} />);
+    const { rerender } = render(board(someoneElsesTurn));
+
+    expect(screen.queryByRole("button", { name: "Add to the story" })).not.toBeInTheDocument();
+    expect(aboveKeyboard.mounts).toBe(1);
+
+    rerender(board(myTurn));
+
+    expect(
+      within(screen.getByTestId("above-keyboard")).getByRole("button", {
+        name: "Add to the story",
+      }),
+    ).toBeInTheDocument();
+    expect(aboveKeyboard.mounts).toBe(1);
+  });
+
   it("shows a lone writer the invite link and no composer", async () => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>());
     renderBoard(alone);

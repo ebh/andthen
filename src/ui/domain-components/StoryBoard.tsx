@@ -39,6 +39,7 @@ import { AddBar } from "./AddBar";
 import { Composer } from "./Composer";
 import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
+import { AboveKeyboard } from "../shell/AboveKeyboard";
 import { PageScroll } from "../shell/PageScroll";
 import { SettingsButton } from "../shell/SettingsButton";
 import { SettingsSheet } from "./SettingsSheet";
@@ -385,30 +386,32 @@ export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoard
           />
         )}
       </PageScroll>
-      {composerShown && !showWriteButton && (
-        <AddBar
-          length={passageLength(draft)}
-          lengthLabelId={lengthLabelId}
-          ready={passageReady}
-          turnPassed={myTurn ? null : turnPassedLine(turnHolder(view)?.displayName ?? null)}
-          adding={sending}
-          onAdd={send}
-          newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
-          extraAction={
-            myTurn && (
-              <SuggestButton
-                loading={suggestions.state.type === "loading"}
-                buttonRef={suggestButton}
-                onPress={() => {
-                  suggestions.ask();
-                  setSuggestionsOpen(true);
-                }}
-              />
-            )
-          }
-          onHeight={setAddBarHeight}
-        />
-      )}
+      <AboveKeyboard>
+        {composerShown && !showWriteButton && (
+          <AddBar
+            length={passageLength(draft)}
+            lengthLabelId={lengthLabelId}
+            ready={passageReady}
+            turnPassed={myTurn ? null : turnPassedLine(turnHolder(view)?.displayName ?? null)}
+            adding={sending}
+            onAdd={send}
+            newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
+            extraAction={
+              myTurn && (
+                <SuggestButton
+                  loading={suggestions.state.type === "loading"}
+                  buttonRef={suggestButton}
+                  onPress={() => {
+                    suggestions.ask();
+                    setSuggestionsOpen(true);
+                  }}
+                />
+              )
+            }
+            onHeight={setAddBarHeight}
+          />
+        )}
+      </AboveKeyboard>
       {!media.md && (
         <WriteButton
           visible={myTurn && showWriteButton}

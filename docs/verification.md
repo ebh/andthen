@@ -69,7 +69,7 @@ A project hook (`tools/verify/requireMutationPass.ts`, set in `.claude/settings.
 The flows are in `e2e/store-app/`, one happy-path flow per journey, as `.claude/rules/e2e-tests.md` asks of the web suite:
 
 - share the invite link and join by the app's link (the phone joins a story another writer started, then starts its own and opens the share sheet)
-- join and write
+- join and write (with the keyboard still up when "Add to the story" is tapped)
 - skip
 - my stories after a relaunch
 - leave and rejoin

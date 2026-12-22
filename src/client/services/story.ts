@@ -2,6 +2,7 @@ import type { StoryView } from "../../shared/api";
 import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { startStoryLive, type StoryLive } from "./storyLive";
 
@@ -49,9 +50,14 @@ export function createStory(
     open = true;
     authorsShown = whenAuthorsChange(authorsSeen);
     refetch();
+    const stopSessionEnd = onSessionEnd(() => {
+      show(LOADING);
+      refetch();
+    });
 
     return () => {
       open = false;
+      stopSessionEnd();
       latest.cancel();
       stopLive();
     };

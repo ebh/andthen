@@ -4,6 +4,7 @@ import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
 import { withPageAppended } from "../logic/withPageAppended";
 import { onDeviceUserAdded } from "./account";
+import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 
 export type MyStoriesLoad =
@@ -58,11 +59,13 @@ export function createMyStories({ authorsSeen, onReturn }: MyStoriesEnvironment)
       fetchFirstPage();
     });
     const stopReturn = onReturn(reload);
+    const stopSessionEnd = onSessionEnd(reload);
 
     return () => {
       latest.cancel();
       stopAdded();
       stopReturn();
+      stopSessionEnd();
     };
   });
 

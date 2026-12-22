@@ -38,6 +38,7 @@ function stubFetch(response: Response | Error) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   setClientOutdated(false);
 });
@@ -541,6 +542,37 @@ describe("the session token on API calls", () => {
     await listMyStories();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  // Pins that a signed-in reader's request never goes out as anonymous. The Worker would answer it for
+  // someone who has blocked nobody.
+  it.each([
+    ["Clerk has no token", () => Promise.resolve(null)],
+    ["Clerk cannot be reached", () => Promise.reject(new Error("offline"))],
+  ])("fails without sending when someone is signed in and %s", async (_when, getToken) => {
+    setSessionSource({ isLoaded: true, isSignedIn: true, getToken });
+    const fetchMock = stubReplies(stories());
+
+    expect(await listMyStories()).toEqual({ ok: false, failure: { type: "network" } });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // Pins the same while Clerk loads again for longer than a request waits.
+  it("fails without sending when someone is signed in and Clerk is still loading", async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const session = await import("../services/sessionToken");
+    const api = await import("./api");
+    const signedIn = { isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("tok-1") };
+    session.setSessionSource(signedIn);
+    session.setSessionSource({ ...signedIn, isLoaded: false });
+    const fetchMock = stubReplies(stories());
+
+    const pending = api.listMyStories();
+    await vi.advanceTimersByTimeAsync(session.SIGN_IN_STATE_WAIT_MS);
+
+    expect(await pending).toEqual({ ok: false, failure: { type: "network" } });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("holds the request until Clerk has loaded", async () => {

@@ -12,9 +12,11 @@ export interface SessionSource {
 export const SIGN_IN_STATE_WAIT_MS = 3000;
 
 let source: SessionSource | null = null;
+let session: number | null = null;
+let latestSession = 0;
 let gaveUpWaiting = false;
 const waiting = new Set<() => void>();
-const signedInListeners = new Set<() => void>();
+const sessionListeners = new Set<() => void>();
 const loadedListeners = new Set<() => void>();
 
 /** Called by the account session each time Clerk's auth state changes. */
@@ -26,8 +28,8 @@ export function setSessionSource(next: SessionSource | null): void {
       listener();
     }
   }
-  if (becameSignedIn(previous, next)) {
-    for (const listener of signedInListeners) {
+  if (updateSession(previous, next)) {
+    for (const listener of sessionListeners) {
       listener();
     }
   }
@@ -39,16 +41,40 @@ export function setSessionSource(next: SessionSource | null): void {
 }
 
 /**
- * Calls `listener` when requests may start going out as a signed-in user after going out
- * anonymous: someone signs in while the page is open, or Clerk finishes loading signed in after
- * the wait for it ran out.
+ * Tells one signed-in session from the next, or null while nobody is known to be signed in. A session
+ * that Clerk drops while it loads and then reports again counts as a new one, because it may be
+ * another account's.
  */
-export function onSignedIn(listener: () => void): () => void {
-  signedInListeners.add(listener);
+export function currentSession(): number | null {
+  return session;
+}
+
+/**
+ * Calls `listener` when a signed-in session appears, on a page load too, and when it ends, here or in
+ * another tab. It runs before any request goes out as the new user.
+ */
+export function onSessionChange(listener: () => void): () => void {
+  sessionListeners.add(listener);
 
   return () => {
-    signedInListeners.delete(listener);
+    sessionListeners.delete(listener);
   };
+}
+
+/**
+ * Calls `listener` when a signed-in session ends, here or in another tab. What a page holds was that
+ * account's to see, so the page drops it.
+ */
+export function onSessionEnd(listener: () => void): () => void {
+  let previous = session;
+
+  return onSessionChange(() => {
+    const ended = previous !== null;
+    previous = session;
+    if (ended) {
+      listener();
+    }
+  });
 }
 
 /**
@@ -72,12 +98,21 @@ export function onSessionLoaded(listener: () => void): () => void {
   };
 }
 
-function becameSignedIn(previous: SessionSource | null, next: SessionSource | null): boolean {
-  if (next?.isLoaded !== true || next.isSignedIn !== true) {
+/** Whether a session appeared or ended. While Clerk loads, nothing is known to have changed. */
+function updateSession(previous: SessionSource | null, next: SessionSource | null): boolean {
+  if (next !== null && !next.isLoaded) {
     return false;
   }
 
-  return previous?.isLoaded === true ? previous.isSignedIn !== true : gaveUpWaiting;
+  const before = session;
+  if (next?.isSignedIn !== true) {
+    session = null;
+  } else if (previous?.isLoaded !== true || session === null) {
+    latestSession += 1;
+    session = latestSession;
+  }
+
+  return session !== before;
 }
 
 /**

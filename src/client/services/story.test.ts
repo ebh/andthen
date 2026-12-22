@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
+import { setSessionSource, type SessionSource } from "./sessionToken";
 import { authorsIn, createStory, nextLoad, type StoryLoad } from "./story";
 import { startStoryLive } from "./storyLive";
 
@@ -12,7 +13,14 @@ const live = vi.hoisted(() => ({
 // Opens a real WebSocket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
 vi.mock("./storyLive", () => ({ startStoryLive: vi.fn<typeof startStoryLive>(() => live) }));
 
+/** The pages a test opened. One left open would hear the next test's session end. */
+const openPages = new Set<() => void>();
+
 afterEach(() => {
+  for (const close of openPages) {
+    close();
+  }
+  openPages.clear();
   vi.mocked(startStoryLive).mockClear();
   live.setTurnEnd.mockClear();
   live.stop.mockClear();
@@ -25,6 +33,7 @@ function openPage() {
   const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
   const story = createStory("abc12", authorsSeen);
   const close = story.subscribe(() => undefined);
+  openPages.add(close);
 
   return { story, authorsSeen, close };
 }
@@ -176,6 +185,38 @@ describe("createStory", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // Pins that a sign-out in another tab takes the account's story off the page at once: the list of
+  // blocks then belongs to someone who has blocked nobody, so a blocked author's text would show.
+  it("drops the story when the session ends, and loads it as whoever is left", async () => {
+    const signedIn: SessionSource = {
+      isLoaded: true,
+      isSignedIn: true,
+      getToken: () => Promise.resolve("jwt"),
+    };
+    setSessionSource(signedIn);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, view))
+      .mockResolvedValue(jsonResponse(403, { error: "not_participant" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story, close } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+
+    setSessionSource({ ...signedIn, isSignedIn: false });
+    expect(story.getSnapshot()).toEqual({ type: "loading" });
+    expect(live.stop).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+    });
+
+    close();
+    setSessionSource(signedIn);
+    setSessionSource(null);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   // Pins that a blocked author's passage can't show on the word of a list of blocks that
   // predates it: the authors are reported before the page can render them.
   it("reports the authors in a reply before the page shows it", async () => {
@@ -223,7 +264,7 @@ describe("createStory", () => {
     });
     close();
 
-    story.subscribe(() => undefined);
+    openPages.add(story.subscribe(() => undefined));
 
     await vi.waitFor(() => {
       expect(authorsSeen).toHaveBeenCalledTimes(2);

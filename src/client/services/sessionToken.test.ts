@@ -129,58 +129,79 @@ describe("getSessionToken", () => {
   });
 });
 
-// Pins when listeners hear of a sign-in; without it the block list would keep the contents it was
-// fetched with as the anonymous user after the account signs in.
-describe("onSignedIn", () => {
-  it.each([
-    { title: "someone signs in", from: { isSignedIn: false }, to: { isSignedIn: true }, heard: 1 },
-    { title: "someone signs out", from: { isSignedIn: true }, to: { isSignedIn: false }, heard: 0 },
-    {
-      title: "a signed-in state is reported again",
-      from: { isSignedIn: true },
-      to: { isSignedIn: true },
-      heard: 0,
-    },
-    {
-      title: "Clerk loads signed in before the wait ran out",
-      from: { isLoaded: false },
-      to: { isSignedIn: true },
-      heard: 0,
-    },
-  ])("hears $heard when $title", ({ from, to, heard }) => {
-    const listener = vi.fn<() => void>();
-    sessionToken.setSessionSource(source(from));
-    sessionToken.onSignedIn(listener);
+// Pins when a session counts as a new one: the list of blocks is held from there until the merge, so a
+// session that is missed would show a blocked author's text.
+describe("currentSession and onSessionChange", () => {
+  const signedIn = { isSignedIn: true };
+  const signedOut = { isSignedIn: false };
+  const loading = { isLoaded: false, isSignedIn: undefined };
 
-    sessionToken.setSessionSource(source(to));
+  it.each([
+    { title: "a page loads signed in", states: [loading, signedIn], heard: 1, session: 1 },
+    { title: "someone signs in", states: [signedOut, signedIn], heard: 1, session: 1 },
+    {
+      title: "someone signs in through a session that loads",
+      states: [signedOut, loading, signedIn],
+      heard: 1,
+      session: 1,
+    },
+    { title: "someone signs out", states: [signedIn, signedOut], heard: 2, session: null },
+    {
+      title: "a session ends while Clerk loads",
+      states: [signedIn, loading, signedOut],
+      heard: 2,
+      session: null,
+    },
+    { title: "Clerk loads again", states: [signedIn, loading], heard: 1, session: 1 },
+    {
+      title: "a session comes back after Clerk loads again",
+      states: [signedIn, loading, signedIn],
+      heard: 2,
+      session: 2,
+    },
+    { title: "Clerk repeats itself", states: [signedIn, signedIn], heard: 1, session: 1 },
+    { title: "a page loads signed out", states: [loading, signedOut], heard: 0, session: null },
+  ])("hears $heard and has session $session when $title", ({ states, heard, session }) => {
+    const listener = vi.fn<() => void>();
+    sessionToken.onSessionChange(listener);
+
+    for (const state of states) {
+      sessionToken.setSessionSource(source(state));
+    }
 
     expect(listener).toHaveBeenCalledTimes(heard);
+    expect(sessionToken.currentSession()).toBe(session);
   });
 
-  it.each([
-    { title: "signed in", isSignedIn: true, heard: 1 },
-    { title: "signed out", isSignedIn: false, heard: 0 },
-  ])(
-    "hears $heard when Clerk loads $title after requests went out anonymous",
-    async ({ isSignedIn, heard }) => {
-      const listener = vi.fn<() => void>();
-      sessionToken.onSignedIn(listener);
-      const first = sessionToken.getSessionToken();
-      await vi.advanceTimersByTimeAsync(SIGN_IN_STATE_WAIT_MS);
-      await first;
+  it("says a session ended when it does, and not when one appears", () => {
+    const ended = vi.fn<() => void>();
+    const stop = sessionToken.onSessionEnd(ended);
 
-      sessionToken.setSessionSource(source({ isSignedIn }));
+    sessionToken.setSessionSource(source(signedIn));
+    expect(ended).not.toHaveBeenCalled();
+    sessionToken.setSessionSource(source(signedOut));
+    expect(ended).toHaveBeenCalledOnce();
+    sessionToken.setSessionSource(source(signedIn));
+    expect(ended).toHaveBeenCalledOnce();
 
-      expect(listener).toHaveBeenCalledTimes(heard);
-    },
-  );
+    stop();
+    sessionToken.setSessionSource(source(signedOut));
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
+  it("has no session once there is no source", () => {
+    sessionToken.setSessionSource(source(signedIn));
+
+    sessionToken.setSessionSource(null);
+
+    expect(sessionToken.currentSession()).toBeNull();
+  });
 
   it("stops after the listener is removed", () => {
     const listener = vi.fn<() => void>();
-    sessionToken.setSessionSource(source({ isSignedIn: false }));
-    sessionToken.onSignedIn(listener)();
+    sessionToken.onSessionChange(listener)();
 
-    sessionToken.setSessionSource(source({ isSignedIn: true }));
+    sessionToken.setSessionSource(source(signedIn));
 
     expect(listener).not.toHaveBeenCalled();
   });

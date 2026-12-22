@@ -9,14 +9,23 @@ import {
 } from "../logic/blocks";
 import { describeBlockFailure, describeBlockProgress } from "../logic/blockMessages";
 import { createLatestRequest } from "../logic/latestRequest";
-import { onDeviceUserAdded, onSignedOut } from "./account";
-import { onSignedIn } from "./sessionToken";
+import {
+  addDeviceUserToAccount,
+  awaitsDeviceUser,
+  onDeviceUserAddFailed,
+  onDeviceUserAdded,
+} from "./account";
+import { resultWithin } from "./requestLimit";
+import { onSessionChange, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
 
 export interface BlockListState {
   load: BlocksLoad;
   /** The authors shown before the request for the current list went out. */
   vouched: ReadonlySet<string>;
+  /** Whether an answer about the list is on its way, as `status` keeps `failed` until one arrives. */
+  reloading: boolean;
+  retrying: boolean;
   /** What is in flight, such as "Blocking…", until the list has reloaded; else null. */
   working: string | null;
   /** Why the last change failed, or null. Cleared by the next attempt. */
@@ -31,7 +40,11 @@ export interface BlockList extends Store<BlockListState> {
    * for an unblock of a user the list holds no block on.
    */
   change: (action: BlockAction, userId: string) => void;
+  /** Loads the list again after it failed. Ignored while a retry is out. */
+  tryAgain: () => void;
 }
+
+export const BLOCKS_WAIT_LIMIT_MS = 10_000;
 
 const NOBODY: ReadonlySet<string> = new Set();
 
@@ -41,25 +54,31 @@ export function createBlockList(): BlockList {
   const seen = new Set<string>();
   let reloadQueued = false;
   let changing = false;
+  let lastReload = Promise.resolve();
 
   const list = createStore<BlockListState>(
-    { load: BLOCKS_LOADING, vouched: NOBODY, working: null, error: null },
+    {
+      load: BLOCKS_LOADING,
+      vouched: NOBODY,
+      reloading: true,
+      retrying: false,
+      working: null,
+      error: null,
+    },
     () => {
       reloadSoon();
       const stops = [
-        // Joining an account merges the device user's blocks into the account's.
-        onDeviceUserAdded(() => {
-          void reload();
-        }),
-        // The previous account's blocks must not outlive it: drop them at once, so the page fails
-        // closed, then load the list of the anonymous user this browser now is.
-        onSignedOut(() => {
+        onDeviceUserAdded(startReload),
+        // Another user's blocks must not outlive their session.
+        onSessionChange(() => {
           dropList();
-          void reload();
+          startReload();
         }),
-        // A sign-in makes the list the anonymous user's. Drop it, so the page fails closed, and
-        // wait for the merge to reload it: a list fetched now would lack the device user's blocks.
-        onSignedIn(dropList),
+        onDeviceUserAddFailed(() => {
+          if (awaitsDeviceUser()) {
+            fail();
+          }
+        }),
       ];
 
       return () => {
@@ -71,18 +90,49 @@ export function createBlockList(): BlockList {
     },
   );
 
+  function startReload(): void {
+    lastReload = reload();
+  }
+
+  // The account's list lacks the blocks made on this device until the merge, so loading it sooner would
+  // show a blocked author's text. The merge starts a reload once it succeeds.
   async function reload(): Promise<void> {
     const isLatest = latest.start();
+    await sessionIsLoaded();
+    if (!isLatest() || awaitsDeviceUser()) {
+      return;
+    }
+
     // Only authors shown before the request went out can be vouched for by its reply.
     const shownBefore = new Set(seen);
-    const result = await listBlocks();
+    const result = await resultWithin(BLOCKS_WAIT_LIMIT_MS, listBlocks());
     if (isLatest()) {
       list.update((state) => ({
         ...state,
         load: nextBlocksLoad(state.load, result),
         vouched: result.ok ? shownBefore : state.vouched,
+        reloading: false,
+        retrying: false,
       }));
     }
+  }
+
+  function fail(): void {
+    list.update((state) => ({
+      ...state,
+      load: { ...state.load, status: "failed" },
+      reloading: false,
+      retrying: false,
+    }));
+  }
+
+  async function reloadOrMerge(): Promise<void> {
+    if (awaitsDeviceUser()) {
+      await addDeviceUserToAccount();
+    } else {
+      startReload();
+    }
+    await lastReload;
   }
 
   // Replies that arrive together report their authors before this runs, so they share a fetch.
@@ -94,13 +144,21 @@ export function createBlockList(): BlockList {
     reloadQueued = true;
     queueMicrotask(() => {
       reloadQueued = false;
-      void reload();
+      startReload();
     });
   }
 
-  // Dropped with the list, so the page fails closed until a list fetched afterwards arrives.
+  // The page fails closed until a list fetched afterwards arrives. A reply already on its way
+  // describes the user this browser no longer is.
   function dropList(): void {
-    list.update((state) => ({ ...state, load: BLOCKS_LOADING, vouched: NOBODY }));
+    latest.cancel();
+    list.update((state) => ({
+      ...state,
+      load: BLOCKS_LOADING,
+      vouched: NOBODY,
+      reloading: true,
+      retrying: false,
+    }));
   }
 
   return {
@@ -111,7 +169,8 @@ export function createBlockList(): BlockList {
       for (const userId of userIds) {
         seen.add(userId);
       }
-      if (needsFetch) {
+      if (needsFetch && !awaitsDeviceUser()) {
+        list.update((state) => ({ ...state, reloading: true }));
         reloadSoon();
       }
     },
@@ -127,7 +186,7 @@ export function createBlockList(): BlockList {
       void (async () => {
         const result = await request();
         if (result.ok) {
-          await reload();
+          await reloadOrMerge();
         } else {
           const error = describeBlockFailure(action, result.failure);
           list.update((state) => ({ ...state, error }));
@@ -135,6 +194,14 @@ export function createBlockList(): BlockList {
         changing = false;
         list.update((state) => ({ ...state, working: null }));
       })();
+    },
+    tryAgain() {
+      if (list.getSnapshot().retrying) {
+        return;
+      }
+
+      list.update((state) => ({ ...state, reloading: true, retrying: true }));
+      void reloadOrMerge();
     },
   };
 }

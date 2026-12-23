@@ -25,6 +25,10 @@ vi.mock("@clerk/expo/web", () => ({
 }));
 vi.mock("@clerk/expo/experimental", () => ({ useSSO: () => ({ startSSOFlow }) }));
 vi.mock("expo-router", () => routerStub);
+// The store app's form asks how tall the header is; jsdom has no navigation stack to say.
+vi.mock("expo-router/react-navigation", async () => ({
+  HeaderHeightContext: (await import("react")).createContext(0),
+}));
 vi.mock("../../client/services/account", () => ({
   addDeviceUserToAccount: vi.fn<() => Promise<void>>(),
 }));
@@ -166,10 +170,12 @@ describe("SignIn", () => {
 
 describe("SignIn on native", () => {
   // Pins the store apps' wiring: our email form stands where Clerk's web form does, a failed step
-  // shows our sentence for it and can be retried, and the code step finishes the session. The merge
-  // and redirect once signed in belong to `SignInPage`, which the web test above covers. The
-  // branches of the flow are tested in `emailSignIn.test.ts`.
-  it("shows a failed step's message, then signs in with an emailed code", async () => {
+  // shows our sentence for it, a refused code is replaced by the next digit typed, a new code can
+  // be asked for after the wait, and the code step finishes the session. The merge and redirect
+  // once signed in belong to `SignInPage`, which the web tests above cover. The branches of the
+  // flow are tested in `emailSignIn.test.ts`.
+  it("signs a known address in with an emailed code, through a refusal and a resend", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(clerk.signInAttempt.create).mockResolvedValueOnce({
       error: {
         code: "api_response_error",
@@ -178,23 +184,94 @@ describe("SignIn on native", () => {
         errors: [{ code: "form_param_format_invalid", meta: { paramName: "identifier" } }],
       },
     });
-    const user = userEvent.setup();
+    vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mockResolvedValueOnce({
+      error: { code: "form_code_incorrect", message: "m" },
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
     renderPage(<NativeSignIn />);
 
     expect(screen.queryByTestId("clerk-sign-in")).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Email"), "nope");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
 
     expect(
       await screen.findByText("That email address doesn’t look right. Check it and try again."),
     ).toHaveAttribute("role", "alert");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
 
     await user.clear(screen.getByLabelText("Email"));
     await user.type(screen.getByLabelText("Email"), "writer@example.com");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.type(await screen.findByLabelText("Code"), "424242");
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+
+    const code = await screen.findByLabelText("Code");
+    expect(screen.getByText("writer@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
+    expect(clerk.signInAttempt.create).toHaveBeenCalledTimes(2);
+
+    // A code refused for being short is finished off rather than started again.
+    vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mockResolvedValueOnce({
+      error: { code: "form_code_incorrect", message: "m" },
+    });
+    await user.type(code, "42424");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await user.type(code, "2");
+    expect(code).toHaveValue("424242");
+    await user.clear(code);
+
+    await user.type(code, "111111");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(code).toHaveValue("111111");
+    await user.type(code, "4");
+    expect(code).toHaveValue("4");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: /^Send a new code in \d+s$/ })).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    // A new code that Clerk refuses, or that never reaches it, says so and can be asked for again.
+    vi.mocked(clerk.signInAttempt.emailCode.sendCode)
+      .mockResolvedValueOnce({ error: { code: "api_response_error", message: "m" } })
+      .mockRejectedValueOnce(new Error("offline"));
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t send a new code. Try again.",
+    );
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t reach the sign-in service. Try again.",
+    );
+    // While a new code is on its way the rest of the form waits for it.
+    const sent = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signInAttempt.emailCode.sendCode).mockReturnValueOnce(sent.promise);
+    const verifications = vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+
+    expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Use a different email" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+    await user.type(code, "99{Enter}");
+    expect(code).toHaveValue("4");
+    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledTimes(verifications);
+
+    sent.resolve({ error: null });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "New code sent. Use the newest one.",
+    );
+    expect(code).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Send a new code in 30s" })).toBeDisabled();
+    expect(clerk.signInAttempt.emailCode.sendCode).toHaveBeenCalledTimes(4);
+
+    // A second press while the code is being checked asks nothing more of Clerk.
+    const verified = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mockReturnValueOnce(verified.promise);
+    await user.type(code, "424242");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: "Signing in…" }));
+    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledTimes(verifications + 1);
+    verified.resolve({ error: null });
 
     await waitFor(() => {
       expect(clerk.signInAttempt.finalize).toHaveBeenCalledOnce();
@@ -202,26 +279,83 @@ describe("SignIn on native", () => {
     expect(clerk.signInAttempt.create).toHaveBeenLastCalledWith({
       identifier: "writer@example.com",
     });
-    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledWith({ code: "424242" });
+    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenLastCalledWith({ code: "424242" });
+    vi.useRealTimers();
   });
 
-  it("asks a new address for a password, then a code", async () => {
+  // Pins the sign-up path: a new address is asked for a password, which can be shown, then a
+  // code. It also pins that each button names the work under way, that the address can be changed
+  // part-way, and that an unreachable service says so without marking the field wrong.
+  it("signs a new address up, naming the work under way, and lets the address be changed", async () => {
     vi.mocked(clerk.signInAttempt.create).mockResolvedValue({
       error: { code: "form_identifier_not_found", message: "Not found" },
     });
+    const held = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signUpAttempt.password).mockReturnValueOnce(held.promise);
     const user = userEvent.setup();
     renderPage(<NativeSignIn />);
 
+    // What is typed while the address is being checked does not reach the next step.
+    const checked = Promise.withResolvers<{ error: { code: string; message: string } }>();
+    vi.mocked(clerk.signInAttempt.create).mockReturnValueOnce(checked.promise);
+    await user.type(screen.getByLabelText("Email"), " typo@example.com ");
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+    await user.type(screen.getByLabelText("Email"), "x");
+    expect(screen.getByLabelText("Email")).toHaveValue(" typo@example.com ");
+    checked.resolve({ error: { code: "form_identifier_not_found", message: "Not found" } });
+    expect(await screen.findByText("typo@example.com")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Use a different email" }));
+    await user.clear(screen.getByLabelText("Email"));
     await user.type(screen.getByLabelText("Email"), "new@example.com");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.type(await screen.findByLabelText("Password"), "a-password-long-enough");
-    await user.click(screen.getByRole("button", { name: "Create account" }));
-    await user.type(await screen.findByLabelText("Code"), "424242");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
 
+    const password = await screen.findByLabelText("Password");
+    expect(screen.getByText("At least 15 characters.")).toBeInTheDocument();
+    await user.type(password, "a-password-long-enough");
+    // jsdom's field does not hide what is typed, so only the button's two states show here.
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(screen.getByRole("button", { name: "Show password" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("button", { name: "Checking…" })).toHaveAttribute("aria-busy", "true");
+    held.resolve({ error: null });
+
+    // The address can be changed from the code step too, which starts the fields again.
+    await screen.findByLabelText("Code");
+    await user.click(screen.getByRole("button", { name: "Use a different email" }));
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+    expect(await screen.findByLabelText("Password")).toHaveValue("");
+    await user.type(screen.getByLabelText("Password"), "a-password-long-enough");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await user.type(await screen.findByLabelText("Code"), "424242");
+    const checking = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signUpAttempt.verifications.verifyEmailCode).mockReturnValueOnce(
+      checking.promise,
+    );
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.click(screen.getByRole("button", { name: "Creating account…" }));
+    expect(clerk.signUpAttempt.verifications.verifyEmailCode).toHaveBeenCalledOnce();
+    checking.resolve({ error: null });
     await waitFor(() => {
       expect(clerk.signUpAttempt.finalize).toHaveBeenCalledOnce();
     });
+    vi.mocked(clerk.signUpAttempt.finalize).mockClear();
+    vi.mocked(clerk.signUpAttempt.verifications.verifyEmailCode).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t reach the sign-in service. Try again.",
+    );
+    expect(screen.getByLabelText("Code")).not.toHaveAttribute("aria-invalid", "true");
+
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => {
+      expect(clerk.signUpAttempt.finalize).toHaveBeenCalledOnce();
+    });
+    expect(clerk.signUpAttempt.password).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -253,9 +387,9 @@ describe("Google on the store apps' sign-in", () => {
     expect(startSSOFlow).toHaveBeenCalledTimes(2);
   });
 
-  // Pins that the button names what it is doing and can't be pressed twice while Google's page is
-  // open. Without it a second tap would start a second flow.
-  it("says it is signing in, and is disabled, while Clerk's flow runs", async () => {
+  // Pins that the page says what it is waiting for, and that no way of signing in can be pressed
+  // while Google's page is open. Without it a second tap would start a second flow.
+  it("says it is waiting for Google, and holds both buttons, while Clerk's flow runs", async () => {
     const flow = Promise.withResolvers<Awaited<ReturnType<StartSSOFlow>>>();
     startSSOFlow.mockReturnValueOnce(flow.promise);
     const user = userEvent.setup();
@@ -263,7 +397,9 @@ describe("Google on the store apps' sign-in", () => {
 
     await user.click(screen.getByRole("button", { name: "Continue with Google" }));
 
-    expect(screen.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue with email" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Waiting for Google…");
 
     flow.resolve({ createdSessionId: null, authSessionResult: { type: "dismiss" } });
 

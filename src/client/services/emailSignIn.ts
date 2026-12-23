@@ -3,6 +3,9 @@ import { blamesInput, clerkFailureCodes, clerkFailureMessage } from "../logic/cl
 /** The Clerk instance sets this minimum; the form checks it first to spare a round trip. */
 export const MIN_PASSWORD_LENGTH = 15;
 
+/** The length of an emailed code. */
+export const CODE_LENGTH = 6;
+
 const SIGN_IN_FALLBACK = "Couldn’t sign in. Try again.";
 const SIGN_UP_FALLBACK = "Couldn’t create your account. Try again.";
 
@@ -206,7 +209,7 @@ export async function submitStep(
   }
 
   if (code === "") {
-    return { step, error: wrongInput("Enter the 6-digit code.") };
+    return { step, error: wrongInput(`Enter the ${CODE_LENGTH.toString()}-digit code.`) };
   }
 
   const finished =

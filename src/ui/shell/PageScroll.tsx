@@ -30,6 +30,11 @@ interface PageScrollProps {
   onScrollPosition?: (position: ScrollPosition) => void;
   scroller?: PageScroller;
   ownsInsets?: boolean;
+  /**
+   * Lets a scroll the page asks for go above the content, under a see-through header. iOS otherwise
+   * stops it at the content's start, which is a header's height short of the page's top.
+   */
+  scrollsUnderHeader?: boolean;
 }
 
 export function PageScroll({
@@ -37,6 +42,7 @@ export function PageScroll({
   onScrollPosition,
   scroller,
   ownsInsets = false,
+  scrollsUnderHeader = false,
 }: PageScrollProps) {
   const isFocused = useIsFocused();
   const pageScroll = useRef<unknown>(null);
@@ -64,6 +70,7 @@ export function PageScroll({
         contentInsetAdjustmentBehavior={ownsInsets ? "never" : "automatic"}
         automaticallyAdjustKeyboardInsets={isFocused && !ownsInsets}
         keyboardShouldPersistTaps="handled"
+        {...(scrollsUnderHeader && { scrollToOverflowEnabled: true })}
         keyboardDismissMode="interactive"
         scrollEventThrottle={16}
         onScrollBeginDrag={grabbed}

@@ -36,7 +36,7 @@ export function SignInPage({ form, aside }: SignInPageProps) {
   const stage = useSyncExternalStore(completion.subscribe, completion.getSnapshot);
 
   return (
-    <PageScroll>
+    <PageScroll scrollsUnderHeader>
       <XStack bg="background" grow={1} flexDirection="column md:row">
         {stage === "form" && aside}
         <YStack flex="md:1" grow={1} px="5 md:8" pt="5 md:28" pb="10" items="center">

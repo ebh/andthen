@@ -1,13 +1,9 @@
 // The stock Switch skin doesn't reset the browser's default button border, so it shows as a 2px outset.
 import "@tamagui/core/reset.css";
 import "../../tamagui.generated.css";
-import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
-import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
-import { SourceSerif4_400Regular } from "@expo-google-fonts/source-serif-4/400Regular";
-import { SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4/600SemiBold";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
-import { FontDisplay, useFonts } from "expo-font";
+import { useFonts } from "expo-font";
 import { useColorScheme } from "react-native";
 import { TamaguiProvider } from "tamagui";
 import { z } from "zod";
@@ -15,6 +11,7 @@ import { z } from "zod";
 import { tamaguiConfig } from "../../tamagui.config";
 import { themeNameFor } from "../client/logic/themeName";
 import { AccountSessionProvider } from "../client/hooks/AccountSessionProvider";
+import { APP_FONTS } from "../client/platform/platformFonts";
 import { BlocksProvider } from "../client/hooks/useBlocks";
 import type { DevDeviceTokenGate as DevDeviceTokenGateType } from "../ui/shell/DevDeviceTokenGate";
 import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";
@@ -40,12 +37,7 @@ export default function Layout() {
   const scheme = useColorScheme();
   // Render at once and let the fonts swap in. Returning null until they load left the page white
   // for the whole download.
-  useFonts({
-    Inter_400Regular: { uri: Inter_400Regular, display: FontDisplay.SWAP },
-    Inter_600SemiBold: { uri: Inter_600SemiBold, display: FontDisplay.SWAP },
-    SourceSerif4_400Regular: { uri: SourceSerif4_400Regular, display: FontDisplay.SWAP },
-    SourceSerif4_600SemiBold: { uri: SourceSerif4_600SemiBold, display: FontDisplay.SWAP },
-  });
+  useFonts(APP_FONTS);
 
   const app = (
     <AccountSessionProvider>

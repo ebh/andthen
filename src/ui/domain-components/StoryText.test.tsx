@@ -8,6 +8,7 @@ import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import type { RevealedPassages } from "../../client/logic/blocks";
 import type { PassageView } from "../../shared/api";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { setViewport } from "../testing/testScreen";
 import { StoryText, type StoryTextProps } from "./StoryText";
 
 const turns: PassageView[] = [
@@ -65,6 +66,10 @@ function Story(props: Partial<StoryTextProps>) {
 
 function story(): HTMLElement {
   return screen.getByRole("region", { name: "The story so far" });
+}
+
+function nameOn(button: string): HTMLElement {
+  return within(screen.getByRole("button", { name: button })).getByText("Ana");
 }
 
 describe("StoryText", () => {
@@ -170,5 +175,28 @@ describe("StoryText", () => {
     await userEvent.setup().click(screen.getByText("Morning came."));
 
     expect(onPick).toHaveBeenCalledExactlyOnceWith("c4");
+  });
+
+  // Pins that a name answers for its own passages. Ana wrote either side of Ben here, and both of
+  // her names once stood out for either of them.
+  it("makes only the name of the passage under the pointer stand out, and only its own text", async () => {
+    setViewport(1440, 900);
+    renderPage(<Story wide />);
+    const user = userEvent.setup();
+    const [first, second] = [nameOn("Ana, passage 1"), nameOn("Ana, passage 3")];
+
+    await user.hover(screen.getByText("Or so it seemed."));
+    expect(first).toHaveStyle({ fontWeight: "400" });
+    expect(second).toHaveStyle({ fontWeight: "600" });
+
+    await user.unhover(screen.getByText("Or so it seemed."));
+    expect(second).toHaveStyle({ fontWeight: "400" });
+
+    const unlit = getComputedStyle(screen.getByText("Or so it seemed.")).backgroundColor;
+    await user.hover(first);
+    expect(first).toHaveStyle({ fontWeight: "600" });
+    expect(second).toHaveStyle({ fontWeight: "400" });
+    expect(screen.getByText("Or so it seemed.")).toHaveStyle({ backgroundColor: unlit });
+    expect(screen.getByText("A fox found a key.")).not.toHaveStyle({ backgroundColor: unlit });
   });
 });

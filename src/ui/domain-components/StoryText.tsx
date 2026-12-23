@@ -24,7 +24,7 @@ import { createFade } from "../../client/services/fade";
 import { reduceMotion } from "../../client/services/reduceMotion";
 import type { PassageView } from "../../shared/api";
 import { ObscuredPassage, storeAppLabel } from "../ui-components/custom/ObscuredPassage";
-import { AuthorMargin, type PointedAt } from "./AuthorMargin";
+import { AuthorMargin } from "./AuthorMargin";
 
 export interface StoryTextProps {
   passages: readonly PassageView[];
@@ -50,8 +50,8 @@ export interface StoryTextProps {
 interface RowProps extends StoryTextProps {
   row: StoryRow;
   first: boolean;
-  pointedAt: PointedAt | null;
-  onPointAt: (pointedAt: PointedAt | null) => void;
+  pointedAt: readonly string[];
+  onPointAt: (passageIds: readonly string[]) => void;
 }
 
 interface PassageProps extends RowProps {
@@ -70,7 +70,7 @@ export function StoryText(props: StoryTextProps) {
   const { passages, firstNewPassageId, wide, places } = props;
   const rows = useMemo(() => storyRows(passages, firstNewPassageId), [passages, firstNewPassageId]);
   const { bodyRef } = places;
-  const [pointedAt, setPointedAt] = useState<PointedAt | null>(null);
+  const [pointedAt, setPointedAt] = useState<readonly string[]>([]);
 
   return (
     <XStack ref={bodyRef} role="region" aria-label="The story so far" w="100%" gap={MARGIN_GAP}>
@@ -174,14 +174,11 @@ function Passage(props: PassageProps) {
 const ROUNDS_EACH_LINE = isWeb ? { style: { boxDecorationBreak: "clone" } as const } : {};
 
 function PassageText(props: PassageProps) {
-  const { shown, row, wide, lit, pickedPassageId, onPick, pointedAt, onPointAt } = props;
+  const { shown, wide, lit, pickedPassageId, onPick, pointedAt, onPointAt } = props;
   const { passage } = shown;
   const highlight = useTheme().highlight.val;
   const picked = pickedPassageId === passage.id;
-  const isPointedAt =
-    pointedAt?.rowId === row.id &&
-    pointedAt.authorId === passage.authorId &&
-    (pointedAt.passageId === null || pointedAt.passageId === passage.id);
+  const isPointedAt = pointedAt.includes(passage.id);
 
   return (
     <Text
@@ -206,10 +203,10 @@ function PassageText(props: PassageProps) {
         }),
         ...(wide && {
           onMouseEnter: () => {
-            onPointAt({ rowId: row.id, authorId: passage.authorId, passageId: passage.id });
+            onPointAt([passage.id]);
           },
           onMouseLeave: () => {
-            onPointAt(null);
+            onPointAt([]);
           },
         }),
       })}

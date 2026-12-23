@@ -187,6 +187,7 @@ Inside Tamagui's `Dialog` and `AlertDialog`, a close part names itself "Dialog C
 A UI change is done when:
 
 - you have looked at every changed page in `light` and `dark` (set `prefers-color-scheme`), at 375px and at desktop width, on the web and on the iOS and Android simulators
+- you have used every changed page on the web's production build and on an iOS release build (`docs/verification.md`, "Development builds and release builds"), because a development build runs different code
 - the pull request names the principles in `docs/design.md` the change serves and, for a redesign, says how it beats the current design, with before and after screenshots for each platform
 - every component use fits the "Components" section
 - every control that changes the route is a link, and every other control is a button

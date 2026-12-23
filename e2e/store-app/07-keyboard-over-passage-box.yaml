@@ -2,8 +2,8 @@ appId: page.andthen.app
 ---
 # The "Add to the story" button stays above an open keyboard, whichever way the keyboard opened. Each
 # half taps the button with the keyboard still up, so a button behind the keyboard sends nothing and
-# the turn does not move. Both stories are seeded by `pnpm maestro` on the local Worker, with the
-# phone holding the turn.
+# the turn does not move. Both stories are seeded by `pnpm maestro` on the local Worker, and the phone
+# joins each to take the turn.
 
 # A short story: the passage box is on screen, and "Write your passage" stands under it.
 - runFlow: subflows/open-seeded-story.yaml

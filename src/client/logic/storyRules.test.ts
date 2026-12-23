@@ -7,6 +7,7 @@ import {
   myUserId,
   skipLabel,
   turnAfterLeaving,
+  turnAfterSkipping,
   turnPassedLine,
 } from "./storyRules";
 import { ME, OTHER, THIRD, storyView, userIdOf } from "../testing/testFixtures";
@@ -143,6 +144,21 @@ describe("turnAfterLeaving", () => {
     const view = storyView({ participants: [OTHER, ME], holderId: ME, lastWriterId: OTHER });
 
     expect(turnAfterLeaving(view)).toEqual({ type: "waits" });
+  });
+});
+
+describe("turnAfterSkipping", () => {
+  it("passes over whoever wrote last, and is null when nobody can take the turn", () => {
+    const view = storyView({
+      participants: [ME, OTHER, THIRD],
+      holderId: OTHER,
+      lastWriterId: THIRD,
+    });
+
+    expect(turnAfterSkipping(view)?.id).toBe(ME);
+    expect(
+      turnAfterSkipping({ ...view, turn: { ...view.turn, holderId: ME, endsAt: 1 } }),
+    ).toBeNull();
   });
 });
 

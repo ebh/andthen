@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+
+import { storyLayout } from "./storyLayout";
+
+const at = (width: number, height: number, isWeb: boolean, textScale = 1) =>
+  storyLayout({ width, height, isWeb, textScale });
+
+describe("storyLayout", () => {
+  it.each([
+    ["iPhone", 390, 844, false, "phone"],
+    ["iPhone on its side", 844, 390, false, "phone"],
+    ["iPad upright", 834, 1194, false, "pad"],
+    ["iPad on its side", 1194, 834, false, "pad"],
+    ["phone browser", 375, 667, true, "phone"],
+    ["narrow browser window", 800, 800, true, "pad"],
+    ["last width before the left column", 959, 800, true, "pad"],
+    ["desktop", 960, 800, true, "desk"],
+    ["short desktop window", 1280, 480, true, "desk"],
+  ] as const)("lays out an %s", (_name, width, height, isWeb, kind) => {
+    expect(at(width, height, isWeb).kind).toBe(kind);
+  });
+
+  it("keeps the page centred past its widest", () => {
+    expect(at(1400, 900, true).sideRoom).toBe(0);
+    expect(at(1920, 900, true).sideRoom).toBe(260);
+  });
+
+  it.each([
+    [1600, "beside"],
+    [1599, "instead"],
+    [1272, "instead"],
+    [1271, "over"],
+  ] as const)("puts the panel at %i px %s the names", (width, panel) => {
+    expect(at(width, 900, true).panel).toBe(panel);
+  });
+
+  it.each([
+    [390, "full"],
+    [389, "tight"],
+    [375, "tight"],
+    [374, "least"],
+  ] as const)("gives the writing bar of a %i px screen %s room", (width, barRoom) => {
+    expect(at(width, 800, true).barRoom).toBe(barRoom);
+  });
+
+  it("knows large text and a narrow phone", () => {
+    expect(at(390, 844, false, 1.2).largeText).toBe(false);
+    expect(at(390, 844, false, 1.25).largeText).toBe(true);
+    expect(at(375, 667, false).narrowPhone).toBe(true);
+    expect(at(667, 375, false).narrowPhone).toBe(true);
+    expect(at(390, 844, false).narrowPhone).toBe(false);
+    expect(at(375, 667, true).narrowPhone).toBe(false);
+  });
+});

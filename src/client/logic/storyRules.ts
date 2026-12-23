@@ -1,6 +1,6 @@
 import type { StoryView } from "../../shared/api";
 import { canBlock } from "../../shared/blocks";
-import { canSkip, onLeave, type TurnState } from "../../shared/turnOrder";
+import { canSkip, onLeave, skip, type TurnState } from "../../shared/turnOrder";
 
 /** What an author's menu offers about blocking them. */
 export type BlockOffer =
@@ -85,6 +85,22 @@ export function turnAfterLeaving(view: StoryView): TurnAfterLeaving {
   }
 
   return { type: "passes_to", displayName: next.displayName };
+}
+
+export function turnAfterSkipping(view: StoryView): StoryView["participants"][number] | null {
+  if (!canSkipTurn(view)) {
+    return null;
+  }
+
+  const positionOf = (participantId: string | null): number =>
+    view.participants.findIndex(({ id }) => id === participantId);
+  const skipped = skip(turnOrderState(view, positionOf(view.turn.holderId)), 0, {
+    skipperPosition: positionOf(view.me),
+    turnVersion: view.turn.version,
+  });
+  const next = skipped.ok ? skipped.state.currentPosition : null;
+
+  return next === null ? null : (view.participants[next] ?? null);
 }
 
 /**

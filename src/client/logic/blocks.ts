@@ -83,6 +83,18 @@ export function revealFor(reveal: Reveal, blockId: string | null): Reveal {
   return reveal.blockId === blockId ? reveal : { blockId, shown: false };
 }
 
+/** The passages the user chose to see, each with the block on its author at the time. */
+export type RevealedPassages = ReadonlyMap<string, string | null>;
+
+/** A reveal lasts until the author's block changes, such as when a list that failed arrives. */
+export function isRevealed(
+  revealed: RevealedPassages,
+  passageId: string,
+  blockId: string | null,
+): boolean {
+  return revealed.get(passageId) === blockId;
+}
+
 /** Whether this `KeyboardEvent.key` shows a stand-in, as it would press a button. */
 export function isRevealKey(key: string): boolean {
   return key === "Enter" || key === " ";

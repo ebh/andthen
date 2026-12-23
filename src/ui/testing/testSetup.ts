@@ -10,6 +10,15 @@ if (typeof window !== "undefined") {
     value: () => ({ cancel: () => undefined }),
     configurable: true,
   });
+  // jsdom lays nothing out, so an element never changes size.
+  Object.defineProperty(window, "ResizeObserver", {
+    value: class {
+      readonly observe = (): void => undefined;
+      readonly unobserve = (): void => undefined;
+      readonly disconnect = (): void => undefined;
+    },
+    configurable: true,
+  });
 }
 
 afterEach(() => {

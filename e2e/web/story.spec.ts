@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import {
   PHONE,
@@ -255,6 +255,82 @@ test("on a short phone screen the write button takes the writer to the composer 
   await expect(write).toBeHidden();
 });
 
+// Playwright has no on-screen keyboard, so the test shrinks what `visualViewport` reports, which is
+// all a phone's browser does when its keyboard opens.
+test("the keyboard in a phone's browser covers neither the bar nor the line being typed", async ({
+  names,
+  browser,
+}) => {
+  const ana = await newWriter(browser, PHONE);
+  const ben = await newWriter(browser, PHONE);
+  const inviteLink = await startStory(
+    ana,
+    names.ana,
+    "The tide came in twice that night. ".repeat(7),
+  );
+  await joinStory(ben, inviteLink, names.ben);
+  const field = ben.getByRole("textbox", { name: "Your passage" });
+  const bar = ben.getByRole("button", { name: "Add to the story" });
+  const keyboardTop = 400;
+
+  await field.focus();
+  await openKeyboard(ben, keyboardTop);
+  await field.pressSequentially(
+    "By morning the boats sat in the road and the road was nowhere. ".repeat(3),
+  );
+
+  await expect.poll(async () => bottomOf(bar)).toBeLessThanOrEqual(keyboardTop);
+  const barTop = (await bar.boundingBox())?.y ?? 0;
+  await expect.poll(async () => bottomOf(field)).toBeLessThanOrEqual(barTop);
+
+  // Rereading with the field still focused: the page stays where the writer scrolled it.
+  await field.hover();
+  await ben.mouse.wheel(0, -5000);
+  const opening = ben.getByText("The tide came in twice that night.").first();
+  await expect(opening).toBeInViewport();
+  await ben.waitForTimeout(500);
+  await expect(opening).toBeInViewport();
+  // A taller keyboard makes the page shorter, and still leaves the writer where they are.
+  await openKeyboard(ben, keyboardTop - 40);
+  await expect.poll(async () => bottomOf(bar)).toBeLessThanOrEqual(keyboardTop - 40);
+  await ben.waitForTimeout(500);
+  await expect(opening).toBeInViewport();
+  await openKeyboard(ben, keyboardTop);
+  await expect(field).toBeFocused();
+  await ben.keyboard.type("x");
+  await expect.poll(async () => bottomOf(field)).toBeLessThanOrEqual(barTop);
+});
+
+test("the keyboard in a phone's browser does not cover the name field on the start and join pages", async ({
+  names,
+  browser,
+}) => {
+  const ana = await newWriter(browser, PHONE);
+  const inviteLink = await startStory(ana, names.ana, "The tide came in twice that night.");
+  const ben = await newWriter(browser, PHONE);
+  const keyboardTop = 300;
+
+  await ben.goto("/");
+  await expectNameAboveKeyboard(ben, keyboardTop);
+  await ben.goto(inviteLink);
+  await expectNameAboveKeyboard(ben, keyboardTop);
+});
+
+test("on the start page, going from the name to the opening with the keyboard open shows the button", async ({
+  browser,
+}) => {
+  const ana = await newWriter(browser, PHONE);
+  const keyboardTop = 340;
+  const start = ana.getByRole("button", { name: "Start the story" });
+
+  await ana.goto("/");
+  await expectNameAboveKeyboard(ana, keyboardTop);
+  expect(await bottomOf(start)).toBeGreaterThan(keyboardTop);
+  await ana.getByRole("textbox", { name: "Opening passage" }).focus();
+
+  await expect.poll(async () => bottomOf(start)).toBeLessThanOrEqual(keyboardTop);
+});
+
 test("a writer whose turn is skipped while they type keeps their text and cannot add it", async ({
   names,
   browser,
@@ -281,3 +357,25 @@ test("a writer whose turn is skipped while they type keeps their text and cannot
   await expect(ben.getByRole("button", { name: "Add to the story" })).toBeDisabled();
   await expect(ben.getByRole("button", { name: "Suggest" })).toHaveCount(0);
 });
+
+async function expectNameAboveKeyboard(page: Page, keyboardTop: number): Promise<void> {
+  const name = page.getByRole("textbox", { name: "Your name" });
+  await name.focus();
+  await openKeyboard(page, keyboardTop);
+
+  await expect.poll(async () => bottomOf(name)).toBeLessThanOrEqual(keyboardTop);
+  await expect(name).toBeInViewport({ ratio: 1 });
+}
+
+async function openKeyboard(page: Page, keyboardTop: number): Promise<void> {
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, "height", { get: () => height });
+    window.visualViewport?.dispatchEvent(new Event("resize"));
+  }, keyboardTop);
+}
+
+async function bottomOf(element: Locator): Promise<number> {
+  const box = await element.boundingBox();
+
+  return box === null ? Number.POSITIVE_INFINITY : box.y + box.height;
+}

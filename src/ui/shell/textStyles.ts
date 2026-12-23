@@ -28,6 +28,9 @@ export const landingHeadlineStyle = {
   fontWeight: "600",
 } as const;
 
+/** Text a person reads in full on a form page, a step up from a control's own size. */
+export const bodyTextStyle = { fontSize: "base", lineHeight: "base" } as const;
+
 export const noteStyle = { fontSize: 15, lineHeight: "22px" } as const;
 
 export const smallNoteStyle = { fontSize: 14, lineHeight: "20px" } as const;

@@ -101,6 +101,19 @@ describe("SignIn", () => {
     });
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
   });
+
+  // Pins that a wait that goes on says so. Without it a slow merge looks like a frozen page.
+  it("says when adding the device's stories is taking a while", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(addDeviceUserToAccount).mockReturnValue(Promise.withResolvers<undefined>().promise);
+    setSignedIn(true);
+    renderPage(<SignIn />);
+
+    expect(screen.queryByText(/taking longer than usual/)).not.toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(8000));
+    expect(screen.getByText(/taking longer than usual/)).toBeInTheDocument();
+    vi.useRealTimers();
+  });
 });
 
 describe("SignIn on native", () => {

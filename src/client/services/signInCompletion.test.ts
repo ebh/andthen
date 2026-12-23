@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { SessionState } from "./accountSession";
-import { createSignInCompletion } from "./signInCompletion";
+import { SLOW_AFTER_MS, createSignInCompletion } from "./signInCompletion";
 import { createStore } from "./store";
 
 function setUp({ isSignedIn }: { isSignedIn: boolean | undefined }) {
@@ -30,14 +30,14 @@ describe("createSignInCompletion", () => {
     const { completion, addDeviceUser } = setUp({ isSignedIn });
     completion.subscribe(() => undefined);
 
-    expect(completion.getSnapshot()).toBe(false);
+    expect(completion.getSnapshot()).toBe("form");
     expect(addDeviceUser).not.toHaveBeenCalled();
   });
 
   it("is finishing from the first read when the reader arrives signed in", () => {
     const { completion } = setUp({ isSignedIn: true });
 
-    expect(completion.getSnapshot()).toBe(true);
+    expect(completion.getSnapshot()).toBe("finishing");
   });
 
   it("starts finishing when someone signs in, and says so", () => {
@@ -47,7 +47,7 @@ describe("createSignInCompletion", () => {
 
     setSignedIn(true);
 
-    expect(completion.getSnapshot()).toBe(true);
+    expect(completion.getSnapshot()).toBe("finishing");
     expect(listener).toHaveBeenCalledOnce();
     expect(addDeviceUser).toHaveBeenCalledOnce();
   });
@@ -80,7 +80,7 @@ describe("createSignInCompletion", () => {
     setSignedIn(false);
     await finishMerge();
 
-    expect(completion.getSnapshot()).toBe(false);
+    expect(completion.getSnapshot()).toBe("form");
     expect(openHome).not.toHaveBeenCalled();
   });
 
@@ -105,5 +105,67 @@ describe("createSignInCompletion", () => {
     setSignedIn(true);
 
     expect(addDeviceUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("says it is slow only once finishing has taken that long", () => {
+    vi.useFakeTimers();
+    const { completion } = setUp({ isSignedIn: true });
+    completion.subscribe(() => undefined);
+
+    vi.advanceTimersByTime(SLOW_AFTER_MS - 1);
+    expect(completion.getSnapshot()).toBe("finishing");
+    vi.advanceTimersByTime(1);
+
+    expect(completion.getSnapshot()).toBe("slow");
+    vi.useRealTimers();
+  });
+
+  // Pins that a session refresh does not take the slow line away while the merge still runs.
+  it("stays slow when the session reports again", () => {
+    vi.useFakeTimers();
+    const { completion, setSignedIn } = setUp({ isSignedIn: true });
+    completion.subscribe(() => undefined);
+    vi.advanceTimersByTime(SLOW_AFTER_MS);
+
+    setSignedIn(true);
+
+    expect(completion.getSnapshot()).toBe("slow");
+    vi.useRealTimers();
+  });
+
+  it("asks for a sign-in again when the session ends after it turned slow", () => {
+    vi.useFakeTimers();
+    const { completion, setSignedIn } = setUp({ isSignedIn: true });
+    completion.subscribe(() => undefined);
+    vi.advanceTimersByTime(SLOW_AFTER_MS);
+
+    setSignedIn(false);
+
+    expect(completion.getSnapshot()).toBe("form");
+    vi.useRealTimers();
+  });
+
+  it("drops the slow timer once the merge finishes in time", async () => {
+    vi.useFakeTimers();
+    const { completion, finishMerge } = setUp({ isSignedIn: true });
+    completion.subscribe(() => undefined);
+
+    await finishMerge();
+
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  // Pins that a sign-out during the merge leaves the form, even when the timer then fires.
+  it("does not call the form slow", () => {
+    vi.useFakeTimers();
+    const { completion, setSignedIn } = setUp({ isSignedIn: true });
+    completion.subscribe(() => undefined);
+    setSignedIn(false);
+
+    vi.advanceTimersByTime(SLOW_AFTER_MS);
+
+    expect(completion.getSnapshot()).toBe("form");
+    vi.useRealTimers();
   });
 });

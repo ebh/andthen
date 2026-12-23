@@ -55,7 +55,9 @@ export function Story() {
           toast.show({ text: notice });
         }}
       />
-      <Toast message={toast.message} onUndo={toast.close} onClose={toast.close} />
+      <YStack position="absolute" b={0} l={0} r={0} z={30} pointerEvents="box-none">
+        <Toast message={toast.message} onUndo={toast.close} onClose={toast.close} />
+      </YStack>
     </>
   );
 }

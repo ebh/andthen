@@ -20,7 +20,8 @@ export interface PanelContent {
   showing: string;
   header: ReactNode;
   body: ReactNode;
-  overlay?: ReactNode;
+  /** Shown under the content of a sheet, and at the bottom of the screen under a panel. */
+  foot?: ReactNode;
 }
 
 interface RaisedPanelProps {
@@ -47,6 +48,8 @@ const sheetContentPlace = isWeb
 const FOCUS_RING_ROOM = 4;
 const PANEL_TOP = 84;
 const PANEL_MAX_FRACTION = 0.78;
+/** Under a panel, for the message its foot may hold. */
+const PANEL_FOOT_ROOM = 92;
 
 /**
  * What a page opens over itself. The web sheet is drawn only while it is open: it never unmounts
@@ -84,7 +87,7 @@ export function RaisedPanel({ shape, content, onClose, opener }: RaisedPanelProp
 }
 
 function Sheet({ content, open, onClose, goneRef }: ShapeProps) {
-  const { title, tall, showing, header, body, overlay } = content;
+  const { title, tall, showing, header, body, foot } = content;
   const theme = useTheme();
   const scrim = tamaguiConfig.themes[`${themeNameFor(useColorScheme())}_scrim`].background.val;
   const { bottom } = useScreenInsets();
@@ -119,7 +122,7 @@ function Sheet({ content, open, onClose, goneRef }: ShapeProps) {
             >
               <YStack px={20}>{body}</YStack>
             </ScrollView>
-            {overlay}
+            {foot}
             <AnnouncementRegion />
           </YStack>
         </Portalled>
@@ -129,7 +132,7 @@ function Sheet({ content, open, onClose, goneRef }: ShapeProps) {
 }
 
 function Panel({ content, onClose, goneRef }: ShapeProps) {
-  const { title, showing, header, body, overlay } = content;
+  const { title, showing, header, body, foot } = content;
   const { width, height } = useWindowDimensions();
   const textScale = useFontScale();
 
@@ -152,7 +155,7 @@ function Panel({ content, onClose, goneRef }: ShapeProps) {
             ref={goneRef}
             position="relative"
             w={panelWidth(width, textScale)}
-            maxH={height * PANEL_MAX_FRACTION}
+            maxH={Math.min(height * PANEL_MAX_FRACTION, height - PANEL_TOP - PANEL_FOOT_ROOM)}
             bg="background"
             rounded={18}
             borderWidth={1}
@@ -168,7 +171,9 @@ function Panel({ content, onClose, goneRef }: ShapeProps) {
               <YStack px={20}>{body}</YStack>
             </ScrollView>
           </YStack>
-          {overlay}
+          <YStack position="absolute" b={0} l={0} r={0} pointerEvents="box-none">
+            {foot}
+          </YStack>
           <AnnouncementRegion />
         </YStack>
       </Portalled>

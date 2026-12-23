@@ -25,6 +25,7 @@ import {
 } from "../../client/logic/messages";
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
 import { wordmarkPlace } from "../../client/logic/storyLayout";
+import { useHasWaited } from "../../client/hooks/useHasWaited";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
@@ -42,6 +43,9 @@ import { PageScroll } from "../shell/PageScroll";
 import { useKeepAboveKeyboard } from "../shell/useKeepAboveKeyboard";
 import { Wordmark } from "../shell/Wordmark";
 import { landingHeadlineStyle, pageTitleStyle } from "../shell/textStyles";
+
+/** How far the list's heading starts below the top of the wordmark. */
+const LIST_BELOW_WORDMARK = 199;
 
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
@@ -62,6 +66,7 @@ export function NewStory() {
 /** The page's content. It sits under `PageScroll` so the form can scroll the page clear of the keyboard. */
 function NewStoryPage() {
   const router = useRouter();
+  const media = useMedia();
   const place = wordmarkPlace(useStoryLayout());
   const openingId = useId();
   const lengthLabelId = useId();
@@ -133,11 +138,7 @@ function NewStoryPage() {
       >
         <Wordmark />
         <SignInStatus onSignedOut={reloadAfterSignOut} />
-        {storiesLoading && (
-          <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
-            <Spinner color="primary" aria-label="Loading your stories" />
-          </YStack>
-        )}
+        {storiesLoading && <LoadingStories />}
         {stories.type === "loaded" &&
           blocksKnown &&
           (stories.stories.length === 0 ? (
@@ -171,9 +172,11 @@ function NewStoryPage() {
         theme="level2"
         bg="background"
         px="5 md:16"
-        py="10 md:16"
+        {...(isWeb && media.md
+          ? // Level with the list beside it. Halfway down, it would move as the list came in.
+            { pt: place.top + LIST_BELOW_WORDMARK, pb: "16", justify: "flex-start" }
+          : { py: "10 md:16", justify: "center" })}
         items="center"
-        justify="center"
       >
         <Form onSubmit={start} maxW="narrow" w="100%">
           <YStack
@@ -217,6 +220,22 @@ function NewStoryPage() {
         </Form>
       </YStack>
     </XStack>
+  );
+}
+
+function LoadingStories() {
+  const waited = useHasWaited();
+
+  return (
+    <YStack
+      role="status"
+      aria-label="Loading your stories"
+      mt="8 md:24"
+      items="flex-start"
+      opacity={waited ? 1 : 0}
+    >
+      <Spinner color="primary" aria-label="Loading your stories" />
+    </YStack>
   );
 }
 

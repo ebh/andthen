@@ -1,6 +1,7 @@
 import { useId } from "react";
-import { Button, Input, Label, Paragraph, YStack } from "tamagui";
+import { Button, Input, Label, Paragraph, YStack, isWeb } from "tamagui";
 
+import { useHasWaited } from "../../client/hooks/useHasWaited";
 import { nameStep, type UserNameLoad } from "../../client/logic/userName";
 
 interface NameFieldProps {
@@ -22,11 +23,7 @@ export function NameField({ load, reload, value, onChange, onFocus, onBlur }: Na
   const step = nameStep(load);
 
   if (step === "loading") {
-    return (
-      <Paragraph role="status" color="muted">
-        Loading…
-      </Paragraph>
-    );
+    return <LoadingName />;
   }
   if (step === "failed") {
     return (
@@ -56,5 +53,20 @@ export function NameField({ load, reload, value, onChange, onFocus, onBlur }: Na
         onBlur={onBlur}
       />
     </YStack>
+  );
+}
+
+/**
+ * In a browser the line takes no room until the wait is long enough to notice. It would push the
+ * form down and let it back up a moment later, for everyone who has a name already.
+ */
+function LoadingName() {
+  const waited = useHasWaited();
+  const unseen = isWeb && !waited;
+
+  return (
+    <Paragraph role="status" color="muted" {...(unseen && { position: "absolute", opacity: 0 })}>
+      Loading…
+    </Paragraph>
   );
 }

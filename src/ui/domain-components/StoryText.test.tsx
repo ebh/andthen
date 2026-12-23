@@ -199,4 +199,15 @@ describe("StoryText", () => {
     expect(screen.getByText("Or so it seemed.")).toHaveStyle({ backgroundColor: unlit });
     expect(screen.getByText("A fox found a key.")).not.toHaveStyle({ backgroundColor: unlit });
   });
+
+  // Pins that a paragraph can see its passages' words to take its direction from. A browser skips any
+  // child with a `dir`, and an all-Hebrew paragraph then ran from the left.
+  it("lets a paragraph take its direction from its passages", () => {
+    const hebrew = "הדלת נפתחה!";
+    renderPage(<Story passages={[...turns, turn("c5", "p1", "Ana", hebrew, false)]} />);
+
+    const passage = screen.getByText(hebrew);
+    expect(passage.closest("p")).toHaveAttribute("dir", "auto");
+    expect(passage.closest("p")?.querySelectorAll("[dir]")).toHaveLength(0);
+  });
 });

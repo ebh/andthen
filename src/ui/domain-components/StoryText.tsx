@@ -171,7 +171,10 @@ function Passage(props: PassageProps) {
 }
 
 // A browser otherwise rounds only the ends of a text that runs over several lines.
-const ROUNDS_EACH_LINE = isWeb ? { style: { boxDecorationBreak: "clone" } as const } : {};
+const ROUNDS_EACH_LINE = { boxDecorationBreak: "clone" } as const;
+// A passage can run the other way from the paragraph it continues. A `dir` of its own would hide its
+// words from the paragraph, which would then run left to right whatever they are.
+const TAKES_ITS_OWN_DIRECTION = { unicodeBidi: "plaintext" } as const;
 
 function PassageText(props: PassageProps) {
   const { shown, wide, lit, pickedPassageId, onPick, pointedAt, onPointAt } = props;
@@ -187,7 +190,7 @@ function PassageText(props: PassageProps) {
       cursor="pointer"
       outlineStyle="none"
       rounded={3}
-      {...ROUNDS_EACH_LINE}
+      {...(isWeb && { style: { ...ROUNDS_EACH_LINE, ...TAKES_ITS_OWN_DIRECTION } })}
       bg={litColour(highlight, picked ? 1 : isPointedAt ? 0.5 : 0)}
       onPress={(event) => {
         event.stopPropagation();
@@ -227,7 +230,11 @@ function LitText({ children }: { children: string }) {
   const highlight = useTheme().highlight.val;
 
   return (
-    <Text bg={litColour(highlight, strength)} rounded={3} {...ROUNDS_EACH_LINE}>
+    <Text
+      bg={litColour(highlight, strength)}
+      rounded={3}
+      {...(isWeb && { style: ROUNDS_EACH_LINE })}
+    >
       {children}
     </Text>
   );

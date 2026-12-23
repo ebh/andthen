@@ -16,7 +16,9 @@ interface PageBarProps {
 
 const PHONE_BAR = 54;
 const WIDE_BAR = 68;
-const GLASS_BOTTOM = 67;
+const GLASS_BOTTOM = 44;
+// A line's box starts at least this far above its letters.
+const ABOVE_LETTERS = 4;
 const BACK_BUTTON_AND_GAPS = 84;
 const WIDE_MAX = 440;
 // A phone on its side has no top inset, yet iOS 26 still sets its header this far down.
@@ -25,6 +27,8 @@ const HEADER_TOP_WITHOUT_INSET = 24;
 export function PageBar({ hidden, wide, children }: PageBarProps) {
   const { width } = useWindowDimensions();
   const { top } = useScreenInsets();
+  // Any lower, and the fade would wash out the first line of a story that is scrolled to its start.
+  const fadeEnd = usePageBarRoom(wide) + ABOVE_LETTERS;
   const maxWidth = wide ? WIDE_MAX : width - BACK_BUTTON_AND_GAPS;
 
   const title = (
@@ -51,7 +55,11 @@ export function PageBar({ hidden, wide, children }: PageBarProps) {
         }}
       />
       {/* The header is glass, so the story would show behind it, and behind the clock without it. */}
-      <EdgeFade edge="top" height={hidden ? top : headerTop(top) + GLASS_BOTTOM} solid={hidden} />
+      {hidden ? (
+        <EdgeFade edge="top" height={top} solid />
+      ) : (
+        <EdgeFade edge="top" height={fadeEnd} fade={fadeEnd - headerTop(top) - GLASS_BOTTOM} />
+      )}
     </>
   );
 }

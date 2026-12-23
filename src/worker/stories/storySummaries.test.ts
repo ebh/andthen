@@ -7,6 +7,7 @@ import { decodeStoryCursor } from "./storyCursor";
 import { summariseMyStories, type StoriesPage } from "./storySummaries";
 
 const T0 = 1_700_000_000_000;
+const ME = "u-me";
 
 function running(id: string, currentPosition: number, myPosition = 0): MyStoryRow {
   return {
@@ -47,7 +48,7 @@ function passage(
 
 // Every story on one page, in list order.
 function summaries(rows: MyStoryRows, now: number) {
-  return summariseMyStories(rows, now, { limit: 1000, after: null }).stories;
+  return summariseMyStories(ME, rows, now, { limit: 1000, after: null }).stories;
 }
 
 // Five stories in list order: mine1, mine2 (the caller's turn), then new, mid, old.
@@ -86,6 +87,16 @@ function after(cursor: string | null): StoriesPage["after"] {
 }
 
 describe("summariseMyStories", () => {
+  it("says which openings the caller wrote", () => {
+    const rows: MyStoryRows = {
+      stories: [waitingStory("mine1"), waitingStory("other")],
+      writers: [...writers("mine1", "Ana"), ...writers("other", "Ana")],
+      passages: [passage("mine1", "Mine.", T0 + 1, ME), passage("other", "Theirs.")],
+    };
+
+    expect(summaries(rows, T0).map(({ openingIsMine }) => openingIsMine)).toEqual([true, false]);
+  });
+
   it("names the holder, the end of the turn, the opening and the writers", () => {
     const rows: MyStoryRows = {
       stories: [running("abc12", 1)],
@@ -98,6 +109,7 @@ describe("summariseMyStories", () => {
         id: "abc12",
         opening: "Once upon a time.",
         openingAuthorId: "u-author",
+        openingIsMine: false,
         holderName: "Ben",
         isMyTurn: false,
         endsAt: T0 + TURN_WINDOW_MS,
@@ -128,6 +140,7 @@ describe("summariseMyStories", () => {
         id: "abc12",
         opening: "Once.",
         openingAuthorId: "u-author",
+        openingIsMine: false,
         holderName: null,
         isMyTurn: false,
         endsAt: null,
@@ -216,7 +229,7 @@ describe("summariseMyStories", () => {
 
   describe("paging", () => {
     it("cuts the first page at the limit and gives a cursor for the rest", () => {
-      const page = summariseMyStories(fiveStories(), T0, { limit: 2, after: null });
+      const page = summariseMyStories(ME, fiveStories(), T0, { limit: 2, after: null });
 
       expect(ids(page)).toEqual(["mine1", "mine2"]);
       expect(decodeStoryCursor(page.nextCursor ?? "")).toEqual({
@@ -232,7 +245,7 @@ describe("summariseMyStories", () => {
 
       let cursor: string | null = null;
       do {
-        const page = summariseMyStories(rows, T0, {
+        const page = summariseMyStories(ME, rows, T0, {
           limit: 2,
           after: cursor === null ? null : after(cursor),
         });
@@ -244,27 +257,27 @@ describe("summariseMyStories", () => {
     });
 
     it("gives no cursor when the page ends exactly at the end of the list", () => {
-      const page = summariseMyStories(fiveStories(), T0, { limit: 5, after: null });
+      const page = summariseMyStories(ME, fiveStories(), T0, { limit: 5, after: null });
 
       expect(ids(page)).toHaveLength(5);
       expect(page.nextCursor).toBeNull();
     });
 
     it("gives a cursor when one story is left over", () => {
-      const page = summariseMyStories(fiveStories(), T0, { limit: 4, after: null });
+      const page = summariseMyStories(ME, fiveStories(), T0, { limit: 4, after: null });
 
       expect(page.nextCursor).not.toBeNull();
     });
 
     it("continues after a cursor whose story has left the list", () => {
       const rows = fiveStories();
-      const first = summariseMyStories(rows, T0, { limit: 3, after: null });
+      const first = summariseMyStories(ME, rows, T0, { limit: 3, after: null });
       const withoutNewer: MyStoryRows = {
         ...rows,
         stories: rows.stories.filter(({ id }) => id !== "newer"),
       };
 
-      const next = summariseMyStories(withoutNewer, T0, {
+      const next = summariseMyStories(ME, withoutNewer, T0, {
         limit: 3,
         after: after(first.nextCursor),
       });
@@ -273,7 +286,7 @@ describe("summariseMyStories", () => {
     });
 
     it("gives an empty last page after the final story", () => {
-      const page = summariseMyStories(fiveStories(), T0, {
+      const page = summariseMyStories(ME, fiveStories(), T0, {
         limit: 3,
         after: { isMyTurn: false, latestAt: T0 + 1, id: "old01" },
       });

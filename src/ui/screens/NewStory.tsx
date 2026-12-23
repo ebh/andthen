@@ -24,9 +24,11 @@ import {
 } from "../../client/logic/messages";
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
+import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useLeftStoryNote } from "../../client/hooks/useLeftStoryNote";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useUserName } from "../../client/hooks/useUserName";
+import { otherOpeningAuthors } from "../../client/services/myStories";
 import { onScreenReturn } from "../../client/services/screenReturn";
 import { LengthLine } from "../domain-components/LengthLine";
 import { NameField } from "../domain-components/NameField";
@@ -70,10 +72,14 @@ function NewStoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { load: stories, reload, loadMore, moreStatus } = useMyStories(onReturn);
+  const blocksKnown = useBlocksAnswered(
+    stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
+  );
   const leftAStory = useLeftStoryNote(onReturn);
   const form = useRef<unknown>(null);
   const { onFocus, onBlur } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
+  const storiesLoading = stories.type === "loading" || (stories.type === "loaded" && !blocksKnown);
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
@@ -126,12 +132,13 @@ function NewStoryPage() {
             You left the story.
           </Paragraph>
         )}
-        {stories.type === "loading" && (
+        {storiesLoading && (
           <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
             <Spinner color="primary" aria-label="Loading your stories" />
           </YStack>
         )}
         {stories.type === "loaded" &&
+          blocksKnown &&
           (stories.stories.length === 0 ? (
             <Pitch />
           ) : (

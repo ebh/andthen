@@ -357,6 +357,7 @@ describe("GET /api/stories", () => {
         id: storyId,
         opening: "The bell rang once.",
         openingAuthorId: await userIdOf(testEnv.env.DB, ana),
+        openingIsMine: true,
         holderName: null,
         isMyTurn: false,
         endsAt: null,

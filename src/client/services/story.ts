@@ -2,6 +2,7 @@ import type { StoryView } from "../../shared/api";
 import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { startStoryLive, type StoryLive } from "./storyLive";
 
@@ -12,7 +13,13 @@ export type StoryLoad =
   | { type: "not_joined" }
   | { type: "not_found" }
   // This browser was in the story and left it.
-  | { type: "left"; displayName: string; opening: string; openingAuthorId: string | undefined }
+  | {
+      type: "left";
+      displayName: string;
+      opening: string;
+      openingAuthorId: string | undefined;
+      openingIsMine: boolean;
+    }
   | { type: "failed"; failure: ApiFailure };
 
 const LOADING: StoryLoad = { type: "loading" };
@@ -49,9 +56,14 @@ export function createStory(
     open = true;
     authorsShown = whenAuthorsChange(authorsSeen);
     refetch();
+    const stopSessionEnd = onSessionEnd(() => {
+      show(LOADING);
+      refetch();
+    });
 
     return () => {
       open = false;
+      stopSessionEnd();
       latest.cancel();
       stopLive();
     };
@@ -73,7 +85,7 @@ export function createStory(
   }
 
   function show(load: StoryLoad): void {
-    authorsShown(authorsIn(load));
+    authorsShown(otherAuthorsIn(load));
     story.update(() => load);
 
     if (load.type !== "loaded") {
@@ -88,13 +100,18 @@ export function createStory(
   return { subscribe: story.subscribe, getSnapshot: story.getSnapshot, refetch };
 }
 
-/** The user IDs of everyone whose text the page shows for this load. */
-export function authorsIn(load: StoryLoad): string[] {
+/** The user IDs of everyone but the reader whose text the page shows for this load. */
+export function otherAuthorsIn(load: StoryLoad): string[] {
   if (load.type === "loaded") {
-    return load.view.passages.map((passage) => passage.authorId);
+    const { me, participants, passages } = load.view;
+    const myUserId = participants.find(({ id }) => id === me)?.userId;
+
+    return passages.map(({ authorId }) => authorId).filter((authorId) => authorId !== myUserId);
   }
 
-  return load.type === "left" && load.openingAuthorId !== undefined ? [load.openingAuthorId] : [];
+  return load.type === "left" && load.openingAuthorId !== undefined && !load.openingIsMine
+    ? [load.openingAuthorId]
+    : [];
 }
 
 export function nextLoad(previous: StoryLoad, result: ApiResult<StoryView>): StoryLoad {
@@ -116,6 +133,7 @@ export function nextLoad(previous: StoryLoad, result: ApiResult<StoryView>): Sto
       displayName: failure.displayName,
       opening: failure.opening,
       openingAuthorId: failure.openingAuthorId,
+      openingIsMine: failure.openingIsMine,
     };
   }
   // A failed reload keeps the story on screen: the live socket retries on its own.

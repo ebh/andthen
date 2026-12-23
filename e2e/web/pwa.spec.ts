@@ -76,7 +76,9 @@ self.addEventListener("message", (event) => {
       await (await navigator.serviceWorker.ready).update();
     });
 
-    await expect(page.getByRole("status")).toContainText("A new version is ready.");
+    await expect(
+      page.getByRole("status").filter({ hasText: "A new version is ready." }),
+    ).toBeVisible();
     expect(await whichVersion(page)).toBe("no answer");
 
     await Promise.all([

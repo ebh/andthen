@@ -121,6 +121,7 @@ describe("leaving and rejoining a story", () => {
         displayName: nameInTest("Ben"),
         opening: "Once upon a time.",
         openingAuthorId: await userIdOf(testEnv.env.DB, ana),
+        openingIsMine: false,
       });
       const view = await readStory(ana, storyId);
       expect(view.participants).toHaveLength(1);

@@ -50,7 +50,12 @@ export async function requireParticipant(
   }
   if (me.leftAt !== null) {
     const opening = await loadOpening(c.env.DB, loaded.story.id);
-    throw new LeftStoryError(me.displayName, opening.text, opening.authorId);
+    throw new LeftStoryError(
+      me.displayName,
+      opening.text,
+      opening.authorId,
+      opening.authorId === me.userId,
+    );
   }
 
   return me;

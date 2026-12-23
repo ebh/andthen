@@ -38,7 +38,7 @@ import { platformSha256 } from "../platform/platformSha256";
 import { setClientOutdated } from "../services/clientOutdated";
 import { storeAppConnection } from "../platform/storeAppConnection";
 import { apiUrl, storeAppHeaders } from "./storeAppRequest";
-import { getSessionToken } from "../services/sessionToken";
+import { currentSession, getSessionToken } from "../services/sessionToken";
 
 export type ApiFailure =
   | { type: "network" }
@@ -56,6 +56,7 @@ export type ApiFailure =
       displayName: string;
       opening: string;
       openingAuthorId: string | undefined;
+      openingIsMine: boolean;
     };
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
@@ -171,6 +172,12 @@ const anyErrorBodySchema = z.object({ error: z.string() });
 // A token that expired between being fetched and arriving is rejected once; a fresh one fixes it.
 async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<ApiResult<T>> {
   const token = await getSessionToken();
+  // Sent without a token, it would be answered for someone else: a list of blocks that is empty, and so
+  // a blocked author's text on the page.
+  if (token === null && currentSession() !== null) {
+    return { ok: false, failure: { type: "network" } };
+  }
+
   const result = await send(path, init, schema, token);
   if (token === null || !isRejectedSessionToken(result)) {
     return result;
@@ -236,11 +243,11 @@ async function send<T>(
       return { ok: false, failure: { type: "client_outdated" } };
     }
     if (data.error === "left_story") {
-      const { displayName, opening, openingAuthorId } = data;
+      const { displayName, opening, openingAuthorId, openingIsMine = false } = data;
 
       return {
         ok: false,
-        failure: { type: "left_story", displayName, opening, openingAuthorId },
+        failure: { type: "left_story", displayName, opening, openingAuthorId, openingIsMine },
       };
     }
 

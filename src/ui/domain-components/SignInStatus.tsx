@@ -2,7 +2,6 @@ import { useAuth, useUser } from "@clerk/expo";
 import { useState } from "react";
 import { Button, Paragraph, XStack, YStack } from "tamagui";
 
-import { announceSignedOut } from "../../client/services/account";
 import { useTurnAlerts } from "../../client/services/turnAlerts";
 import { RouteLink } from "../shell/RouteLink";
 
@@ -47,7 +46,6 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
           throw new Error("Turn notifications are still on");
         }
         await signOut();
-        announceSignedOut();
         onSignedOut();
       } catch {
         setFailed(true);

@@ -1,38 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import type { ApiFailure } from "../api/api";
-import {
-  BLOCKS_LOAD_FAILED,
-  blocksNotice,
-  describeBlockFailure,
-  describeBlockProgress,
-} from "./blockMessages";
+import { blocksNotice, describeBlockFailure, describeBlockProgress } from "./blockMessages";
 
 describe("blocksNotice", () => {
   it.each([
     {
-      title: "announces progress before anything else",
-      blocks: { status: "failed", working: "Blocking…", error: "Couldn’t block." },
+      title: "announces progress before a failure",
+      blocks: { working: "Blocking…", error: "Couldn’t block." },
       notice: { progress: "Blocking…", failure: "" },
     },
     {
-      title: "reports the last change's failure before a failed load",
-      blocks: { status: "failed", working: null, error: "Couldn’t block. Try again." },
+      title: "reports the last change's failure",
+      blocks: { working: null, error: "Couldn’t block. Try again." },
       notice: { progress: "", failure: "Couldn’t block. Try again." },
     },
     {
-      title: "reports a failed load",
-      blocks: { status: "failed", working: null, error: null },
-      notice: { progress: "", failure: BLOCKS_LOAD_FAILED },
-    },
-    {
       title: "holds an empty row when all is well",
-      blocks: { status: "ready", working: null, error: null },
-      notice: { progress: "", failure: "" },
-    },
-    {
-      title: "holds an empty row while loading",
-      blocks: { status: "loading", working: null, error: null },
+      blocks: { working: null, error: null },
       notice: { progress: "", failure: "" },
     },
   ] as const)("$title", ({ blocks, notice }) => {
@@ -83,7 +68,6 @@ describe("describeBlockFailure", () => {
       rejected("not_found"),
     ];
     const lines = [
-      BLOCKS_LOAD_FAILED,
       describeBlockProgress("block"),
       describeBlockProgress("unblock"),
       ...failures.flatMap((failure) => [

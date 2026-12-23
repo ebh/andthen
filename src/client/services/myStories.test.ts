@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StorySummary } from "../../shared/api";
 import { jsonResponse } from "../testing/testFixtures";
 import { createMyStories } from "./myStories";
+import { setSessionSource, type SessionSource } from "./sessionToken";
 
 const added = vi.hoisted((): { listener: (() => void) | null } => ({ listener: null }));
 
@@ -16,7 +17,14 @@ vi.mock("./account", () => ({
   },
 }));
 
+/** The pages a test opened. One left open would hear the next test's session end. */
+const openPages = new Set<() => void>();
+
 afterEach(() => {
+  for (const close of openPages) {
+    close();
+  }
+  openPages.clear();
   vi.unstubAllGlobals();
 });
 
@@ -57,6 +65,7 @@ function openPage() {
     },
   });
   const close = stories.subscribe(() => undefined);
+  openPages.add(close);
 
   return { stories, authorsSeen, returned, close };
 }
@@ -173,12 +182,20 @@ describe("createMyStories", () => {
   // it: the authors are reported before the page can render them.
   it("reports each page's opening authors before the page shows it", async () => {
     const second: StorySummary = { ...story, id: "def34", openingAuthorId: "u2" };
+    const mine: StorySummary = {
+      ...story,
+      id: "jkl78",
+      openingAuthorId: "u9",
+      openingIsMine: true,
+    };
     const unknown: StorySummary = { ...story, id: "ghi56", openingAuthorId: undefined };
     vi.stubGlobal(
       "fetch",
       vi
         .fn<typeof fetch>()
-        .mockResolvedValueOnce(jsonResponse(200, { stories: [story, unknown], nextCursor: "c1" }))
+        .mockResolvedValueOnce(
+          jsonResponse(200, { stories: [story, mine, unknown], nextCursor: "c1" }),
+        )
         .mockResolvedValueOnce(jsonResponse(200, { stories: [second], nextCursor: null })),
     );
     const { stories, authorsSeen } = openPage();
@@ -197,7 +214,7 @@ describe("createMyStories", () => {
     });
 
     expect(authorsSeen.mock.calls).toEqual([[["u1"]], [["u1", "u2"]]]);
-    expect(shownWhenReported).toEqual(["loading", "2"]);
+    expect(shownWhenReported).toEqual(["loading", "3"]);
   });
 
   it("reports the authors again only when they change", async () => {
@@ -295,7 +312,7 @@ describe("createMyStories", () => {
       stories.loadMore();
       close();
 
-      stories.subscribe(() => undefined);
+      openPages.add(stories.subscribe(() => undefined));
 
       expect(stories.getSnapshot().moreStatus).toBe("idle");
     });
@@ -376,5 +393,35 @@ describe("createMyStories", () => {
       stories: [story],
       nextCursor: null,
     });
+  });
+
+  // Pins that a sign-out in another tab takes the account's openings off the page at once.
+  it("goes back to loading and fetches again when the session ends", async () => {
+    const signedIn: SessionSource = {
+      isLoaded: true,
+      isSignedIn: true,
+      getToken: () => Promise.resolve("jwt"),
+    };
+    setSessionSource(signedIn);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, { stories: [story], nextCursor: null }))
+      .mockResolvedValue(jsonResponse(200, { stories: [], nextCursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { stories, close } = openPage();
+    await vi.waitFor(() => {
+      expect(stories.getSnapshot().load).toMatchObject({ type: "loaded", stories: [story] });
+    });
+
+    setSessionSource({ ...signedIn, isSignedIn: false });
+    expect(stories.getSnapshot().load).toEqual({ type: "loading" });
+    await vi.waitFor(() => {
+      expect(stories.getSnapshot().load).toMatchObject({ type: "loaded", stories: [] });
+    });
+
+    close();
+    setSessionSource(signedIn);
+    setSessionSource(null);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

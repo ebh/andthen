@@ -1,9 +1,10 @@
 import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
 import { describeStatus } from "../../client/logic/format";
-import type { MoreStoriesStatus } from "../../client/services/myStories";
+import { otherOpeningAuthors, type MoreStoriesStatus } from "../../client/services/myStories";
 import { useNow } from "../../client/hooks/useNow";
 import type { StorySummary } from "../../shared/api";
+import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { Opening } from "./Opening";
 import { RouteRowLink } from "../shell/RouteRowLink";
 import { pageTitleStyle } from "../shell/textStyles";
@@ -26,6 +27,7 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
   return (
     <YStack role="region" aria-label="Your stories" gap="6 md:10">
       <H2 {...pageTitleStyle}>Your stories</H2>
+      <BlocksLoadFailure hidesText={otherOpeningAuthors(stories).length > 0} />
       <YStack role="list" borderTopWidth={1} borderColor="border-color">
         {stories.map((story) => (
           <YStack key={story.id} borderBottomWidth={1} borderColor="border-color">
@@ -51,7 +53,11 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
                     lineHeight="lg md:2xl"
                     numberOfLines={2}
                   >
-                    <Opening text={story.opening} authorId={story.openingAuthorId} />
+                    <Opening
+                      text={story.opening}
+                      authorId={story.openingAuthorId}
+                      isMine={story.openingIsMine === true}
+                    />
                   </Paragraph>
                 </YStack>
               </RouteRowLink>

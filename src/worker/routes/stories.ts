@@ -80,7 +80,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const response: MyStoriesResponse =
       me === null
         ? { stories: [], nextCursor: null }
-        : summariseMyStories(await loadMyStories(c.env.DB, me.id), deps.now(), {
+        : summariseMyStories(me.id, await loadMyStories(c.env.DB, me.id), deps.now(), {
             limit: query.limit,
             after,
           });

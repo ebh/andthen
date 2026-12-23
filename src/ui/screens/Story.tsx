@@ -4,7 +4,9 @@ import { z } from "zod";
 
 import type { ApiFailure } from "../../client/api/api";
 import { describeFailure } from "../../client/logic/messages";
+import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useStory } from "../../client/hooks/useStory";
+import { otherAuthorsIn } from "../../client/services/story";
 import { normaliseStoryId } from "../../shared/validation";
 import { JoinForm } from "../domain-components/JoinForm";
 import { NotFound } from "./NotFound";
@@ -29,7 +31,10 @@ export function Story() {
 function LoadedStory({ storyId }: { storyId: string }) {
   const { load, refetch } = useStory(storyId);
 
-  if (load.type === "loading") {
+  const showsText = load.type === "loaded" || load.type === "left";
+  const blocksKnown = useBlocksAnswered(showsText ? otherAuthorsIn(load) : null);
+
+  if (load.type === "loading" || (showsText && !blocksKnown)) {
     return (
       <SimplePage>
         <YStack role="status" aria-label="Loading the story" items="flex-start">
@@ -56,6 +61,7 @@ function LoadedStory({ storyId }: { storyId: string }) {
           displayName={load.displayName}
           opening={load.opening}
           openingAuthorId={load.openingAuthorId}
+          openingIsMine={load.openingIsMine}
           onRejoined={refetch}
         />
       </SimplePage>

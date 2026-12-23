@@ -5,6 +5,8 @@ import {
   blockIdFor,
   blockRequest,
   hiddenReason,
+  blocksAnswered,
+  isBlockPending,
   isObscured,
   isOpeningObscured,
   isRevealKey,
@@ -96,6 +98,64 @@ describe("isObscured", () => {
   });
 });
 
+describe("isBlockPending", () => {
+  it.each([
+    { status: "loading", blockId: null, expected: true },
+    { status: "ready", blockId: null, expected: true },
+    { status: "ready", blockId: "b1", expected: false },
+    // A list that failed after an unblock still holds the block, and says nothing while it reloads.
+    { status: "loading", blockId: "b1", expected: true },
+    { status: "failed", blockId: null, expected: false },
+  ] as const)("is $expected for $status and block $blockId", ({ status, blockId, expected }) => {
+    expect(isBlockPending(status, blockId)).toBe(expected);
+  });
+});
+
+const vouchesForAllButU3 = (userId: string): boolean => userId !== "u3";
+
+describe("blocksAnswered", () => {
+  it.each([
+    { title: "waits for the list to load", status: "loading", authors: ["u1"], expected: false },
+    {
+      title: "waits until every author is vouched for",
+      status: "ready",
+      authors: ["u1", "u3"],
+      expected: false,
+    },
+    {
+      title: "is true once every author is vouched for",
+      status: "ready",
+      authors: ["u1", "u2"],
+      expected: true,
+    },
+    {
+      title: "stops waiting for a list that failed",
+      status: "failed",
+      authors: ["u3"],
+      expected: true,
+    },
+    {
+      title: "waits for a list that failed and is loading again",
+      status: "failed",
+      reloading: true,
+      authors: ["u3"],
+      expected: false,
+    },
+    {
+      title: "does not wait when the page shows nobody but the reader",
+      status: "loading",
+      authors: [],
+      expected: true,
+    },
+  ] as const)("$title", ({ status, authors, expected, ...load }) => {
+    const reloading = "reloading" in load;
+
+    expect(blocksAnswered({ status, reloading, vouchesFor: vouchesForAllButU3 }, authors)).toBe(
+      expected,
+    );
+  });
+});
+
 describe("isOpeningObscured", () => {
   const blocks = {
     status: "ready" as const,
@@ -130,7 +190,16 @@ describe("isOpeningObscured", () => {
       expected: true,
     },
   ])("$title", ({ blocks: given, authorId, expected }) => {
-    expect(isOpeningObscured(given, authorId)).toBe(expected);
+    expect(isOpeningObscured(given, authorId, false)).toBe(expected);
+  });
+
+  // Pins that a writer is never told their own opening is hidden, whatever happened to the list.
+  it.each([
+    { status: "failed", authorId: "u1" },
+    { status: "loading", authorId: "u1" },
+    { status: "failed", authorId: undefined },
+  ] as const)("shows the reader's own opening when the list is $status", ({ status, authorId }) => {
+    expect(isOpeningObscured({ ...blocks, status }, authorId, true)).toBe(false);
   });
 });
 

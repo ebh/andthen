@@ -27,7 +27,13 @@ describe("isStoryOutOfDate", () => {
     ["a rejected not_participant", rejected("not_participant"), true],
     [
       "left_story",
-      { type: "left_story", displayName: "Sam", opening: "Once.", openingAuthorId: "u1" },
+      {
+        type: "left_story",
+        displayName: "Sam",
+        opening: "Once.",
+        openingAuthorId: "u1",
+        openingIsMine: false,
+      },
       true,
     ],
     ["a rejected invalid_passage", rejected("invalid_passage"), false],
@@ -78,7 +84,13 @@ describe("sendOutcome", () => {
     ["an unknown code", { type: "unknown_code", status: 409, code: "stale_turn" }, false, GENERIC],
     [
       "left_story",
-      { type: "left_story", displayName: "Sam", opening: "Once.", openingAuthorId: "u1" },
+      {
+        type: "left_story",
+        displayName: "Sam",
+        opening: "Once.",
+        openingAuthorId: "u1",
+        openingIsMine: false,
+      },
       true,
       GENERIC,
     ],
@@ -129,7 +141,13 @@ describe("leaveOutcome", () => {
     ["a network failure", { type: "network" }, false, OFFLINE],
     [
       "left_story",
-      { type: "left_story", displayName: "Sam", opening: "Once.", openingAuthorId: "u1" },
+      {
+        type: "left_story",
+        displayName: "Sam",
+        opening: "Once.",
+        openingAuthorId: "u1",
+        openingIsMine: false,
+      },
       true,
       GENERIC,
     ],

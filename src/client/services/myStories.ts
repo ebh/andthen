@@ -4,6 +4,7 @@ import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
 import { withPageAppended } from "../logic/withPageAppended";
 import { onDeviceUserAdded } from "./account";
+import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 
 export type MyStoriesLoad =
@@ -58,11 +59,13 @@ export function createMyStories({ authorsSeen, onReturn }: MyStoriesEnvironment)
       fetchFirstPage();
     });
     const stopReturn = onReturn(reload);
+    const stopSessionEnd = onSessionEnd(reload);
 
     return () => {
       latest.cancel();
       stopAdded();
       stopReturn();
+      stopSessionEnd();
     };
   });
 
@@ -73,7 +76,7 @@ export function createMyStories({ authorsSeen, onReturn }: MyStoriesEnvironment)
   }
 
   function show(state: MyStoriesState): void {
-    authorsShown(state.load.type === "loaded" ? openingAuthors(state.load.stories) : []);
+    authorsShown(state.load.type === "loaded" ? otherOpeningAuthors(state.load.stories) : []);
     store.update(() => state);
   }
 
@@ -135,6 +138,10 @@ export function createMyStories({ authorsSeen, onReturn }: MyStoriesEnvironment)
   return { subscribe: store.subscribe, getSnapshot: store.getSnapshot, reload, loadMore };
 }
 
-function openingAuthors(stories: readonly StorySummary[]): string[] {
-  return stories.map((story) => story.openingAuthorId).filter((authorId) => authorId !== undefined);
+/** The user IDs of everyone but the reader who wrote one of these openings. */
+export function otherOpeningAuthors(stories: readonly StorySummary[]): string[] {
+  return stories
+    .filter(({ openingIsMine }) => openingIsMine !== true)
+    .map(({ openingAuthorId }) => openingAuthorId)
+    .filter((authorId) => authorId !== undefined);
 }

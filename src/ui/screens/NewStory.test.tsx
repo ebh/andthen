@@ -9,7 +9,7 @@ import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
-import { fakeBlocks, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -202,6 +202,7 @@ describe("NewStory", () => {
           summary({
             id: "aaaaa",
             opening: "Mine to write.",
+            openingIsMine: true,
             holderName: "Me",
             isMyTurn: true,
             endsAt: Date.now() + HOUR_MS + 30_000,
@@ -228,11 +229,17 @@ describe("NewStory", () => {
     );
     api.queue("me", jsonResponse(200, { displayName: "Ana" }));
     const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
-    renderPage(
-      <NewStory />,
-      fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }], authorsSeen }),
-    );
+    const blocks = { blocked: [{ id: "b1", blockedUserId: "u2" }], authorsSeen };
+    const { rerender } = renderPage(<NewStory />, fakeBlocks({ ...blocks, status: "loading" }));
     const user = userEvent.setup();
+
+    // Until the page knows whom the writer blocks it could only hide every opening, so it waits.
+    await waitFor(() => {
+      expect(authorsSeen).toHaveBeenCalled();
+    });
+    expect(screen.getByRole("status", { name: "Loading your stories" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
+    rerender(inTheme(<NewStory />, fakeBlocks(blocks)));
 
     const region = await screen.findByRole("region", { name: "Your stories" });
     expect(within(region).getByRole("heading", { name: "Your stories" })).toBeInTheDocument();
@@ -248,6 +255,16 @@ describe("NewStory", () => {
         name: "Opening passage, hidden because you blocked its author",
       }),
     ).toBeInTheDocument();
+    // While the list loads again the page stays, and says nothing yet about an opening it may hide.
+    rerender(inTheme(<NewStory />, fakeBlocks({ ...blocks, blocked: [], status: "loading" })));
+    expect(within(region).getAllByRole("link")[1]).toHaveTextContent(/writers…$/);
+    // A list that failed offers to load again, and never hides the writer's own opening.
+    const tryAgain = vi.fn<() => void>();
+    rerender(inTheme(<NewStory />, fakeBlocks({ ...blocks, status: "failed", tryAgain })));
+    expect(within(region).getAllByRole("link")[0]).toHaveTextContent("Mine to write.");
+    await user.click(within(region).getByRole("button", { name: "Try again" }));
+    expect(tryAgain).toHaveBeenCalledOnce();
+    rerender(inTheme(<NewStory />, fakeBlocks(blocks)));
     // The openings' authors are reported, so a list that predates seeing one is fetched again.
     expect(authorsSeen).toHaveBeenCalledWith(expect.arrayContaining(["u2"]));
     expect(links[2]).toHaveTextContent("Waiting for someone to join");

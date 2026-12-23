@@ -2,6 +2,7 @@ import { useAuth, useUser } from "@clerk/expo";
 import { useState } from "react";
 import { Button, Paragraph, XStack, YStack } from "tamagui";
 
+import { drafts } from "../../client/services/drafts";
 import { useTurnAlerts } from "../../client/services/turnAlerts";
 import { RouteLink } from "../shell/RouteLink";
 
@@ -46,6 +47,8 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
           throw new Error("Turn notifications are still on");
         }
         await signOut();
+        // Not when a session ends by itself: its writer still finds their words on their return.
+        drafts.clearAll();
         onSignedOut();
       } catch {
         setFailed(true);

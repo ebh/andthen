@@ -2,6 +2,7 @@ import type { StoryView } from "../../shared/api";
 import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { drafts } from "./drafts";
 import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { startStoryLive, type StoryLive } from "./storyLive";
@@ -88,6 +89,13 @@ export function createStory(
 
   function show(load: StoryLoad): void {
     authorsShown(otherAuthorsIn(load));
+    if (load.type === "loaded") {
+      const previous = story.getSnapshot();
+      drafts.clearIfAdded(load.view, previous.type === "loaded" ? previous.view : null);
+    }
+    if (load.type === "left" && load.participantId !== undefined) {
+      drafts.clear(load.participantId);
+    }
     story.update(() => load);
 
     if (load.type !== "loaded") {

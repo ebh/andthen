@@ -52,6 +52,7 @@ const storyView = {
   ],
   turn: { holderId: "p2", endsAt: 86_400_001, version: 1 },
   me: "p1",
+  lastReadPassageId: null,
 };
 
 describe("request schemas", () => {
@@ -128,6 +129,15 @@ describe("createStoryResponseSchema", () => {
 describe("storyViewSchema", () => {
   it("accepts a story with a turn holder", () => {
     expect(storyViewSchema.parse(storyView)).toEqual(storyView);
+  });
+
+  it("reads a story without a last read passage as one whose place is unknown", () => {
+    const { lastReadPassageId: _omitted, ...older } = storyView;
+
+    expect(storyViewSchema.parse(older).lastReadPassageId).toBeNull();
+    expect(storyViewSchema.parse({ ...older, lastReadPassageId: "c1" }).lastReadPassageId).toBe(
+      "c1",
+    );
   });
 
   it("accepts a waiting story", () => {

@@ -55,6 +55,13 @@ export type CreatePassageResponse = z.infer<typeof createPassageResponseSchema>;
 /** The body of a route that takes no input. Anything else in it is refused. */
 export const emptyRequestSchema = z.strictObject({});
 
+/**
+ * The body of `PUT /api/stories/:storyId/last-read-passage`: the furthest passage the caller has
+ * read. One no further on than the saved one changes nothing.
+ */
+export const saveLastReadPassageRequestSchema = z.object({ passageId: idSchema });
+export type SaveLastReadPassageRequest = z.infer<typeof saveLastReadPassageRequestSchema>;
+
 export const skipRequestSchema = z.object({ turnVersion: turnVersionSchema });
 export type SkipRequest = z.infer<typeof skipRequestSchema>;
 
@@ -84,12 +91,17 @@ export const passageViewSchema = z.object({
 });
 export type PassageView = z.infer<typeof passageViewSchema>;
 
-/** Passages oldest first; participants in turn order; `me` is the caller's participant ID. */
+/**
+ * Passages oldest first; participants in turn order; `me` is the caller's participant ID.
+ * `lastReadPassageId` is how far the caller has read, or null while that is not known. An older
+ * Worker omits it. No other participant's is ever sent.
+ */
 export const storyViewSchema = z.object({
   passages: z.array(passageViewSchema),
   participants: z.array(participantViewSchema),
   turn: turnViewSchema,
   me: idSchema,
+  lastReadPassageId: idSchema.nullable().default(null),
 });
 export type StoryView = z.infer<typeof storyViewSchema>;
 

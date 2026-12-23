@@ -3,6 +3,8 @@
  * statements all test the same condition: the story is still at the `turn_version` the caller
  * loaded. Participants and passages only change together with that version, so a write that
  * loses a race changes nothing and reports `false`; the route answers 409 `stale_turn`.
+ * A participant's last read passage is not turn state: `saveLastReadPassage` leaves the version
+ * alone, and only ever moves the passage forward.
  * docs/turn-persistence.md says why the guard uses the loaded version.
  */
 import { z } from "zod";
@@ -49,7 +51,7 @@ const STORY_COLUMNS = `id, created_at AS createdAt, current_position AS currentP
   last_contributor_position AS lastContributorPosition`;
 
 const PARTICIPANT_COLUMNS = `p.id, u.display_name AS displayName, p.position, p.user_id AS userId,
-  p.left_at AS leftAt`;
+  p.left_at AS leftAt, p.last_read_passage_id AS lastReadPassageId`;
 
 /** The story and its participants from one snapshot, or null for an unknown ID. */
 export async function loadStory(db: Db, storyId: string): Promise<LoadedStory | null> {
@@ -253,16 +255,20 @@ export async function addParticipant(
 }
 
 /**
- * Marks a participant as having left and saves the turn that follows. False when the story moved
- * on. Both statements test the loaded version, so they succeed or fail together.
+ * Marks a participant as having left, clears their last read passage and saves the turn that
+ * follows. When `carryLastReadToId` names another participant of the story, their last read passage
+ * first moves forward to the leaver's if that one is further on. False when the story moved on.
+ * Every statement tests the loaded version, so they succeed or fail together.
  */
 export async function leaveStory(db: Db, input: LeaveStoryInput): Promise<boolean> {
-  const { storyId, loadedVersion, next, participantId, leftAt } = input;
+  const { storyId, loadedVersion, next, participantId, leftAt, carryLastReadToId } = input;
 
   const results = await db.batch([
+    // Reads the leaver's value inside the batch, so no save can fall between the carry and the leave.
+    carryLastReadPassage(db, storyId, loadedVersion, participantId, carryLastReadToId),
     db
       .prepare(
-        `UPDATE participants SET left_at = ?
+        `UPDATE participants SET left_at = ?, last_read_passage_id = NULL
          WHERE id = ? AND left_at IS NULL
            AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)`,
       )
@@ -270,7 +276,7 @@ export async function leaveStory(db: Db, input: LeaveStoryInput): Promise<boolea
     updateTurn(db, storyId, loadedVersion, next),
   ]);
 
-  return changesAt(results, 1) === 1;
+  return changesAt(results, 2) === 1;
 }
 
 /**
@@ -295,6 +301,35 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
   ]);
 
   return changesAt(results, 1) === 1;
+}
+
+/**
+ * Moves a participant's last read passage forward to `passageId`. A passage no further on than the
+ * saved one changes nothing, and nor does a participant who has left. False when the story has no
+ * such passage.
+ */
+export async function saveLastReadPassage(
+  db: Db,
+  storyId: string,
+  participantId: string,
+  passageId: string,
+): Promise<boolean> {
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE participants SET last_read_passage_id = ?
+         WHERE id = ? AND left_at IS NULL
+           AND EXISTS (
+             SELECT 1 FROM passages reached
+             WHERE reached.id = ? AND reached.story_id = participants.story_id
+               AND reached.seq > COALESCE(
+                 (SELECT seq FROM passages WHERE id = participants.last_read_passage_id), 0))`,
+      )
+      .bind(passageId, participantId, passageId),
+    db.prepare("SELECT 1 FROM passages WHERE id = ? AND story_id = ?").bind(passageId, storyId),
+  ]);
+
+  return results[1]?.results.length === 1;
 }
 
 /** The story's first passage. Every story has one, so a missing one is a bug. */
@@ -430,6 +465,28 @@ export async function isHeldByAnotherUser(
   const holder = await findUserByDisplayNameKey(db, displayName.displayNameKey);
 
   return holder !== null && holder.id !== userId;
+}
+
+// Moves the last read passage of `toId` forward to that of `fromId`. A null `toId` matches no row.
+function carryLastReadPassage(
+  db: Db,
+  storyId: string,
+  loadedVersion: number,
+  fromId: string,
+  toId: string | null,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE participants SET last_read_passage_id =
+         (SELECT last_read_passage_id FROM participants WHERE id = ?)
+       WHERE id = ?
+         AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
+         AND (SELECT theirs.seq FROM participants leaver
+              JOIN passages theirs ON theirs.id = leaver.last_read_passage_id
+              WHERE leaver.id = ?)
+           > COALESCE((SELECT seq FROM passages WHERE id = participants.last_read_passage_id), 0)`,
+    )
+    .bind(fromId, toId, storyId, loadedVersion, fromId);
 }
 
 // With `requiredParticipantId`, saves only if that participant is in the story (row exists, not left).

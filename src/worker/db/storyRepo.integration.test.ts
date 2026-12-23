@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { newStoryState } from "../../shared/turnOrder";
 import {
@@ -6,7 +7,9 @@ import {
   appendPassage,
   createStory,
   isHeldByAnotherUser,
+  leaveStory,
   loadStory,
+  saveLastReadPassage,
   type Db,
 } from "./storyRepo";
 import { findUserByDisplayNameKey } from "./userRepo";
@@ -76,6 +79,35 @@ describe("storyRepo", () => {
     expect(loaded?.activeParticipants.map(({ id }) => id)).toEqual(["p0"]);
     expect(loaded?.state.participantPositions).toEqual([0]);
     expect(loaded?.nextPosition).toBe(2);
+  });
+
+  describe("the last read passage", () => {
+    // A save can arrive after the route has checked the caller and a leave has since gone through.
+    it("stores nothing for a participant who has left", async () => {
+      await twoParticipants(testEnv.env.DB, "lr001", 3);
+
+      await saveLastReadPassage(testEnv.env.DB, "lr001", "lr001-p1", "lr001-o0");
+
+      expect(await places(testEnv.env.DB, "lr001")).toEqual([null, null]);
+    });
+
+    it("is not carried over by a leave of a story that moved on", async () => {
+      const db = testEnv.env.DB;
+      await twoParticipants(db, "lr002", null);
+      await saveLastReadPassage(db, "lr002", "lr002-p1", "lr002-o0");
+
+      const left = await leaveStory(db, {
+        storyId: "lr002",
+        loadedVersion: 7,
+        next: newStoryState(),
+        participantId: "lr002-p1",
+        leftAt: 3,
+        carryLastReadToId: "lr002-p0",
+      });
+
+      expect(left).toBe(false);
+      expect(await places(db, "lr002")).toEqual([null, "lr002-o0"]);
+    });
   });
 
   describe("a display name another user holds", () => {
@@ -170,3 +202,39 @@ describe("storyRepo", () => {
     });
   });
 });
+
+// Ana wrote the opening of `storyId`; `${storyId}-p1` is a second participant.
+async function twoParticipants(db: D1Database, storyId: string, leftAt: number | null) {
+  await insertUser(db, `${storyId}-ana`);
+  await insertUser(db, `${storyId}-ben`);
+  await createStory(db, {
+    storyId,
+    now: 1,
+    state: newStoryState(),
+    creator: { id: `${storyId}-p0`, position: 0, userId: `${storyId}-ana` },
+    displayName: null,
+    opening: { id: `${storyId}-o0`, text: "Once." },
+  });
+  await db
+    .prepare(
+      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
+       VALUES (?, ?, 1, ?, 2, ?)`,
+    )
+    .bind(`${storyId}-p1`, storyId, `${storyId}-ben`, leftAt)
+    .run();
+}
+
+async function places(db: D1Database, storyId: string): Promise<(string | null)[]> {
+  const result = await db
+    .prepare(
+      `SELECT last_read_passage_id AS place FROM participants
+     WHERE story_id = ? ORDER BY position`,
+    )
+    .bind(storyId)
+    .all();
+
+  return z
+    .array(z.object({ place: z.string().nullable() }))
+    .parse(result.results)
+    .map(({ place }) => place);
+}

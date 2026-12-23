@@ -38,6 +38,7 @@ function participant(position: number, leftAt: number | null = null): Participan
     position,
     userId: `u${String(position)}`,
     leftAt,
+    lastReadPassageId: null,
   };
 }
 

@@ -22,6 +22,7 @@ export function buildStoryView(
     })),
     turn: buildTurnView(loaded, now),
     me: me.id,
+    lastReadPassageId: me.lastReadPassageId,
   };
 }
 

@@ -31,6 +31,7 @@ erDiagram
     TEXT user_id FK
     INTEGER joined_at
     INTEGER left_at
+    TEXT last_read_passage_id FK
   }
   passages {
     TEXT id PK
@@ -78,6 +79,7 @@ erDiagram
   blocks }o--|| users : "user_id"
   legal_document_acceptances }o--o| stories : "story_id"
   legal_document_acceptances }o--|| users : "user_id"
+  participants }o--o| passages : "last_read_passage_id"
   participants }o--|| stories : "story_id"
   participants }o--|| users : "user_id"
   passages }o--|| users : "author_id"
@@ -168,14 +170,15 @@ One row per user who joins a story. A leaver's row stays, so the story keeps its
 
 ### Columns
 
-| Column      | Type    | Required | Default | Description                                                                                            |
-| ----------- | ------- | -------- | ------- | ------------------------------------------------------------------------------------------------------ |
-| `id`        | TEXT    | yes      |         | Opaque ID of the participant.                                                                          |
-| `story_id`  | TEXT    | yes      |         | The story the participant joined.                                                                      |
-| `position`  | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one. |
-| `user_id`   | TEXT    | yes      |         | The user this participant belongs to.                                                                  |
-| `joined_at` | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                     |
-| `left_at`   | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                           |
+| Column                 | Type    | Required | Default | Description                                                                                                   |
+| ---------------------- | ------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                 |
+| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                             |
+| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.        |
+| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                         |
+| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                            |
+| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                  |
+| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves. |
 
 ### Indexes
 
@@ -196,7 +199,7 @@ CREATE TABLE participants (
   position INTEGER NOT NULL,
   user_id TEXT NOT NULL REFERENCES users (id),
   joined_at INTEGER NOT NULL,
-  left_at INTEGER,
+  left_at INTEGER, last_read_passage_id TEXT REFERENCES passages (id),
   UNIQUE (story_id, position)
 )
 ```

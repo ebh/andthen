@@ -1,6 +1,6 @@
 # Story API
 
-Routes live in `src/worker/routes/`, one module per concern: `stories`, `participants` (joining, leaving and rejoining), `passages`, `skip`, `suggestions`, `live`, `pushSubscriptions`, `storeAppPushTokens`, `users` and `blocks`. The story modules share the request helpers in `src/worker/stories/storyRequest.ts`. SQL is in `src/worker/db/storyRepo.ts`, `src/worker/db/pushRepo.ts`, `src/worker/db/storeAppPushTokenRepo.ts`, `src/worker/db/userRepo.ts` and `src/worker/db/blockRepo.ts`. Request and response shapes are in `src/shared/api.ts`. `docs/turn-persistence.md` says how turn state is saved. `.claude/rules/api.md` has the rules for adding a route, and `docs/domain.md` the words its path uses.
+Routes live in `src/worker/routes/`, one module per concern: `stories`, `participants` (joining, leaving and rejoining), `passages`, `lastReadPassage`, `skip`, `suggestions`, `live`, `pushSubscriptions`, `storeAppPushTokens`, `users` and `blocks`. The story modules share the request helpers in `src/worker/stories/storyRequest.ts`. SQL is in `src/worker/db/storyRepo.ts`, `src/worker/db/pushRepo.ts`, `src/worker/db/storeAppPushTokenRepo.ts`, `src/worker/db/userRepo.ts` and `src/worker/db/blockRepo.ts`. Request and response shapes are in `src/shared/api.ts`. `docs/turn-persistence.md` says how turn state is saved. `.claude/rules/api.md` has the rules for adding a route, and `docs/domain.md` the words its path uses.
 
 ## Routes
 
@@ -11,6 +11,7 @@ Routes live in `src/worker/routes/`, one module per concern: `stories`, `partici
 | `GET /api/stories/:storyId`                              | 200 `StoryView`                       | 404 unknown ID, then 403 `not_participant` or `left_story`. Turn from `resolveTurn`.                                                                                          |
 | `POST /api/stories/:storyId/participants`                | 201 `{participantId}`                 | `Location` is the participant. Creates the user if there is none. An anonymous browser gets the cookie. See "Display names".                                                  |
 | `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | `Location` is the passage. Body `{text, turnVersion, startsParagraph}`. The opening passage always starts a paragraph.                                                        |
+| `PUT /api/stories/:storyId/last-read-passage`            | 204                                   | Body `{passageId}`. Participants only; 404 `not_found` for a passage of another story. See "Last read passage".                                                               |
 | `POST /api/stories/:storyId/skip`                        | 204                                   | Body `{turnVersion}`.                                                                                                                                                         |
 | `POST /api/stories/:storyId/leave`                       | 204                                   | Body `{}`. See "Leaving and rejoining".                                                                                                                                       |
 | `POST /api/stories/:storyId/rejoin`                      | 204                                   | Body `{}`. Only for a user who left. See "Leaving and rejoining".                                                                                                             |
@@ -94,6 +95,16 @@ A block is one user blocking another (`blocks`, one row per pair), so it holds i
   - Suggestions still see blocked passages ([#149](https://github.com/ebh/andthen/issues/149)).
   - The look of a failed or loading list is [#172](https://github.com/ebh/andthen/issues/172).
 
+## Last read passage
+
+`PUT /api/stories/:storyId/last-read-passage` saves how far the caller has read, and `GET /api/stories/:storyId` returns it as `lastReadPassageId`, null until one is saved. It is private: a story view carries only the caller's own.
+
+- **Checks, in order:** the story ID, the body (400 `bad_request`), the story (404), the caller is a participant (403 `not_participant` or `left_story`), then the passage, which must be one of the story's (404 `not_found`).
+- **Forward only.** One `UPDATE` compares the two passages' places in the story, so a late or repeated save from another device changes nothing and still answers 204.
+- **Not turn state.** A save leaves `turn_version` alone, so it never makes another write stale, and it sends no live message or push. The caller's other devices see it on their next load of the story.
+- **Cleared on leave,** so a rejoin starts with none.
+- **A story view is one snapshot,** so its `lastReadPassageId` names a passage in the same response.
+
 ## Display names
 
 A user has one display name for every story, set when they start or join their first story. `GET /api/users/me` says whether they have one.
@@ -121,7 +132,7 @@ A legal document acceptance is one user's recorded yes to one version of one leg
 
 ## Leaving and rejoining
 
-Leaving is soft. `POST /api/stories/:storyId/leave` sets `participants.left_at` and keeps the row, so the turn order keeps its places and a rejoin finds the participant.
+Leaving is soft. `POST /api/stories/:storyId/leave` sets `participants.left_at`, clears the participant's last read passage and keeps the row, so the turn order keeps its places and a rejoin finds the participant.
 
 - **Turn:** `onLeave` takes the position out of the turn order and bumps the version. If the leaver held the turn it passes to the next eligible writer with a fresh window. If nobody else is eligible (the leaver was alone, or the one writer left wrote last) the story waits. A story with no writers left stays open: anyone with the link can join and take the turn.
 - **After leaving:** every route that needs a participant answers 403 `left_story` with `{error, displayName, opening, openingAuthorId}`: the writer's display name, the story's opening and its author's user ID, so the page can offer "Rejoin as <name>". A second leave is the same. The join route still answers `already_joined`, because the user stays on the row, so a leaver gets back only through rejoin.
@@ -166,6 +177,7 @@ The device user is the user the cookie names. With no cookie, or a cookie that n
 - **No account user yet:** the account is attached to the device user (`attachAccount` in `src/worker/db/userRepo.ts`). The user keeps its passages, participants, display name and push subscriptions, gains the Clerk user ID and loses its browser token hash.
 - **The account already has a user:** the device user is merged into it, in two steps.
   - **First,** for each story where both users are writers who have not left, the device user's participant leaves, as a leave does (`leaveAsParticipant` in `src/worker/stories/leave.ts`: the turn passes on and the room and the new holder are told). A leave that loses a race with another write on the story is retried with a fresh load, up to `MERGE_LEAVE_ATTEMPTS` (3) times, then the route answers 409 `stale_turn`.
+    - **The last read passage goes with the leave.** A leave clears it, so the same `db.batch()` first moves the account user's participant forward to the device user's when that one is further on. A save that lands before the batch is carried, and one that lands after it is ignored, because the device user's participant has left. In every other story the value moves with the participant row.
   - **Then** one `db.batch()` points the device user's passages, participants, push subscriptions and legal document acceptances at the account user, hands on the display name and deletes the device user (`mergeUserInto`). The account user keeps its own display name. It takes the device user's only when it has none, which is why the device user's name is cleared first: the key is unique.
     - **The last contributor follows the passage.** In a story where the device user's participant has left and wrote last, and the account user is active, the batch moves `last_contributor_position` to the account user's active participant. The device user's passages are now the account user's, so the turn must not pass straight back to them. The client finds the last writer by user, and agrees.
     - **A name given in between.** The batch hands on the name read before it. Every step runs only while the device user still has that name, so a join that named the device user after the read makes the batch write nothing. The route then reads the device user again and merges once more, up to `MERGE_ATTEMPTS` (2) times, then answers 409 `stale_turn`.
@@ -322,7 +334,7 @@ The installed iOS app is told when a change hands it the turn, through Expo's pu
 
 ## Writes and races
 
-Each write is one `db.batch()`. Every statement is guarded by `turn_version = <loaded version>`, so a write that lost a race changes nothing and the route answers 409 `stale_turn`. A join or passage inserts its row _before_ the story update, so both test the same unchanged snapshot. Unique constraints (`users.display_name_key`, and one active participant per user per story) are a backstop only: routes check users against the loaded participants and names against `findUserByDisplayNameKey` first, and any change to those rows bumps the version. A name taken in the gap fails the batch whole, and the repo answers `name_taken`.
+Each write is one `db.batch()`. Every statement is guarded by `turn_version = <loaded version>`, so a write that lost a race changes nothing and the route answers 409 `stale_turn`. A join or passage inserts its row _before_ the story update, so both test the same unchanged snapshot. Unique constraints (`users.display_name_key`, and one active participant per user per story) are a backstop only: routes check users against the loaded participants and names against `findUserByDisplayNameKey` first, and any change to those rows that the turn depends on bumps the version. Saving a participant's last read passage is the one write outside this guard, because the turn does not depend on it: its `UPDATE` only moves it forward and never touches someone who has left (see "Last read passage"). A leave clears it, and in a merge hands it on, inside the guarded batch. A name taken in the gap fails the batch whole, and the repo answers `name_taken`.
 
 Story creation retries with a new ID when the ID is taken (up to `STORY_ID_ATTEMPTS`). A failed create batch leaves nothing behind (it is atomic), so `createStory` asks `SELECT 1 FROM stories WHERE id = ?` to tell a collision from any other error. It does not read the constraint error text, whose wording differs between Miniflare and real D1 and is untested against real D1.
 

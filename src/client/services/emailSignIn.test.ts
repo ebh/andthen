@@ -10,6 +10,7 @@ import {
   type EmailStep,
   startSignIn,
   startSignUp,
+  sendNewCode,
   type ClerkFailure,
 } from "./emailSignIn";
 
@@ -316,5 +317,30 @@ describe("submitStep", () => {
     ).resolves.toEqual({ step, error: { type: "failed", message: text, isInputWrong: true } });
     expect(clerk.signInAttempt.create).not.toHaveBeenCalled();
     expect(clerk.signInAttempt.emailCode.verifyCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendNewCode", () => {
+  const attempts = { signIn: clerk.signInAttempt, signUp: clerk.signUpAttempt };
+
+  it.each([
+    ["sign-in", clerk.signInAttempt.emailCode.sendCode],
+    ["sign-up", clerk.signUpAttempt.verifications.sendEmailCode],
+  ] as const)("emails a new code for a %s", async (flow, send) => {
+    resetClerk();
+
+    await expect(sendNewCode(flow, attempts)).resolves.toEqual({ type: "code_sent" });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("says a new code could not be sent", async () => {
+    resetClerk();
+    vi.mocked(clerk.signInAttempt.emailCode.sendCode).mockImplementation(() => rejected("other"));
+
+    await expect(sendNewCode("sign-in", attempts)).resolves.toEqual({
+      type: "failed",
+      message: "Couldn’t send a new code. Try again.",
+      isInputWrong: false,
+    });
   });
 });

@@ -119,6 +119,21 @@ async function activate(
   return failed(finalized.error, fallback);
 }
 
+/** Emails a new code for the sign-in or sign-up that is waiting for one. */
+export async function sendNewCode(
+  flow: CodeFlow,
+  { signIn, signUp }: EmailAttempts,
+): Promise<{ type: "code_sent" } | EmailSignInFailure> {
+  const sent =
+    flow === "sign-in"
+      ? await signIn.emailCode.sendCode()
+      : await signUp.verifications.sendEmailCode();
+
+  return sent.error === null
+    ? { type: "code_sent" }
+    : failed(sent.error, "Couldn’t send a new code. Try again.");
+}
+
 function failed(error: ClerkFailure, fallback: string): EmailSignInFailure {
   return {
     type: "failed",
@@ -135,15 +150,19 @@ function hasCode(error: ClerkFailure, code: string): boolean {
   return clerkFailureCodes(error).includes(code);
 }
 
-export type EmailStep =
-  | { type: "email" }
-  | { type: "password" }
-  | { type: "code"; flow: "sign-in" | "sign-up" };
+export type CodeFlow = "sign-in" | "sign-up";
+
+export type EmailStep = { type: "email" } | { type: "password" } | { type: "code"; flow: CodeFlow };
 
 export interface EmailFields {
   email: string;
   password: string;
   code: string;
+}
+
+export interface EmailAttempts {
+  signIn: SignInAttempt;
+  signUp: SignUpAttempt;
 }
 
 export interface StepOutcome {
@@ -156,7 +175,7 @@ export interface StepOutcome {
 export async function submitStep(
   step: EmailStep,
   fields: EmailFields,
-  clerk: { signIn: SignInAttempt; signUp: SignUpAttempt },
+  clerk: EmailAttempts,
 ): Promise<StepOutcome> {
   const email = fields.email.trim();
   const code = fields.code.trim();

@@ -390,6 +390,41 @@ describe("Story, for a writer whose session has ended", () => {
     expect(clerk.signOut).not.toHaveBeenCalled();
   });
 
+  it("promises no kept words when the only draft is someone else's, and shows no error yet", async () => {
+    drafts.save(OTHER, { text: "She ran.", startsParagraph: false, sentAfter: null });
+    const api = stubApi();
+    api.queue("story", jsonResponse(200, view), jsonResponse(403, NOT_PARTICIPANT));
+    renderPage(<Story />);
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    const signedIn = { isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("jwt") };
+    setSessionSource(signedIn);
+
+    act(() => {
+      setSessionSource({ ...signedIn, isSignedIn: false });
+    });
+
+    await screen.findByRole("heading", { name: "You’ve been signed out" });
+    expect(screen.queryByText("What you wrote is kept on this device.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // Pins that a later sign-in from the home page does not go to a story opened long before.
+  it.each([
+    { kept: "abc12", left: "" },
+    { kept: "def34", left: "def34" },
+  ])(
+    "forgets a story kept for a sign-in once that story is open: $kept",
+    async ({ kept, left }) => {
+      storyAfterSignIn.keep(kept);
+      stubApi().queue("story", jsonResponse(200, view));
+
+      renderPage(<Story />);
+
+      expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+      expect(storyAfterSignIn.read()).toBe(left);
+    },
+  );
+
   // Pins that the forms in the story's place lead there too. Their own message has nothing to press.
   it.each([
     { form: "rejoin", first: LEFT_STORY, route: "rejoin", button: "Rejoin as Ana" },

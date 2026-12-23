@@ -341,6 +341,48 @@ describe("createStory", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("shows the answer to a reload that was out when someone signed in", async () => {
+    const reload = Promise.withResolvers<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, view))
+      .mockReturnValueOnce(reload.promise);
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    setSessionSource(SIGNED_IN);
+    reload.resolve(jsonResponse(200, viewOthersWrote));
+
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not come back to life when someone signs in after the page has gone", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(403, { error: "not_participant" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story, close } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("not_joined");
+    });
+
+    close();
+    setSessionSource(SIGNED_IN);
+
+    expect(story.getSnapshot().type).toBe("not_joined");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   // Pins that a failed load in between does not turn the writer into a new person, and that signing in
   // does: an account that is not in the story may join it.
   it("remembers that the session ended until someone signs in again", async () => {

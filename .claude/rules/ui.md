@@ -80,7 +80,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - A look we dislike, such as a pale focus ring or low contrast, is a theme matter or a library bug filed as an issue, not a reason.
   - The folder is a short list of exceptions, not examples to copy. Adding to it is rare.
 - One exception: the web sign-in page (`src/ui/screens/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
-- The obscured stand-in (`src/ui/ui-components/custom/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown`. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
+- The obscured stand-in (`src/ui/ui-components/custom/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown` on the web, and `role` in the store apps. A `Button` is a block and would break the paragraph's line. No other `Text` sets `aria-label` or `onKeyDown`. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
 - Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/shell/textStyles.ts` (`.claude/rules/design-system.md`).
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
 
@@ -136,8 +136,9 @@ Every switch is built the same way:
 - **Blocked:** when the user has turned it off outside the app, such as in browser settings, the control is disabled and a `muted` line says why.
 - **Not ready:** an action that can't run yet is disabled, and it looks disabled. The reason sits on what limits it, such as the field.
 - **Obscured:** content the user chose not to see, such as a passage by a blocked author.
-  - It shows a blurred stand-in the same length as the text. The page holds no real text until the user presses it.
-  - Screen readers get a label, never the text: "Passage by <name>, hidden because you blocked them", or "Opening passage, hidden because you blocked its author" where it cannot be pressed.
+  - On the web it shows a blurred stand-in the same length as the text. In the store apps it shows a short label in its place, in `muted`: "Hidden: you blocked <name>", underlined because a press shows the text, or "Hidden opening" where it cannot be pressed. iOS draws no blur on text inside a paragraph, so a stand-in there is readable nonsense.
+  - The page holds no real text until the user presses it.
+  - Screen readers get a label, never the text. On the web it is "Passage by <name>, hidden because you blocked them", or "Opening passage, hidden because you blocked its author" where it cannot be pressed. No label claims a block that the loaded list does not hold. Until then both end in "hidden until your blocked users load", and the store apps say "Hidden passage". An opening sent without its author says "hidden because its author isn’t known". In the store apps it is the short label the page shows (`platformHiddenLabels.native.ts`), because VoiceOver reads the words inside a paragraph and ignores an `aria-label` there.
   - Blur means obscured and nothing else. Never use it for loading.
 - **Loading a screen:** Tamagui's `Spinner` in the `primary` colour, in a `role="status"` region named for what loads. No skeleton bars: they imitate content we can't predict.
 - **Loading a value:** one value still arriving beside a label that is known. Show "…" or "Loading…" in `muted` with `role="status"`. The spinner is for a whole screen, dialog, card or block, not one value.
@@ -166,7 +167,7 @@ Tests find elements by role, accessible name, label and visible text, so those a
 - roles, which are whatever the stock component exposes: a test never forces a role onto a component, except the obscured stand-in below
 - `aria-label`s on regions, and `role="status"` and `role="alert"`
 - `aria-pressed` on a button that toggles
-- the obscured stand-in's role and name: a `button` named "Passage by <name>, hidden because you blocked them" that reveals on Enter or Space, or an `img` named "Opening passage, hidden because you blocked its author" where it cannot be pressed
+- the obscured stand-in's role and name: a `button` named "Passage by <name>, hidden because you blocked them" that reveals on Enter or Space, or an `img` named "Opening passage, hidden because you blocked its author" where it cannot be pressed (the "Obscured" state above has the variants)
 
 Every region a test needs to find has an `aria-label` or a heading. Every control has an accessible name from its visible text or its `Label`.
 

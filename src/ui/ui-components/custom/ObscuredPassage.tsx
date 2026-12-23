@@ -1,23 +1,35 @@
 import type { KeyboardEvent } from "react";
-import { Text } from "tamagui";
+import { Text, isWeb } from "tamagui";
 
 import { isRevealKey } from "../../../client/logic/blocks";
 import { standIn } from "../../../client/logic/standIn";
 
 interface ObscuredPassageProps {
-  /** Only its shape is used: the real text never reaches the page. */
   text: string;
-  /** Says what is hidden and why; it is the stand-in's whole accessible name. */
   label: string;
-  /** Shows the real text. Without it the stand-in is a plain image and cannot be pressed. */
   onReveal?: () => void;
 }
 
 /**
- * A blurred stand-in the same length as a passage the user has chosen not to see. It is a span,
- * not a button, so it wraps inline with the words around it; a button would stay one box.
+ * Must stay a `Text`: a button is one box and cannot wrap inline with the words around it. iOS draws
+ * no `filter` on nested text, and VoiceOver reads the nested words and ignores an `aria-label` there.
  */
 export function ObscuredPassage({ text, label, onReveal }: ObscuredPassageProps) {
+  if (!isWeb) {
+    return (
+      <Text
+        color="muted"
+        {...(onReveal !== undefined && {
+          role: "button" as const,
+          onPress: onReveal,
+          textDecorationLine: "underline",
+        })}
+      >
+        {label}
+      </Text>
+    );
+  }
+
   const behaviour =
     onReveal === undefined
       ? { role: "img" as const }

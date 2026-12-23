@@ -1,6 +1,6 @@
-import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
-import { isOpeningObscured } from "../../client/logic/blocks";
+import { hiddenReason, isOpeningObscured } from "../../client/logic/blocks";
 import { useBlocks } from "../../client/hooks/useBlocks";
+import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import { ObscuredPassage } from "../ui-components/custom/ObscuredPassage";
 
 interface OpeningProps {
@@ -16,7 +16,12 @@ export function Opening({ text, authorId, quoted = false }: OpeningProps) {
   const blocks = useBlocks();
 
   if (isOpeningObscured(blocks, authorId)) {
-    return <ObscuredPassage text={text} label={OPENING_HIDDEN_LABEL} />;
+    const reason =
+      authorId === undefined
+        ? "authorUnknown"
+        : hiddenReason(blocks.status, blocks.blockIdFor(authorId));
+
+    return <ObscuredPassage text={text} label={hiddenLabels.opening(reason)} />;
   }
 
   return quoted ? `“${text}”` : text;

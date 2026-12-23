@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { Keyboard } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OPENING_HIDDEN_LABEL } from "../../client/logic/blockMessages";
 import { setLeftStoryNote, takeLeftStoryNote } from "../../client/logic/leftStoryNote";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
@@ -246,7 +245,7 @@ describe("NewStory", () => {
     expect(links[1]).not.toHaveTextContent("Ben has it.");
     expect(
       within(links[1] ?? document.body).getByRole("img", {
-        name: OPENING_HIDDEN_LABEL,
+        name: "Opening passage, hidden because you blocked its author",
       }),
     ).toBeInTheDocument();
     // The openings' authors are reported, so a list that predates seeing one is fetched again.

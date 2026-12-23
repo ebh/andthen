@@ -8,11 +8,12 @@ import {
   uniqueAuthors,
   type AuthorInParagraph,
 } from "../../client/logic/authorHighlight";
-import { blocksNotice, hiddenPassageLabel } from "../../client/logic/blockMessages";
-import { isObscured, revealFor, type Reveal } from "../../client/logic/blocks";
+import { blocksNotice } from "../../client/logic/blockMessages";
+import { hiddenReason, isObscured, revealFor, type Reveal } from "../../client/logic/blocks";
 import { blockOffer } from "../../client/logic/storyRules";
 import { useBlocks, type BlocksValue } from "../../client/hooks/useBlocks";
 import { updateThen } from "../../client/platform/platformCommit";
+import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import type { PassageView } from "../../shared/api";
 import { groupParagraphs } from "../../shared/paragraphs";
 import { AuthorMenu } from "./AuthorMenu";
@@ -48,8 +49,8 @@ const HighlightedTurn = styled(Text, { render: "mark", bg: "highlight", color: "
  * `md` up, and behind a toggle below it, where there is no room for a margin. Pointing at an
  * author highlights their turns in the paragraph: hovering with a mouse or keyboard focus
  * previews it, and the author's menu pins it until the next pin. The menu also blocks and unblocks
- * the author; a blocked author's passages show as obscured stand-ins, and so do everyone else's
- * until the user's blocks have loaded. Text is rendered as plain text.
+ * the author; a blocked author's passages show as obscured stand-ins, and so do those of anyone
+ * else whose block is not known yet. Text is rendered as plain text.
  */
 export function StoryText({ passages, myUserId, showAuthors }: StoryTextProps) {
   const media = useMedia();
@@ -242,7 +243,7 @@ function Turn({
       ) ? (
         <ObscuredPassage
           text={turn.text}
-          label={hiddenPassageLabel(turn.authorName)}
+          label={hiddenLabels.passage(turn.authorName, hiddenReason(blocks.status, blockId))}
           onReveal={showText}
         />
       ) : highlighted ? (

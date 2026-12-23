@@ -10,18 +10,18 @@ export type SignInStage = "form" | "finishing" | "slow";
 export interface SignInCompletionEnvironment {
   /** Brings this device's stories into the account. Settles once the account holds them. */
   addDeviceUser: () => Promise<void>;
-  /** Opens the home page in place of the sign-in page. */
-  openHome: () => void;
+  /** Opens the page the reader came for in place of the sign-in page. */
+  openNextPage: () => void;
 }
 
 /**
  * What the sign-in page shows: the form, or a sign-in that is finishing. Once a session is
  * there, on arrival or later, it brings this device's stories into the account and then opens the
- * home page, so the home page lists them. A reader who leaves the page first is not sent home.
+ * next page, so that page finds them there. A reader who leaves the page first is not sent on.
  */
 export function createSignInCompletion(
   session: Store<SessionState>,
-  { addDeviceUser, openHome }: SignInCompletionEnvironment,
+  { addDeviceUser, openNextPage }: SignInCompletionEnvironment,
 ): Store<SignInStage> {
   let shown = false;
   let running = false;
@@ -53,7 +53,7 @@ export function createSignInCompletion(
     clearTimeout(slow);
     running = false;
     if (shown && isSignedIn()) {
-      openHome();
+      openNextPage();
     }
   }
 

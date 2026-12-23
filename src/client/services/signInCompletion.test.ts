@@ -8,12 +8,12 @@ function setUp({ isSignedIn }: { isSignedIn: boolean | undefined }) {
   const session = createStore<SessionState>({ isLoaded: isSignedIn !== undefined, isSignedIn });
   const merge = Promise.withResolvers<undefined>();
   const addDeviceUser = vi.fn<() => Promise<void>>(() => merge.promise);
-  const openHome = vi.fn<() => void>();
+  const openNextPage = vi.fn<() => void>();
 
   return {
-    completion: createSignInCompletion(session, { addDeviceUser, openHome }),
+    completion: createSignInCompletion(session, { addDeviceUser, openNextPage }),
     addDeviceUser,
-    openHome,
+    openNextPage,
     setSignedIn: (next: boolean) => {
       session.update(() => ({ isLoaded: true, isSignedIn: next }));
     },
@@ -52,48 +52,48 @@ describe("createSignInCompletion", () => {
     expect(addDeviceUser).toHaveBeenCalledOnce();
   });
 
-  // Pins the order: the home page opened before the merge would not list the device's stories.
-  it("opens the home page only once the stories are in the account", async () => {
-    const { completion, openHome, finishMerge } = setUp({ isSignedIn: true });
+  // Pins the order: a page opened before the merge would not find the device's stories.
+  it("opens the next page only once the stories are in the account", async () => {
+    const { completion, openNextPage, finishMerge } = setUp({ isSignedIn: true });
     completion.subscribe(() => undefined);
 
-    expect(openHome).not.toHaveBeenCalled();
+    expect(openNextPage).not.toHaveBeenCalled();
 
     await finishMerge();
 
-    expect(openHome).toHaveBeenCalledOnce();
+    expect(openNextPage).toHaveBeenCalledOnce();
   });
 
   it("does not send a reader home who has left the page", async () => {
-    const { completion, openHome, finishMerge } = setUp({ isSignedIn: true });
+    const { completion, openNextPage, finishMerge } = setUp({ isSignedIn: true });
 
     completion.subscribe(() => undefined)();
     await finishMerge();
 
-    expect(openHome).not.toHaveBeenCalled();
+    expect(openNextPage).not.toHaveBeenCalled();
   });
 
   it("asks for a sign-in again when the session ends during the merge", async () => {
-    const { completion, openHome, setSignedIn, finishMerge } = setUp({ isSignedIn: true });
+    const { completion, openNextPage, setSignedIn, finishMerge } = setUp({ isSignedIn: true });
     completion.subscribe(() => undefined);
 
     setSignedIn(false);
     await finishMerge();
 
     expect(completion.getSnapshot()).toBe("form");
-    expect(openHome).not.toHaveBeenCalled();
+    expect(openNextPage).not.toHaveBeenCalled();
   });
 
   // Pins StrictMode's second mount and a quick sign-out and in: one merge, one trip home.
   it("runs one merge when it is started again while that merge runs", async () => {
-    const { completion, addDeviceUser, openHome, finishMerge } = setUp({ isSignedIn: true });
+    const { completion, addDeviceUser, openNextPage, finishMerge } = setUp({ isSignedIn: true });
 
     completion.subscribe(() => undefined)();
     completion.subscribe(() => undefined);
     await finishMerge();
 
     expect(addDeviceUser).toHaveBeenCalledOnce();
-    expect(openHome).toHaveBeenCalledOnce();
+    expect(openNextPage).toHaveBeenCalledOnce();
   });
 
   it("merges again for a sign-in after the first has finished", async () => {

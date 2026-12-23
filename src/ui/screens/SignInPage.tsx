@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Paragraph, Spinner, XStack, YStack } from "tamagui";
 
 import { useAccountSession } from "../../client/hooks/useAccountSession";
+import { useAfterSignIn } from "../../client/hooks/useAfterSignIn";
 import { addDeviceUserToAccount } from "../../client/services/account";
 import { createSignInCompletion } from "../../client/services/signInCompletion";
 import { PageScroll } from "../shell/PageScroll";
@@ -20,16 +21,17 @@ interface SignInPageProps {
 
 /**
  * `/sign-in`: holds the sign-in `form`, and once a session exists brings this device's stories
- * into the account, then opens the home page.
+ * into the account, then opens the story the reader came from, or the home page.
  */
 export function SignInPage({ form, aside }: SignInPageProps) {
   const router = useRouter();
   const { session } = useAccountSession();
+  const { path } = useAfterSignIn();
   const [completion] = useState(() =>
     createSignInCompletion(session, {
       addDeviceUser: addDeviceUserToAccount,
-      openHome: () => {
-        router.dismissTo("/");
+      openNextPage: () => {
+        router.dismissTo(path);
       },
     }),
   );

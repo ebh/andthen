@@ -107,7 +107,18 @@ type Recipe = {
 };
 
 type Theme = Record<
-  keyof Ramp | SemanticThemeKey | ShadowName | "muted" | "highlight" | "primary" | "error",
+  | keyof Ramp
+  | SemanticThemeKey
+  | ShadowName
+  | "muted"
+  | "highlight"
+  | "soft"
+  | "group"
+  | "draft"
+  | "primary"
+  | "on-primary"
+  | "on-color"
+  | "error",
   string
 >;
 
@@ -116,13 +127,23 @@ const ownKeys = {
   light: {
     muted: "rgba(30, 27, 22, 0.7)",
     highlight: "rgba(31, 92, 77, 0.2)",
+    soft: "rgba(30, 27, 22, 0.1)",
+    group: "#f3ede0",
+    draft: "#1f4c3f",
     primary: "brand-600",
+    "on-primary": "#eaf6f3",
+    "on-color": "#f6f1e7",
     error: "red-600",
   },
   dark: {
     muted: "rgba(236, 230, 214, 0.7)",
     highlight: "rgba(127, 196, 168, 0.2)",
+    soft: "rgba(236, 230, 214, 0.12)",
+    group: "#191d1b",
+    draft: "#c9dbc7",
     primary: "brand-300",
+    "on-primary": "#171a18",
+    "on-color": "#171a18",
     error: "red-300",
   },
 } as const;

@@ -93,10 +93,11 @@ describe("error mapping", () => {
     });
   });
 
-  it("maps 403 left_story to the name and the opening passage", async () => {
+  it("maps 403 left_story to the participant, the name and the opening passage", async () => {
     stubFetch(
       jsonResponse(403, {
         error: "left_story",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: "u1",
@@ -108,6 +109,7 @@ describe("error mapping", () => {
       ok: false,
       failure: {
         type: "left_story",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: "u1",
@@ -116,7 +118,7 @@ describe("error mapping", () => {
     });
   });
 
-  it("maps 403 left_story from an older Worker to a failure with no opening author", async () => {
+  it("maps 403 left_story from an older Worker to a failure with no participant and no opening author", async () => {
     stubFetch(
       jsonResponse(403, { error: "left_story", displayName: "Ana", opening: "Once upon a time." }),
     );
@@ -125,6 +127,7 @@ describe("error mapping", () => {
       ok: false,
       failure: {
         type: "left_story",
+        participantId: undefined,
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: undefined,

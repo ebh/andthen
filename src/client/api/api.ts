@@ -53,6 +53,7 @@ export type ApiFailure =
   // 403 `left_story`: this browser was in the story and left it.
   | {
       type: "left_story";
+      participantId: string | undefined;
       displayName: string;
       opening: string;
       openingAuthorId: string | undefined;
@@ -243,11 +244,18 @@ async function send<T>(
       return { ok: false, failure: { type: "client_outdated" } };
     }
     if (data.error === "left_story") {
-      const { displayName, opening, openingAuthorId, openingIsMine = false } = data;
+      const { participantId, displayName, opening, openingAuthorId, openingIsMine = false } = data;
 
       return {
         ok: false,
-        failure: { type: "left_story", displayName, opening, openingAuthorId, openingIsMine },
+        failure: {
+          type: "left_story",
+          participantId,
+          displayName,
+          opening,
+          openingAuthorId,
+          openingIsMine,
+        },
       };
     }
 

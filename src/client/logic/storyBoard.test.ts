@@ -29,6 +29,7 @@ describe("isStoryOutOfDate", () => {
       "left_story",
       {
         type: "left_story",
+        participantId: "aaaaa",
         displayName: "Sam",
         opening: "Once.",
         openingAuthorId: "u1",
@@ -86,6 +87,7 @@ describe("sendOutcome", () => {
       "left_story",
       {
         type: "left_story",
+        participantId: "aaaaa",
         displayName: "Sam",
         opening: "Once.",
         openingAuthorId: "u1",
@@ -143,6 +145,7 @@ describe("leaveOutcome", () => {
       "left_story",
       {
         type: "left_story",
+        participantId: "aaaaa",
         displayName: "Sam",
         opening: "Once.",
         openingAuthorId: "u1",

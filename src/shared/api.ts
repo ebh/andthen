@@ -323,10 +323,12 @@ export type PlainErrorCode = z.infer<typeof plainErrorCodeSchema>;
 /**
  * Sent with 403 `left_story` to a browser that left the story: the name it had there and the
  * story's opening passage and its author's user ID (omitted by an older Worker), so the page can
- * offer to rejoin without a second request.
+ * offer to rejoin without a second request. `participantId` is the caller's own (omitted by an older
+ * Worker), so that the device can forget the draft of the person who left and nobody else's.
  */
 export const leftStoryErrorBodySchema = z.object({
   error: z.literal("left_story"),
+  participantId: idSchema.optional(),
   displayName: z.string(),
   opening: z.string(),
   openingAuthorId: idSchema.optional(),

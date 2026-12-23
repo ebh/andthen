@@ -15,6 +15,8 @@ export type StoryLoad =
   // This browser was in the story and left it.
   | {
       type: "left";
+      /** Who the reader was in the story. An older Worker does not say. */
+      participantId: string | undefined;
       displayName: string;
       opening: string;
       openingAuthorId: string | undefined;
@@ -130,6 +132,7 @@ export function nextLoad(previous: StoryLoad, result: ApiResult<StoryView>): Sto
   if (failure.type === "left_story") {
     return {
       type: "left",
+      participantId: failure.participantId,
       displayName: failure.displayName,
       opening: failure.opening,
       openingAuthorId: failure.openingAuthorId,

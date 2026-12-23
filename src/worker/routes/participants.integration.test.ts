@@ -110,6 +110,7 @@ describe("leaving and rejoining a story", () => {
         turnVersion: 1,
         startsParagraph: false,
       });
+      const benId = (await readStory(ben, storyId)).me;
       await leave(ben, storyId);
 
       const response = await ben.get(`/api/stories/${storyId}`);
@@ -118,6 +119,7 @@ describe("leaving and rejoining a story", () => {
       expect(response.status).toBe(403);
       expect(leftStoryErrorBodySchema.parse(await response.json())).toEqual({
         error: "left_story",
+        participantId: benId,
         displayName: nameInTest("Ben"),
         opening: "Once upon a time.",
         openingAuthorId: await userIdOf(testEnv.env.DB, ana),

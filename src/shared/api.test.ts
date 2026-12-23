@@ -266,7 +266,7 @@ describe("myStoriesResponseSchema", () => {
     ).toHaveLength(2);
   });
 
-  it("accepts a story from an older Worker that sends no opening author", () => {
+  it("accepts a story from an older Worker that names no participant and no opening author", () => {
     const { openingAuthorId: _omitted, ...older } = waiting;
 
     expect(
@@ -328,9 +328,10 @@ describe("errorBodySchema", () => {
     expect(errorBodySchema.parse({ error: code })).toEqual({ error: code });
   });
 
-  it("carries the name, the opening and its author with left_story", () => {
+  it("carries the participant, the name, the opening and its author with left_story", () => {
     const body = {
       error: "left_story",
+      participantId: "aaaaa",
       displayName: "Ana",
       opening: "Once.",
       openingAuthorId: "u1",
@@ -340,7 +341,7 @@ describe("errorBodySchema", () => {
     expect(errorCodeSchema.options).toContain("left_story");
   });
 
-  it("accepts left_story from an older Worker that sends no opening author", () => {
+  it("accepts left_story from an older Worker that names no participant and no opening author", () => {
     const body = { error: "left_story", displayName: "Ana", opening: "Once." };
 
     expect(errorBodySchema.parse(body)).toEqual(body);

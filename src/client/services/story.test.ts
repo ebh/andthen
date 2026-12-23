@@ -280,6 +280,7 @@ describe("createStory", () => {
 describe("otherAuthorsIn", () => {
   const left = {
     type: "left",
+    participantId: "aaaaa",
     displayName: "Ana",
     opening: "Once.",
     openingIsMine: false,
@@ -315,6 +316,7 @@ describe("nextLoad", () => {
   const loading: StoryLoad = { type: "loading" };
   const left: ApiFailure = {
     type: "left_story",
+    participantId: "aaaaa",
     displayName: "Ana",
     opening: "Once.",
     openingAuthorId: "u1",
@@ -322,6 +324,7 @@ describe("nextLoad", () => {
   };
   const leftToOlderWorker: ApiFailure = {
     type: "left_story",
+    participantId: undefined,
     displayName: "Ana",
     opening: "Once.",
     openingAuthorId: undefined,
@@ -355,6 +358,7 @@ describe("nextLoad", () => {
       failed(left),
       {
         type: "left",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once.",
         openingAuthorId: "u1",
@@ -367,6 +371,7 @@ describe("nextLoad", () => {
       failed(leftToOlderWorker),
       {
         type: "left",
+        participantId: undefined,
         displayName: "Ana",
         opening: "Once.",
         openingAuthorId: undefined,
@@ -379,6 +384,7 @@ describe("nextLoad", () => {
       failed(left),
       {
         type: "left",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once.",
         openingAuthorId: "u1",

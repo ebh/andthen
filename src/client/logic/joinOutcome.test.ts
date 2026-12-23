@@ -32,6 +32,7 @@ describe("joinOutcome", () => {
       "left_story",
       {
         type: "left_story",
+        participantId: "aaaaa",
         displayName: "Sam",
         opening: "Once.",
         openingAuthorId: "u1",

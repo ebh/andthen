@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
 import { setSessionSource, type SessionSource } from "./sessionToken";
-import { authorsIn, createStory, nextLoad, type StoryLoad } from "./story";
+import { otherAuthorsIn, createStory, nextLoad, type StoryLoad } from "./story";
 import { startStoryLive } from "./storyLive";
 
 const live = vi.hoisted(() => ({
@@ -28,6 +28,11 @@ afterEach(() => {
 });
 
 const view = storyView({ participants: [ME, OTHER], holderId: OTHER, lastWriterId: ME });
+const viewOthersWrote = storyView({
+  participants: [ME, OTHER],
+  holderId: ME,
+  lastWriterId: OTHER,
+});
 
 function openPage() {
   const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
@@ -220,7 +225,7 @@ describe("createStory", () => {
   // Pins that a blocked author's passage can't show on the word of a list of blocks that
   // predates it: the authors are reported before the page can render them.
   it("reports the authors in a reply before the page shows it", async () => {
-    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(200, view)));
+    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(200, viewOthersWrote)));
     const { story, authorsSeen } = openPage();
     const shownWhenReported: string[] = [];
     authorsSeen.mockImplementation(() => {
@@ -231,7 +236,7 @@ describe("createStory", () => {
       expect(story.getSnapshot().type).toBe("loaded");
     });
 
-    expect(authorsSeen).toHaveBeenCalledExactlyOnceWith([userIdOf(ME)]);
+    expect(authorsSeen).toHaveBeenCalledExactlyOnceWith([userIdOf(OTHER)]);
     expect(shownWhenReported).toEqual(["loading"]);
   });
 
@@ -240,7 +245,7 @@ describe("createStory", () => {
   it("reports the authors again only when they change", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
-      .mockImplementation(() => Promise.resolve(jsonResponse(200, view)));
+      .mockImplementation(() => Promise.resolve(jsonResponse(200, viewOthersWrote)));
     vi.stubGlobal("fetch", fetchMock);
     const { story, authorsSeen } = openPage();
     await vi.waitFor(() => {
@@ -257,7 +262,7 @@ describe("createStory", () => {
   });
 
   it("reports the authors again to a page that opens the story again", async () => {
-    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(200, view)));
+    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(200, viewOthersWrote)));
     const { story, authorsSeen, close } = openPage();
     await vi.waitFor(() => {
       expect(authorsSeen).toHaveBeenCalledOnce();
@@ -272,16 +277,32 @@ describe("createStory", () => {
   });
 });
 
-describe("authorsIn", () => {
-  const left = { type: "left", displayName: "Ana", opening: "Once." } as const;
+describe("otherAuthorsIn", () => {
+  const left = {
+    type: "left",
+    displayName: "Ana",
+    opening: "Once.",
+    openingIsMine: false,
+  } as const;
+
+  const viewWithBoth = { ...view, passages: [...view.passages, ...viewOthersWrote.passages] };
 
   it.each<[string, StoryLoad, string[]]>([
-    ["every passage's author", { type: "loaded", view, refreshFailed: false }, [userIdOf(ME)]],
+    [
+      "every passage's author, the reader left out",
+      { type: "loaded", view: viewWithBoth, refreshFailed: false },
+      [userIdOf(OTHER)],
+    ],
+    [
+      "nobody when the opening the reader left behind is their own",
+      { ...left, openingAuthorId: "u1", openingIsMine: true },
+      [],
+    ],
     ["the opening's author of a story left behind", { ...left, openingAuthorId: "u1" }, ["u1"]],
     ["nobody when that author is unknown", { ...left, openingAuthorId: undefined }, []],
     ["nobody before the story has loaded", { type: "loading" }, []],
   ])("names %s", (_name, load, expected) => {
-    expect(authorsIn(load)).toEqual(expected);
+    expect(otherAuthorsIn(load)).toEqual(expected);
   });
 });
 
@@ -297,12 +318,14 @@ describe("nextLoad", () => {
     displayName: "Ana",
     opening: "Once.",
     openingAuthorId: "u1",
+    openingIsMine: false,
   };
   const leftToOlderWorker: ApiFailure = {
     type: "left_story",
     displayName: "Ana",
     opening: "Once.",
     openingAuthorId: undefined,
+    openingIsMine: false,
   };
   const network: ApiFailure = { type: "network" };
 
@@ -330,19 +353,37 @@ describe("nextLoad", () => {
       "a writer who left, on a first load",
       loading,
       failed(left),
-      { type: "left", displayName: "Ana", opening: "Once.", openingAuthorId: "u1" },
+      {
+        type: "left",
+        displayName: "Ana",
+        opening: "Once.",
+        openingAuthorId: "u1",
+        openingIsMine: false,
+      },
     ],
     [
       "a writer who left, from a Worker that names no opening author",
       loading,
       failed(leftToOlderWorker),
-      { type: "left", displayName: "Ana", opening: "Once.", openingAuthorId: undefined },
+      {
+        type: "left",
+        displayName: "Ana",
+        opening: "Once.",
+        openingAuthorId: undefined,
+        openingIsMine: false,
+      },
     ],
     [
       "a writer who left, on a reload of a loaded story",
       loaded,
       failed(left),
-      { type: "left", displayName: "Ana", opening: "Once.", openingAuthorId: "u1" },
+      {
+        type: "left",
+        displayName: "Ana",
+        opening: "Once.",
+        openingAuthorId: "u1",
+        openingIsMine: false,
+      },
     ],
     [
       "any other failure of a reload, keeping the story",

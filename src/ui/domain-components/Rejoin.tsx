@@ -5,6 +5,7 @@ import { rejoinStory } from "../../client/api/api";
 import { joinOutcome } from "../../client/logic/joinOutcome";
 import { describeFailure } from "../../client/logic/messages";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
+import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { Opening } from "./Opening";
 import { pageTitleStyle } from "../shell/textStyles";
 import { YourStoriesLink } from "./YourStoriesLink";
@@ -17,6 +18,7 @@ interface RejoinProps {
   opening: string;
   /** The user ID of the opening's author: the user may have blocked them. Missing means unknown. */
   openingAuthorId: string | undefined;
+  openingIsMine: boolean;
   /** Called after the server accepts the rejoin, or says the writer is already back in. */
   onRejoined: () => void;
 }
@@ -27,6 +29,7 @@ export function Rejoin({
   displayName,
   opening,
   openingAuthorId,
+  openingIsMine,
   onRejoined,
 }: RejoinProps) {
   const [error, setError] = useState<string | null>(null);
@@ -54,8 +57,9 @@ export function Rejoin({
     <YStack gap="3" items="flex-start">
       <H2 {...pageTitleStyle}>You left this story</H2>
       <Paragraph fontFamily="story" fontSize="lg" lineHeight="lg" color="muted" numberOfLines={3}>
-        <Opening text={opening} authorId={openingAuthorId} quoted />
+        <Opening text={opening} authorId={openingAuthorId} isMine={openingIsMine} quoted />
       </Paragraph>
+      <BlocksLoadFailure hidesText={openingAuthorId !== undefined && !openingIsMine} />
       <Paragraph>Rejoin as {displayName}. You’ll take the last place in the turn order.</Paragraph>
       <Paragraph role="alert" minH="6" color="error">
         {error}

@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { blockIdFor, type BlockAction, type BlocksStatus } from "../logic/blocks";
+import { blockIdFor, blocksAnswered, type BlockAction, type BlocksStatus } from "../logic/blocks";
 import { createBlockList } from "../services/blockList";
 
 export interface BlocksValue {
@@ -76,4 +76,20 @@ export function useBlocks(): BlocksValue {
   }
 
   return value;
+}
+
+/**
+ * Whether the page may open, by `blocksAnswered`. Stays true once true: a page that closed again
+ * would take a half-written passage with it. Pass null while the authors are not known.
+ */
+export function useBlocksAnswered(otherAuthorIds: readonly string[] | null): boolean {
+  const blocks = useBlocks();
+  const [answered, setAnswered] = useState(false);
+  const answeredNow =
+    answered || (otherAuthorIds !== null && blocksAnswered(blocks, otherAuthorIds));
+  if (answeredNow !== answered) {
+    setAnswered(true);
+  }
+
+  return answeredNow;
 }

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -211,6 +211,41 @@ describe("Story", () => {
     expect(api.sent("join")[1]?.body).toBe(JSON.stringify({ displayName: "Sam" }));
   });
 
+  // Pins that a page opens on its spinner, not on a story whose every other passage is hidden, and
+  // that it then stays: a list that loads again would otherwise take a half-written passage away.
+  it("waits for the list of blocks, then keeps the story up whatever the list does", async () => {
+    const api = stubApi();
+    api.queue(
+      "story",
+      jsonResponse(
+        200,
+        storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER }),
+      ),
+    );
+    const { rerender } = renderPage(<Story />, fakeBlocks({ vouchesFor: () => false }));
+    await vi.waitFor(() => {
+      expect(api.urls("story")).toHaveLength(1);
+    });
+    await act(async () => Promise.resolve());
+
+    expect(screen.getByRole("status", { name: "Loading the story" })).toBeInTheDocument();
+
+    rerender(inTheme(<Story />, fakeBlocks()));
+    expect(screen.getByRole("region", { name: "The story so far" })).toBeInTheDocument();
+
+    rerender(inTheme(<Story />, fakeBlocks({ status: "loading", vouchesFor: () => false })));
+    expect(screen.getByRole("region", { name: "The story so far" })).toBeInTheDocument();
+  });
+
+  // Pins that a writer alone in their story is not made to wait for a list that can hide nothing.
+  it("opens a story with only the reader's own passages before the list has loaded", async () => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(200, view));
+    renderPage(<Story />, fakeBlocks({ status: "loading", vouchesFor: () => false }));
+
+    expect(await screen.findByText("Once upon a time.")).toBeInTheDocument();
+  });
+
   // Pins the way back for a writer who left: the old name and story are offered, a failed
   // rejoin leaves a message and a button that still works, and rejoining opens the board. The
   // second address checks that a full story stops the rejoin. Without it a writer who left would
@@ -222,7 +257,7 @@ describe("Story", () => {
     api.queue("story", jsonResponse(403, LEFT_STORY));
     api.queue("rejoin", rejoining.response, rejoiningAgain.response);
     api.queue("story", jsonResponse(200, view));
-    api.queue("story", jsonResponse(403, LEFT_STORY));
+    api.queue("story", jsonResponse(403, { ...LEFT_STORY, openingAuthorId: undefined }));
     api.queue("rejoin", jsonResponse(409, { error: "story_full" }));
     const { rerender } = renderPage(<Story />);
     const user = userEvent.setup();
@@ -239,6 +274,19 @@ describe("Story", () => {
     expect(
       screen.getByRole("img", { name: "Opening passage, hidden because you blocked its author" }),
     ).toBeInTheDocument();
+
+    // A list that failed to load hides the opening too, and offers to load it again.
+    const tryAgain = vi.fn<() => void>();
+    rerender(inTheme(<Story />, fakeBlocks({ status: "failed", tryAgain })));
+    expect(
+      screen.getByRole("img", { name: /hidden until your blocked users load$/ }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(tryAgain).toHaveBeenCalledOnce();
+    rerender(inTheme(<Story />, fakeBlocks({ status: "loading" })));
+    expect(screen.getByRole("status", { name: "Loading the opening" })).toHaveTextContent("…");
+    expect(screen.queryByText("“The bell rang once.”")).not.toBeInTheDocument();
+    rerender(inTheme(<Story />, blocked));
 
     // Held in flight: the button says so and can't be pressed again.
     await user.click(screen.getByRole("button", { name: "Rejoin as Ana" }));
@@ -261,9 +309,15 @@ describe("Story", () => {
       { url: "/api/stories/abc12/rejoin", body: "{}" },
     ]);
 
-    // Another story the writer left, which is full.
+    // Another story the writer left, which is full, from a Worker that does not name the opening's
+    // author. Nobody can say the user has not blocked them, so the opening stays hidden.
     params["storyId"] = "def34";
     rerender(inTheme(<Story />));
+    expect(
+      await screen.findByRole("img", {
+        name: "Opening passage, hidden because its author isn’t known",
+      }),
+    ).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Rejoin as Ana" }));
 
     expect(

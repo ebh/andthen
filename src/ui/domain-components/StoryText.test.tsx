@@ -179,17 +179,58 @@ describe("StoryText", () => {
     expect(story().querySelector("img, b")).toBeNull();
   });
 
-  // Pins that the page obscures an author the list was not fetched after, such as a blocked author whose ID a merge changed. Without it that author's passages
-  // would show in full until a reload.
-  it("obscures an author the list has not vouched for", () => {
+  // Pins that text by an author the page is still asking about stays off the page, and that nobody
+  // can press to show it before the answer. Without it a tap could show a blocked author's words.
+  it("shows an ellipsis for an author whose block is not known yet", () => {
     renderPage(storyElement(), fakeBlocks({ vouchesFor: (userId) => userId !== "p2" }));
 
+    expect(story().textContent).toContain("A fox found a key. … Or so it seemed.");
+    expect(
+      within(story()).getByRole("status", { name: "Loading the passage" }),
+    ).toBeInTheDocument();
+    expect(within(story()).queryByRole("button", { name: /hidden/i })).toBeNull();
+  });
+
+  // Pins that a list that failed to load hides everyone else, says so without claiming a block, and
+  // offers the way back. Without it a blocked author's passages would show in full, or everyone's
+  // would stay hidden until the page is loaded again.
+  it("obscures every other author when the list failed to load, and offers to try again", async () => {
+    const tryAgain = vi.fn<() => void>();
+    const { rerender } = renderPage(storyElement(), fakeBlocks({ status: "failed", tryAgain }));
+
+    for (const name of ["Ben", "Cat"]) {
+      expect(
+        screen.getByRole("button", { name: hiddenLabels.passage(name, "blocksUnknown") }),
+      ).toBeInTheDocument();
+    }
+    expect(story().textContent).toContain("A fox found a key.");
+    const alert = screen.getByText("Couldn’t load blocked users.");
+    expect(alert).toHaveAttribute("role", "alert");
+    const statuses = screen.getAllByRole("status");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(tryAgain).toHaveBeenCalledOnce();
+
+    // Only the words change: an error beside "Trying again…" would read as a retry that failed, and a
+    // region that appears with its words in it may not be announced.
+    rerender(inTheme(storyElement(), fakeBlocks({ status: "failed", retrying: true })));
+    expect(screen.getByRole("button", { name: "Trying again…" })).toBeDisabled();
+    expect(statuses).toContain(screen.getByText("Loading blocked users…"));
+    expect(alert).toHaveTextContent(/^$/);
+    expect(alert).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: hiddenLabels.passage("Ben", "blocksUnknown") }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: hiddenLabels.passage("Cat", "blocksUnknown") }),
-    ).toBeNull();
+
+    rerender(inTheme(storyElement(), fakeBlocks()));
+    expect(screen.queryByRole("button", { name: /^Try/ })).toBeNull();
+  });
+
+  // Pins that a writer alone in their story is not told about a list that hides nothing.
+  it("says nothing about a failed list when every passage is the reader's own", () => {
+    renderPage(storyElement(turns.slice(0, 1)), fakeBlocks({ status: "failed" }));
+
+    expect(screen.queryByText("Couldn’t load blocked users.")).toBeNull();
   });
 
   // Pins that a blocked author's passage reaches the page only as a stand-in, that the user can

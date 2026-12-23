@@ -100,6 +100,7 @@ describe("error mapping", () => {
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: "u1",
+        openingIsMine: true,
       }),
     );
 
@@ -110,6 +111,7 @@ describe("error mapping", () => {
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: "u1",
+        openingIsMine: true,
       },
     });
   });
@@ -126,6 +128,7 @@ describe("error mapping", () => {
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: undefined,
+        openingIsMine: false,
       },
     });
   });

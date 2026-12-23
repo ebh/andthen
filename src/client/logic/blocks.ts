@@ -100,15 +100,16 @@ export function isOpeningObscured(
     vouchesFor: (userId: string) => boolean;
   },
   openingAuthorId: string | undefined,
+  openingIsMine: boolean,
 ): boolean {
   if (openingAuthorId === undefined) {
-    return true;
+    return !openingIsMine;
   }
 
   return isObscured(
     blocks.status,
     blocks.blockIdFor(openingAuthorId),
-    false,
+    openingIsMine,
     blocks.vouchesFor(openingAuthorId),
   );
 }
@@ -133,6 +134,27 @@ export function isObscured(
   }
 
   return status !== "ready" || !vouched || blockId !== null;
+}
+
+/** Whether an answer about this author is still on its way. */
+export function isBlockPending(status: BlocksStatus, blockId: string | null): boolean {
+  return status === "loading" || (status === "ready" && blockId === null);
+}
+
+/**
+ * Whether the page knows all it will learn for now about the authors it shows, the reader left out:
+ * the list has vouched for each of them, or it failed to load and is not loading again. Until then a
+ * page can only hide them all, so it waits.
+ */
+export function blocksAnswered(
+  blocks: { status: BlocksStatus; reloading: boolean; vouchesFor: (userId: string) => boolean },
+  otherAuthorIds: readonly string[],
+): boolean {
+  return (
+    otherAuthorIds.length === 0 ||
+    (blocks.status === "failed" && !blocks.reloading) ||
+    (blocks.status === "ready" && otherAuthorIds.every(blocks.vouchesFor))
+  );
 }
 
 /** The authors among `userIds` that no list fetched since the page first showed them has vouched for. */

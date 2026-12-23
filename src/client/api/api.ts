@@ -56,6 +56,7 @@ export type ApiFailure =
       displayName: string;
       opening: string;
       openingAuthorId: string | undefined;
+      openingIsMine: boolean;
     };
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
@@ -242,11 +243,11 @@ async function send<T>(
       return { ok: false, failure: { type: "client_outdated" } };
     }
     if (data.error === "left_story") {
-      const { displayName, opening, openingAuthorId } = data;
+      const { displayName, opening, openingAuthorId, openingIsMine = false } = data;
 
       return {
         ok: false,
-        failure: { type: "left_story", displayName, opening, openingAuthorId },
+        failure: { type: "left_story", displayName, opening, openingAuthorId, openingIsMine },
       };
     }
 

@@ -182,12 +182,20 @@ describe("createMyStories", () => {
   // it: the authors are reported before the page can render them.
   it("reports each page's opening authors before the page shows it", async () => {
     const second: StorySummary = { ...story, id: "def34", openingAuthorId: "u2" };
+    const mine: StorySummary = {
+      ...story,
+      id: "jkl78",
+      openingAuthorId: "u9",
+      openingIsMine: true,
+    };
     const unknown: StorySummary = { ...story, id: "ghi56", openingAuthorId: undefined };
     vi.stubGlobal(
       "fetch",
       vi
         .fn<typeof fetch>()
-        .mockResolvedValueOnce(jsonResponse(200, { stories: [story, unknown], nextCursor: "c1" }))
+        .mockResolvedValueOnce(
+          jsonResponse(200, { stories: [story, mine, unknown], nextCursor: "c1" }),
+        )
         .mockResolvedValueOnce(jsonResponse(200, { stories: [second], nextCursor: null })),
     );
     const { stories, authorsSeen } = openPage();
@@ -206,7 +214,7 @@ describe("createMyStories", () => {
     });
 
     expect(authorsSeen.mock.calls).toEqual([[["u1"]], [["u1", "u2"]]]);
-    expect(shownWhenReported).toEqual(["loading", "2"]);
+    expect(shownWhenReported).toEqual(["loading", "3"]);
   });
 
   it("reports the authors again only when they change", async () => {

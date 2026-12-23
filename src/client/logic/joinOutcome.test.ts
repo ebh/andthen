@@ -30,7 +30,13 @@ describe("joinOutcome", () => {
     ],
     [
       "left_story",
-      { type: "left_story", displayName: "Sam", opening: "Once.", openingAuthorId: "u1" },
+      {
+        type: "left_story",
+        displayName: "Sam",
+        opening: "Once.",
+        openingAuthorId: "u1",
+        openingIsMine: false,
+      },
       true,
     ],
   ])("fails on %s, with canRetry %s", (_name, failure, canRetry) => {

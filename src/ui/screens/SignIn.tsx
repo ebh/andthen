@@ -13,7 +13,13 @@ export function SignIn() {
   return (
     <SignInPage
       form={
-        <ClerkSignIn routing="hash" withSignUp fallbackRedirectUrl="/" appearance={appearance} />
+        <ClerkSignIn
+          routing="hash"
+          withSignUp
+          fallbackRedirectUrl="/sign-in"
+          signUpFallbackRedirectUrl="/sign-in"
+          appearance={appearance}
+        />
       }
     />
   );

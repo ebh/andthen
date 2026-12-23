@@ -34,7 +34,9 @@ const colour = z.string().min(1);
 const clerkProps = z.strictObject({
   routing: z.literal("hash"),
   withSignUp: z.literal(true),
-  fallbackRedirectUrl: z.literal("/"),
+  // Back to this page, which adds the device's stories before it opens the home page.
+  fallbackRedirectUrl: z.literal("/sign-in"),
+  signUpFallbackRedirectUrl: z.literal("/sign-in"),
   appearance: z.strictObject({
     variables: z.strictObject({
       colorBackground: colour,

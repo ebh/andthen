@@ -53,7 +53,11 @@ export default function Layout() {
   );
 
   return (
-    <ClerkProvider publishableKey={publishableKey} {...(tokenCache && { tokenCache })}>
+    <ClerkProvider
+      publishableKey={publishableKey}
+      signInUrl="/sign-in"
+      {...(tokenCache && { tokenCache })}
+    >
       {DevDeviceTokenGate === null ? app : <DevDeviceTokenGate>{app}</DevDeviceTokenGate>}
     </ClerkProvider>
   );

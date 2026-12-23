@@ -2,9 +2,10 @@ import { useIsFocused } from "expo-router";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
-import { ScrollView } from "tamagui";
+import { ScrollView, isWeb } from "tamagui";
 
-import type { ScrollPosition } from "../../client/logic/writeButton";
+import type { ScrollPosition } from "../../client/logic/barHiding";
+import type { PageScroller } from "../../client/services/pageScroller";
 import { PageScrollContext } from "./PageScrollContext";
 
 /**
@@ -21,21 +22,34 @@ import { PageScrollContext } from "./PageScrollContext";
  * screen: a page under another screen takes the keyboard's inset too, and stays scrolled when the
  * screen above it closes. A form scrolls itself clear of the
  * keyboard through `PageScrollContext`. Android is not covered.
+ *
+ * A page that `ownsInsets` leaves room for the header, the safe area and the keyboard itself.
  */
 interface PageScrollProps {
   children: ReactNode;
-  /** Called whenever the page scrolls or resizes. */
   onScrollPosition?: (position: ScrollPosition) => void;
+  scroller?: PageScroller;
+  ownsInsets?: boolean;
 }
 
-export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
+export function PageScroll({
+  children,
+  onScrollPosition,
+  scroller,
+  ownsInsets = false,
+}: PageScrollProps) {
   const isFocused = useIsFocused();
   const pageScroll = useRef<unknown>(null);
-  const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0 });
+  const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
 
   const report = (change: Partial<ScrollPosition>): void => {
     position.current = { ...position.current, ...change };
+    scroller?.moved(change);
     onScrollPosition?.(position.current);
+  };
+
+  const grabbed = (): void => {
+    scroller?.grabbed();
   };
 
   return (
@@ -43,19 +57,25 @@ export function PageScroll({ children, onScrollPosition }: PageScrollProps) {
       <ScrollView
         ref={(node) => {
           pageScroll.current = node;
+          scroller?.attach(node);
         }}
         flex={1}
         contentContainerStyle={{ flexGrow: 1 }}
-        contentInsetAdjustmentBehavior="automatic"
-        automaticallyAdjustKeyboardInsets={isFocused}
+        contentInsetAdjustmentBehavior={ownsInsets ? "never" : "automatic"}
+        automaticallyAdjustKeyboardInsets={isFocused && !ownsInsets}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         scrollEventThrottle={16}
+        onScrollBeginDrag={grabbed}
+        {...(isWeb && { onWheel: grabbed, onTouchMove: grabbed })}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           report({ y: event.nativeEvent.contentOffset.y });
         }}
         onLayout={(event: LayoutChangeEvent) => {
           report({ viewportHeight: event.nativeEvent.layout.height });
+        }}
+        onContentSizeChange={(_width, height) => {
+          report({ contentHeight: height });
         }}
       >
         {children}

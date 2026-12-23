@@ -1,36 +1,52 @@
 import { useId } from "react";
-import { Label, Paragraph, Switch, XStack, YStack } from "tamagui";
+import { Label, Paragraph, Switch, XStack, YStack, useTheme } from "tamagui";
 
 import { turnAlertsMessages } from "../../client/platform/platformTurnAlertsMessages";
 import { switchFlags, useTurnAlerts } from "../../client/services/turnAlerts";
+import { smallNoteStyle } from "../shell/textStyles";
 
 const SWITCH_LABEL = "Notify me when it’s my turn";
 
 /** The reader's switch for "your turn" notifications, or the reason there is none. */
-export function TurnAlertsSwitch() {
+export function TurnAlertsSwitch({ compact = false }: { compact?: boolean }) {
   const { state, turnOn, turnOff } = useTurnAlerts();
   const switchId = useId();
+  const theme = useTheme();
 
   if (state.type === "unavailable") {
     return null;
   }
   if (state.type === "needs_install") {
     return turnAlertsMessages.needsInstall === null ? null : (
-      <Paragraph color="muted">{turnAlertsMessages.needsInstall}</Paragraph>
+      <Paragraph {...smallNoteStyle} color="muted" py={8}>
+        {turnAlertsMessages.needsInstall}
+      </Paragraph>
     );
   }
 
   const { blocked, on, busy, failed } = switchFlags(state);
 
   return (
-    <YStack gap="2" items="flex-start">
-      <XStack items="center" gap="3">
-        <Label htmlFor={switchId}>{SWITCH_LABEL}</Label>
+    <YStack w="100%" justify="center" minH={compact ? 34 : 28} py={compact ? 5 : 0}>
+      <XStack items="center" justify="space-between" gap={8}>
+        <Label
+          htmlFor={switchId}
+          flex={1}
+          fontSize={compact ? 15 : 16}
+          lineHeight={compact ? "19px" : "22px"}
+        >
+          {SWITCH_LABEL}
+        </Label>
         <Switch
           id={switchId}
           size="xl"
+          scale={compact ? 0.8 : 1}
           native="mobile"
-          nativeProps={{ accessibilityLabel: SWITCH_LABEL, disabled: blocked || busy }}
+          nativeProps={{
+            accessibilityLabel: SWITCH_LABEL,
+            disabled: blocked || busy,
+            trackColor: { true: theme.primary.val },
+          }}
           checked={on}
           disabled={blocked || busy}
           onCheckedChange={(next) => {
@@ -40,10 +56,16 @@ export function TurnAlertsSwitch() {
           <Switch.Thumb />
         </Switch>
       </XStack>
-      {blocked && <Paragraph color="muted">{turnAlertsMessages.blocked}</Paragraph>}
-      <Paragraph role="alert" color="error" minH="6">
-        {failed ? (on ? turnAlertsMessages.turnOffFailed : turnAlertsMessages.turnOnFailed) : ""}
-      </Paragraph>
+      {blocked && (
+        <Paragraph {...smallNoteStyle} color="muted" mt={4}>
+          {turnAlertsMessages.blocked}
+        </Paragraph>
+      )}
+      {failed && (
+        <Paragraph role="alert" {...smallNoteStyle} color="error" mt={4}>
+          {on ? turnAlertsMessages.turnOffFailed : turnAlertsMessages.turnOnFailed}
+        </Paragraph>
+      )}
     </YStack>
   );
 }

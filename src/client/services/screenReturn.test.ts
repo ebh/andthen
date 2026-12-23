@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { onScreenReturn, type ScreenFocusEvents } from "./screenReturn";
 
-function fakeScreen() {
+function fakeScreen(focused = true) {
   const listeners = { focus: new Set<() => void>(), blur: new Set<() => void>() };
   const events: ScreenFocusEvents = {
+    isFocused: () => focused,
     addListener: (type, listener) => {
       listeners[type].add(listener);
 
@@ -46,5 +47,17 @@ describe("onScreenReturn", () => {
 
     stop();
     expect(listeners.focus.size + listeners.blur.size).toBe(0);
+  });
+
+  // Pins that home, which mounts under the story when a link starts the app, reloads its list on the
+  // way back. It has had no focus to lose, so no blur says that it was covered.
+  it("counts the first focus of a screen that was mounted under another", () => {
+    const { events, emit } = fakeScreen(false);
+    const listener = vi.fn<() => void>();
+    onScreenReturn(events, listener);
+
+    emit("focus");
+
+    expect(listener).toHaveBeenCalledOnce();
   });
 });

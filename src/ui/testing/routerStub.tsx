@@ -47,6 +47,7 @@ export const routerStub = {
         screenListeners[type].delete(listener);
       };
     },
+    isFocused: () => true,
   }),
   /** A test renders one screen, which is always the focused one. */
   useIsFocused: () => true,

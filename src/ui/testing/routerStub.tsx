@@ -22,10 +22,15 @@ export function refocus(): void {
   }
 }
 
+interface LinkChildProps {
+  href?: string;
+  onPress?: () => void;
+}
+
 interface LinkProps {
   href: string;
   onPress?: () => void;
-  children: ReactElement<{ href?: string; onPress?: () => void }>;
+  children: ReactElement<LinkChildProps>;
 }
 
 /** What `useLocalSearchParams` returns; a test sets the route's parameters here. */
@@ -33,11 +38,22 @@ export const params: { [name: string]: string } = {};
 
 /**
  * Stands in for `expo-router` in component tests, which have no navigation container.
- * `Link` only hands its `href` and `onPress` to its child, as `asChild` does.
+ * `Link` does to its child what `asChild` does: it hands over its `href` and a press that opens it,
+ * which is recorded as a `push`. The child's own `onPress` runs first, then the link's.
  */
 export const routerStub = {
-  Link: ({ href, onPress, children }: LinkProps) =>
-    cloneElement(children, { href, ...(onPress !== undefined && { onPress }) }),
+  Link: ({ href, onPress, children }: LinkProps) => {
+    const { onPress: onChildPress } = children.props;
+
+    return cloneElement(children, {
+      href,
+      onPress: () => {
+        onChildPress?.();
+        onPress?.();
+        push(href);
+      },
+    });
+  },
   /** Records the redirect as a `replace`, as the router would swap the page. */
   Redirect: ({ href }: { href: string }) => {
     replace(href);

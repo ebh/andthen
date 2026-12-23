@@ -1,7 +1,7 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { routerStub } from "../testing/routerStub";
+import { push, routerStub } from "../testing/routerStub";
 import { RouteRowLink } from "./RouteRowLink";
 import { RouteRowLink as NativeRouteRowLink } from "./RouteRowLink.native";
 import { renderPage } from "../testing/testRender";
@@ -22,7 +22,17 @@ describe("RouteRowLink", () => {
   it("is a link that is not a text element, named by its content", () => {
     renderPage(<NativeRouteRowLink href="/abc12">Row text</NativeRouteRowLink>);
 
-    const row = screen.getByRole("link", { name: "Row text" });
-    expect(row.tagName).toBe("DIV");
+    // React Native Web draws both as an `a`; a view is a flex box and a text is not.
+    expect(screen.getByRole("link", { name: "Row text" })).toHaveStyle({ display: "flex" });
+  });
+
+  // Pins that a press on the row reaches the router. The row's element sits between the two, and one
+  // that takes no press leaves every story in the list dead in the store apps.
+  it("opens its route when it is pressed", () => {
+    renderPage(<NativeRouteRowLink href="/abc12">Row text</NativeRouteRowLink>);
+
+    fireEvent.click(screen.getByRole("link", { name: "Row text" }));
+
+    expect(push).toHaveBeenCalledExactlyOnceWith("/abc12");
   });
 });

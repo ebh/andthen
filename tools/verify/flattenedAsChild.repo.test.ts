@@ -64,7 +64,7 @@ beforeAll(async () => {
 describe("the store app's release build", () => {
   // Pins that a press reaches every `asChild` child in the bundle people install. Tamagui's compiler
   // is off in development and in the component tests, so without this a list row that opens nothing
-  // passes every other check. `disableOptimization` on the child keeps it as written.
+  // passes every other check. A `Button`, an `Anchor` or a React Native `Pressable` is never flattened.
   // Question.tsx is the exception: its trigger is an empty view that nobody can tap, because the
   // question opens through `open`. Finding it also shows that the compiler ran.
   it("flattens no asChild child that takes a press", () => {

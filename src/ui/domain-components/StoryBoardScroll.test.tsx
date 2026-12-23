@@ -28,6 +28,12 @@ vi.mock("../../client/services/lastReadPassage", () => ({ lastReadPassage: { rea
 
 vi.setConfig({ testTimeout: 20_000 });
 
+interface Box {
+  top: number;
+  height: number;
+  width?: number;
+}
+
 const VIEWPORT = 600;
 const CONTENT = 2000;
 const END = CONTENT - VIEWPORT;
@@ -367,6 +373,24 @@ describe("a short message", () => {
   });
 });
 
+// Pins that the button does not shrink under the pointer that has just pressed it.
+it("keeps the width of the button that adds a passage while it is sent", async () => {
+  setViewport(1440, 900);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockReturnValueOnce(Promise.withResolvers<Response>().promise),
+  );
+  const page = await open(myTurn);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Your passage"), "I looked.");
+  const label = screen.getByText("Add to the story").parentElement;
+  await page.placeElement(label, { top: 0, height: 20, width: 124 });
+
+  await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+  expect((await screen.findByText("Adding…")).parentElement).toHaveStyle({ minWidth: "124px" });
+});
+
 describe("a desk writer's suggestions", () => {
   it("brings the suggestions under the field into view", async () => {
     setViewport(1440, 900);
@@ -494,7 +518,7 @@ async function open(view: StoryView, { placeMark, blocked = [] }: Opening = {}) 
       await scroll(y);
     },
     browserScrolls: scroll,
-    async placeElement(element: Element | null | undefined, box: { top: number; height: number }) {
+    async placeElement(element: Element | null | undefined, box: Box) {
       if (element === null || element === undefined) {
         throw new Error("Nothing to place");
       }

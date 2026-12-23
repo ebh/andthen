@@ -96,6 +96,7 @@ const SETTLED_AFTER_PASSES = 3;
 interface Box {
   top: number;
   height: number;
+  width?: number;
 }
 
 /**
@@ -112,9 +113,9 @@ export function installLayout() {
   let measuring = false;
   const box = (element: Element): Box => boxes.get(element) ?? { top: 0, height: 0 };
   const rect = (element: Element): DOMRect => {
-    const { top, height } = box(element);
+    const { top, height, width = 0 } = box(element);
 
-    return new DOMRect(0, top, 0, height);
+    return new DOMRect(0, top, width, height);
   };
 
   // Tamagui measures every few frames; a test should not wait for them.

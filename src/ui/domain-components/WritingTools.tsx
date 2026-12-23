@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Paragraph, Progress, XStack, YStack, isWeb } from "tamagui";
 
 import type { StoryLayout } from "../../client/logic/storyLayout";
@@ -36,6 +36,7 @@ export function WritingTools(props: WritingToolsProps) {
   const { length, myTurn, sending, ready, startsParagraph, setStartsParagraph } = writing;
   const phone = layout.kind === "phone";
   const desk = layout.kind === "desk";
+  const [labelWidth, setLabelWidth] = useState(0);
   const { percent, over } = passageLengthView(length);
   const oneRow = phone ? ONE_ROW_ON_A_PHONE : ONE_ROW_ON_A_TABLET;
   const gap = phone ? (layout.barRoom === "full" ? 6 : 2) : 10;
@@ -63,13 +64,24 @@ export function WritingTools(props: WritingToolsProps) {
       onPress={onAdd}
       {...keepsFieldFocus}
     >
-      <Button.Text
-        {...oneRow}
-        {...buttonTextStyle}
-        color={ready || sending ? "on-primary" : "muted"}
+      <YStack
+        items="center"
+        // "Adding…" is shorter, and the button would shrink under the pointer that pressed it.
+        minW={sending ? labelWidth : 0}
+        onLayout={(event) => {
+          if (!sending) {
+            setLabelWidth(event.nativeEvent.layout.width);
+          }
+        }}
       >
-        {sending ? "Adding…" : "Add to the story"}
-      </Button.Text>
+        <Button.Text
+          {...oneRow}
+          {...buttonTextStyle}
+          color={ready || sending ? "on-primary" : "muted"}
+        >
+          {sending ? "Adding…" : "Add to the story"}
+        </Button.Text>
+      </YStack>
     </Button>
   );
   const suggest = myTurn && (

@@ -168,6 +168,46 @@ test("once one tab has updated, another offers to reload and keeps its draft", a
   }
 });
 
+test("a new version is not offered when the server no longer has its script", async ({
+  page,
+  baseURL,
+}) => {
+  const proxy = await startVersionProxy(baseURL ?? "");
+
+  try {
+    await page.goto(proxy.url);
+    await expectControlled(page);
+    const current = await (await page.request.get("/sw.js")).text();
+    const gone = current.replaceAll(/entry-[0-9a-f]+\.js/g, "entry-0123.js");
+    expect(gone).not.toBe(current);
+    proxy.replaceWorkerScript(gone);
+
+    const outcome = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      const installing = await new Promise<ServiceWorker | null>((resolve) => {
+        registration.addEventListener("updatefound", () => {
+          resolve(registration.installing);
+        });
+        void registration.update();
+      });
+      await new Promise<void>((resolve) => {
+        installing?.addEventListener("statechange", () => {
+          resolve();
+        });
+      });
+
+      return installing?.state;
+    });
+
+    expect(outcome).toBe("redundant");
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "And then…" })).toBeVisible();
+    await expect(page.getByText("A new version is ready.")).toHaveCount(0);
+  } finally {
+    await proxy.close();
+  }
+});
+
 // This build has every page in one script, so the tests ask for a file that is not there, just after
 // moving in the app, as an older build does to open a page.
 test.describe("a tab that asks for a file an older build had", () => {

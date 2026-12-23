@@ -1,5 +1,6 @@
 import { Serwist, type PrecacheEntry } from "serwist";
 
+import { isPrecachedFile } from "../client/services/precachedFile";
 import { openNotifiedStory, showPushedNotification } from "../client/services/pushHandlers";
 import { scriptOrReload } from "../client/services/staleTab";
 import { LEGAL_PAGE_PREFIX } from "../shared/legalPageUrl";
@@ -15,6 +16,16 @@ const serwist = new Serwist({
   clientsClaim: true,
   precacheOptions: {
     cleanupOutdatedCaches: true,
+    // A file that is refused fails the install, so the old build stays until the next check. This takes
+    // the place of Serwist's own check of the status.
+    plugins: [
+      {
+        cacheWillUpdate: ({ request, response }) =>
+          Promise.resolve(
+            isPrecachedFile(new URL(request.url).pathname, response) ? response : null,
+          ),
+      },
+    ],
     // The app is a single-page export, so any page address is served by the cached shell, except the API.
     navigateFallback: "/index.html",
     // Legal pages are static files, not app routes. The prefix ends in a slash, so `/legal` alone (a

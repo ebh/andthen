@@ -1,3 +1,5 @@
+import { isWebPage } from "./precachedFile";
+
 /**
  * Answers a page that asks for one of the app's scripts that this build does not have. The new build
  * keeps none of the old one's files, so a tab still running the old build would stop there, blank. It
@@ -19,10 +21,7 @@ export async function scriptOrReload(
 
 // The server answers an address it has no file for with the app's page and a 200.
 function isGone(response: Response): boolean {
-  return (
-    response.status === 404 ||
-    response.headers.get("content-type")?.startsWith("text/html") === true
-  );
+  return response.status === 404 || isWebPage(response);
 }
 
 /** The new build's own files are all cached, so a second reload for one file could only be a loop. */

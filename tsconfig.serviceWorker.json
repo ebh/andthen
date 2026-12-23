@@ -8,6 +8,7 @@
   },
   "include": [
     "src/service-worker",
+    "src/client/services/precachedFile.ts",
     "src/client/services/pushHandlers.ts",
     "src/client/services/staleTab.ts",
     "src/shared/api.ts",

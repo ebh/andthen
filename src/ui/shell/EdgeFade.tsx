@@ -1,4 +1,4 @@
-import { useTheme, YStack } from "tamagui";
+import { isWeb, useTheme, YStack } from "tamagui";
 
 interface EdgeFadeProps {
   edge: "top" | "bottom";
@@ -8,11 +8,12 @@ interface EdgeFadeProps {
   fade?: number;
 }
 
-const FADE = 22;
+export const FADE = 22;
 
 export function EdgeFade({ edge, height, solid = false, fade = FADE }: EdgeFadeProps) {
   const background = useTheme().background.val;
   const direction = edge === "top" ? "to bottom" : "to top";
+  const gradient = `linear-gradient(${direction}, ${background} ${(height - fade).toString()}px, ${background}00)`;
 
   return (
     <YStack
@@ -25,9 +26,9 @@ export function EdgeFade({ edge, height, solid = false, fade = FADE }: EdgeFadeP
       {...(solid
         ? { bg: "background" }
         : {
-            style: {
-              experimental_backgroundImage: `linear-gradient(${direction}, ${background} ${(height - fade).toString()}px, ${background}00)`,
-            },
+            style: isWeb
+              ? { backgroundImage: gradient }
+              : { experimental_backgroundImage: gradient },
           })}
     />
   );

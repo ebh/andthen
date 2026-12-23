@@ -404,6 +404,19 @@ describe("StoryBoard on a desk", () => {
     expect(within(panel).getByText("Line 2.")).toBeInTheDocument();
   });
 
+  // Pins that the story fades out above the main button, which lies over it. Without the fade a line
+  // of the story ends in a hard edge through its letters.
+  it("fades the story out above the main button", () => {
+    renderDesk(storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER }));
+    const buttons = screen.getAllByRole("button", { name: "Write your passage" });
+    const [fade, ...others] = fadesUpwards();
+
+    expect(others).toEqual([]);
+    expect(buttons.some((button) => fade?.parentElement?.parentElement?.contains(button))).toBe(
+      true,
+    );
+  });
+
   // Pins a desk writer's way in: nothing to fill until asked, and suggestions under the field.
   it("offers suggestions under the field, and closes them with Escape", async () => {
     vi.stubGlobal(
@@ -514,4 +527,10 @@ function changeLog() {
       return Promise.resolve({ type: "done" as const });
     },
   };
+}
+
+function fadesUpwards(): Element[] {
+  return [...document.querySelectorAll("div")].filter(({ style }) =>
+    style.backgroundImage.startsWith("linear-gradient(to top"),
+  );
 }

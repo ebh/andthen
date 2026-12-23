@@ -310,6 +310,47 @@ test("a desk window too short for the rail scrolls it to its last action", async
   await expect(leave).toBeInViewport({ ratio: 1 });
 });
 
+// Only a browser scrolls for a key or a wheel. A page that has just opened gives focus to nothing,
+// and the rail lies beside what scrolls, so both did nothing until the reader clicked the story.
+test("a desk reader scrolls the story by key before any click, and by wheel over the rail", async ({
+  names,
+  browser,
+}) => {
+  const ben = apiWriter();
+  const cy = apiWriter();
+  const storyId = await ben.start(passageOf(1), names.ben);
+  await cy.join(storyId, names.cy);
+  await cy.write(storyId, passageOf(2), true);
+  await ben.write(storyId, passageOf(3), true);
+  await cy.write(storyId, passageOf(4), true);
+  await ben.write(storyId, passageOf(5), true);
+  const ana = await newWriter(browser, { width: 1280, height: 720 });
+  await joinStory(ana, `/${storyId}`, names.ana);
+  await ana.reload();
+  const opening = ana.getByText(passageOf(1));
+  // The story opens at its end.
+  await expect(ana.getByText(passageOf(5))).toBeInViewport();
+  await expect(opening).not.toBeInViewport();
+
+  await ana.keyboard.press("Home");
+  await expect(opening).toBeInViewport({ ratio: 1 });
+  // A browser may scroll there over a moment.
+  await expect
+    .poll(async () => {
+      const before = await topOf(opening);
+      await ana.waitForTimeout(150);
+
+      return (await topOf(opening)) - before;
+    })
+    .toBe(0);
+  const atTheStart = await topOf(opening);
+
+  const rail = ana.getByRole("complementary", { name: "About this story" });
+  await rail.getByRole("button", { name: "Copy invite link" }).hover();
+  await ana.mouse.wheel(0, 200);
+  await expect.poll(async () => topOf(opening)).toBe(atTheStart - 200);
+});
+
 test("a writer who scrolls up to reread keeps their place while the writing bar changes", async ({
   names,
   browser,

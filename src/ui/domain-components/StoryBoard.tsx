@@ -42,6 +42,7 @@ import {
 } from "../../client/platform/platformFocus";
 import { keyboardHeight } from "../../client/platform/platformKeyboard";
 import { pieceId } from "../../client/logic/pieceId";
+import { createScrollKeys, passWheelOn } from "../../client/platform/platformScrollInput";
 import { createTextPlaces } from "../../client/platform/platformTextPlaces";
 import { invite } from "../../client/services/invite";
 import type { PassageView, StoryView } from "../../shared/api";
@@ -184,7 +185,7 @@ export function StoryBoard({
     },
   });
   const { scroll, arrivals } = reading;
-  const { bodyRef, toolsRef } = scroll;
+  const { bodyRef, toolsRef, scroller } = scroll;
   const [suggestionsRef] = useState(() => (node: TamaguiElement | null) => {
     scroll.suggestionsRef(node);
     suggestionsInPage.current = node;
@@ -194,6 +195,14 @@ export function StoryBoard({
         focusIfLost(() => railHeadline.current ?? turnBarButton.current);
       });
     }
+  });
+  const [pageRef] = useState(() => {
+    const listenForKeys = createScrollKeys(scroller);
+
+    return (node: TamaguiElement | null) => {
+      page.current = node;
+      listenForKeys(node);
+    };
   });
 
   const dock = storyDock({
@@ -573,11 +582,16 @@ export function StoryBoard({
 
   return (
     <YStack
-      ref={page}
+      ref={pageRef}
       flex={1}
       position="relative"
       overflow="hidden"
-      {...(isWeb && { onKeyDown: pressKey })}
+      {...(isWeb && {
+        onKeyDown: pressKey,
+        onWheel: (event: unknown) => {
+          passWheelOn(event, scroller);
+        },
+      })}
     >
       <Behind inert={desk && layout.panel === "over" && cover.panel === "who"}>
         <StoryFrame
@@ -593,7 +607,7 @@ export function StoryBoard({
               buttonRef={turnBarButton}
               onPress={() => {
                 // iPadOS also counts a press here as a tap at the top, which scrolls to the start.
-                scroll.scroller.stay();
+                scroller.stay();
                 openPanel("details");
               }}
             />
@@ -612,7 +626,7 @@ export function StoryBoard({
               {...actions}
             />
           }
-          scroller={scroll.scroller}
+          scroller={scroller}
           onScrollPosition={(position) => {
             hideAgain(reading.moved(position));
           }}

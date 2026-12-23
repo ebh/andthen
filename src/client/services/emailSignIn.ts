@@ -1,4 +1,4 @@
-import { clerkFailureCodes, clerkFailureMessage } from "../logic/clerkFailureMessage";
+import { blamesInput, clerkFailureCodes, clerkFailureMessage } from "../logic/clerkFailureMessage";
 
 /** The Clerk instance sets this minimum; the form checks it first to spare a round trip. */
 export const MIN_PASSWORD_LENGTH = 15;
@@ -6,14 +6,18 @@ export const MIN_PASSWORD_LENGTH = 15;
 const SIGN_IN_FALLBACK = "Couldn’t sign in. Try again.";
 const SIGN_UP_FALLBACK = "Couldn’t create your account. Try again.";
 
-export type SignInStart =
-  | { type: "code_sent" }
-  | { type: "no_account" }
-  | { type: "failed"; message: string };
+export interface EmailSignInFailure {
+  type: "failed";
+  message: string;
+  /** Whether what the reader typed is at fault, rather than the service or the connection. */
+  isInputWrong: boolean;
+}
 
-export type SignUpStart = { type: "code_sent" } | { type: "failed"; message: string };
+export type SignInStart = { type: "code_sent" } | { type: "no_account" } | EmailSignInFailure;
 
-export type CodeResult = { type: "signed_in" } | { type: "failed"; message: string };
+export type SignUpStart = { type: "code_sent" } | EmailSignInFailure;
+
+export type CodeResult = { type: "signed_in" } | EmailSignInFailure;
 
 /** Clerk's future API returns a failure as a value; it does not throw. */
 export interface ClerkFailure {
@@ -68,10 +72,7 @@ export async function startSignUp(
   password: string,
 ): Promise<SignUpStart> {
   if (password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      type: "failed",
-      message: `The password needs at least ${MIN_PASSWORD_LENGTH.toString()} characters.`,
-    };
+    return wrongInput(`The password needs at least ${MIN_PASSWORD_LENGTH.toString()} characters.`);
   }
 
   const created = await signUp.password({ emailAddress: email, password });
@@ -118,8 +119,16 @@ async function activate(
   return failed(finalized.error, fallback);
 }
 
-function failed(error: ClerkFailure, fallback: string): { type: "failed"; message: string } {
-  return { type: "failed", message: clerkFailureMessage(error, fallback) };
+function failed(error: ClerkFailure, fallback: string): EmailSignInFailure {
+  return {
+    type: "failed",
+    message: clerkFailureMessage(error, fallback),
+    isInputWrong: blamesInput(error),
+  };
+}
+
+function wrongInput(message: string): EmailSignInFailure {
+  return { type: "failed", message, isInputWrong: true };
 }
 
 function hasCode(error: ClerkFailure, code: string): boolean {
@@ -140,7 +149,7 @@ export interface EmailFields {
 export interface StepOutcome {
   /** The step to show next: the same one when the call failed. */
   step: EmailStep;
-  error: string | null;
+  error: EmailSignInFailure | null;
 }
 
 /** Makes the Clerk call that `step` asks for and says which step follows and what to tell the reader. */
@@ -153,22 +162,32 @@ export async function submitStep(
   const code = fields.code.trim();
 
   if (step.type === "email") {
-    const started = await startSignIn(clerk.signIn, email);
-    if (started.type === "code_sent") {
-      return { step: { type: "code", flow: "sign-in" }, error: null };
+    if (email === "") {
+      return { step, error: wrongInput("Enter your email address.") };
     }
 
-    return started.type === "no_account"
-      ? { step: { type: "password" }, error: null }
-      : { step, error: started.message };
+    const started = await startSignIn(clerk.signIn, email);
+    if (started.type === "failed") {
+      return { step, error: started };
+    }
+
+    return {
+      step:
+        started.type === "no_account" ? { type: "password" } : { type: "code", flow: "sign-in" },
+      error: null,
+    };
   }
 
   if (step.type === "password") {
     const started = await startSignUp(clerk.signUp, email, fields.password);
 
-    return started.type === "code_sent"
-      ? { step: { type: "code", flow: "sign-up" }, error: null }
-      : { step, error: started.message };
+    return started.type === "failed"
+      ? { step, error: started }
+      : { step: { type: "code", flow: "sign-up" }, error: null };
+  }
+
+  if (code === "") {
+    return { step, error: wrongInput("Enter the 6-digit code.") };
   }
 
   const finished =
@@ -176,5 +195,5 @@ export async function submitStep(
       ? await finishSignIn(clerk.signIn, code)
       : await finishSignUp(clerk.signUp, code);
 
-  return { step, error: finished.type === "failed" ? finished.message : null };
+  return { step, error: finished.type === "failed" ? finished : null };
 }

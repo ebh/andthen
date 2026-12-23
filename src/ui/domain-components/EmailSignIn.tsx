@@ -24,7 +24,7 @@ export function EmailSignIn() {
       try {
         const outcome = await submitStep(step, { email, password, code }, { signIn, signUp });
         setStep(outcome.step);
-        setError(outcome.error);
+        setError(outcome.error?.message ?? null);
       } catch {
         setError("Couldn’t reach the sign-in service. Try again.");
       }

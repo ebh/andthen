@@ -106,6 +106,15 @@ function NewStoryPage({ onStarted }: { onStarted: () => void }) {
   const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const storiesLoading = stories.type === "loading" || (stories.type === "loaded" && !blocksKnown);
+  const answersIn = !storiesLoading && userName.type !== "loading";
+  // The answers decide how much goes above the opening's field, and it must not move under someone who
+  // has started to type. A form that may move is better than none, so it waits only so long. The store
+  // apps keep the form up, as their tests and gestures expect.
+  const hasWaited = useHasWaited();
+  const [formShown, setFormShown] = useState(!isWeb || answersIn);
+  if ((answersIn || hasWaited) && !formShown) {
+    setFormShown(true);
+  }
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
@@ -198,46 +207,54 @@ function NewStoryPage({ onStarted }: { onStarted: () => void }) {
           : { py: "10 md:16", justify: "center" })}
         items="center"
       >
-        <Form onSubmit={start} maxW="narrow" w="100%">
-          <YStack
-            ref={form}
-            gap="4"
-            onLayout={(event) => {
-              onTargetLayout(event, opening);
-            }}
-          >
-            <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
-            <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
-            <YStack gap="2">
-              <Label htmlFor={openingId}>Opening passage</Label>
-              <PassageField
-                id={openingId}
-                label="Opening passage"
-                value={opening}
-                onChange={setOpening}
-                describedBy={lengthLabelId}
-                invalid={tooLong}
-                {...keyboardClearance}
+        {formShown && (
+          <Form onSubmit={start} maxW="narrow" w="100%">
+            <YStack
+              ref={form}
+              gap="4"
+              onLayout={(event) => {
+                onTargetLayout(event, opening);
+              }}
+            >
+              <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
+              <NameField
+                load={userName}
+                reload={reloadUserName}
+                value={name}
+                onChange={setName}
+                hasWaited={hasWaited}
               />
+              <YStack gap="2">
+                <Label htmlFor={openingId}>Opening passage</Label>
+                <PassageField
+                  id={openingId}
+                  label="Opening passage"
+                  value={opening}
+                  onChange={setOpening}
+                  describedBy={lengthLabelId}
+                  invalid={tooLong}
+                  {...keyboardClearance}
+                />
+              </YStack>
+              <LengthLine length={length} labelId={lengthLabelId} />
+              <Form.Trigger asChild>
+                <Button
+                  size="xl"
+                  theme="brand"
+                  disabled={!canSubmit}
+                  aria-busy={submitting}
+                  w="100% md:auto"
+                  self="flex-end"
+                >
+                  {submitting ? "Starting…" : "Start the story"}
+                </Button>
+              </Form.Trigger>
+              <Paragraph role="alert" minH="6" color="error">
+                {error}
+              </Paragraph>
             </YStack>
-            <LengthLine length={length} labelId={lengthLabelId} />
-            <Form.Trigger asChild>
-              <Button
-                size="xl"
-                theme="brand"
-                disabled={!canSubmit}
-                aria-busy={submitting}
-                w="100% md:auto"
-                self="flex-end"
-              >
-                {submitting ? "Starting…" : "Start the story"}
-              </Button>
-            </Form.Trigger>
-            <Paragraph role="alert" minH="6" color="error">
-              {error}
-            </Paragraph>
-          </YStack>
-        </Form>
+          </Form>
+        )}
       </YStack>
     </XStack>
   );

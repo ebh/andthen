@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { UNNOTICED_WAIT_MS } from "../../client/hooks/useHasWaited";
 import { keptStories } from "../../client/services/myStories";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
@@ -58,13 +59,10 @@ describe("NewStory", () => {
     );
     renderPage(<NewStory />);
     const user = userEvent.setup();
-    const opening = screen.getByLabelText("Opening passage");
-    const start = screen.getByRole("button", { name: "Start the story" });
 
-    // Loading: the form shows at once, the pitch and the list wait, and the name is being checked.
+    // Loading: the form waits with the pitch, the list and the name, which decide where it goes.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
-    expect(screen.getByText("280 left")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Opening passage")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
     expect(
@@ -73,15 +71,15 @@ describe("NewStory", () => {
         { name: "Loading your stories" },
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("Loading…")).toHaveAttribute("role", "status");
-    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    await user.type(opening, "  It began. ");
-    expect(start).toBeDisabled();
 
     // Loaded with nothing to list: the pitch, the sign-in offer and the name field.
     stories.finish(jsonResponse(200, { stories: [], nextCursor: null }));
     me.finish(jsonResponse(200, { displayName: null }));
     const name = await screen.findByRole("textbox", { name: "Your name" });
+    const opening = screen.getByLabelText("Opening passage");
+    const start = screen.getByRole("button", { name: "Start the story" });
+    expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
+    expect(screen.getByText("280 left")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
     expect(screen.queryByRole("status", { name: "Loading your stories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "How it works" })).not.toBeInTheDocument();
@@ -92,6 +90,8 @@ describe("NewStory", () => {
       "mailto:support@andthen.page",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(start).toBeDisabled();
+    await user.type(opening, "  It began. ");
     expect(start).toBeEnabled();
 
     // No name: asked for before any request goes out.
@@ -192,6 +192,26 @@ describe("NewStory", () => {
     // jsdom lays nothing out, so only the first layout arrives.
     expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
     expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
+  });
+
+  // Pins that one request that never answers can't take the form away for good.
+  it("shows the form after a while when an answer does not come", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = stubApi();
+      api.queue("stories", inFlight().response);
+      api.queue("me", inFlight().response);
+      renderPage(<NewStory />);
+
+      await act(() => vi.advanceTimersByTimeAsync(UNNOTICED_WAIT_MS - 1));
+      expect(screen.queryByLabelText("Opening passage")).not.toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.getByLabelText("Opening passage")).toBeInTheDocument();
+      expect(screen.getByText("Loading…")).toHaveStyle({ opacity: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // Pins that a writer finds the story just started at the top, however far down the form was.

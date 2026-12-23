@@ -2,7 +2,10 @@
 # (https://clerk.com/docs/guides/development/testing/test-emails-and-phones). The first run on an
 # instance makes the account, which asks for a password; later runs find it and skip that step.
 # SIGN_IN_EMAIL in the environment of `pnpm maestro` gives the address; the default is a fixed one.
+# The tag lets CI run this flow apart from the ones that need nothing but the local Worker.
 appId: page.andthen.app
+tags:
+  - needs-clerk
 env:
   SIGN_IN_EMAIL: andthen-maestro+clerk_test@example.com
 ---

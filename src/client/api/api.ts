@@ -29,6 +29,7 @@ import {
   type VapidPublicKeyResponse,
   type StoreAppPushTokenRequest,
   type PushSubscriptionRequest,
+  type SaveLastReadPassageRequest,
   type StoryView,
   type SuggestionsResponse,
 } from "../../shared/api";
@@ -93,6 +94,15 @@ export function createPassage(
   request: CreatePassageRequest,
 ): Promise<ApiResult<CreatePassageResponse>> {
   return call(`${storyPath(storyId)}/passages`, postJson(request), createPassageResponseSchema);
+}
+
+/** Saves how far the requester has read. The browser finishes the request even as the page closes. */
+export function saveLastReadPassage(storyId: string, passageId: string): Promise<ApiResult<null>> {
+  return call(
+    `${storyPath(storyId)}/last-read-passage`,
+    { ...jsonRequest("PUT", { passageId } satisfies SaveLastReadPassageRequest), keepalive: true },
+    noBodySchema,
+  );
 }
 
 export function skipTurn(storyId: string, turnVersion: number): Promise<ApiResult<null>> {

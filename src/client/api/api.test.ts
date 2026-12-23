@@ -18,6 +18,7 @@ import {
   leaveStory,
   listMyStories,
   rejoinStory,
+  saveLastReadPassage,
   removeStoreAppPushToken,
   removePushSubscription,
   saveStoreAppPushToken,
@@ -225,6 +226,12 @@ describe("API level header", () => {
       "POST",
       "/api/stories/abc12/suggestions",
     ],
+    [
+      "saveLastReadPassage",
+      () => saveLastReadPassage("abc12", "c1"),
+      "PUT",
+      "/api/stories/abc12/last-read-passage",
+    ],
   ] as const;
 
   it.each(requests)("%s sends X-Api-Level", async (_name, send, method, path) => {
@@ -236,6 +243,18 @@ describe("API level header", () => {
     expect(url).toBe(path);
     expect(init?.method).toBe(method);
     expect(new Headers(init?.headers).get("X-Api-Level")).toBe(String(API_LEVEL));
+  });
+
+  // The save goes out as the page closes, and a browser drops an ordinary request then.
+  it("sends the last read passage in a request that outlives the page", async () => {
+    const fetchMock = stubFetch(noContentResponse());
+
+    await saveLastReadPassage("abc12", "c1");
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      body: JSON.stringify({ passageId: "c1" }),
+      keepalive: true,
+    });
   });
 
   it("keeps the Content-Type of a JSON request", async () => {

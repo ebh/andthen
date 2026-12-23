@@ -10,6 +10,7 @@ import {
   isObscured,
   isOpeningObscured,
   isRevealKey,
+  isRevealed,
   nextBlocksLoad,
   revealFor,
   unvouchedAuthors,
@@ -200,6 +201,22 @@ describe("isOpeningObscured", () => {
     { status: "failed", authorId: undefined },
   ] as const)("shows the reader's own opening when the list is $status", ({ status, authorId }) => {
     expect(isOpeningObscured({ ...blocks, status }, authorId, true)).toBe(false);
+  });
+});
+
+describe("isRevealed", () => {
+  it.each([
+    { title: "after a reload finds the same block", at: "b1", now: "b1", expected: true },
+    { title: "while the block is a new one", at: "b1", now: "b2", expected: false },
+    { title: "once the block is gone", at: "b1", now: null, expected: false },
+    { title: "while no block is known, as before", at: null, now: null, expected: true },
+    { title: "once a block turns up", at: null, now: "b1", expected: false },
+  ])("$title: $expected", ({ at, now, expected }) => {
+    expect(isRevealed(new Map([["c1", at]]), "c1", now)).toBe(expected);
+  });
+
+  it("is false for a passage nobody pressed", () => {
+    expect(isRevealed(new Map(), "c1", null)).toBe(false);
   });
 });
 

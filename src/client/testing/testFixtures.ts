@@ -66,3 +66,19 @@ export function jsonResponse(status: number, body: unknown): Response {
 export function noContentResponse(): Response {
   return new Response(null, { status: 204 });
 }
+
+/** A passage by the participant, written one minute in. */
+export function passageBy(
+  participantId: string,
+  id: string,
+  text: string,
+): StoryView["passages"][number] {
+  return {
+    id,
+    authorId: userIdOf(participantId),
+    authorName: NAMES[participantId] ?? participantId,
+    text,
+    startsParagraph: true,
+    createdAt: 60_000,
+  };
+}

@@ -5,9 +5,9 @@ appId: page.andthen.app
 # the turn does not move. Both stories are seeded by `pnpm maestro` on the local Worker, with the
 # phone holding the turn.
 
-# A short story: the passage box is on screen, so the button is there before the keyboard opens.
+# A short story: the passage box is on screen, and "Write your passage" stands under it.
 - runFlow: subflows/open-seeded-story.yaml
-- assertNotVisible: "Write your passage"
+- assertVisible: "Write your passage"
 - runFlow:
     file: subflows/type-passage.yaml
     env:
@@ -15,11 +15,10 @@ appId: page.andthen.app
       TEXT: I climbed it.
 - takeScreenshot: keyboard-over-passage-box
 - tapOn: "Add to the story"
-# Sending hands the turn to the other writer, and shortens the page, which can leave the writers' row
-# above the top edge.
-- scrollUntilVisible:
-    element: "It’s ${SEED_OTHER_NAME}’s turn"
-    direction: UP
+# Adding hands the turn to the other writer, and the header stays in view to say so.
+# A right-to-left name is wrapped in invisible characters that keep its direction; ".?" allows for them.
+- extendedWaitUntil:
+    visible: "It’s .?${SEED_OTHER_NAME}.?’s turn.*"
     timeout: 10000
 
 # A long story: the passage box is below the screen, so "Write your passage" opens the keyboard and
@@ -37,7 +36,6 @@ appId: page.andthen.app
       TEXT: The bridge held.
 - takeScreenshot: keyboard-opened-by-write-button
 - tapOn: "Add to the story"
-- scrollUntilVisible:
-    element: "It’s ${SEED_LONG_OTHER_NAME}’s turn"
-    direction: UP
+- extendedWaitUntil:
+    visible: "It’s .?${SEED_LONG_OTHER_NAME}.?’s turn.*"
     timeout: 30000

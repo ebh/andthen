@@ -1,52 +1,50 @@
 appId: page.andthen.app
 ---
-- runFlow:
-    file: subflows/start-story.yaml
-    env:
-      OPENING: The ferry left without its captain.
+# The host starts the story and the phone joins it, so the phone holds the turn.
 - runScript:
     file: scripts/new-writer.js
     env:
-      WHO: bea
-      BASE: Bea
-
-# Bea joins the waiting story and takes the turn. The phone must show it without a reload.
+      WHO: host
+      BASE: Host
 - runFlow:
     file: subflows/second-writer.yaml
     env:
-      ACTION: join
-      STORY_ID: ${output.storyId}
-      DEVICE_TOKEN: ${output.beaToken}
-      NAME: ${output.beaName}
-- extendedWaitUntil:
-    visible: "It’s ${output.beaName}’s turn"
-    timeout: 15000
-
-# Bea writes, so the turn comes to the phone and her passage appears on its own.
+      ACTION: start
+      DEVICE_TOKEN: ${output.hostToken}
+      NAME: ${output.hostName}
+      TEXT: The ferry left without its captain.
 - runFlow:
-    file: subflows/second-writer.yaml
+    file: subflows/join-by-app-link.yaml
     env:
-      ACTION: write
-      STORY_ID: ${output.storyId}
-      DEVICE_TOKEN: ${output.beaToken}
-      TEXT: Nobody on board seemed to mind.
+      STORY_ID: ${output.startedStoryId}
 - extendedWaitUntil:
-    visible: "It’s your turn"
+    visible: "It’s your turn.*"
     timeout: 15000
-# The story is one text element, so a passage is matched inside it.
-- assertVisible: ".*Nobody on board seemed to mind\\."
 
-# The length line follows what is typed.
+# The phone writes, which passes the turn to the host. A right-to-left name is wrapped in invisible
+# characters that keep its direction; ".?" allows for them.
 - runFlow:
     file: subflows/type-passage.yaml
     env:
       LABEL: "Your passage.*"
       TEXT: Then the lamps came on.
-- assertVisible: "257 left"
 - tapOn: "Add to the story"
-# Sending shortens the page and can leave the writers' row above the top edge.
-- scrollUntilVisible:
-    element: "It’s ${output.beaName}’s turn"
-    direction: UP
+- extendedWaitUntil:
+    visible: "It’s .?${output.hostName}.?’s turn.*"
     timeout: 15000
 - assertVisible: ".*Then the lamps came on\\."
+
+# The host writes, so the turn comes back to the phone and the passage appears without a reload.
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: write
+      STORY_ID: ${output.startedStoryId}
+      DEVICE_TOKEN: ${output.hostToken}
+      TEXT: Nobody on board seemed to mind.
+- extendedWaitUntil:
+    visible: "It’s your turn.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: ".*Nobody on board seemed to mind\\."
+    timeout: 15000

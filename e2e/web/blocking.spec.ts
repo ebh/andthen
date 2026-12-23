@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { apiWriter, joinStory, newWriter, storyText, test } from "./writers.ts";
 
 const DESKTOP = { width: 1280, height: 800 };
-const HIDDEN_PASSAGE = /^Passage by .*, hidden because you blocked them$/;
+const HIDDEN_PASSAGE = /^Hidden passage\. You blocked /;
 
 test("a writer blocks another, sees their passages hidden in every story after a reload, and unblocks them", async ({
   names,
@@ -20,7 +20,10 @@ test("a writer blocks another, sees their passages hidden in every story after a
   await ana.goto(firstLink);
   await expect(storyText(ana)).toContainText(firstOpening);
 
-  await chooseFromAuthorMenu(ana, names.ben, `Block ${names.ben}`);
+  await storyText(ana)
+    .getByRole("button", { name: `${names.ben}, passage 1` })
+    .click();
+  await ana.getByRole("button", { name: /^Block/ }).click();
 
   await expect(ana.getByRole("button", { name: HIDDEN_PASSAGE })).toHaveCount(1);
   await expectNoTextInPage(ana, firstOpening);
@@ -33,17 +36,13 @@ test("a writer blocks another, sees their passages hidden in every story after a
   await expect(ana.getByRole("button", { name: HIDDEN_PASSAGE })).toHaveCount(1);
   await expectNoTextInPage(ana, secondOpening);
 
-  await chooseFromAuthorMenu(ana, names.ben, `Unblock ${names.ben}`);
+  await storyText(ana)
+    .getByRole("button", { name: `${names.ben}, passage 1` })
+    .click();
+  await ana.getByRole("button", { name: /^Unblock/ }).click();
   await expect(storyText(ana)).toContainText(secondOpening);
   await expect(ana.getByRole("button", { name: HIDDEN_PASSAGE })).toHaveCount(0);
 });
-
-async function chooseFromAuthorMenu(page: Page, author: string, item: string): Promise<void> {
-  await storyText(page).getByRole("button", { name: author, exact: true }).click();
-  await page.getByRole("menuitem", { name: item }).click();
-  // Opening the menu again while it is still closing shuts it instead.
-  await expect(page.getByRole("menuitem", { name: item })).toHaveCount(0);
-}
 
 // The real text must be gone from the page itself, not only hidden by CSS, so this reads the HTML.
 async function expectNoTextInPage(page: Page, text: string): Promise<void> {

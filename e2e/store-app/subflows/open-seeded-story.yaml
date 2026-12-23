@@ -12,5 +12,5 @@ appId: page.andthen.app
     commands:
       - tapOn: "Open"
 - extendedWaitUntil:
-    visible: "It’s your turn"
+    visible: "It’s your turn.*"
     timeout: 20000

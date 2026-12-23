@@ -1,16 +1,16 @@
 import { expect } from "@playwright/test";
 
 import {
-  closeSheet,
+  MY_TURN,
   expectPageNotReloaded,
+  expectTurn,
   joinStory,
-  test,
   newWriter,
-  openSheet,
   startStory,
   storyText,
   tagPage,
-  turnBanner,
+  test,
+  turnOf,
 } from "./writers.ts";
 
 test("a writer finds and switches between their stories without remembering a link", async ({
@@ -44,31 +44,24 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   const inviteLink = await startStory(ana, names.ana, "The train stopped between stations.");
   await joinStory(ben, inviteLink, names.ben);
   await joinStory(cy, inviteLink, names.cy);
-  await expect(turnBanner(ben)).toContainText("It’s your turn");
+  await expectTurn(ben, MY_TURN);
   await tagPage(cy);
 
-  await openSheet(ben);
   await ben.getByRole("button", { name: "Leave story" }).click();
   const dialog = ben.getByRole("alertdialog", { name: "Leave this story?" });
-  await expect(dialog).toContainText(`If you leave, the turn passes to ${names.cy}`);
+  await expect(dialog).toContainText(new RegExp(`The turn passes to .?${names.cy}`));
   await dialog.getByRole("button", { name: "Leave story" }).click();
 
-  await expect(ben).toHaveURL("/");
   await expect(ben.getByText("You left the story.")).toBeVisible();
-  await expect(ben.getByRole("region", { name: "Your stories" })).toHaveCount(0);
-  await expect(turnBanner(cy)).toContainText("It’s your turn");
-  await expect(turnBanner(ana)).toContainText(`It’s ${names.cy}’s turn`);
-  await openSheet(cy);
+  await expectTurn(cy, MY_TURN);
+  await expectTurn(ana, turnOf(names.cy));
   await expect(cy.getByRole("list", { name: "Turn order" })).not.toContainText(names.ben);
-  await closeSheet(cy);
   await expectPageNotReloaded(cy);
 
   await ben.goto(inviteLink);
   await expect(ben.getByRole("heading", { name: "You left this story" })).toBeVisible();
   await ben.getByRole("button", { name: `Rejoin as ${names.ben}` }).click();
 
-  await openSheet(ben);
-  await expect(ben.getByRole("list", { name: "Turn order" })).toContainText(`${names.ben} (you)`);
-  await openSheet(cy);
+  await expect(ben.getByRole("list", { name: "Turn order" })).toContainText(names.ben);
   await expect(cy.getByRole("list", { name: "Turn order" })).toContainText(names.ben);
 });

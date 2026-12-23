@@ -19,7 +19,7 @@ test("a writer starts a story, the Worker creates it, and the browser's back but
 
   expect((await created).status()).toBe(201);
   await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);
-  await expect(page.getByLabel("Invite link")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy invite link" }).first()).toBeVisible();
 
   await page.goBack();
 

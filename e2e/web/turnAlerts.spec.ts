@@ -1,8 +1,8 @@
 import { expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 
-import { openSheet, startStory, test } from "./writers.ts";
+import { PHONE, openDetails, startStory, test } from "./writers.ts";
 
-// What these tests prove: the switch in the story sheet, and the app's calls to the real Worker
+// What these tests prove: the switch on the story page, and the app's calls to the real Worker
 // (key, PUT, DELETE) with the real service worker registered. What they cannot prove: a push
 // reaching a browser. Headless Chromium reports `Notification.permission` as "denied" whatever the
 // context grants, and it has no push service to subscribe to. The tests that need a browser that
@@ -84,14 +84,14 @@ function notifySwitch(page: Page) {
   return page.getByRole("switch", { name: SWITCH_LABEL });
 }
 
-test("the notification switch is in the story sheet, which the writers' row opens", async ({
+test("on a phone the notification switch is in the story's details, which the top bar opens", async ({
   browser,
   names,
 }) => {
-  const page = await writerOn(browser, names.ana);
+  const page = await writerOn(browser, names.ana, { viewport: PHONE });
 
   await expect(notifySwitch(page)).toHaveCount(0);
-  await openSheet(page);
+  await openDetails(page);
   await expect(notifySwitch(page)).toBeVisible();
 });
 
@@ -100,7 +100,6 @@ test("with a stand-in for the push service: on sends the subscription, a reload 
   names,
 }) => {
   const page = await writerOn(browser, names.ana, {}, true);
-  await openSheet(page);
   await expect(notifySwitch(page)).toBeEnabled();
   await expect(notifySwitch(page)).not.toBeChecked();
 
@@ -124,7 +123,6 @@ test("with a stand-in for the push service: on sends the subscription, a reload 
   );
   await page.reload();
   expect((await savedAgain).status()).toBe(204);
-  await openSheet(page);
   await expect(notifySwitch(page)).toBeChecked();
 
   const removed = page.waitForResponse(

@@ -13,7 +13,7 @@ interface Viewport {
   height: number;
 }
 
-/** A phone-sized screen, below the width where the story page gains its authors margin. */
+/** A phone-sized screen, where one slim bar tells the turn and opens the story's details. */
 export const PHONE: Viewport = { width: 375, height: 800 };
 
 /**
@@ -79,7 +79,7 @@ export async function startStory(page: Page, name: string, opening: string): Pro
   await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);
   await expect(storyText(page)).toContainText(opening);
 
-  return page.getByLabel("Invite link").inputValue();
+  return page.url();
 }
 
 export async function joinStory(page: Page, inviteLink: string, name: string): Promise<void> {
@@ -87,12 +87,7 @@ export async function joinStory(page: Page, inviteLink: string, name: string): P
   await fillNameIfAsked(page, name, page.getByRole("heading", { name: "Join this story" }));
   await page.getByRole("button", { name: "Join" }).click();
 
-  // The turn order marks the joiner "(you)", or "(you have the turn)", only once the join has gone through.
-  await openSheet(page);
-  await expect(page.getByRole("list", { name: "Turn order" })).toContainText(
-    new RegExp(`${name} \\(you( have the turn)?\\)`),
-  );
-  await closeSheet(page);
+  await expect(storyText(page)).toBeVisible();
 }
 
 /**
@@ -124,31 +119,29 @@ export async function addPassage(
   await expect(storyText(page)).toContainText(text);
 }
 
-/** Presses the writers' row, which opens the story sheet. */
-export async function openSheet(page: Page): Promise<void> {
-  await turnBanner(page).getByRole("button").click();
+/** Presses the bar at the top of a phone, which opens the story's details over the page. */
+export async function openDetails(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /Story details$/ }).click();
   await expect(page.getByRole("heading", { name: "The story" })).toBeVisible();
 }
 
-/** Escape closes the sheet and returns focus to the row that opened it. */
-export async function closeSheet(page: Page): Promise<void> {
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("heading", { name: "The story" })).toHaveCount(0);
-  await expect(turnBanner(page).getByRole("button")).toBeFocused();
+/** Whose turn it is: a heading beside the story on a wide screen, the bar at the top on a phone. */
+export function turnLine(page: Page): Locator {
+  return page
+    .getByRole("complementary", { name: "About this story" })
+    .getByRole("heading", { level: 2 })
+    .or(page.getByRole("button", { name: /Story details$/ }));
 }
 
-/** On a phone, Show authors is in the settings sheet, which the gear at the top right opens. */
-export async function setShowAuthors(page: Page, show: boolean): Promise<void> {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await page.getByLabel("Show authors").setChecked(show);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
+export const MY_TURN = /^It’s your turn/;
+
+/** A right-to-left name sits between marks that keep its direction to itself, which `.?` stands for. */
+export function turnOf(name: string): RegExp {
+  return new RegExp(`^It’s .?${name}.?’s turn`);
 }
 
-export function turnBanner(page: Page): Locator {
-  return page.getByRole("region", { name: "Turn" });
+export async function expectTurn(page: Page, whose: RegExp): Promise<void> {
+  await expect(turnLine(page)).toHaveAccessibleName(whose);
 }
 
 export function storyText(page: Page): Locator {

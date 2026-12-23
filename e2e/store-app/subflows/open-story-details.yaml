@@ -1,0 +1,7 @@
+# Opens the story's details, which the turn line in the header opens.
+appId: page.andthen.app
+---
+- tapOn: ".*Story details"
+- extendedWaitUntil:
+    visible: "Turn order"
+    timeout: 10000

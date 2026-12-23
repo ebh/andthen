@@ -1,9 +1,9 @@
 import type { Ref } from "react";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { TextArea, useMedia } from "tamagui";
+import { TextArea, isWeb, useMedia } from "tamagui";
 
-import { passageFieldLines } from "../../client/logic/passageFieldHeight";
+import { passageFieldLines, passageType } from "../../client/logic/passageFieldHeight";
 import { isSubmitChord } from "../../client/logic/submitChord";
 
 interface PassageFieldProps {
@@ -21,9 +21,20 @@ interface PassageFieldProps {
   placeholder?: string;
   onFocus?: () => void;
   onBlur?: () => void;
+  /** Called with the new text after `onChange`, for a writer's own changes only. */
+  onType?: (text: string) => void;
+  onCaretMove?: (selectionEnd: number) => void;
   /** Called for ⌘↵ and Ctrl+Enter on the web. */
   onSubmit?: () => void;
 }
+
+// `TextArea` fixes its own height from `rows`, so these grow the field only with `h="auto"`.
+const GROWS_WITH_TEXT_PROPS = isWeb
+  ? { style: { fieldSizing: "content" } as const }
+  : { numberOfLines: 0, scrollEnabled: false };
+
+/** Too small to show, as layout rounds to whole pixels. */
+const REMEASURE_HEIGHT = 0.01;
 
 /** The one passage editor: the opening and every later passage share its typeface and wiring. */
 export function PassageField({
@@ -38,13 +49,18 @@ export function PassageField({
   placeholder,
   onFocus,
   onBlur,
+  onType,
+  onCaretMove,
   onSubmit,
 }: PassageFieldProps) {
   const media = useMedia();
   const [width, setWidth] = useState(0);
-  // The story's type: 20px on a 32px line on a phone, 24px on a 36px line from `md` (`StoryText`).
-  const [fontSize, lineHeight] = media.md ? [24, 36] : [20, 32];
-  const minHeight = passageFieldLines(value, width, fontSize, bare ? 2 : 3) * lineHeight;
+  // React Native measures the field before it takes a text set by code, so a suggestion longer than the
+  // draft it replaces would be cut off. A second render with another height measures it again.
+  const isMeasured = useDeferredValue(value) === value || isWeb;
+  const { fontSize, lineHeight } = passageType(media.md);
+  const minLines = bare ? 2 : 3;
+  const lines = growsWithText() ? minLines : passageFieldLines(value, width, fontSize, minLines);
 
   return (
     <TextArea
@@ -56,16 +72,24 @@ export function PassageField({
       aria-describedby={describedBy}
       aria-invalid={invalid}
       value={value}
-      onChangeText={onChange}
+      onChangeText={(text) => {
+        onChange(text);
+        onType?.(text);
+      }}
       {...(placeholder === undefined ? {} : { placeholder })}
       {...(onFocus === undefined ? {} : { onFocus })}
       {...(onBlur === undefined ? {} : { onBlur })}
+      onSelectionChange={(event) => {
+        onCaretMove?.(event.nativeEvent.selection.end);
+      }}
       onKeyDown={(event: unknown) => {
         if (onSubmit !== undefined && isSubmitChord(event)) {
           onSubmit();
         }
       }}
-      minH={minHeight}
+      minH={lines * lineHeight + (isMeasured ? 0 : REMEASURE_HEIGHT)}
+      h="auto"
+      {...GROWS_WITH_TEXT_PROPS}
       onLayout={(event) => {
         setWidth(event.nativeEvent.layout.width);
       }}
@@ -81,4 +105,9 @@ export function PassageField({
         : {})}
     />
   );
+}
+
+// Firefox and older browsers have no `field-sizing`.
+function growsWithText(): boolean {
+  return !isWeb || ("CSS" in window && CSS.supports("field-sizing", "content"));
 }

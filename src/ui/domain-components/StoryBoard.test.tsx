@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createElement, StrictMode, useState, type ComponentProps } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { takeLeftStoryNote } from "../../client/logic/leftStoryNote";
@@ -14,10 +14,15 @@ import {
 } from "../../client/testing/testFixtures";
 import { dismissTo } from "../testing/routerStub";
 import { StoryBoard } from "./StoryBoard";
+import { keyboardClearance } from "../testing/keyboardClearanceStub";
 import { inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
+vi.mock(
+  "../shell/useKeepAboveKeyboard",
+  async () => (await import("../testing/keyboardClearanceStub")).keyboardClearanceModule,
+);
 
 // A shared CI runner under coverage runs the long flows here about ten times slower than a laptop,
 // which can pass the 5s default.
@@ -37,23 +42,12 @@ const someoneElsesTurn = storyView({
 });
 const myTurn = storyView({ participants: [ME, OTHER, THIRD], holderId: ME, lastWriterId: OTHER });
 
-const aboveKeyboard = vi.hoisted(() => ({ mounts: 0 }));
-
-vi.mock("../shell/AboveKeyboard", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../shell/AboveKeyboard")>();
+vi.mock("../shell/AboveKeyboard", async () => {
+  const { createElement } = await import("react");
 
   return {
-    AboveKeyboard: (props: ComponentProps<typeof original.AboveKeyboard>) => {
-      useState(() => {
-        aboveKeyboard.mounts += 1;
-      });
-
-      return createElement(
-        "div",
-        { "data-testid": "above-keyboard" },
-        createElement(original.AboveKeyboard, null, props.children),
-      );
-    },
+    AboveKeyboard: ({ children }: { children: ReactNode }) =>
+      createElement("div", { "data-testid": "above-keyboard" }, children),
   };
 });
 
@@ -62,23 +56,45 @@ describe("StoryBoard", () => {
   // your passage" button has opened the keyboard, and what mounts then never hears where the
   // keyboard is, so on iOS the bar would sit behind it.
   it("has the keyboard lift ready before the bar arrives", () => {
-    aboveKeyboard.mounts = 0;
     const refetch = vi.fn<() => void>();
     const board = (view: typeof myTurn) =>
       inTheme(<StoryBoard storyId="abc12" view={view} refreshFailed={false} refetch={refetch} />);
     const { rerender } = render(board(someoneElsesTurn));
 
-    expect(screen.queryByRole("button", { name: "Add to the story" })).not.toBeInTheDocument();
-    expect(aboveKeyboard.mounts).toBe(1);
+    const lift = screen.getByTestId("above-keyboard");
+    expect(lift).toBeEmptyDOMElement();
 
     rerender(board(myTurn));
 
-    expect(
-      within(screen.getByTestId("above-keyboard")).getByRole("button", {
-        name: "Add to the story",
-      }),
-    ).toBeInTheDocument();
-    expect(aboveKeyboard.mounts).toBe(1);
+    expect(screen.getByTestId("above-keyboard")).toBe(lift);
+    expect(within(lift).getByRole("button", { name: "Add to the story" })).toBeInTheDocument();
+  });
+
+  // Pins that the composer tells the keyboard hook all it scrolls by. Without any one of these the line
+  // being typed can end up behind the bar.
+  it("reports the field's focus, typing, caret and size", async () => {
+    renderPage(
+      <StoryBoard
+        storyId="abc12"
+        view={myTurn}
+        refreshFailed={false}
+        refetch={vi.fn<() => void>()}
+      />,
+    );
+    const user = userEvent.setup();
+
+    const field = screen.getByLabelText("Your passage");
+    await user.type(field, "Hi");
+    // jsdom reports no caret that only moves.
+    fireEvent.select(field);
+    await user.tab();
+
+    expect(keyboardClearance.onFocus).toHaveBeenCalledOnce();
+    expect(keyboardClearance.onType).toHaveBeenLastCalledWith("Hi");
+    expect(keyboardClearance.onCaretMove).toHaveBeenLastCalledWith(2);
+    // jsdom lays nothing out, so only the first layout arrives.
+    expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
+    expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
   });
 
   it("shows a lone writer the invite link and no composer", async () => {

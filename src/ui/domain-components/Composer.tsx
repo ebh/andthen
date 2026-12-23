@@ -40,10 +40,17 @@ export function Composer({
 }: ComposerProps) {
   const fieldId = useId();
   const field = useRef<TamaguiElement>(null);
-  const { onFocus, onBlur } = useKeepAboveKeyboard(field, addBarRoom);
+  const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(field, addBarRoom);
 
   return (
-    <YStack ref={field} gap="2" w="100%">
+    <YStack
+      ref={field}
+      gap="2"
+      w="100%"
+      onLayout={(event) => {
+        onTargetLayout(event, value);
+      }}
+    >
       <VisuallyHidden aria-hidden>
         <Label htmlFor={fieldId}>{label}</Label>
       </VisuallyHidden>
@@ -57,8 +64,7 @@ export function Composer({
         invalid={passageLength(value) > MAX_PASSAGE_LENGTH}
         bare
         placeholder="And then…"
-        onFocus={onFocus}
-        onBlur={onBlur}
+        {...keyboardClearance}
         onSubmit={onSubmit}
       />
       <Paragraph role="alert" minH="6" color="error">

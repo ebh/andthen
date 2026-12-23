@@ -8,6 +8,7 @@ import {
   Label,
   Paragraph,
   Spinner,
+  type TamaguiElement,
   Text,
   isWeb,
   useMedia,
@@ -76,8 +77,8 @@ function NewStoryPage() {
     stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
   );
   const leftAStory = useLeftStoryNote(onReturn);
-  const form = useRef<unknown>(null);
-  const { onFocus, onBlur } = useKeepAboveKeyboard(form);
+  const form = useRef<TamaguiElement>(null);
+  const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const storiesLoading = stories.type === "loading" || (stories.type === "loaded" && !blocksKnown);
   const length = passageLength(opening);
@@ -173,38 +174,45 @@ function NewStoryPage() {
         items="center"
         justify="center"
       >
-        <Form ref={form} onSubmit={start} gap="4" maxW="narrow" w="100%">
-          <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
-          <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
-          <YStack gap="2">
-            <Label htmlFor={openingId}>Opening passage</Label>
-            <PassageField
-              id={openingId}
-              label="Opening passage"
-              value={opening}
-              onChange={setOpening}
-              describedBy={lengthLabelId}
-              invalid={tooLong}
-              onFocus={onFocus}
-              onBlur={onBlur}
-            />
+        <Form onSubmit={start} maxW="narrow" w="100%">
+          <YStack
+            ref={form}
+            gap="4"
+            onLayout={(event) => {
+              onTargetLayout(event, opening);
+            }}
+          >
+            <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
+            <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
+            <YStack gap="2">
+              <Label htmlFor={openingId}>Opening passage</Label>
+              <PassageField
+                id={openingId}
+                label="Opening passage"
+                value={opening}
+                onChange={setOpening}
+                describedBy={lengthLabelId}
+                invalid={tooLong}
+                {...keyboardClearance}
+              />
+            </YStack>
+            <LengthLine length={length} labelId={lengthLabelId} />
+            <Form.Trigger asChild>
+              <Button
+                size="xl"
+                theme="brand"
+                disabled={!canSubmit}
+                aria-busy={submitting}
+                w="100% md:auto"
+                self="flex-end"
+              >
+                {submitting ? "Starting…" : "Start the story"}
+              </Button>
+            </Form.Trigger>
+            <Paragraph role="alert" minH="6" color="error">
+              {error}
+            </Paragraph>
           </YStack>
-          <LengthLine length={length} labelId={lengthLabelId} />
-          <Form.Trigger asChild>
-            <Button
-              size="xl"
-              theme="brand"
-              disabled={!canSubmit}
-              aria-busy={submitting}
-              w="100% md:auto"
-              self="flex-end"
-            >
-              {submitting ? "Starting…" : "Start the story"}
-            </Button>
-          </Form.Trigger>
-          <Paragraph role="alert" minH="6" color="error">
-            {error}
-          </Paragraph>
         </Form>
       </YStack>
     </XStack>

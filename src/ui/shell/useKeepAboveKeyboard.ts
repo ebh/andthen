@@ -12,6 +12,15 @@ export function useKeepAboveKeyboard(
 ): {
   onFocus: () => void;
   onBlur: () => void;
+  onType: (text: string) => void;
+  onCaretMove: (caret: number) => void;
+  onTargetLayout: (event: unknown, text: string) => void;
 } {
-  return { onFocus: () => undefined, onBlur: () => undefined };
+  return {
+    onFocus: () => undefined,
+    onBlur: () => undefined,
+    onType: () => undefined,
+    onCaretMove: () => undefined,
+    onTargetLayout: () => undefined,
+  };
 }

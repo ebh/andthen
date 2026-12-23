@@ -233,6 +233,13 @@ test("on a short phone screen the write button takes the writer to the composer 
   await expect(ben.getByLabel("Your passage")).toBeFocused();
   await expect(write).toBeHidden();
 
+  // The field grows with the draft and never scrolls inside itself, which would hide its first lines.
+  const field = ben.getByLabel("Your passage");
+  await field.fill("By morning the boats sat in the road and the road was nowhere. ".repeat(4));
+  await expect
+    .poll(async () => field.evaluate((box) => box.scrollHeight - box.clientHeight))
+    .toBeLessThanOrEqual(0);
+
   // Pins that the button leaves the page in place once the turn passes: the reader can scroll all
   // the way back up.
   await ben.getByLabel("Your passage").fill("The keeper struck a match.");

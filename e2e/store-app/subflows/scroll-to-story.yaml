@@ -1,0 +1,22 @@
+# Scrolls "Your stories" to a story's row. Needs OPENING. The list must be on screen already.
+appId: page.andthen.app
+---
+# A row shows its status above its opening, and the accessibility tree may report them as one text
+# element or two, so the opening is matched with anything before it.
+# The list shows 20 stories a page and older stories can sort before this one, so "Show more" is
+# tapped until the row is on screen.
+- repeat:
+    while:
+      notVisible: ".*${OPENING}.*"
+    times: 15
+    commands:
+      - scrollUntilVisible:
+          element: "Show more|.*${OPENING}.*"
+      - runFlow:
+          when:
+            visible: "Show more"
+            notVisible: ".*${OPENING}.*"
+          commands:
+            - tapOn: "Show more"
+- scrollUntilVisible:
+    element: ".*${OPENING}.*"

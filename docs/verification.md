@@ -76,6 +76,9 @@ The flows are in `e2e/store-app/`, one happy-path flow per journey, as `.claude/
 - sign in with a Clerk test address (code 424242 on the development instance) and out again
 - the keyboard over the passage box ("Add to the story" stays above the open keyboard, in a short story and in a long one, where "Write your passage" opens the keyboard)
 - swipe back from a story to your stories
+- open a story from its row in your stories, go back, and open another
+
+Tamagui's compiler is off in the development client and on in a release build, so a run against `pnpm dev` cannot show a fault the compiler causes. `tools/verify/flattenedAsChild.repo.test.ts` checks for the one known kind ([constraints.md](constraints.md#tamagui)).
 
 How the flows are built:
 

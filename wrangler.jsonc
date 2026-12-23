@@ -23,8 +23,9 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StoryRoom"] }],
   // Always remote. `pnpm dev` runs wrangler with remote bindings off unless `AI_REMOTE=1`, so local runs
-  // use the fake provider unless you start dev with `AI_REMOTE=1` after `wrangler login`.
-  "ai": { "binding": "AI" },
+  // use the fake provider unless you start dev with `AI_REMOTE=1` after `wrangler login`. `remote` only
+  // states what is already so; without it wrangler warns about usage charges on every local start.
+  "ai": { "binding": "AI", "remote": true },
   // The dev VAPID key's private half is not committed. To receive real pushes locally, put your
   // own pair in `.dev.vars` (see `.dev.vars.example`). Preview and production set the private key
   // as a Worker secret.

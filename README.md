@@ -28,7 +28,7 @@ Needs Node 26.13.0 and pnpm 12.16.1. No Cloudflare account or login is needed.
    ```sh
    pnpm db:migrate:local
    ```
-4. Start the app (the Expo dev server and the Worker behind one address). Wrangler warns that AI bindings "may incur usage charges"; that is expected, and nothing calls Workers AI unless you set `AI_REMOTE=1` (see below).
+4. Start the app (the Expo dev server and the Worker behind one address). Nothing calls Workers AI unless you set `AI_REMOTE=1` (see below).
    ```sh
    pnpm dev
    ```

@@ -1,0 +1,49 @@
+appId: page.andthen.app
+---
+# A tap on a row of "Your stories" opens that story, on a fresh start and again after going back. Every
+# other flow reaches a story by a link or by starting it, so only this one taps a row.
+- evalScript: ${output.stamp = Date.now().toString(36)}
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The kite string went slack ${output.stamp}.
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The piano was warm to the touch ${output.stamp}.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Your stories"
+    timeout: 15000
+
+- runFlow:
+    file: subflows/scroll-to-story.yaml
+    env:
+      OPENING: The piano was warm to the touch ${output.stamp}.
+- tapOn: ".*The piano was warm to the touch ${output.stamp}\\..*"
+# "Share invite link" is on the story page and not in the list, so it tells the two apart.
+- extendedWaitUntil:
+    visible: "Share invite link"
+    timeout: 10000
+- assertVisible: ".*The piano was warm to the touch ${output.stamp}\\..*"
+
+- tapOn: "Your stories"
+- extendedWaitUntil:
+    notVisible: "Share invite link"
+    timeout: 10000
+# The story page's back button is also called "Your stories", so this wait follows the one for the
+# story page to go. The list is removed until its reload finishes, and its heading returns with it.
+- extendedWaitUntil:
+    visible: "Your stories"
+    timeout: 15000
+- runFlow:
+    file: subflows/scroll-to-story.yaml
+    env:
+      OPENING: The kite string went slack ${output.stamp}.
+- tapOn: ".*The kite string went slack ${output.stamp}\\..*"
+- extendedWaitUntil:
+    visible: "Share invite link"
+    timeout: 10000
+- assertVisible: ".*The kite string went slack ${output.stamp}\\..*"
+- assertNotVisible: ".*The piano was warm to the touch ${output.stamp}\\..*"

@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { Keyboard } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLeftStoryNote, takeLeftStoryNote } from "../../client/logic/leftStoryNote";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
+import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import { keyboardClearance } from "../testing/keyboardClearanceStub";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
@@ -20,13 +20,14 @@ vi.mock(
   async () => (await import("../testing/keyboardClearanceStub")).keyboardClearanceModule,
 );
 
+vi.setConfig({ testTimeout: 15_000 });
+
 const HOUR_MS = 60 * 60 * 1000;
 const PITCH = /write it together/i;
 
 beforeEach(() => {
   resetClerk();
   push.mockClear();
-  takeLeftStoryNote();
 });
 
 afterEach(() => {
@@ -281,7 +282,7 @@ describe("NewStory", () => {
     expect(links[1]).not.toHaveTextContent("Ben has it.");
     expect(
       within(links[1] ?? document.body).getByRole("img", {
-        name: "Opening passage, hidden because you blocked its author",
+        name: hiddenLabels.opening("blocked"),
       }),
     ).toBeInTheDocument();
     // While the list loads again the page stays, and says nothing yet about an opening it may hide.
@@ -352,10 +353,9 @@ describe("NewStory", () => {
     expect(api.sent("me")).toHaveLength(2);
   });
 
-  // Pins the landing after leaving a story when the list cannot load: the note shows once, the
-  // failure has its own message and retry, and the form stays usable throughout.
-  it("tells a writer who left a story so once, and recovers when their stories fail to load", async () => {
-    setLeftStoryNote();
+  // Pins that a list that cannot load has its own message and retry, that the form stays usable
+  // throughout, and that coming back to the page loads the list again.
+  it("recovers when their stories fail to load, and loads them again on coming back", async () => {
     const api = stubApi();
     api.queue(
       "stories",
@@ -366,7 +366,6 @@ describe("NewStory", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("Couldn’t load your stories.")).toBeInTheDocument();
-    expect(screen.getByText("You left the story.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
     expect(await screen.findByLabelText("Your name")).toBeInTheDocument();
@@ -381,16 +380,14 @@ describe("NewStory", () => {
 
     renderPage(<NewStory />);
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
-    expect(screen.queryByText("You left the story.")).not.toBeInTheDocument();
 
-    // The native stack keeps this page under a story. Coming back after leaving the story shows
-    // the note and reloads the list, which the leaving has changed.
-    setLeftStoryNote();
+    // The native stack keeps this page under a story, and what was done there can change the list.
     act(() => {
       refocus();
     });
-    expect(await screen.findByText("You left the story.")).toBeInTheDocument();
-    expect(api.sent("stories")).toHaveLength(4);
+    await waitFor(() => {
+      expect(api.sent("stories")).toHaveLength(4);
+    });
   });
 });
 

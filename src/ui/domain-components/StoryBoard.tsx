@@ -1,56 +1,68 @@
-import { useRouter } from "expo-router";
-import { useId, useRef, useState, type RefObject } from "react";
+import { useIsFocused } from "expo-router";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { TextInputInstance } from "react-native";
-import { Button, Paragraph, type TamaguiElement, XStack, YStack, useMedia } from "tamagui";
+import { YStack, isWeb, type TamaguiElement } from "tamagui";
 
-import { createPassage, leaveStory, skipTurn } from "../../client/api/api";
-import { inviteLinkUrl } from "../../client/logic/inviteLink";
-import { setLeftStoryNote } from "../../client/logic/leftStoryNote";
+import { leaveStory, skipTurn } from "../../client/api/api";
+import type { RevealedPassages } from "../../client/logic/blocks";
+import type { OpenPanel } from "../../client/logic/pageCover";
+import { ANSWERED_LATE, leaveOutcome, skipOutcome } from "../../client/logic/storyBoard";
+import { storyDock, toolsInPage } from "../../client/logic/storyDock";
 import {
-  applySuggestion,
-  editDraft,
-  leaveOutcome,
-  sendOutcome,
-  shownNotice,
-  skipOutcome,
-  undoSuggestion,
-  type DraftState,
-  type NoticePlace,
-  type RaisedNotice,
-} from "../../client/logic/storyBoard";
-import {
-  composerBelowScreen,
-  showWriteButton as writeButtonShowing,
-  type ScrollPosition,
-} from "../../client/logic/writeButton";
-import {
+  headline,
   isMyTurn,
   myUserId,
   turnAfterLeaving,
+  turnAfterSkipping,
   turnHolder,
-  turnPassedLine,
 } from "../../client/logic/storyRules";
+import { roomBelow } from "../../client/logic/roomBelow";
+import { STORY_COLUMN } from "../../client/logic/storyLayout";
+import { isolated } from "../../client/logic/turnSummary";
+import { useBlocks } from "../../client/hooks/useBlocks";
 import { useNow } from "../../client/hooks/useNow";
+import { usePageCover } from "../../client/hooks/usePageCover";
+import { useStore } from "../../client/hooks/useStore";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
+import { useStoryReading, type PassagesOnScreen } from "../../client/hooks/useStoryReading";
+import { useSuggestions } from "../../client/hooks/useSuggestions";
+import { useToast } from "../../client/hooks/useToast";
+import { useWriting } from "../../client/hooks/useWriting";
+import { announce } from "../../client/platform/platformAnnounce";
 import { updateThen } from "../../client/platform/platformCommit";
-import { createStore, type Store } from "../../client/services/store";
-import { passageLength, validatePassage } from "../../shared/validation";
-import type { StoryView } from "../../shared/api";
-import { AddBar } from "./AddBar";
+import {
+  focusAtEnd,
+  focusById,
+  focusByIdIfLost,
+  focused,
+  focusIfLost,
+  focusInPlace,
+} from "../../client/platform/platformFocus";
+import { keyboardHeight } from "../../client/platform/platformKeyboard";
+import { pieceId } from "../../client/logic/pieceId";
+import { createTextPlaces } from "../../client/platform/platformTextPlaces";
+import { invite } from "../../client/services/invite";
+import type { PassageView, StoryView } from "../../shared/api";
+import { usePageBarRoom } from "../shell/PageBar";
+import { useScreenInsets } from "../shell/useScreenInsets";
+import { PanelHeading } from "../shell/PanelHeading";
+import { Toast } from "../shell/Toast";
+import { AuthorBar } from "./AuthorBar";
 import { Composer } from "./Composer";
-import { InviteLink } from "./InviteLink";
 import { LeaveDialog } from "./LeaveDialog";
-import { AboveKeyboard } from "../shell/AboveKeyboard";
-import { PageScroll } from "../shell/PageScroll";
-import { SettingsButton } from "../shell/SettingsButton";
-import { SettingsSheet } from "./SettingsSheet";
-import { StorySheet } from "./StorySheet";
+import { SkipDialog } from "./SkipDialog";
+import type { StoryActions } from "./StoryDetails";
+import { StoryDock } from "./StoryDock";
+import { StoryEnd } from "./StoryEnd";
+import { StoryFrame, topRoomFor } from "./StoryFrame";
+import { StoryPanels } from "./StoryPanels";
+import { StoryRail } from "./StoryRail";
 import { StoryText } from "./StoryText";
-import { SuggestButton, useSuggestions } from "./Suggestions";
-import { SuggestionsSheet } from "./SuggestionsSheet";
-import { WriteButton } from "./WriteButton";
-import { WritersRow } from "./WritersRow";
-import { Wordmark } from "../shell/Wordmark";
-import { YourStoriesLink } from "./YourStoriesLink";
+import { listedId } from "./WhoWroteWhat";
+import { SuggestionList } from "./SuggestionList";
+import { TurnBar } from "./TurnBar";
+import { BringBackWords, WritingNote } from "./WritingNotes";
+import { WritingTools } from "./WritingTools";
 
 interface StoryBoardProps {
   storyId: string;
@@ -58,421 +70,712 @@ interface StoryBoardProps {
   /** True when the last reload failed; the story shown may be out of date. */
   refreshFailed: boolean;
   refetch: () => void;
-}
-
-interface YourTurnProps {
-  draft: string;
-  onEdit: (text: string) => void;
-  onSubmit: () => void;
-  replacedDraft: string | null;
-  onUndo: () => void;
-  sendError: string | null;
-  fieldRef: RefObject<TextInputInstance | null>;
-  lengthLabelId: string;
-  addBarRoom: Store<number>;
+  /**
+   * Hears what to say when a question is answered after its page has gone. A store app's alert
+   * belongs to the system: it stays up over the next page, and nothing can take it down.
+   */
+  onAnsweredLate: (notice: string) => void;
 }
 
 const CLOCK_TICK_MS = 10_000;
-const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of date.";
+// Long enough for the page to be laid out again, and for a store app to say where the caret is.
+const SETTLED_MS = 60;
 
-/** A joined participant's page: the writers' row above the story, and the story sheet behind it. */
-export function StoryBoard({ storyId, view, refreshFailed, refetch }: StoryBoardProps) {
-  const media = useMedia();
-  const router = useRouter();
+export function StoryBoard({
+  storyId,
+  view,
+  refreshFailed,
+  refetch,
+  onAnsweredLate,
+}: StoryBoardProps) {
+  const layout = useStoryLayout();
+  const { kind } = layout;
+  const wide = kind !== "phone";
+  const desk = kind === "desk";
   const now = useNow(CLOCK_TICK_MS);
-  const [{ draft, replacedDraft }, setDraftState] = useState<DraftState>(editDraft(""));
-  const [startsParagraph, setStartsParagraph] = useState(false);
-  const [raised, setRaised] = useState<RaisedNotice | null>(null);
-  const shown = shownNotice(raised, view.turn.version);
-  const noticeAt = (place: NoticePlace): string | null => (raised?.place === place ? shown : null);
-  const [sending, setSending] = useState(false);
-  const [skipping, setSkipping] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const [showAuthors, setShowAuthors] = useState(false);
-  const [writeButtonShown, setWriteButtonShown] = useState(false);
-  const scrollPosition = useRef<ScrollPosition>({ y: 0, viewportHeight: 0 });
-  const columnHeight = useRef(0);
-  const composerHeight = useRef(0);
+  const blocks = useBlocks();
+  const keyboard = useStore(keyboardHeight);
+  const { top: topInset } = useScreenInsets();
+  const topRoom = topRoomFor(layout, usePageBarRoom(wide));
+  const me = myUserId(view);
+  const myTurn = isMyTurn(view);
+  const holder = turnHolder(view);
+  const headlineNow = headline(view, holder === null ? null : isolated(holder.displayName));
+
+  const toast = useToast();
+  const writing = useWriting({ storyId, view, refreshFailed, refetch, now });
+  const suggestions = useSuggestions(storyId, myTurn, {
+    onTurnLost: refetch,
+    onAnswer: (answer) => {
+      if (answer.type === "shown") {
+        announce(`${answer.suggestions.length.toString()} suggestions`);
+      }
+      if (wide) {
+        setTimeout(scroll.goToSuggestions, SETTLED_MS);
+      }
+    },
+  });
+  const suggesting = suggestions.state.type !== "idle";
+  const cover = usePageCover({ layout, turnVersion: view.turn.version, suggesting });
+
+  const [writerShown, setWriterShown] = useState<string | null>(null);
+  const [pickedPassageId, setPickedPassageId] = useState<string | null>(null);
+  // The author's menu takes focus from the field. The dock waits for it to close, or the menu would
+  // move under the pointer that opened it, and letting go would choose "Block".
+  const [menuOverField, setMenuOverField] = useState(false);
+  const [revealed, setRevealed] = useState<RevealedPassages>(new Map());
+  const [working, setWorking] = useState<StoryActions["working"]>(null);
+  const [dockHeight, setDockHeight] = useState(0);
+  const [places] = useState(createTextPlaces);
 
   const field = useRef<TextInputInstance>(null);
+  const turnBarButton = useRef<TamaguiElement>(null);
+  const railHeadline = useRef<TamaguiElement>(null);
+  const whoWroteWhatButton = useRef<TamaguiElement>(null);
+  const skipButton = useRef<TamaguiElement>(null);
+  const leaveButton = useRef<TamaguiElement>(null);
+  const end = useRef<TamaguiElement>(null);
+  const page = useRef<TamaguiElement>(null);
+  const inviter = useRef<unknown>(null);
   const lengthLabelId = useId();
-  const [addBarHeight, setAddBarHeight] = useState(0);
-  // The room the page has made under the story for the bar, once it is laid out.
-  const [addBarRoom] = useState(() => createStore(0));
-  const myTurn = isMyTurn(view);
-  const suggestions = useSuggestions(storyId, myTurn, refetch);
-  // A turn that ends while the writer types never hides what they wrote: the field stays until it holds no text.
-  // Not while the passage is being sent: the story may show the turn moved on before the send's answer clears the draft.
-  const composerShown = myTurn || (draft.trim() !== "" && !sending);
-  const passageReady = myTurn && validatePassage(draft).ok;
-  const showWriteButton = writeButtonShowing({
-    wide: media.md,
-    composerBelowScreen: writeButtonShown,
-    draft,
+
+  const inPage = toolsInPage(kind, keyboard > 0);
+  const idle = writing.idle && !suggesting && !menuOverField;
+  const picked = view.passages.find(({ id }) => id === pickedPassageId) ?? null;
+  const inFront = useIsFocused();
+  const unpick = (): void => {
+    setMenuOverField(false);
+    setPickedPassageId(null);
+  };
+
+  const reading = useStoryReading({
+    storyId,
+    view,
+    layout,
+    places,
+    topRoom,
+    topInset,
+    coveredBelow: dockHeight + keyboard,
+    keyboardUp: keyboard > 0,
+    fieldFocused: writing.focused,
+    toolsInPage: inPage,
+    draftIsEmpty: writing.draft === "",
+    headline: headlineNow,
+    storyCovered: cover.coversStory,
+    inFront,
+    onOwnPassageAdded: unpick,
+    focusEnd: () => {
+      focusInPlace(end.current);
+    },
   });
-  const writersRowButton = useRef<TamaguiElement>(null);
-  const settingsButton = useRef<TamaguiElement>(null);
-  const suggestButton = useRef<TamaguiElement>(null);
+  const { scroll, arrivals } = reading;
+  const { bodyRef, toolsRef, suggestionsRef } = scroll;
 
-  // The sheet goes with the turn; adjusting state while rendering skips a frame showing it. Every
-  // press of "Suggest" asks afresh, so suggestions from an earlier turn are never shown.
-  if (!myTurn && suggestionsOpen) {
-    setSuggestionsOpen(false);
-  }
+  const dock = storyDock({
+    layout: kind,
+    keyboardUp: keyboard > 0,
+    passagePicked: picked !== null,
+    composing: writing.composing,
+    fieldFocused: writing.focused || menuOverField,
+    idle,
+    // Until then every field is below the screen, and room for its button would move the opening place.
+    fieldBelowScreen: scroll.fieldBelowScreen && (scroll.opened || !wide),
+    arrived: arrivals.offScreen !== null,
+    myTurn,
+    hasDraft: writing.draft.trim() !== "",
+    sendFailed: writing.error !== null,
+  });
 
-  // Only the answer is state, so scrolling re-renders the page when the button appears or goes, not on every event.
-  const updateWriteButton = (): void => {
-    setWriteButtonShown(
-      composerBelowScreen(scrollPosition.current, {
-        columnHeight: columnHeight.current,
-        composerHeight: composerHeight.current + addBarHeight,
-      }),
+  const pick = (passageId: string): void => {
+    setPickedPassageId(passageId === pickedPassageId ? null : passageId);
+    const passage = view.passages.find(({ id }) => id === passageId);
+    if (writerShown !== null && passage !== undefined && passage.authorId !== writerShown) {
+      setWriterShown(null);
+    }
+  };
+
+  const openPanel = (panel: Exclude<OpenPanel, "suggestions">): void => {
+    if (!wide) {
+      field.current?.blur();
+    }
+    unpick();
+    setWriterShown(null);
+    cover.open(panel);
+  };
+
+  const closePanel = (): void => {
+    const opener = desk ? whoWroteWhatButton : turnBarButton;
+    updateThen(
+      () => {
+        cover.close();
+        suggestions.close();
+      },
+      () => {
+        if (cover.panel === "suggestions") {
+          focusAtEnd(field.current);
+        } else {
+          focusInPlace(opener.current);
+        }
+      },
     );
   };
 
-  const raise = (text: string, place: NoticePlace): void => {
-    setRaised({ text, place, turnVersion: view.turn.version });
+  const write = (): void => {
+    scroll.showBar();
+    focusAtEnd(field.current);
   };
 
-  const edit = (text: string): void => {
-    setDraftState(editDraft(text));
+  const closeSuggestions = (): void => {
+    updateThen(suggestions.close, () => {
+      if (isWeb) {
+        focusAtEnd(field.current);
+      }
+    });
   };
 
-  const send = (): void => {
-    setSending(true);
-    setRaised(null);
-    void (async () => {
-      const result = await createPassage(storyId, {
-        text: draft,
-        turnVersion: view.turn.version,
-        startsParagraph,
-      });
-      setSending(false);
-      const outcome = sendOutcome(result);
-      if (outcome.type === "sent") {
-        edit("");
-        setStartsParagraph(false);
-        refetch();
-        return;
-      }
-      if (outcome.refetch) {
-        refetch();
-      }
-      // A failure that reloads the story takes the composer away, so only the page can say it.
-      raise(outcome.notice, outcome.refetch ? "page" : "composer");
-    })();
+  const askForSuggestions = (): void => {
+    field.current?.blur();
+    // The sheet must be there first, as a phone's screen reader hears nothing from the page behind it.
+    updateThen(suggestions.ask, () => {
+      announce("Suggesting…");
+    });
+    if (wide) {
+      setTimeout(scroll.goToSuggestions, SETTLED_MS);
+    }
+  };
+
+  const pickSuggestion = (text: string): void => {
+    updateThen(
+      () => {
+        writing.pick(text);
+        suggestions.close();
+      },
+      () => {
+        focusAtEnd(field.current);
+      },
+    );
+  };
+
+  const restoreWords = (): void => {
+    updateThen(writing.restore, () => {
+      focusAtEnd(field.current);
+      scroll.followCaret(SETTLED_MS);
+    });
+  };
+
+  const waitFor = async <T,>(asked: "skip" | "leave", request: Promise<T>): Promise<T> => {
+    setWorking(asked);
+    // The rail says it on its own button. Elsewhere that button has closed with the details.
+    const answer = await (desk
+      ? request
+      : toast.showWhile(asked === "skip" ? "Skipping…" : "Leaving…", request));
+    setWorking(null);
+
+    return answer;
   };
 
   const skip = (): void => {
-    setSkipping(true);
-    setRaised(null);
-    void (async () => {
-      const result = await skipTurn(storyId, view.turn.version);
-      setSkipping(false);
-      refetch();
-      const { notice: skipNotice } = skipOutcome(result);
-      if (skipNotice !== null) {
-        raise(skipNotice, "skip");
-      }
-    })();
-  };
-
-  const confirmLeave = (): void => {
-    if (leaving) {
+    if (cover.question?.type !== "skip") {
+      return;
+    }
+    if (page.current === null) {
+      onAnsweredLate(ANSWERED_LATE.skip);
       return;
     }
 
-    setLeaving(true);
-    setLeaveError(null);
+    const { turnVersion } = cover.question;
+    cover.close();
+    const next = turnAfterSkipping(view);
     void (async () => {
-      const result = await leaveStory(storyId);
-      const outcome = leaveOutcome(result);
-      if (outcome.type === "left") {
-        setLeftStoryNote();
-        router.dismissTo("/");
-        return;
+      const { notice } = skipOutcome(await waitFor("skip", skipTurn(storyId, turnVersion)));
+      refetch();
+      if (notice !== null) {
+        toast.show({ text: notice });
+      } else if (next !== null) {
+        announce(
+          next.id === view.me
+            ? "Skipped. It’s your turn."
+            : `Skipped. It’s ${isolated(next.displayName)}’s turn.`,
+        );
+        scroll.goToEnd();
+        focusInPlace(desk ? railHeadline.current : turnBarButton.current);
       }
-      setLeaving(false);
-      if (outcome.refetch) {
-        refetch();
-      }
-      setLeaveError(outcome.error);
     })();
   };
 
-  const alone = view.turn.holderId === null;
-  const inviteLink = <InviteLink url={inviteLinkUrl(storyId)} />;
-  const leaveButton = (
-    <Button
-      size="xl"
-      variant="quiet"
-      onPress={() => {
-        setLeaveError(null);
-        setSheetOpen(false);
-        setLeaveOpen(true);
-      }}
-    >
-      Leave story
-    </Button>
-  );
-  const main = (
-    <YStack gap="8" items="stretch">
-      <YStack gap="2">
-        <Paragraph role="alert" minH="6" color="error">
-          {[
-            noticeAt("page"),
-            sheetOpen ? null : noticeAt("skip"),
-            leaveError,
-            refreshFailed ? REFRESH_FAILED : null,
-          ]
-            .filter((text) => text !== null)
-            .join(" ")}
-        </Paragraph>
-        <Paragraph role="status" minH="6" color="muted">
-          {leaving ? "Leaving…" : ""}
-        </Paragraph>
-        {refreshFailed && (
-          <Button size="xl" variant="outlined" self="flex-start" onPress={refetch}>
-            Try again
-          </Button>
-        )}
-        <StoryText passages={view.passages} myUserId={myUserId(view)} showAuthors={showAuthors} />
-      </YStack>
-      {composerShown && (
-        <YStack
-          onLayout={(event) => {
-            composerHeight.current = event.nativeEvent.layout.height;
-            updateWriteButton();
-          }}
-        >
-          <YourTurn
-            draft={draft}
-            onEdit={edit}
-            onSubmit={() => {
-              if (passageReady && !sending) {
-                send();
-              }
-            }}
-            replacedDraft={replacedDraft}
-            onUndo={() => {
-              setDraftState(undoSuggestion);
-            }}
-            sendError={noticeAt("composer")}
-            fieldRef={field}
-            lengthLabelId={lengthLabelId}
-            addBarRoom={addBarRoom}
-          />
-        </YStack>
-      )}
-      {alone && (
-        <YStack gap="4" items="flex-start">
-          <Paragraph>
-            Nobody else has joined yet. Send them the invite link; the first person to join gets the
-            next turn.
-          </Paragraph>
-          {inviteLink}
-        </YStack>
-      )}
-    </YStack>
-  );
+  const leave = (): void => {
+    if (page.current === null) {
+      onAnsweredLate(ANSWERED_LATE.leave);
+      return;
+    }
 
-  return (
-    <>
-      <PageScroll
-        onScrollPosition={(position) => {
-          scrollPosition.current = position;
-          updateWriteButton();
-        }}
-      >
-        <YStack bg="background" grow={1}>
-          <YStack
-            p="5"
-            gap="6"
-            items="center"
-            // The column, not the box around it, which is stretched to fill the screen (`composerBelowScreen`).
-            onLayout={(event) => {
-              columnHeight.current = event.nativeEvent.layout.height;
-              updateWriteButton();
-            }}
-          >
-            <YStack w="100%" maxW="story" gap="6">
-              <XStack w="100%" justify="space-between" items="center">
-                <Wordmark />
-                <XStack items="center" gap="3">
-                  <YourStoriesLink />
-                  {!media.md && (
-                    <SettingsButton
-                      buttonRef={settingsButton}
-                      onPress={() => {
-                        setSettingsOpen(true);
-                      }}
-                    />
-                  )}
-                </XStack>
-              </XStack>
-              <WritersRow
-                view={view}
-                now={now}
-                buttonRef={writersRowButton}
-                onOpenSheet={() => {
-                  setSheetOpen(true);
-                }}
-              />
-              {main}
-              {/* Room under the story for the floating bar, so the end of the page is never behind it. */}
-              {composerShown && (
-                <YStack
-                  h={addBarHeight}
-                  onLayout={(event) => {
-                    const { height } = event.nativeEvent.layout;
-                    addBarRoom.update(() => height);
-                  }}
-                />
-              )}
-            </YStack>
-          </YStack>
-        </YStack>
-        <LeaveDialog
-          open={leaveOpen}
-          onOpenChange={(open) => {
-            if (open) {
-              setLeaveOpen(true);
-            } else {
-              closeThenFocus(() => {
-                setLeaveOpen(false);
-              }, writersRowButton);
-            }
-          }}
-          turnAfterLeaving={turnAfterLeaving(view)}
-          onConfirm={confirmLeave}
-        />
-        {sheetOpen && (
-          <StorySheet
-            onClose={() => {
-              closeThenFocus(() => {
-                setSheetOpen(false);
-              }, writersRowButton);
-            }}
-            view={view}
-            now={now}
-            skipping={skipping}
-            skipError={noticeAt("skip")}
-            onSkip={skip}
-            footer={
-              <YStack gap="4" items="flex-start" w="100%">
-                {!alone && inviteLink}
-                {leaveButton}
-              </YStack>
-            }
-          />
-        )}
-        {suggestionsOpen && (
-          <SuggestionsSheet
-            state={suggestions.state}
-            onPick={(text) => {
-              closeThenFocus(() => {
-                setDraftState((state) => applySuggestion(state, text));
-                setSuggestionsOpen(false);
-              }, field);
-            }}
-            onClose={() => {
-              closeThenFocus(() => {
-                setSuggestionsOpen(false);
-              }, suggestButton);
-            }}
-          />
-        )}
-        {settingsOpen && (
-          <SettingsSheet
-            onClose={() => {
-              closeThenFocus(() => {
-                setSettingsOpen(false);
-              }, settingsButton);
-            }}
-            showAuthors={showAuthors}
-            onShowAuthorsChange={setShowAuthors}
-          />
-        )}
-      </PageScroll>
-      <AboveKeyboard>
-        {composerShown && !showWriteButton && (
-          <AddBar
-            length={passageLength(draft)}
-            lengthLabelId={lengthLabelId}
-            ready={passageReady}
-            turnPassed={myTurn ? null : turnPassedLine(turnHolder(view)?.displayName ?? null)}
-            adding={sending}
-            onAdd={send}
-            newParagraph={{ checked: startsParagraph, onChange: setStartsParagraph }}
-            extraAction={
-              myTurn && (
-                <SuggestButton
-                  loading={suggestions.state.type === "loading"}
-                  buttonRef={suggestButton}
-                  onPress={() => {
-                    suggestions.ask();
-                    setSuggestionsOpen(true);
-                  }}
-                />
-              )
-            }
-            onHeight={setAddBarHeight}
-          />
-        )}
-      </AboveKeyboard>
-      {!media.md && (
-        <WriteButton
-          visible={myTurn && showWriteButton}
-          onPress={() => {
-            field.current?.focus();
-          }}
-        />
-      )}
-    </>
-  );
-}
+    cover.close();
+    void (async () => {
+      const outcome = leaveOutcome(await waitFor("leave", leaveStory(storyId)));
+      if (outcome.type === "left") {
+        writing.discard();
+        refetch();
+        return;
+      }
 
-// The end of the story while it is the reader's turn: the field and the undo line.
-// The length line and buttons are `AddBar`, which floats above the keyboard.
-function YourTurn(props: YourTurnProps) {
-  const undo = (): void => {
-    props.onUndo();
-    props.fieldRef.current?.focus();
+      toast.show({ text: outcome.error });
+      if (outcome.refetch) {
+        refetch();
+      }
+    })();
   };
 
+  /** What takes focus after a question: off the desk, nothing if the panel it was asked from is back. */
+  const askedFrom = (inRail: TamaguiElement | null): TamaguiElement | null => {
+    if (desk) {
+      return inRail;
+    }
+
+    return cover.panel === null ? turnBarButton.current : null;
+  };
+
+  const share = (): void => {
+    inviter.current = focused();
+    void (async () => {
+      const message = await invite(storyId);
+      if (message !== null) {
+        toast.show(message);
+      }
+    })();
+  };
+
+  /** The control pressed can go, and the passage's text and its stand-in are two elements. */
+  const changeBlock = ({ id, authorId, authorName }: PassageView, placeId = pieceId(id)): void => {
+    const keepFocus = (): void => {
+      keepFocusAt(placeId, id);
+    };
+    const name = isolated(authorName);
+    const action = blocks.blockIdFor(authorId) === null ? "block" : "unblock";
+    updateThen(unpick, keepFocus);
+    void (async () => {
+      const change = await scroll.keepPlaceDuring(blocks.change(action, authorId), id);
+      if (change.type === "failed") {
+        toast.show({ text: change.error });
+      } else if (change.type === "done" && action === "unblock") {
+        toast.show({ text: `Unblocked ${name}.` });
+      } else if (change.type === "done") {
+        setRevealed(
+          (shown) =>
+            new Map(
+              [...shown].filter(([passageId]) =>
+                view.passages.some(
+                  (passage) => passage.id === passageId && passage.authorId !== authorId,
+                ),
+              ),
+            ),
+        );
+        toast.show({
+          text: `Blocked ${name}. They aren’t told.`,
+          undo: () => {
+            void undoBlock(authorId, id, placeId);
+          },
+        });
+      }
+      updateThen(() => undefined, keepFocus);
+    })();
+  };
+
+  const undoBlock = async (authorId: string, passageId: string, placeId: string): Promise<void> => {
+    const change = await scroll.keepPlaceDuring(blocks.change("unblock", authorId), passageId);
+    if (change.type === "failed") {
+      toast.show({ text: change.error });
+    } else if (change.type === "ignored") {
+      // The list that would name the block did not load after it was made.
+      toast.show({ text: "Couldn’t unblock. Try again." });
+      blocks.tryAgain();
+    }
+    updateThen(
+      () => undefined,
+      () => {
+        keepFocusAt(placeId, passageId);
+      },
+    );
+  };
+
+  const jumpTo = ({ id }: PassageView): void => {
+    const stays = desk && layout.panel !== "over";
+    updateThen(
+      () => {
+        if (!stays) {
+          cover.close();
+        }
+        setPickedPassageId(id);
+      },
+      () => {
+        scroll.goToPassage(id, false);
+        if (!stays) {
+          focusById(pieceId(id));
+        }
+      },
+    );
+  };
+
+  const goToStart = (): void => {
+    if (desk) {
+      scroll.goToStart();
+      return;
+    }
+
+    const [first] = view.passages;
+    updateThen(cover.close, () => {
+      scroll.goToStart();
+      if (first !== undefined) {
+        focusById(pieceId(first.id));
+      }
+    });
+  };
+
+  const hideAgain = ({ places: placed, top, bottom }: PassagesOnScreen): void => {
+    const gone = [...revealed.keys()].filter((id) => {
+      const place = placed.get(id);
+
+      return place !== undefined && (place.bottom < top || place.lineTop > bottom);
+    });
+    if (gone.length === 0) {
+      return;
+    }
+
+    const above = gone.some((id) => (placed.get(id)?.bottom ?? 0) < top);
+    const hide = (): void => {
+      setRevealed(new Map([...revealed].filter(([id]) => !gone.includes(id))));
+      if (pickedPassageId !== null && gone.includes(pickedPassageId)) {
+        unpick();
+      }
+    };
+    if (above) {
+      scroll.withoutMoving(hide);
+    } else {
+      hide();
+    }
+  };
+
+  const pressKey = (event: KeyboardEvent): void => {
+    // A menu or a dialog is outside the page, but its key presses still reach here.
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) {
+      return;
+    }
+
+    if (event.key === "Tab") {
+      scroll.showBar();
+    } else if (event.key === "Escape") {
+      if (cover.panel !== null) {
+        closePanel();
+      } else if (suggesting) {
+        closeSuggestions();
+      } else {
+        unpick();
+      }
+    }
+  };
+
+  const actions = {
+    working,
+    onSkip: cover.askToSkip,
+    onLeave: cover.askToLeave,
+    onWhoWroteWhat: () => {
+      if (desk && cover.panel === "who") {
+        closePanel();
+      } else {
+        openPanel("who");
+      }
+    },
+    onGoToStart: goToStart,
+    onInvite: share,
+  };
+
+  const notes = <WritingNote writing={writing} />;
+  const bringBack = <BringBackWords writing={writing} onRestore={restoreWords} />;
+  const tools = (
+    <WritingTools
+      writing={writing}
+      idle={idle}
+      layout={layout}
+      place={inPage ? "page" : "bar"}
+      lengthLabelId={lengthLabelId}
+      notes={
+        <>
+          {notes}
+          {bringBack}
+        </>
+      }
+      suggesting={suggestions.state.type === "loading"}
+      onSuggest={askForSuggestions}
+      onAdd={writing.send}
+      onWrite={write}
+    />
+  );
+  const suggestionList = (
+    <SuggestionList
+      state={suggestions.state}
+      draft={writing.draft}
+      inSheet={!wide}
+      onPick={pickSuggestion}
+      onRetry={askForSuggestions}
+    />
+  );
+  const toastBar = (
+    <Toast
+      message={toast.message}
+      onUndo={toast.close}
+      onClose={() => {
+        updateThen(toast.close, () => {
+          focusIfLost(() => inviter.current);
+        });
+      }}
+    />
+  );
+
   return (
-    <YStack gap="4">
-      <Composer
-        label="Your passage"
-        value={props.draft}
-        onChange={props.onEdit}
-        onSubmit={props.onSubmit}
-        fieldRef={props.fieldRef}
-        lengthLabelId={props.lengthLabelId}
-        addBarRoom={props.addBarRoom}
-        error={props.sendError}
+    <YStack
+      ref={page}
+      flex={1}
+      position="relative"
+      overflow="hidden"
+      {...(isWeb && { onKeyDown: pressKey })}
+    >
+      <Behind inert={desk && layout.panel === "over" && cover.panel === "who"}>
+        <StoryFrame
+          layout={layout}
+          topRoom={topRoom}
+          barHidden={scroll.barHidden}
+          bar={
+            <TurnBar
+              view={view}
+              now={now}
+              layout={layout}
+              isWeb={isWeb}
+              buttonRef={turnBarButton}
+              onPress={() => {
+                // iPadOS also counts a press here as a tap at the top, which scrolls to the start.
+                scroll.scroller.stay();
+                openPanel("details");
+              }}
+            />
+          }
+          rail={
+            <StoryRail
+              view={view}
+              now={now}
+              blocks={blocks}
+              offset={layout.sideRoom}
+              whoWroteWhatOpen={cover.panel === "who"}
+              headlineRef={railHeadline}
+              whoWroteWhatRef={whoWroteWhatButton}
+              skipRef={skipButton}
+              leaveRef={leaveButton}
+              {...actions}
+            />
+          }
+          scroller={scroll.scroller}
+          onScrollPosition={(position) => {
+            hideAgain(reading.moved(position));
+          }}
+          onPressPage={picked === null ? undefined : unpick}
+          shown={scroll.opened}
+        >
+          <YStack ref={bodyRef}>
+            <StoryText
+              passages={view.passages}
+              firstNewPassageId={arrivals.firstNewPassageId}
+              myUserId={me}
+              wide={wide}
+              marginBlank={desk && cover.panel === "who" && layout.panel === "instead"}
+              places={places}
+              blocks={blocks}
+              pickedPassageId={pickedPassageId}
+              onPick={pick}
+              onUnpick={unpick}
+              revealedPassages={revealed}
+              onReveal={(passageId, blockId) => {
+                updateThen(
+                  () => {
+                    setRevealed(new Map([...revealed, [passageId, blockId]]));
+                  },
+                  () => {
+                    focusById(pieceId(passageId));
+                  },
+                );
+              }}
+              lit={{ passageIds: arrivals.fresh, flashCount: reading.flashCount }}
+              onBlockChange={changeBlock}
+              markRef={scroll.markRef}
+              onStoreAppLinesPlaced={() => {
+                scroll.linesPlaced();
+                reading.placed();
+              }}
+              now={now}
+              keepsFieldFocus={writing.focused}
+            />
+          </YStack>
+          <YStack w="100%" {...(wide && { maxW: STORY_COLUMN })}>
+            {writing.composing && (
+              <Composer
+                writing={writing}
+                wide={wide}
+                fieldRef={field}
+                placeRef={scroll.fieldRef}
+                caretRef={scroll.caretRef}
+                lengthLabelId={lengthLabelId}
+                onFocus={() => {
+                  writing.setFocused(true);
+                  unpick();
+                  scroll.showBar();
+                  scroll.followCaret(SETTLED_MS);
+                }}
+                onBlur={() => {
+                  writing.setFocused(false);
+                  scroll.leaveCaret();
+                }}
+                onAdd={writing.send}
+                offersParagraph={inPage && !idle}
+                onCaretLine={scroll.caretLineAt}
+                onType={() => {
+                  unpick();
+                  scroll.followCaret(0);
+                }}
+              >
+                {inPage && (
+                  <>
+                    <YStack ref={toolsRef}>{tools}</YStack>
+                    {suggesting && (
+                      <YStack
+                        ref={suggestionsRef}
+                        mt={18}
+                        pt={14}
+                        borderTopWidth={1}
+                        borderColor="border-color"
+                      >
+                        <PanelHeading
+                          title="Suggestions"
+                          closeLabel="Close suggestions"
+                          onClose={closeSuggestions}
+                        />
+                        {suggestionList}
+                      </YStack>
+                    )}
+                  </>
+                )}
+              </Composer>
+            )}
+            <StoryEnd
+              view={view}
+              outOfDate={refreshFailed}
+              blocksFailed={
+                blocks.status === "failed" && view.passages.some(({ authorId }) => authorId !== me)
+              }
+              composing={writing.composing}
+              wide={wide}
+              justAdded={arrivals.justAdded}
+              endRef={end}
+              onRefresh={refetch}
+              onInvite={share}
+            />
+          </YStack>
+          <YStack key={reading.placedKey} onLayout={reading.placed} />
+          <YStack
+            h={roomBelow({
+              inPage,
+              composing: writing.composing,
+              wide,
+              dock: dock.type,
+              covered: dockHeight,
+              keyboard,
+            })}
+          />
+        </StoryFrame>
+        <StoryDock
+          dock={dock}
+          layout={layout}
+          keyboardUp={keyboard > 0}
+          hidden={scroll.barHidden}
+          arrivedText={arrivals.offScreen?.text ?? ""}
+          authorBar={
+            picked !== null && (
+              <AuthorBar
+                passage={picked}
+                myUserId={me}
+                blocks={blocks}
+                now={now}
+                onBlockChange={() => {
+                  changeBlock(picked);
+                }}
+                onMenuOpenChange={(open) => {
+                  setMenuOverField(open && writing.focused);
+                }}
+                onClose={unpick}
+              />
+            )
+          }
+          writingTools={tools}
+          onWrite={write}
+          onGoToArrived={reading.goToArrived}
+          onHeight={setDockHeight}
+        />
+      </Behind>
+      <StoryPanels
+        open={inFront ? cover.panel : null}
+        layout={layout}
+        view={view}
+        now={now}
+        blocks={blocks}
+        myUserId={me}
+        revealedPassages={revealed}
+        pickedPassageId={pickedPassageId}
+        writer={writerShown}
+        onWriterChange={setWriterShown}
+        suggestions={suggestionList}
+        toast={toastBar}
+        actions={actions}
+        onBack={() => {
+          cover.open("details");
+        }}
+        onClose={closePanel}
+        opener={turnBarButton}
+        onJump={jumpTo}
+        onBlockChange={(passage) => {
+          changeBlock(passage, listedId(passage.id));
+        }}
       />
-      {props.replacedDraft !== null && (
-        <XStack items="center" gap="2">
-          <Paragraph>Your draft was replaced by the suggestion.</Paragraph>
-          <Button size="xl" variant="outlined" onPress={undo}>
-            Undo
-          </Button>
-        </XStack>
-      )}
+      <SkipDialog
+        open={cover.question?.type === "skip"}
+        view={view}
+        returnFocusTo={() => askedFrom(skipButton.current ?? railHeadline.current)}
+        onSkip={skip}
+        onCancel={cover.cancelQuestion}
+      />
+      <LeaveDialog
+        open={cover.question?.type === "leave"}
+        turnAfterLeaving={turnAfterLeaving(view)}
+        hasDraft={writing.draft.trim() !== ""}
+        returnFocusTo={() => askedFrom(leaveButton.current)}
+        onLeave={leave}
+        onCancel={cover.cancelQuestion}
+      />
+      {(cover.panel === null || desk) && toastBar}
     </YStack>
   );
 }
 
-// Focus moves once the sheet or dialog has gone: until then the page behind it is inert.
-function closeThenFocus(
-  close: () => void,
-  target: RefObject<Pick<TamaguiElement, "focus"> | null>,
-): void {
-  updateThen(close, () => target.current?.focus());
+/** The page under a desk's list of passages, where that list lies over it. */
+function Behind({ inert, children }: { inert: boolean; children: ReactNode }) {
+  return isWeb ? (
+    // A box, not `display: contents`: Tamagui measures what is inside against its parent's size.
+    <YStack flex={1} {...{ inert }}>
+      {children}
+    </YStack>
+  ) : (
+    children
+  );
+}
+
+/** The list may have closed over the page, or opened over it, since the place was noted. */
+function keepFocusAt(placeId: string, passageId: string): void {
+  for (const id of [placeId, listedId(passageId), pieceId(passageId)]) {
+    focusByIdIfLost(id);
+  }
 }

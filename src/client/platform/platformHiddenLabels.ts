@@ -5,17 +5,19 @@ export interface HiddenLabels {
   opening: (reason: HiddenReason) => string;
 }
 
-const REASONS_IN_PASSAGE: Record<HiddenReason, string> = {
-  blocked: "because you blocked them",
+const WHY_UNKNOWN: Record<Exclude<HiddenReason, "blocked">, string> = {
   blocksUnknown: "until your blocked users load",
   authorUnknown: "because its author isn’t known",
 };
 
-/** What a screen reader says for a blurred stand-in in a browser. It never holds the hidden text. */
+/** What a screen reader says in a browser for a passage that is hidden. It never holds the hidden text. */
 export const hiddenLabels: HiddenLabels = {
-  passage: (authorName, reason) => `Passage by ${authorName}, hidden ${REASONS_IN_PASSAGE[reason]}`,
+  passage: (authorName, reason) =>
+    reason === "blocked"
+      ? `Hidden passage. You blocked ${authorName}. Show it once`
+      : `Hidden passage, hidden ${WHY_UNKNOWN[reason]}. Show it once`,
   opening: (reason) =>
     reason === "blocked"
       ? "Opening passage, hidden because you blocked its author"
-      : `Opening passage, hidden ${REASONS_IN_PASSAGE[reason]}`,
+      : `Opening passage, hidden ${WHY_UNKNOWN[reason]}`,
 };

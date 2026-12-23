@@ -20,17 +20,7 @@ export type LeaveOutcome = { type: "left" } | { type: "failed"; refetch: boolean
 
 export interface DraftState {
   draft: string;
-  /** The draft a suggestion replaced, until the next edit. */
   replacedDraft: string | null;
-}
-
-/** Where a notice shows: by the composer's button, by the skip button, or above the story. */
-export type NoticePlace = "composer" | "skip" | "page";
-
-export interface RaisedNotice {
-  text: string;
-  place: NoticePlace;
-  turnVersion: number;
 }
 
 export function sendOutcome(result: ApiResult<unknown>): SendOutcome {
@@ -41,7 +31,10 @@ export function sendOutcome(result: ApiResult<unknown>): SendOutcome {
   return {
     type: "failed",
     refetch: isStoryOutOfDate(result.failure),
-    notice: describeFailure(result.failure, CONTRIBUTE_MESSAGES),
+    notice:
+      result.failure.type === "network"
+        ? "Couldn’t add your passage. Check your connection and try again."
+        : describeFailure(result.failure, CONTRIBUTE_MESSAGES),
   };
 }
 
@@ -65,23 +58,26 @@ export function leaveOutcome(result: ApiResult<unknown>): LeaveOutcome {
   };
 }
 
-export function editDraft(text: string): DraftState {
-  return { draft: text, replacedDraft: null };
+export function editDraft(state: DraftState, text: string): DraftState {
+  return { ...state, draft: text };
 }
 
-export function applySuggestion(state: DraftState, text: string): DraftState {
-  const replaced = state.draft.trim() === "" || state.draft === text ? null : state.draft;
+export function applySuggestion({ draft, replacedDraft }: DraftState, text: string): DraftState {
+  const replaced = draft.trim() === "" || draft === text ? null : draft;
 
-  return { draft: text, replacedDraft: replaced };
+  return { draft: text, replacedDraft: replacedDraft ?? replaced };
 }
 
 export function undoSuggestion(state: DraftState): DraftState {
   return { draft: state.replacedDraft ?? state.draft, replacedDraft: null };
 }
 
-/** A notice belongs to the turn version it was raised on: once the story moves on it is stale. */
-export function shownNotice(raised: RaisedNotice | null, turnVersion: number): string | null {
-  return raised?.turnVersion === turnVersion ? raised.text : null;
+const CLOCK_SLACK_MS = 15_000;
+
+export function turnLostLine(endedAt: number | null, now: number): string {
+  const ranOut = endedAt !== null && endedAt - now < CLOCK_SLACK_MS;
+
+  return `${ranOut ? "Your time ran out." : "Your turn passed."} Your text is kept for your next turn.`;
 }
 
 // Each of these means the page's picture of the story is out of date. `not_participant` sends
@@ -95,6 +91,12 @@ export function isStoryOutOfDate(failure: ApiFailure): boolean {
     (failure.type === "rejected" && REFETCH_CODES.has(failure.code))
   );
 }
+
+/** For an answer that comes after the story it was about has left the screen. */
+export const ANSWERED_LATE = {
+  skip: "You opened another page first, so you didn’t skip that turn.",
+  leave: "You opened another page first, so you didn’t leave that story.",
+};
 
 const CONTRIBUTE_MESSAGES = {
   stale_turn:

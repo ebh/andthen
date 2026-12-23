@@ -7,9 +7,8 @@ import {
   isStoryOutOfDate,
   leaveOutcome,
   sendOutcome,
-  shownNotice,
-  type RaisedNotice,
   skipOutcome,
+  turnLostLine,
   undoSuggestion,
 } from "./storyBoard";
 
@@ -81,7 +80,12 @@ describe("sendOutcome", () => {
       "That passage can’t be sent. Check that it isn’t empty or too long.",
     ],
     ["a rejected code with no message of its own", rejected("story_full"), false, GENERIC],
-    ["a network failure", { type: "network" }, false, OFFLINE],
+    [
+      "a network failure",
+      { type: "network" },
+      false,
+      "Couldn’t add your passage. Check your connection and try again.",
+    ],
     ["an unknown code", { type: "unknown_code", status: 409, code: "stale_turn" }, false, GENERIC],
     [
       "left_story",
@@ -160,8 +164,11 @@ describe("leaveOutcome", () => {
 });
 
 describe("editDraft", () => {
-  it("sets the text and drops any replaced draft", () => {
-    expect(editDraft("Hello")).toEqual({ draft: "Hello", replacedDraft: null });
+  it("sets the text and keeps the words a suggestion replaced", () => {
+    expect(editDraft({ draft: "Two.", replacedDraft: "Mine" }, "Two!")).toEqual({
+      draft: "Two!",
+      replacedDraft: "Mine",
+    });
   });
 });
 
@@ -173,7 +180,7 @@ describe("applySuggestion", () => {
     ["an ordinary draft", "My own words", "My own words"],
     ["a draft that differs from the suggestion only in spacing", "Two. ", "Two. "],
   ])(
-    "with %s, replaces it with the suggestion and offers Undo for %j",
+    "with %s, replaces it with the suggestion and keeps %j to bring back",
     (_name, draft, replaced) => {
       expect(applySuggestion({ draft, replacedDraft: null }, "Two.")).toEqual({
         draft: "Two.",
@@ -182,16 +189,16 @@ describe("applySuggestion", () => {
     },
   );
 
-  it("forgets an earlier replaced draft when the new one is blank", () => {
-    expect(applySuggestion({ draft: "", replacedDraft: "Old words" }, "Two.")).toEqual({
+  it("keeps the writer's own words when a second suggestion replaces the first", () => {
+    expect(applySuggestion({ draft: "One.", replacedDraft: "Mine" }, "Two.")).toEqual({
       draft: "Two.",
-      replacedDraft: null,
+      replacedDraft: "Mine",
     });
   });
 });
 
 describe("undoSuggestion", () => {
-  it("restores the replaced draft and drops the Undo", () => {
+  it("restores the replaced draft and has nothing more to bring back", () => {
     expect(undoSuggestion({ draft: "Two.", replacedDraft: "My own words" })).toEqual({
       draft: "My own words",
       replacedDraft: null,
@@ -218,36 +225,34 @@ describe("undoSuggestion", () => {
     expect(undoSuggestion(once)).toEqual({ draft: "My own words", replacedDraft: null });
   });
 
-  it("is dropped by the next edit", () => {
-    const applied = applySuggestion({ draft: "Mine", replacedDraft: null }, "Two.");
+  it("still brings the words back after the suggestion was edited", () => {
+    const picked = applySuggestion({ draft: "Mine", replacedDraft: null }, "Two.");
 
-    expect(undoSuggestion(editDraft("Two.!"))).toEqual({ draft: "Two.!", replacedDraft: null });
-    expect(applied.replacedDraft).toBe("Mine");
+    expect(undoSuggestion(editDraft(picked, "Two.!"))).toEqual({
+      draft: "Mine",
+      replacedDraft: null,
+    });
   });
 });
 
-describe("shownNotice", () => {
-  it.each<[string, RaisedNotice | null, number, string | null]>([
-    ["no notice raised", null, 3, null],
-    [
-      "a notice raised on the shown version",
-      { text: "Hello", place: "page", turnVersion: 3 },
-      3,
-      "Hello",
-    ],
-    [
-      "a notice raised on an older version",
-      { text: "Hello", place: "page", turnVersion: 2 },
-      3,
-      null,
-    ],
-    [
-      "a notice raised on a newer version",
-      { text: "Hello", place: "page", turnVersion: 4 },
-      3,
-      null,
-    ],
-  ])("shows %s as %j", (_name, raised, turnVersion, shown) => {
-    expect(shownNotice(raised, turnVersion)).toBe(shown);
+describe("turnLostLine", () => {
+  const now = 1_000_000;
+
+  it.each([
+    ["at the end of the turn's time", now],
+    ["just before it, when the clocks disagree a little", now + 14_999],
+  ])("blames the time %s", (_name, endedAt) => {
+    expect(turnLostLine(endedAt, now)).toBe(
+      "Your time ran out. Your text is kept for your next turn.",
+    );
+  });
+
+  it.each([
+    ["there was time left", now + 15_000],
+    ["the turn had no end", null],
+  ])("says only that the turn passed when %s", (_name, endedAt) => {
+    expect(turnLostLine(endedAt, now)).toBe(
+      "Your turn passed. Your text is kept for your next turn.",
+    );
   });
 });

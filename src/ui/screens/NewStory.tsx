@@ -26,7 +26,6 @@ import {
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
-import { useLeftStoryNote } from "../../client/hooks/useLeftStoryNote";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useUserName } from "../../client/hooks/useUserName";
 import { otherOpeningAuthors } from "../../client/services/myStories";
@@ -76,7 +75,6 @@ function NewStoryPage() {
   const blocksKnown = useBlocksAnswered(
     stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
   );
-  const leftAStory = useLeftStoryNote(onReturn);
   const form = useRef<TamaguiElement>(null);
   const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
@@ -128,11 +126,6 @@ function NewStoryPage() {
       <YStack flex="md:1.1" px={isWeb ? "5 md:16" : "5"} py="5 md:12">
         <Wordmark />
         <SignInStatus onSignedOut={reloadAfterSignOut} />
-        {leftAStory && (
-          <Paragraph role="status" color="muted" mt="8">
-            You left the story.
-          </Paragraph>
-        )}
         {storiesLoading && (
           <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
             <Spinner color="primary" aria-label="Loading your stories" />

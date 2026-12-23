@@ -1,27 +1,30 @@
 import { describe, expect, it } from "vitest";
 
 import type { ApiFailure } from "../api/api";
-import { blocksNotice, describeBlockFailure, describeBlockProgress } from "./blockMessages";
+import {
+  describeBlockFailure,
+  describeBlockProgress,
+  hiddenPassageText,
+  onOneLine,
+} from "./blockMessages";
 
-describe("blocksNotice", () => {
+describe("onOneLine", () => {
   it.each([
-    {
-      title: "announces progress before a failure",
-      blocks: { working: "Blocking…", error: "Couldn’t block." },
-      notice: { progress: "Blocking…", failure: "" },
-    },
-    {
-      title: "reports the last change's failure",
-      blocks: { working: null, error: "Couldn’t block. Try again." },
-      notice: { progress: "", failure: "Couldn’t block. Try again." },
-    },
-    {
-      title: "holds an empty row when all is well",
-      blocks: { working: null, error: null },
-      notice: { progress: "", failure: "" },
-    },
-  ] as const)("$title", ({ blocks, notice }) => {
-    expect(blocksNotice(blocks)).toEqual(notice);
+    { text: "Hidden: you blocked Ben", textScale: 1, breaks: false },
+    { text: "Hidden: you blocked Ben", textScale: 2, breaks: true },
+    { text: "Hidden: you blocked Maximiliana Featherstonehaugh", textScale: 1, breaks: true },
+  ])("lets $text at $textScale times the size break: $breaks", ({ text, textScale, breaks }) => {
+    expect(onOneLine(text, textScale).includes(" ")).toBe(breaks);
+  });
+});
+
+describe("hiddenPassageText", () => {
+  it("says whose passage is hidden and why", () => {
+    expect(hiddenPassageText("Ben", "blocked")).toBe("Hidden: you blocked Ben");
+  });
+
+  it("names nobody while it is not known who is blocked", () => {
+    expect(hiddenPassageText("Ben", "blocksUnknown")).toBe("Hidden passage");
   });
 });
 

@@ -26,12 +26,6 @@ export interface BlocksLoad {
   blocks: readonly Block[];
 }
 
-/** Whether the user pressed a stand-in to show a blocked author's passage, and for which block. */
-export interface Reveal {
-  blockId: string | null;
-  shown: boolean;
-}
-
 /** The API calls a change can make. Passed in so a test can fake them. */
 export interface BlockCalls<Blocked, Unblocked> {
   blockUser: (request: { blockedUserId: string }) => Blocked;
@@ -78,15 +72,6 @@ export function blockRequest<Blocked, Unblocked>(
 
 export function blockIdFor(blocks: readonly Block[], userId: string): string | null {
   return blocks.find((block) => block.blockedUserId === userId)?.id ?? null;
-}
-
-/**
- * The reveal after the passage's author block is looked up again. A new block, or none, hides the
- * passage again; a reload that keeps the same block keeps the reveal. Returns `reveal` itself when
- * nothing changed, so it is safe to store without a render loop.
- */
-export function revealFor(reveal: Reveal, blockId: string | null): Reveal {
-  return reveal.blockId === blockId ? reveal : { blockId, shown: false };
 }
 
 /** The passages the user chose to see, each with the block on its author at the time. */

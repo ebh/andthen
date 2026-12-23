@@ -6,9 +6,17 @@ import { hiddenLabels as storeAppHiddenLabels } from "./platformHiddenLabels.nat
 // Pins that nobody is told they blocked someone unless the list says so.
 describe("the label of a hidden passage", () => {
   it.each([
-    ["blocked", "Passage by Ben, hidden because you blocked them", "Hidden: you blocked Ben"],
-    ["blocksUnknown", "Passage by Ben, hidden until your blocked users load", "Hidden passage"],
-    ["authorUnknown", "Passage by Ben, hidden because its author isn’t known", "Hidden passage"],
+    ["blocked", "Hidden passage. You blocked Ben. Show it once", "Hidden: you blocked Ben"],
+    [
+      "blocksUnknown",
+      "Hidden passage, hidden until your blocked users load. Show it once",
+      "Hidden passage",
+    ],
+    [
+      "authorUnknown",
+      "Hidden passage, hidden because its author isn’t known. Show it once",
+      "Hidden passage",
+    ],
   ] as const)("gives the reason when it is %s", (reason, inBrowser, inStoreApp) => {
     expect(hiddenLabels.passage("Ben", reason)).toBe(inBrowser);
     expect(storeAppHiddenLabels.passage("Ben", reason)).toBe(inStoreApp);

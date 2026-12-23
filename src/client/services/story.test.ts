@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
+import { drafts } from "./drafts";
 import { setSessionSource, type SessionSource } from "./sessionToken";
 import { otherAuthorsIn, createStory, nextLoad, type StoryLoad } from "./story";
 import { startStoryLive } from "./storyLive";
@@ -125,6 +126,39 @@ describe("createStory", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(story.getSnapshot()).toEqual({ type: "loading" });
+  });
+
+  // Pins a leave on another device, or one whose reply was lost, while this page is open.
+  it("forgets the draft of the reader who left once a reload says so", async () => {
+    const clear = vi.spyOn(drafts, "clear");
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, view))
+        .mockResolvedValueOnce(
+          jsonResponse(403, {
+            error: "left_story",
+            participantId: ME,
+            displayName: "Me",
+            opening: "Once upon a time.",
+            openingAuthorId: userIdOf(ME),
+          }),
+        ),
+    );
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    expect(clear).not.toHaveBeenCalled();
+
+    story.refetch();
+
+    await vi.waitFor(() => {
+      expect(clear).toHaveBeenCalledExactlyOnceWith(ME);
+    });
+    expect(story.getSnapshot().type).toBe("left");
+    clear.mockRestore();
   });
 
   // Pins when the socket runs: only a participant may listen, so it opens once the story has
@@ -280,6 +314,7 @@ describe("createStory", () => {
 describe("otherAuthorsIn", () => {
   const left = {
     type: "left",
+    participantId: "aaaaa",
     displayName: "Ana",
     opening: "Once.",
     openingIsMine: false,
@@ -315,6 +350,7 @@ describe("nextLoad", () => {
   const loading: StoryLoad = { type: "loading" };
   const left: ApiFailure = {
     type: "left_story",
+    participantId: "aaaaa",
     displayName: "Ana",
     opening: "Once.",
     openingAuthorId: "u1",
@@ -322,6 +358,7 @@ describe("nextLoad", () => {
   };
   const leftToOlderWorker: ApiFailure = {
     type: "left_story",
+    participantId: undefined,
     displayName: "Ana",
     opening: "Once.",
     openingAuthorId: undefined,
@@ -355,6 +392,7 @@ describe("nextLoad", () => {
       failed(left),
       {
         type: "left",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once.",
         openingAuthorId: "u1",
@@ -367,6 +405,7 @@ describe("nextLoad", () => {
       failed(leftToOlderWorker),
       {
         type: "left",
+        participantId: undefined,
         displayName: "Ana",
         opening: "Once.",
         openingAuthorId: undefined,
@@ -379,6 +418,7 @@ describe("nextLoad", () => {
       failed(left),
       {
         type: "left",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once.",
         openingAuthorId: "u1",

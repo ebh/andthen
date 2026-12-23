@@ -18,6 +18,7 @@ import {
   leaveStory,
   listMyStories,
   rejoinStory,
+  saveLastReadPassage,
   removeStoreAppPushToken,
   removePushSubscription,
   saveStoreAppPushToken,
@@ -93,10 +94,11 @@ describe("error mapping", () => {
     });
   });
 
-  it("maps 403 left_story to the name and the opening passage", async () => {
+  it("maps 403 left_story to the participant, the name and the opening passage", async () => {
     stubFetch(
       jsonResponse(403, {
         error: "left_story",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: "u1",
@@ -108,6 +110,7 @@ describe("error mapping", () => {
       ok: false,
       failure: {
         type: "left_story",
+        participantId: "aaaaa",
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: "u1",
@@ -116,7 +119,7 @@ describe("error mapping", () => {
     });
   });
 
-  it("maps 403 left_story from an older Worker to a failure with no opening author", async () => {
+  it("maps 403 left_story from an older Worker to a failure with no participant and no opening author", async () => {
     stubFetch(
       jsonResponse(403, { error: "left_story", displayName: "Ana", opening: "Once upon a time." }),
     );
@@ -125,6 +128,7 @@ describe("error mapping", () => {
       ok: false,
       failure: {
         type: "left_story",
+        participantId: undefined,
         displayName: "Ana",
         opening: "Once upon a time.",
         openingAuthorId: undefined,
@@ -222,6 +226,12 @@ describe("API level header", () => {
       "POST",
       "/api/stories/abc12/suggestions",
     ],
+    [
+      "saveLastReadPassage",
+      () => saveLastReadPassage("abc12", "c1"),
+      "PUT",
+      "/api/stories/abc12/last-read-passage",
+    ],
   ] as const;
 
   it.each(requests)("%s sends X-Api-Level", async (_name, send, method, path) => {
@@ -233,6 +243,18 @@ describe("API level header", () => {
     expect(url).toBe(path);
     expect(init?.method).toBe(method);
     expect(new Headers(init?.headers).get("X-Api-Level")).toBe(String(API_LEVEL));
+  });
+
+  // The save goes out as the page closes, and a browser drops an ordinary request then.
+  it("sends the last read passage in a request that outlives the page", async () => {
+    const fetchMock = stubFetch(noContentResponse());
+
+    await saveLastReadPassage("abc12", "c1");
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      body: JSON.stringify({ passageId: "c1" }),
+      keepalive: true,
+    });
   });
 
   it("keeps the Content-Type of a JSON request", async () => {

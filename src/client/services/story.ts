@@ -2,6 +2,7 @@ import type { StoryView } from "../../shared/api";
 import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { drafts } from "./drafts";
 import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { startStoryLive, type StoryLive } from "./storyLive";
@@ -15,6 +16,8 @@ export type StoryLoad =
   // This browser was in the story and left it.
   | {
       type: "left";
+      /** Who the reader was in the story. An older Worker does not say. */
+      participantId: string | undefined;
       displayName: string;
       opening: string;
       openingAuthorId: string | undefined;
@@ -86,6 +89,13 @@ export function createStory(
 
   function show(load: StoryLoad): void {
     authorsShown(otherAuthorsIn(load));
+    if (load.type === "loaded") {
+      const previous = story.getSnapshot();
+      drafts.clearIfAdded(load.view, previous.type === "loaded" ? previous.view : null);
+    }
+    if (load.type === "left" && load.participantId !== undefined) {
+      drafts.clear(load.participantId);
+    }
     story.update(() => load);
 
     if (load.type !== "loaded") {
@@ -130,6 +140,7 @@ export function nextLoad(previous: StoryLoad, result: ApiResult<StoryView>): Sto
   if (failure.type === "left_story") {
     return {
       type: "left",
+      participantId: failure.participantId,
       displayName: failure.displayName,
       opening: failure.opening,
       openingAuthorId: failure.openingAuthorId,

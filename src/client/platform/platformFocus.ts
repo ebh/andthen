@@ -1,0 +1,65 @@
+import { flushSync } from "react-dom";
+
+export function focusInPlace(target: unknown): void {
+  if (target instanceof HTMLElement) {
+    target.focus({ preventScroll: true });
+  }
+}
+
+/** For a line that takes the place of the page: focus moves to it, so it is read and is the place kept. */
+export function focusOrAnnounce(target: unknown, _text: string): void {
+  focusInPlace(target);
+}
+
+/** A panel that opens, or shows something else, says so from its heading. */
+export function focusHeadingIn(container: unknown): void {
+  if (container instanceof HTMLElement) {
+    const heading = container.querySelector("h2");
+    heading?.setAttribute("tabindex", "-1");
+    focusInPlace(heading);
+  }
+}
+
+export function focusAtEnd(target: unknown): void {
+  // React may not have put a suggestion's text in the field yet.
+  flushSync(() => undefined);
+  focusInPlace(target);
+  if (target instanceof HTMLTextAreaElement) {
+    target.setSelectionRange(target.value.length, target.value.length);
+    // Safari does not say that code has moved the caret.
+    target.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+  }
+}
+
+/** Tamagui's web field ignores React Native's `selectTextOnFocus`. */
+export function selectAll(target: unknown): void {
+  if (target instanceof HTMLInputElement) {
+    target.select();
+  }
+}
+
+export function showInList(target: unknown): void {
+  if (target instanceof HTMLElement) {
+    target.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/** Focuses what `find` gives if the last thing with focus has gone, or can no longer take keys. */
+export function focusIfLost(find: () => unknown): void {
+  if (document.activeElement === null || document.activeElement === document.body) {
+    focusInPlace(find());
+  }
+}
+
+/** What has focus now, to give it back to once what it opens has gone. */
+export function focused(): unknown {
+  return document.activeElement;
+}
+
+export function focusByIdIfLost(id: string): void {
+  focusIfLost(() => document.getElementById(id));
+}
+
+export function focusById(id: string): void {
+  focusInPlace(document.getElementById(id));
+}

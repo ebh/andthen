@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 
-import type { ErrorBody, ErrorCode, PlainErrorCode } from "../../shared/api";
+import type { ErrorBody, ErrorCode, LeftStoryErrorBody, PlainErrorCode } from "../../shared/api";
 import { API_LEVEL_HEADER, parseApiLevel } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
 import { readOfferedSubprotocols } from "../../shared/liveSubprotocol";
@@ -47,22 +47,11 @@ export class ApiError extends Error {
 
 /** Thrown for a browser that left the story; `left_story` is the one code whose body has more. */
 export class LeftStoryError extends Error {
-  readonly displayName: string;
-  readonly opening: string;
-  readonly openingAuthorId: string;
-  readonly openingIsMine: boolean;
+  readonly details: Required<Omit<LeftStoryErrorBody, "error">>;
 
-  constructor(
-    displayName: string,
-    opening: string,
-    openingAuthorId: string,
-    openingIsMine: boolean,
-  ) {
+  constructor(details: Required<Omit<LeftStoryErrorBody, "error">>) {
     super("left_story");
-    this.displayName = displayName;
-    this.opening = opening;
-    this.openingAuthorId = openingAuthorId;
-    this.openingIsMine = openingIsMine;
+    this.details = details;
   }
 }
 
@@ -224,13 +213,7 @@ export function handleError(error: Error, c: AppContext): Response {
     return c.json(errorBody(error.code), ERROR_STATUS[error.code]);
   }
   if (error instanceof LeftStoryError) {
-    const body: ErrorBody = {
-      error: "left_story",
-      displayName: error.displayName,
-      opening: error.opening,
-      openingAuthorId: error.openingAuthorId,
-      openingIsMine: error.openingIsMine,
-    };
+    const body: LeftStoryErrorBody = { error: "left_story", ...error.details };
     return c.json(body, ERROR_STATUS.left_story);
   }
 

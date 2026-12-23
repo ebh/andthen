@@ -29,6 +29,7 @@ import {
   type VapidPublicKeyResponse,
   type StoreAppPushTokenRequest,
   type PushSubscriptionRequest,
+  type SaveLastReadPassageRequest,
   type StoryView,
   type SuggestionsResponse,
 } from "../../shared/api";
@@ -53,6 +54,7 @@ export type ApiFailure =
   // 403 `left_story`: this browser was in the story and left it.
   | {
       type: "left_story";
+      participantId: string | undefined;
       displayName: string;
       opening: string;
       openingAuthorId: string | undefined;
@@ -92,6 +94,15 @@ export function createPassage(
   request: CreatePassageRequest,
 ): Promise<ApiResult<CreatePassageResponse>> {
   return call(`${storyPath(storyId)}/passages`, postJson(request), createPassageResponseSchema);
+}
+
+/** Saves how far the requester has read. The browser finishes the request even as the page closes. */
+export function saveLastReadPassage(storyId: string, passageId: string): Promise<ApiResult<null>> {
+  return call(
+    `${storyPath(storyId)}/last-read-passage`,
+    { ...jsonRequest("PUT", { passageId } satisfies SaveLastReadPassageRequest), keepalive: true },
+    noBodySchema,
+  );
 }
 
 export function skipTurn(storyId: string, turnVersion: number): Promise<ApiResult<null>> {
@@ -243,11 +254,18 @@ async function send<T>(
       return { ok: false, failure: { type: "client_outdated" } };
     }
     if (data.error === "left_story") {
-      const { displayName, opening, openingAuthorId, openingIsMine = false } = data;
+      const { participantId, displayName, opening, openingAuthorId, openingIsMine = false } = data;
 
       return {
         ok: false,
-        failure: { type: "left_story", displayName, opening, openingAuthorId, openingIsMine },
+        failure: {
+          type: "left_story",
+          participantId,
+          displayName,
+          opening,
+          openingAuthorId,
+          openingIsMine,
+        },
       };
     }
 

@@ -252,6 +252,29 @@ describe("focus when what had it goes", () => {
     });
   });
 
+  it.each([
+    { screenSize: "a desk", width: 1440, focused: () => screen.getByRole("heading", { level: 2 }) },
+    { screenSize: "a tablet", width: 820, focused: turnBar },
+  ])(
+    "goes to whose turn it is when the turn passes under $screenSize's suggestions",
+    async (at) => {
+      setViewport(at.width, 1000);
+      stubSuggestions();
+      const { rerender } = renderPage(board(myTurn));
+      const user = userEvent.setup();
+      await user.click(screen.getByLabelText("Your passage"));
+      await user.click(screen.getByRole("button", { name: "Suggest" }));
+      await screen.findByRole("button", { name: "One." });
+      expect(screen.getByRole("heading", { name: "Suggestions" })).toHaveFocus();
+
+      rerender(inTheme(board({ ...samsTurn, passages: myTurn.passages })));
+
+      await waitFor(() => {
+        expect(at.focused()).toHaveFocus();
+      });
+    },
+  );
+
   // Pins the passage as the place kept, before and after its text gives way to its stand-in.
   it.each([
     { from: "a phone's menu", width: 390, block: blockFromMenu },

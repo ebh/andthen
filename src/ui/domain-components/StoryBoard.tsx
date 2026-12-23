@@ -35,6 +35,7 @@ import {
   focusById,
   focusByIdIfLost,
   focused,
+  focusHeadingIn,
   focusIfLost,
   focusInPlace,
   focusStaysIn,
@@ -138,6 +139,7 @@ export function StoryBoard({
   const leaveButton = useRef<TamaguiElement>(null);
   const writingArea = useRef<TamaguiElement>(null);
   const toolsInDock = useRef<TamaguiElement>(null);
+  const suggestionsInPage = useRef<TamaguiElement>(null);
   const end = useRef<TamaguiElement>(null);
   const page = useRef<TamaguiElement>(null);
   const inviter = useRef<unknown>(null);
@@ -182,7 +184,17 @@ export function StoryBoard({
     },
   });
   const { scroll, arrivals } = reading;
-  const { bodyRef, toolsRef, suggestionsRef } = scroll;
+  const { bodyRef, toolsRef } = scroll;
+  const [suggestionsRef] = useState(() => (node: TamaguiElement | null) => {
+    scroll.suggestionsRef(node);
+    suggestionsInPage.current = node;
+    if (node === null) {
+      // They also go with the turn, and take focus with them.
+      setTimeout(() => {
+        focusIfLost(() => railHeadline.current ?? turnBarButton.current);
+      });
+    }
+  });
 
   const dock = storyDock({
     layout: kind,
@@ -206,6 +218,8 @@ export function StoryBoard({
       setWriterShown(null);
     }
   };
+
+  const listBesideStory = desk && layout.panel !== "over";
 
   const openPanel = (panel: Exclude<OpenPanel, "suggestions">): void => {
     if (!wide) {
@@ -260,6 +274,10 @@ export function StoryBoard({
     // The sheet must be there first, as a phone's screen reader hears nothing from the page behind it.
     updateThen(suggestions.ask, () => {
       announce("Suggesting…");
+      // A sheet takes focus by itself.
+      if (wide) {
+        focusHeadingIn(suggestionsInPage.current);
+      }
     });
     if (wide) {
       setTimeout(scroll.goToSuggestions, SETTLED_MS);
@@ -420,17 +438,16 @@ export function StoryBoard({
   };
 
   const jumpTo = ({ id }: PassageView): void => {
-    const stays = desk && layout.panel !== "over";
     updateThen(
       () => {
-        if (!stays) {
+        if (!listBesideStory) {
           cover.close();
         }
         setPickedPassageId(id);
       },
       () => {
         scroll.goToPassage(id, false);
-        if (!stays) {
+        if (!listBesideStory) {
           focusById(pieceId(id));
         }
       },
@@ -485,7 +502,9 @@ export function StoryBoard({
     if (event.key === "Tab") {
       scroll.showBar();
     } else if (event.key === "Escape") {
-      if (cover.panel !== null) {
+      if (suggesting && listBesideStory) {
+        closeSuggestions();
+      } else if (cover.panel !== null) {
         closePanel();
       } else if (suggesting) {
         closeSuggestions();

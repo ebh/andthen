@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { storyLayout } from "./storyLayout";
+import { storyLayout, wordmarkPlace } from "./storyLayout";
 
 const at = (width: number, height: number, isWeb: boolean, textScale = 1) =>
   storyLayout({ width, height, isWeb, textScale });
@@ -50,5 +50,16 @@ describe("storyLayout", () => {
     expect(at(667, 375, false).narrowPhone).toBe(true);
     expect(at(390, 844, false).narrowPhone).toBe(false);
     expect(at(375, 667, true).narrowPhone).toBe(false);
+  });
+});
+
+describe("wordmarkPlace", () => {
+  it.each([
+    ["at the top of the rail on a desktop", 1440, 800, { left: 56, top: 30 }],
+    ["further in, with the rail, on a wide desktop", 1728, 1000, { left: 200, top: 30 }],
+    ["in the bar of a narrow browser window", 900, 800, { left: 20, top: 8 }],
+    ["in the bar of a phone browser", 375, 667, { left: 20, top: 8 }],
+  ])("is %s", (_name, width, height, place) => {
+    expect(wordmarkPlace(at(width, height, true))).toEqual(place);
   });
 });

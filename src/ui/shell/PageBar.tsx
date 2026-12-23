@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Configuration, XStack, YStack } from "tamagui";
 
+import { PAGE_EDGE } from "../../client/logic/storyLayout";
 import { animations } from "../../client/platform/platformAnimations";
 import { Wordmark } from "./Wordmark";
 
@@ -23,8 +24,9 @@ export function PageBar({ hidden, children }: PageBarProps) {
         l={0}
         r={0}
         minH={HEIGHT}
-        px="3"
-        py="1.5"
+        pl={PAGE_EDGE}
+        pr="3"
+        py="1"
         gap="3"
         items="center"
         justify="space-between"

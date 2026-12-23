@@ -24,6 +24,8 @@ import {
   describeNameProblem,
 } from "../../client/logic/messages";
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { wordmarkPlace } from "../../client/logic/storyLayout";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useMyStories } from "../../client/hooks/useMyStories";
@@ -60,6 +62,7 @@ export function NewStory() {
 /** The page's content. It sits under `PageScroll` so the form can scroll the page clear of the keyboard. */
 function NewStoryPage() {
   const router = useRouter();
+  const place = wordmarkPlace(useStoryLayout());
   const openingId = useId();
   const lengthLabelId = useId();
   const navigation = useNavigation();
@@ -123,7 +126,11 @@ function NewStoryPage() {
 
   return (
     <XStack bg="background" grow={1} flexDirection="column md:row">
-      <YStack flex="md:1.1" px={isWeb ? "5 md:16" : "5"} py="5 md:12">
+      <YStack
+        flex="md:1.1"
+        {...(isWeb ? { pl: place.left, pr: "5 md:16", pt: place.top } : { px: "5", pt: "5 md:12" })}
+        pb="5 md:12"
+      >
         <Wordmark />
         <SignInStatus onSignedOut={reloadAfterSignOut} />
         {storiesLoading && (

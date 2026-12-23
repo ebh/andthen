@@ -1,11 +1,12 @@
 import { useIsFocused } from "expo-router";
 import type { ReactNode } from "react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { ScrollView, isWeb } from "tamagui";
 
 import type { ScrollPosition } from "../../client/logic/barHiding";
 import type { PageScroller } from "../../client/services/pageScroller";
+import { createReturnScroll } from "../../client/services/returnScroll";
 import { PageScrollContext } from "./PageScrollContext";
 
 /**
@@ -28,6 +29,8 @@ import { PageScrollContext } from "./PageScrollContext";
 interface PageScrollProps {
   children: ReactNode;
   onScrollPosition?: (position: ScrollPosition) => void;
+  /** Where the page opens, for one that its reader is coming back to. */
+  startAt?: number;
   scroller?: PageScroller;
   ownsInsets?: boolean;
   /**
@@ -40,13 +43,19 @@ interface PageScrollProps {
 export function PageScroll({
   children,
   onScrollPosition,
+  startAt = 0,
   scroller,
   ownsInsets = false,
   scrollsUnderHeader = false,
 }: PageScrollProps) {
   const isFocused = useIsFocused();
   const pageScroll = useRef<unknown>(null);
-  const position = useRef<ScrollPosition>({ y: 0, viewportHeight: 0, contentHeight: 0 });
+  const [wayBack] = useState(() => createReturnScroll(startAt));
+  const position = useRef<ScrollPosition>({
+    y: startAt,
+    viewportHeight: 0,
+    contentHeight: 0,
+  });
 
   const report = (change: Partial<ScrollPosition>): void => {
     position.current = { ...position.current, ...change };
@@ -54,7 +63,20 @@ export function PageScroll({
     onScrollPosition?.(position.current);
   };
 
+  const view = useRef<ScrollView>(null);
+  const jumpTo = (y: number): void => {
+    view.current?.scrollTo({ y, animated: false });
+  };
+  const resumeWayBack = (): void => {
+    const { viewportHeight, contentHeight } = position.current;
+    // Either can be reported first.
+    if (viewportHeight > 0 && contentHeight > 0) {
+      wayBack.sized(contentHeight - viewportHeight, jumpTo);
+    }
+  };
+
   const grabbed = (): void => {
+    wayBack.stop();
     scroller?.grabbed();
   };
 
@@ -63,7 +85,9 @@ export function PageScroll({
       <ScrollView
         ref={(node) => {
           pageScroll.current = node;
+          view.current = node;
           scroller?.attach(node);
+          wayBack.attach(jumpTo);
         }}
         flex={1}
         // A click on the page then leaves focus on it, so it hears the keys that follow.
@@ -76,15 +100,31 @@ export function PageScroll({
         keyboardDismissMode="interactive"
         scrollEventThrottle={16}
         onScrollBeginDrag={grabbed}
-        {...(isWeb && { onWheel: grabbed, onTouchMove: grabbed })}
+        onTouchStart={wayBack.stop}
+        {...(isWeb && {
+          onWheel: grabbed,
+          onTouchMove: grabbed,
+          onKeyDown: wayBack.stop,
+          onPointerDown: wayBack.stop,
+        })}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-          report({ y: event.nativeEvent.contentOffset.y });
+          // A browser reports the last scroll a moment late, and a page that has gone is at 0.
+          if (view.current === null) {
+            return;
+          }
+
+          const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+          if (wayBack.isReaders(contentOffset.y, contentSize.height - layoutMeasurement.height)) {
+            report({ y: contentOffset.y });
+          }
         }}
         onLayout={(event: LayoutChangeEvent) => {
           report({ viewportHeight: event.nativeEvent.layout.height });
+          resumeWayBack();
         }}
         onContentSizeChange={(_width, height) => {
           report({ contentHeight: height });
+          resumeWayBack();
         }}
       >
         {children}

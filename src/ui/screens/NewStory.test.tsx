@@ -11,7 +11,7 @@ import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import { keyboardClearance } from "../testing/keyboardClearanceStub";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, scrollingElement } from "../testing/testRender";
 import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -192,6 +192,36 @@ describe("NewStory", () => {
     // jsdom lays nothing out, so only the first layout arrives.
     expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
     expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
+  });
+
+  // Pins that a writer finds the story just started at the top, however far down the form was.
+  it("comes back to the top after a story is started, and to its place after any other", async () => {
+    const api = stubApi();
+    api.queue(
+      "me",
+      jsonResponse(200, { displayName: "Ada" }),
+      jsonResponse(200, { displayName: "Ada" }),
+    );
+    api.queue("create", jsonResponse(201, { storyId: "abc12" }));
+    const user = userEvent.setup();
+
+    const first = renderPage(<NewStory />);
+    await screen.findByLabelText("Opening passage");
+    fireEvent.scroll(scrollingElement(), { target: { scrollTop: 300 } });
+    first.unmount();
+
+    const second = renderPage(<NewStory />);
+    expect(scrollingElement().scrollTop).toBe(300);
+    await user.type(await screen.findByLabelText("Opening passage"), "It began.");
+    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/abc12");
+    });
+    fireEvent.scroll(scrollingElement(), { target: { scrollTop: 280 } });
+    second.unmount();
+
+    renderPage(<NewStory />);
+    expect(scrollingElement().scrollTop).toBe(0);
   });
 
   // Pins that a list that may be out of date says so, stays, and puts itself right. The region is there

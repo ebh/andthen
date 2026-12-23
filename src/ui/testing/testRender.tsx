@@ -55,3 +55,15 @@ export function fakeBlocks(overrides: Partial<BlocksValue> & { blocked?: readonl
     ...value,
   } satisfies BlocksValue;
 }
+
+/** What scrolls on a page inside `PageScroll`. */
+export function scrollingElement(): HTMLElement {
+  const scroller = [...document.querySelectorAll("div")].find(
+    (element) => getComputedStyle(element).overflowY === "auto",
+  );
+  if (scroller === undefined) {
+    throw new Error("The page has nothing that scrolls.");
+  }
+
+  return scroller;
+}

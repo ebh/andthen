@@ -31,6 +31,7 @@ import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useUserName } from "../../client/hooks/useUserName";
+import { createKeptValue } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
 import { onScreenReturn } from "../../client/services/screenReturn";
 import { LengthLine } from "../domain-components/LengthLine";
@@ -47,9 +48,13 @@ import { landingHeadlineStyle, pageTitleStyle } from "../shell/textStyles";
 /** How far the list's heading starts below the top of the wordmark. */
 const LIST_BELOW_WORDMARK = 199;
 
+/** How far down the page its reader was, for their way back from a story. */
+const keptPlace = createKeptValue<number>();
+
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
   const { isSignedIn } = useAccountSession();
+  const hasStarted = useRef(false);
 
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something
@@ -57,14 +62,28 @@ export function NewStory() {
   // state starts the page at its true position, at the cost of a name or passage typed before
   // signing in.
   return (
-    <PageScroll key={isSignedIn === true ? "signed-in" : "signed-out"}>
-      <NewStoryPage />
+    <PageScroll
+      key={isSignedIn === true ? "signed-in" : "signed-out"}
+      startAt={keptPlace.get() ?? 0}
+      onScrollPosition={({ y }) => {
+        if (!hasStarted.current) {
+          keptPlace.keep(y);
+        }
+      }}
+    >
+      <NewStoryPage
+        onStarted={() => {
+          // The new story is at the top of the list, so that is where the way back goes.
+          hasStarted.current = true;
+          keptPlace.drop();
+        }}
+      />
     </PageScroll>
   );
 }
 
 /** The page's content. It sits under `PageScroll` so the form can scroll the page clear of the keyboard. */
-function NewStoryPage() {
+function NewStoryPage({ onStarted }: { onStarted: () => void }) {
   const router = useRouter();
   const media = useMedia();
   const place = wordmarkPlace(useStoryLayout());
@@ -110,6 +129,7 @@ function NewStoryPage() {
         // The story page opens over this one. Left up, the keyboard would still be there, with this
         // page scrolled to the form, when the writer swipes back.
         Keyboard.dismiss();
+        onStarted();
         router.push(`/${result.value.storyId}`);
         setSubmitting(false);
         setOpening("");

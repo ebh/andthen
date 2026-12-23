@@ -74,7 +74,7 @@ function NewStoryPage() {
   const [opening, setOpening] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const { load: stories, reload, loadMore, moreStatus } = useMyStories(onReturn);
+  const { load: stories, reload, loadMore, moreStatus, refresh } = useMyStories(onReturn);
   const blocksKnown = useBlocksAnswered(
     stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
   );
@@ -148,6 +148,7 @@ function NewStoryPage() {
                 stories={stories.stories}
                 hasMore={stories.nextCursor !== null}
                 moreStatus={moreStatus}
+                refresh={refresh}
                 onShowMore={loadMore}
               />
             </YStack>

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { keptStories } from "../../client/services/myStories";
 import { NewStory } from "./NewStory";
 import { push, refocus } from "../testing/routerStub";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
@@ -191,6 +192,35 @@ describe("NewStory", () => {
     // jsdom lays nothing out, so only the first layout arrives.
     expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
     expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
+  });
+
+  // Pins that a list that may be out of date says so, stays, and puts itself right. The region is there
+  // first, as a screen reader announces only a change inside one it knows.
+  it("says when the list could not be refreshed, until it has been", async () => {
+    const api = stubApi();
+    keptStories.keep({ type: "loaded", stories: [summary({ id: "aaaaa" })], nextCursor: null });
+    api.queue(
+      "stories",
+      jsonResponse(500, { error: "internal_error" }),
+      jsonResponse(200, { stories: [summary({ id: "aaaaa" })], nextCursor: null }),
+    );
+
+    renderPage(<NewStory />);
+    const list = screen.getByRole("region", { name: "Your stories" });
+    const status = within(list).getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+
+    await waitFor(() => {
+      expect(status).toHaveTextContent("Couldn’t refresh.Trying again…");
+    });
+    await waitFor(
+      () => {
+        expect(status).toBeEmptyDOMElement();
+      },
+      { timeout: 5000 },
+    );
+    expect(api.sent("stories")).toHaveLength(2);
+    expect(list).toBeInTheDocument();
   });
 
   it("starts the page afresh when sign-in state changes", async () => {

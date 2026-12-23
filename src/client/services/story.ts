@@ -1,11 +1,15 @@
 import type { StoryView } from "../../shared/api";
-import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
+import { fetchStory, isRefusedSession, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { withoutStory, withStoryShown } from "../logic/storyInList";
 import { withPassageAdded } from "../logic/withPassageAdded";
 import { onPassageAdded } from "./addedPassages";
 import { drafts } from "./drafts";
+import { dropKeptValues } from "./keptValue";
 import { createLoadRetry, mayPass } from "./loadRetry";
+import { keptStories } from "./myStories";
+import { keptName } from "./ownName";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
@@ -92,6 +96,9 @@ export function createStory(
       if (load.type !== "signed_out") {
         ended = load.type === "not_joined" ? null : signedOutOf(load);
         reopen();
+      } else {
+        // The page stays as it is. A load on its way would show that account's story, and keep its name.
+        latest.cancel();
       }
     });
     const stopSessionStart = onSessionChange(() => {
@@ -216,6 +223,8 @@ export function createStory(
     if (load.type === "loaded") {
       storyAfterSignIn.clear(storyId);
     }
+    keepName(load);
+    keepForHome(load);
     story.update(() => load);
 
     if (load.type !== "loaded") {
@@ -224,6 +233,24 @@ export function createStory(
       live = startStoryLive(storyId, load.view.turn.endsAt, { refetch, turnEnded });
     } else {
       live.setTurnEnd(load.view.turn.endsAt);
+    }
+  }
+
+  function keepForHome(load: StoryLoad): void {
+    if (load.type === "signed_out") {
+      dropKeptValues();
+      return;
+    }
+
+    const kept = keptStories.get();
+    if (kept === null) {
+      return;
+    }
+
+    if (load.type === "loaded") {
+      keptStories.keep({ ...kept, stories: withStoryShown(kept.stories, storyId, load.view) });
+    } else if (load.type === "left" || load.type === "not_joined" || load.type === "not_found") {
+      keptStories.keep({ ...kept, stories: withoutStory(kept.stories, storyId) });
     }
   }
 
@@ -238,6 +265,19 @@ export function createStory(
 /** Whether the server has said how the story stands, so that no other request need be waited for. */
 function isAnswer(result: ApiResult<StoryView>): boolean {
   return result.ok || !mayPass(result.failure);
+}
+
+// A writer may have given their name to start or join this story.
+function keepName(load: StoryLoad): void {
+  if (load.type !== "loaded") {
+    return;
+  }
+
+  const { me, participants } = load.view;
+  const writer = participants.find(({ id }) => id === me);
+  if (writer !== undefined) {
+    keptName.keep({ type: "loaded", displayName: writer.displayName });
+  }
 }
 
 /** The user IDs of everyone but the reader whose text the page shows for this load. */
@@ -282,8 +322,7 @@ export function nextLoad(
   if (failure.type === "rejected" && failure.code === "not_participant") {
     return ended ?? { type: "not_joined" };
   }
-  // The request went out again with a fresh token and was refused again, or the session has ended.
-  if (failure.type === "rejected" && failure.code === "invalid_session_token") {
+  if (isRefusedSession(failure)) {
     return ended ?? signedOutOf(previous);
   }
   if (failure.type === "rejected" && failure.code === "not_found") {

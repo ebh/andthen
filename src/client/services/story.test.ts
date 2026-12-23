@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { StorySummary } from "../../shared/api";
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
 import { tellPassageAdded } from "./addedPassages";
 import { drafts } from "./drafts";
+import { keptStories } from "./myStories";
+import { keptName } from "./ownName";
 import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { setSessionSource, type SessionSource } from "./sessionToken";
 import { otherAuthorsIn, createStory, nextLoad, type StoryLoad } from "./story";
@@ -83,6 +86,75 @@ describe("createStory", () => {
     await vi.waitFor(() => {
       expect(story.getSnapshot()).toEqual({ type: "loaded", view, refreshFailed: false });
     });
+  });
+
+  describe("with the home page's list kept", () => {
+    const listed: StorySummary = {
+      id: "abc12",
+      opening: "Once upon a time.",
+      openingAuthorId: userIdOf(ME),
+      openingIsMine: true,
+      holderName: "Me",
+      isMyTurn: true,
+      endsAt: 1,
+      writerCount: 2,
+    };
+    const other = { ...listed, id: "xyz89" };
+
+    const listAfter = async (response: Response, type: StoryLoad["type"]) => {
+      keptStories.keep({ type: "loaded", stories: [listed, other], nextCursor: "c1" });
+      vi.stubGlobal("fetch", () => Promise.resolve(response));
+      const { story } = openPage();
+      expect(keptStories.get()?.stories).toEqual([listed, other]);
+      await vi.waitFor(() => {
+        expect(story.getSnapshot().type).toBe(type);
+      });
+
+      return keptStories.get();
+    };
+
+    it("tells the list whose turn it now is", async () => {
+      const kept = await listAfter(jsonResponse(200, view), "loaded");
+
+      expect(kept?.nextCursor).toBe("c1");
+      expect(kept?.stories.map(({ id, isMyTurn }) => [id, isMyTurn])).toEqual([
+        ["xyz89", true],
+        ["abc12", false],
+      ]);
+    });
+
+    it("keeps the name its writer has just given, so the home page does not ask for it again", async () => {
+      keptName.keep({ type: "loaded", displayName: null });
+
+      await listAfter(jsonResponse(200, view), "loaded");
+
+      expect(keptName.get()).toEqual({
+        type: "loaded",
+        displayName: view.participants.find(({ id }) => id === view.me)?.displayName,
+      });
+    });
+
+    it("takes a story that has gone off the list", async () => {
+      const kept = await listAfter(jsonResponse(404, { error: "not_found" }), "not_found");
+
+      expect(kept?.stories).toEqual([other]);
+    });
+
+    it("leaves the list alone when the story can't be loaded", async () => {
+      const kept = await listAfter(jsonResponse(500, { error: "internal_error" }), "failed");
+
+      expect(kept?.stories).toEqual([listed, other]);
+    });
+  });
+
+  it("starts no list of its own", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(200, view)));
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+
+    expect(keptStories.get()).toBeNull();
   });
 
   it("keeps the story on screen when a reload fails, and clears the flag when one succeeds", async () => {
@@ -775,6 +847,53 @@ describe("createStory", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(story.getSnapshot()).toEqual({ type: "not_joined" });
     });
+  });
+
+  // Pins that nothing of an account stays for the home page once the server has refused its session.
+  it("drops the list and the name kept for the home page when a session is refused", async () => {
+    setSessionSource(SIGNED_IN);
+    keptStories.keep({ type: "loaded", stories: [], nextCursor: null });
+    keptName.keep({ type: "loaded", displayName: "Ana" });
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(jsonResponse(401, { error: "invalid_session_token" })),
+    );
+
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("signed_out");
+    });
+
+    expect(keptStories.get()).toBeNull();
+    expect(keptName.get()).toBeNull();
+  });
+
+  it("drops a load on its way when a session the server refused then ends", async () => {
+    setSessionSource(SIGNED_IN);
+    const late = Promise.withResolvers<Response>();
+    let isSlow = false;
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      isSlow
+        ? late.promise
+        : Promise.resolve(jsonResponse(401, { error: "invalid_session_token" })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("signed_out");
+    });
+    isSlow = true;
+    const sent = fetchMock.mock.calls.length;
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(sent);
+    });
+
+    setSessionSource({ ...SIGNED_IN, isSignedIn: false });
+    late.resolve(jsonResponse(200, view));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(story.getSnapshot().type).toBe("signed_out");
+    expect(keptName.get()).toBeNull();
   });
 
   // Pins that ending a refused session, which the sign-in button does, leaves the page as it is.

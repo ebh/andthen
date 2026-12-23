@@ -1,6 +1,6 @@
 import type { ApiResult } from "../api/api";
 
-/** For loading a story and for adding a passage. A phone on a weak signal answers well within it. */
+/** For loading a story or the list of them, and for adding a passage. A phone on a weak signal answers well within it. */
 export const STORY_WAIT_LIMIT_MS = 15_000;
 
 /**

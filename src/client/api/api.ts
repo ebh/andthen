@@ -63,13 +63,28 @@ export type ApiFailure =
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
 
+/** The request went out again with a fresh token and was refused again, or the session has ended. */
+export function isRefusedSession(failure: ApiFailure): boolean {
+  return failure.type === "rejected" && failure.code === "invalid_session_token";
+}
+
 type Init = Omit<RequestInit, "headers"> & { headers?: Record<string, string> };
 
-/** One page of the user's stories: the first, or the one after `cursor`. */
-export function listMyStories(cursor?: string): Promise<ApiResult<MyStoriesResponse>> {
-  const query = cursor === undefined ? "" : `?${new URLSearchParams({ cursor }).toString()}`;
+/** One page of the user's stories: the first, or the one after `cursor`. The Worker picks its size without a `limit`. */
+export function listMyStories(
+  cursor?: string,
+  limit?: number,
+): Promise<ApiResult<MyStoriesResponse>> {
+  const query = new URLSearchParams({
+    ...(cursor !== undefined && { cursor }),
+    ...(limit !== undefined && { limit: limit.toString() }),
+  }).toString();
 
-  return call(`/api/stories${query}`, { method: "GET" }, myStoriesResponseSchema);
+  return call(
+    `/api/stories${query === "" ? "" : `?${query}`}`,
+    { method: "GET" },
+    myStoriesResponseSchema,
+  );
 }
 
 export function createStory(request: CreateStoryRequest): Promise<ApiResult<CreateStoryResponse>> {
@@ -190,7 +205,7 @@ async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<
   }
 
   const result = await send(path, init, schema, token);
-  if (token === null || !isRejectedSessionToken(result)) {
+  if (token === null || result.ok || !isRefusedSession(result.failure)) {
     return result;
   }
 
@@ -201,14 +216,6 @@ async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<
 
   // Someone is still signed in, so the token had only expired and Clerk is out of reach.
   return currentSession() === null ? result : { ok: false, failure: { type: "network" } };
-}
-
-function isRejectedSessionToken(result: ApiResult<unknown>): boolean {
-  return (
-    !result.ok &&
-    result.failure.type === "rejected" &&
-    result.failure.code === "invalid_session_token"
-  );
 }
 
 async function send<T>(

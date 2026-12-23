@@ -183,7 +183,7 @@ function ParagraphView({
                   offer={offer}
                   busy={blocks.working !== null}
                   onBlockChange={(action) => {
-                    blocks.change(action, authorId);
+                    void blocks.change(action, authorId);
                   }}
                   highlighted={isSameAuthor(highlighted, author)}
                   pinned={isSameAuthor(pinned, author)}

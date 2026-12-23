@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BlocksValue } from "../../client/hooks/useBlocks";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import type { PassageView } from "../../shared/api";
 import { StoryText } from "./StoryText";
@@ -51,7 +52,7 @@ function storyElement(passages: readonly PassageView[] = turns, showAuthors = fa
   return <StoryText passages={passages} myUserId="p1" showAuthors={showAuthors} />;
 }
 
-type ChangeBlock = (action: "block" | "unblock", userId: string) => void;
+type ChangeBlock = BlocksValue["change"];
 
 const blockingBen = { blocked: [{ id: "b1", blockedUserId: "p2" }] };
 

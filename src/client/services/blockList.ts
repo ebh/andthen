@@ -5,6 +5,7 @@ import {
   nextBlocksLoad,
   unvouchedAuthors,
   type BlockAction,
+  type BlockChange,
   type BlocksLoad,
 } from "../logic/blocks";
 import { describeBlockFailure, describeBlockProgress } from "../logic/blockMessages";
@@ -39,7 +40,7 @@ export interface BlockList extends Store<BlockListState> {
    * Blocks or unblocks the user, then reloads the list. Ignored while another change is out, and
    * for an unblock of a user the list holds no block on.
    */
-  change: (action: BlockAction, userId: string) => void;
+  change: (action: BlockAction, userId: string) => Promise<BlockChange>;
   /** Loads the list again after it failed. Ignored while a retry is out. */
   tryAgain: () => void;
 }
@@ -174,26 +175,28 @@ export function createBlockList(): BlockList {
         reloadSoon();
       }
     },
-    change(action, userId) {
+    async change(action, userId) {
       const { blocks } = list.getSnapshot().load;
       const request = blockRequest(action, blocks, userId, { blockUser, unblockUser });
       if (changing || request === null) {
-        return;
+        return { type: "ignored" };
       }
 
       changing = true;
       list.update((state) => ({ ...state, working: describeBlockProgress(action), error: null }));
-      void (async () => {
-        const result = await request();
-        if (result.ok) {
-          await reloadOrMerge();
-        } else {
-          const error = describeBlockFailure(action, result.failure);
-          list.update((state) => ({ ...state, error }));
-        }
-        changing = false;
-        list.update((state) => ({ ...state, working: null }));
-      })();
+      const result = await request();
+      let outcome: BlockChange = { type: "done" };
+      if (result.ok) {
+        await reloadOrMerge();
+      } else {
+        const error = describeBlockFailure(action, result.failure);
+        list.update((state) => ({ ...state, error }));
+        outcome = { type: "failed", error };
+      }
+      changing = false;
+      list.update((state) => ({ ...state, working: null }));
+
+      return outcome;
     },
     tryAgain() {
       if (list.getSnapshot().retrying) {

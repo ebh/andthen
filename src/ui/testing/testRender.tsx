@@ -43,7 +43,7 @@ export function fakeBlocks(overrides: Partial<BlocksValue> & { blocked?: readonl
     blockIdFor: (userId) => blockIdFor(blocked, userId),
     vouchesFor: () => true,
     authorsSeen: () => undefined,
-    change: () => undefined,
+    change: () => Promise.resolve({ type: "done" }),
     tryAgain: () => undefined,
     reloading: false,
     retrying: false,

@@ -12,6 +12,12 @@ export type HiddenReason = "blocked" | "blocksUnknown" | "authorUnknown";
 
 export type BlockAction = "block" | "unblock";
 
+/** How a press on Block or Unblock went. */
+export type BlockChange =
+  | { type: "done" }
+  | { type: "ignored" }
+  | { type: "failed"; error: string };
+
 export type Block = BlocksResponse["blocks"][number];
 
 /** The user's blocks and whether they are known. */

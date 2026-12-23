@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { builtAppDir } from "./cachePaths.ts";
-import { originOf, parseDevPorts, PORTS_FILE } from "./devPorts.ts";
+import { LOCAL_DIR, originOf, parseDevPorts, PORTS_FILE, type DevPorts } from "./devPorts.ts";
 import {
   APP_ID,
   builtAppPath,
@@ -14,10 +14,22 @@ import {
   parseDevIosArgs,
   parseFingerprint,
   prebuildArgs,
+  trustCertificateArgs,
   xcodebuildArgs,
+  type NativeApp,
 } from "./iosCommands.ts";
+import { CERTIFICATE_FILE, httpsOriginOf } from "./localHttps.ts";
 import { ensureMaestro, maestroEnvironment } from "./maestroInstall.ts";
 import { publishFolder } from "./publishFolder.ts";
+import {
+  bundleArgs,
+  bundleEnvironment,
+  bundlePath,
+  isReleaseApp,
+  releaseBundleProblems,
+  signArgs,
+  updatesOffArgs,
+} from "./releaseApp.ts";
 import { assertAnswers } from "./serverProbe.ts";
 import {
   chooseNewSimulator,
@@ -33,8 +45,8 @@ import {
 } from "./simulatorRegistry.ts";
 
 /**
- * `pnpm dev:ios [--ipad] [--keep]`: gets this worktree's simulator to the app, running against
- * the `pnpm dev` in this folder.
+ * `pnpm dev:ios [--release] [--ipad] [--keep]`: gets this worktree's simulator to the app, running
+ * against the `pnpm dev` in this folder.
  *
  * - One simulator per worktree, made on the first run and kept in the registry that
  *   `pnpm dev:clean` reads.
@@ -43,6 +55,8 @@ import {
  * - A clean start unless `--keep` (the simulator is erased, then the app installed), then the
  *   link that points the client at Metro, and a Maestro subflow that taps the dialogs iOS and
  *   the client show.
+ * - With `--release`, the app as people install it: a Release build with this checkout's
+ *   JavaScript compiled into it, on every run. It never asks Metro for anything.
  * The decisions are in `simulatorPlan.ts` and `iosCommands.ts`.
  */
 
@@ -59,28 +73,40 @@ try {
   fail(error instanceof Error ? error.message : String(error));
 }
 
-let metroPort: number;
+let ports: DevPorts;
 try {
-  metroPort = parseDevPorts(readFileSync(`${repoRoot}/${PORTS_FILE}`, "utf8")).metro;
+  ports = parseDevPorts(readFileSync(`${repoRoot}/${PORTS_FILE}`, "utf8"));
 } catch {
   fail(`${PORTS_FILE} is missing or unreadable. Start \`pnpm dev\` in this folder first.`);
 }
 
 try {
-  await assertAnswers("Metro server", originOf(metroPort), "/status");
+  await (options.release
+    ? assertAnswers("Worker", originOf(ports.worker), "/api/health")
+    : assertAnswers("Metro server", originOf(ports.metro), "/status"));
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
 }
 
 const maestro = await ensureMaestro();
 const udid = ensureSimulator(options.ipad ? "iPad" : "iPhone");
-const app = ensureBuiltApp();
-prepareSimulator(udid, options.keep);
-installApp(udid, app, options.keep);
-openDevClient(udid, maestro);
-console.log(
-  `The app is running on simulator ${udid}, loaded from Metro on port ${metroPort.toString()}.`,
-);
+if (options.release) {
+  const app = buildReleaseApp(httpsOriginOf(ports.workerHttps));
+  prepareSimulator(udid, options.keep);
+  simctl(trustCertificateArgs(udid, `${repoRoot}/${CERTIFICATE_FILE}`));
+  trySimctl(["terminate", udid, APP_ID]);
+  simctl(["install", udid, app]);
+  simctl(["launch", udid, APP_ID]);
+  console.log(`The release build of the app is running on simulator ${udid}.`);
+} else {
+  const app = ensureBuiltApp("development-client");
+  prepareSimulator(udid, options.keep);
+  installApp(udid, app, options.keep);
+  openDevClient(udid, maestro);
+  console.log(
+    `The app is running on simulator ${udid}, loaded from Metro on port ${ports.metro.toString()}.`,
+  );
+}
 
 function ensureSimulator(family: "iPhone" | "iPad"): string {
   const registryPath = simulatorRegistryPath(home);
@@ -126,32 +152,66 @@ function prepareSimulator(simulator: string, keep: boolean): void {
   simctl(["bootstatus", simulator, "-b"]);
 }
 
-/** The development client for this checkout's native fingerprint, built when the cache has none. */
-function ensureBuiltApp(): string {
+/**
+ * The app people install, for this checkout: a copy of the release shell with the JavaScript compiled
+ * into it now. The shell itself is shared between worktrees and never changed.
+ */
+function buildReleaseApp(workerOrigin: string): string {
+  const shell = ensureBuiltApp("release-shell");
+  const folder = `${repoRoot}/${LOCAL_DIR}/release-app`;
+  const app = `${folder}/Andthen.app`;
+  const temporaryFolder = `${folder}/tmp`;
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(temporaryFolder, { recursive: true });
+  run("ditto", [shell, app]);
+
+  // The root layout imports this CSS file, which a fresh checkout does not have.
+  run("node", ["tools/build/ensureGeneratedCss.ts"], { cwd: repoRoot });
+  // Run by `node`, not `pnpm exec`, for the reason in docs/constraints.md (`metro-resolver`).
+  run("node", ["node_modules/expo/bin/cli", ...bundleArgs(app)], {
+    cwd: repoRoot,
+    env: bundleEnvironment(process.env, workerOrigin, temporaryFolder),
+  });
+  const problems = releaseBundleProblems(readFileSync(bundlePath(app)), workerOrigin);
+  if (problems.length > 0) {
+    fail(`The JavaScript is not what a release build has:\n${problems.join("\n")}`);
+  }
+
+  rmSync(temporaryFolder, { recursive: true, force: true });
+
+  run("/usr/libexec/PlistBuddy", updatesOffArgs(app));
+  run("codesign", signArgs(app));
+
+  return app;
+}
+
+/** `nativeApp` for this checkout's native fingerprint, built when the cache has none. */
+function ensureBuiltApp(nativeApp: NativeApp): string {
   const fingerprint = parseFingerprint(
     execFileSync("pnpm", ["-s", "expo-updates", "fingerprint:generate", "--platform", "ios"], {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     }),
   );
-  const cached = `${builtAppDir(home, fingerprint)}/Andthen.app`;
+  const folder = builtAppDir(home, nativeApp, fingerprint);
+  const cached = `${folder}/Andthen.app`;
   if (existsSync(cached)) {
-    console.log(`Using the cached development client for fingerprint ${fingerprint}.`);
+    console.log(`Using the cached ${nativeApp} for fingerprint ${fingerprint}.`);
 
     return cached;
   }
 
-  console.log(`Building the development client for fingerprint ${fingerprint} (a few minutes).`);
-  const staging = `${builtAppDir(home, fingerprint)}.building-${process.pid.toString()}`;
+  console.log(`Building the ${nativeApp} for fingerprint ${fingerprint} (a few minutes).`);
+  const staging = `${folder}.building-${process.pid.toString()}`;
   const derivedData = `${staging}/derived`;
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { recursive: true });
   try {
     run("pnpm", prebuildArgs());
-    run("xcodebuild", xcodebuildArgs(derivedData, process.arch), { cwd: repoRoot });
-    run("ditto", [builtAppPath(derivedData), `${staging}/Andthen.app`]);
+    run("xcodebuild", xcodebuildArgs(nativeApp, derivedData, process.arch), { cwd: repoRoot });
+    run("ditto", [builtAppPath(nativeApp, derivedData), `${staging}/Andthen.app`]);
     rmSync(derivedData, { recursive: true, force: true });
-    publishFolder(staging, builtAppDir(home, fingerprint), () => existsSync(cached));
+    publishFolder(staging, folder, () => existsSync(cached));
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
@@ -160,7 +220,9 @@ function ensureBuiltApp(): string {
 }
 
 function installApp(simulator: string, appPath: string, keep: boolean): void {
-  if (keep && trySimctl(["get_app_container", simulator, APP_ID]) !== null) {
+  const installed = trySimctl(["get_app_container", simulator, APP_ID]);
+  // An earlier `--release` run leaves a release build, which cannot load from Metro.
+  if (keep && installed !== null && !isReleaseApp(installed.trim())) {
     trySimctl(["terminate", simulator, APP_ID]);
 
     return;
@@ -169,7 +231,7 @@ function installApp(simulator: string, appPath: string, keep: boolean): void {
 }
 
 function openDevClient(simulator: string, maestroBinary: string): void {
-  simctl(["openurl", simulator, devClientLink(metroPort)]);
+  simctl(["openurl", simulator, devClientLink(ports.metro)]);
   run(maestroBinary, ["--device", simulator, "test", subflow], {
     env: maestroEnvironment(),
   });

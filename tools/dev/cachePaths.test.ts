@@ -19,6 +19,11 @@ describe("cache paths", () => {
   });
 
   it("keep each native fingerprint's build in its own folder", () => {
-    expect(builtAppDir("/home/me", "abc123")).toBe("/home/me/Library/Caches/andthen/builds/abc123");
+    expect(builtAppDir("/home/me", "development-client", "abc123")).toBe(
+      "/home/me/Library/Caches/andthen/builds/abc123",
+    );
+    expect(builtAppDir("/home/me", "release-shell", "abc123")).toBe(
+      "/home/me/Library/Caches/andthen/builds/abc123-release-shell",
+    );
   });
 });

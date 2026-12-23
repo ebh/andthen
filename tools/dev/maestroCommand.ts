@@ -16,8 +16,8 @@ export function apiOrigin(raw: string | undefined): string {
   } catch {
     throw new Error(`API_ORIGIN is not a URL: ${raw}`);
   }
-  // A release build refuses an http origin. A development build on the simulator talks to
-  // `pnpm dev` over http, so loopback hosts are allowed; the flows match either scheme.
+  // The flows' own requests go to the Worker of `pnpm dev` over http, whatever the app under test
+  // uses (`localHttps.ts`), so loopback hosts are allowed; the flows match either scheme.
   const isLoopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback)) {
     throw new Error(`API_ORIGIN must be an https origin (or http on localhost), got ${raw}`);
@@ -101,9 +101,9 @@ const DEVICE_FLAG = /^--(device|udid)(=|$)/;
  * - React Native's "Downloading…" and "Refreshing…" banner in a development build. Its window fills
  *   the screen and takes every tap until the banner has gone. `IS_TESTING` puts React Native in its
  *   test mode, which leaves the banner out. That mode also skips animations, the text cursor and
- *   LogBox.
+ *   LogBox, so a release build, which has no banner, runs without it, as people have it.
  */
-export function clearScreenArgs(udid: string): string[][] {
+export function clearScreenArgs(udid: string, isReleaseBuild: boolean): string[][] {
   return [
     [
       "spawn",
@@ -115,7 +115,9 @@ export function clearScreenArgs(udid: string): string[][] {
       "-bool",
       "true",
     ],
-    ["spawn", udid, "launchctl", "setenv", "IS_TESTING", "1"],
+    isReleaseBuild
+      ? endTestModeArgs(udid)
+      : ["spawn", udid, "launchctl", "setenv", "IS_TESTING", "1"],
   ];
 }
 

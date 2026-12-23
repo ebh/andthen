@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { startVersionProxy, type VersionProxy } from "./versionProxy.ts";
-import { PHONE, addPassage, apiWriter, joinStory, test } from "./writers.ts";
+import { PHONE, addPassage, apiWriter, joinStory, startStory, storyText, test } from "./writers.ts";
 
 // The config blocks service workers so route mocks keep working; these tests are about the worker.
 test.use({ serviceWorkers: "allow" });
@@ -133,6 +133,58 @@ test("the notice stays at the foot of the page while a story opens for the first
     await proxy.close();
   }
 });
+
+// This build has every page in one script, so the tests ask for a file that is not there, just after
+// moving in the app, as an older build does to open a page.
+test.describe("a tab that asks for a file an older build had", () => {
+  test("reloads once, on the story its reader has just opened", async ({ page, names }) => {
+    const opening = "The lighthouse went dark at noon.";
+    const storyId = await apiWriter().start(opening, names.ben);
+    await joinStory(page, `/${storyId}`, names.ana);
+    await page.goto("/");
+    await expectControlled(page);
+    await page.getByRole("region", { name: "Your stories" }).getByRole("link").click();
+    await expect(page).toHaveURL(`/${storyId}`);
+
+    await expectOneReload(page);
+
+    await expect(page).toHaveURL(`/${storyId}`);
+    await expect(storyText(page)).toContainText(opening);
+  });
+
+  test("reloads on the story its writer has just started", async ({ page, names }) => {
+    const opening = "Rain fell on the empty station.";
+    await page.goto("/");
+    await expectControlled(page);
+    const story = await startStory(page, names.ana, opening);
+
+    await expectOneReload(page);
+
+    await expect(page).toHaveURL(story);
+    await expect(storyText(page)).toContainText(opening);
+  });
+});
+
+async function expectOneReload(page: Page): Promise<void> {
+  let loads = 0;
+  page.on("request", (request) => {
+    loads += request.isNavigationRequest() && request.frame() === page.mainFrame() ? 1 : 0;
+  });
+  const askForGoneFile = (): Promise<void> =>
+    page.evaluate(() => {
+      const script = document.createElement("script");
+      script.src = "/_expo/static/js/web/gone-0123.js";
+      document.body.append(script);
+    });
+
+  await askForGoneFile();
+  await expect.poll(() => loads).toBe(1);
+  await page.waitForLoadState("load");
+  // Asking again must not start a loop.
+  await askForGoneFile();
+  await page.waitForTimeout(1500);
+  expect(loads).toBe(1);
+}
 
 // A story fills the window and keeps bars of its own at the foot of it, where the notice also sits.
 // Playwright clicks only what a pointer can reach, so a bar laid over the notice fails these.

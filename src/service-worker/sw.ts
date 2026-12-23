@@ -1,6 +1,7 @@
 import { Serwist, type PrecacheEntry } from "serwist";
 
 import { openNotifiedStory, showPushedNotification } from "../client/services/pushHandlers";
+import { scriptOrReload } from "../client/services/staleTab";
 import { LEGAL_PAGE_PREFIX } from "../shared/legalPageUrl";
 
 // Replaced with the list of files to precache when `tools/build/buildServiceWorker.ts` bundles this file.
@@ -28,6 +29,14 @@ serwist.addEventListeners();
 // same payload to this handler.
 if (self instanceof ServiceWorkerGlobalScope) {
   const scope: ServiceWorkerGlobalScope = self;
+
+  // Every script of this build is cached, and the cache answers first, so one that gets here belongs
+  // to another build.
+  serwist.registerCapture(
+    ({ url, sameOrigin, request }) =>
+      sameOrigin && request.destination === "script" && url.pathname.startsWith("/_expo/"),
+    ({ url, request }) => scriptOrReload(url.pathname, () => scope.fetch(request)),
+  );
 
   scope.addEventListener("push", (event) => {
     event.waitUntil(showPushedNotification(event.data?.text(), scope.registration));

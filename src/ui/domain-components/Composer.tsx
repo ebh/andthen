@@ -1,75 +1,172 @@
-import type { Ref } from "react";
-import { useId, useRef } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import type { TextInputInstance } from "react-native";
-import { Label, Paragraph, type TamaguiElement, VisuallyHidden, YStack } from "tamagui";
+import { Label, Paragraph, VisuallyHidden, XStack, YStack, isWeb } from "tamagui";
 
-import { MAX_PASSAGE_LENGTH, passageLength } from "../../shared/validation";
-import type { Store } from "../../client/services/store";
+import { caretInNewText } from "../../client/logic/caretInNewText";
+import { draftKeyAction } from "../../client/logic/draftKeys";
+import { useStore } from "../../client/hooks/useStore";
+import { focusedCaret } from "../../client/platform/platformCaret";
+import type { Writing } from "../../client/hooks/useWriting";
+import { MAX_PASSAGE_LENGTH } from "../../shared/validation";
+import { NewParagraph } from "./NewParagraph";
 import { PassageField } from "./PassageField";
-import { useKeepAboveKeyboard } from "../shell/useKeepAboveKeyboard";
 
 interface ComposerProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  onSubmit: () => void;
-  /** Lets the parent move focus into the field, e.g. after filling it. */
+  writing: Writing;
+  wide: boolean;
   fieldRef: Ref<TextInputInstance>;
-  /** The id of the length label in `AddBar`, which the field names with `aria-describedby`. */
+  placeRef: (node: unknown) => void;
+  caretRef: (node: unknown) => void;
   lengthLabelId: string;
-  /** The height of the room under the story for `AddBar`, which floats over the keyboard's top edge. */
-  addBarRoom: Store<number>;
-  /** Why the last send failed, or null. It sits under the field so it scrolls into view with it. */
-  error: string | null;
+  onFocus: () => void;
+  onBlur: () => void;
+  onAdd: () => void;
+  onCaretLine: (bottom: number) => void;
+  onType: () => void;
+  offersParagraph: boolean;
+  children: ReactNode;
 }
 
-/**
- * The end of the story, where the writer's passage goes. It has no box and no visible label, and
- * the text is in the story's typeface, so it reads as the next words of the story. The
- * length line and the buttons are `AddBar`, which floats above the keyboard.
- */
+const PARAGRAPH_GAP = 32;
+
 export function Composer({
-  label,
-  value,
-  onChange,
-  onSubmit,
+  writing,
+  wide,
   fieldRef,
+  placeRef,
+  caretRef,
   lengthLabelId,
-  addBarRoom,
-  error,
+  onFocus,
+  onBlur,
+  onAdd,
+  onCaretLine,
+  onType,
+  offersParagraph,
+  children,
 }: ComposerProps) {
+  const { draft, startsParagraph, setStartsParagraph, suggestionUnchanged } = writing;
   const fieldId = useId();
-  const field = useRef<TamaguiElement>(null);
-  const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(field, addBarRoom);
+  const [reported, setReported] = useState({ draft, caret: draft.length });
+  const [caretLineBottom, setCaretLineBottom] = useState(0);
+  if (reported.draft !== draft) {
+    setReported({ draft, caret: caretInNewText(reported, draft) });
+  }
+  const caret = useStore(focusedCaret) ?? reported.caret;
+
+  const change = (text: string): void => {
+    // A store app cannot stop Return from reaching the field, so it arrives as a line at the start.
+    if (!isWeb && text === `\n${draft}` && !startsParagraph) {
+      setStartsParagraph(true);
+    } else {
+      writing.edit(text);
+      setReported((last) => ({ ...last, draft: text }));
+    }
+    onType();
+  };
+
+  const press = (event: unknown): void => {
+    const action = draftKeyAction(event, {
+      caretAtStart: caretIsAtStart(event, caret),
+      startsParagraph,
+      suggestionUnchanged,
+    });
+    if (action === null) {
+      return;
+    }
+
+    if (isCancellable(event)) {
+      event.preventDefault();
+    }
+    if (action === "add") {
+      onAdd();
+    } else if (action === "restore") {
+      writing.restore();
+    } else {
+      setStartsParagraph(action === "start-paragraph");
+    }
+    if (action !== "add") {
+      onType();
+    }
+  };
 
   return (
-    <YStack
-      ref={field}
-      gap="2"
-      w="100%"
-      onLayout={(event) => {
-        onTargetLayout(event, value);
-      }}
-    >
+    <YStack w="100%" mt={startsParagraph ? PARAGRAPH_GAP : 0}>
       <VisuallyHidden aria-hidden>
-        <Label htmlFor={fieldId}>{label}</Label>
+        <Label htmlFor={fieldId}>Your passage</Label>
       </VisuallyHidden>
-      <PassageField
-        id={fieldId}
-        label={label}
-        value={value}
-        onChange={onChange}
-        fieldRef={fieldRef}
-        describedBy={lengthLabelId}
-        invalid={passageLength(value) > MAX_PASSAGE_LENGTH}
-        bare
-        placeholder="And then…"
-        {...keyboardClearance}
-        onSubmit={onSubmit}
-      />
-      <Paragraph role="alert" minH="6" color="error">
-        {error}
-      </Paragraph>
+      <YStack ref={placeRef} position="relative">
+        <PassageField
+          id={fieldId}
+          label="Your passage"
+          value={draft}
+          onChange={change}
+          fieldRef={fieldRef}
+          describedBy={lengthLabelId}
+          invalid={writing.length > MAX_PASSAGE_LENGTH}
+          bare
+          wide={wide}
+          placeholder="And then…"
+          onFocus={onFocus}
+          onBlur={onBlur}
+          onCaretMove={(position) => {
+            setReported((last) => ({ ...last, caret: position }));
+          }}
+          minHeight={caretLineBottom}
+          onKey={press}
+        />
+        {/* No platform says where a caret is drawn, so the text up to it is laid out again to find its line. */}
+        <YStack
+          ref={caretRef}
+          aria-hidden
+          position="absolute"
+          t={0}
+          l={0}
+          r={0}
+          opacity={0}
+          pointerEvents="none"
+          onLayout={(event) => {
+            const { height } = event.nativeEvent.layout;
+            setCaretLineBottom(height);
+            onCaretLine(height);
+          }}
+        >
+          <Paragraph
+            fontFamily="story"
+            fontSize={wide ? 24 : 20}
+            lineHeight={wide ? "36px" : "32px"}
+            whiteSpace="pre-wrap"
+          >
+            {`${draft.slice(0, caret)}\u200B`}
+          </Paragraph>
+        </YStack>
+      </YStack>
+      {offersParagraph && (
+        <XStack mt={4}>
+          <NewParagraph look="words" checked={startsParagraph} onChange={setStartsParagraph} />
+        </XStack>
+      )}
+      {children}
     </YStack>
+  );
+}
+
+// A browser's field says where its caret is; a store app's says so only when it moves.
+function caretIsAtStart(event: unknown, caret: number): boolean {
+  if (event instanceof Object && "target" in event && isTextArea(event.target)) {
+    return event.target.selectionStart === 0 && event.target.selectionEnd === 0;
+  }
+
+  return caret === 0;
+}
+
+function isTextArea(target: unknown): target is HTMLTextAreaElement {
+  return isWeb && target instanceof HTMLTextAreaElement;
+}
+
+function isCancellable(event: unknown): event is { preventDefault: () => void } {
+  return (
+    event instanceof Object &&
+    "preventDefault" in event &&
+    typeof event.preventDefault === "function"
   );
 }

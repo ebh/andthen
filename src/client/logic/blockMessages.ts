@@ -1,25 +1,18 @@
 import type { ApiFailure } from "../api/api";
-import type { BlockAction } from "./blocks";
+import type { BlockAction, HiddenReason } from "./blocks";
 
-/** Two lines that share one row. At most one is non-empty, and both are empty when all is well. */
-export interface BlocksNotice {
-  /** Progress, such as "Blocking…". */
-  progress: string;
-  /** A failure of the last change. */
-  failure: string;
+const FITS_ONE_LINE = 36;
+
+/** What stands in for hidden text. No words here ever hold that text. */
+export const OPENING_HIDDEN_TEXT = "Hidden opening";
+
+export function hiddenPassageText(authorName: string, hiddenReason: HiddenReason): string {
+  return hiddenReason === "blocked" ? `Hidden: you blocked ${authorName}` : "Hidden passage";
 }
 
-/**
- * The line for the whole page. The page always renders both lines, empty when there is nothing to
- * say, so a screen reader announces the text that arrives and the story text never moves.
- */
-export function blocksNotice(blocks: {
-  working: string | null;
-  error: string | null;
-}): BlocksNotice {
-  return blocks.working === null
-    ? { progress: "", failure: blocks.error ?? "" }
-    : { progress: blocks.working, failure: "" };
+/** Kept on one line when it fits, because a tint that breaks looks like two hidden passages. */
+export function onOneLine(text: string, textScale: number): string {
+  return text.length * textScale <= FITS_ONE_LINE ? text.replaceAll(" ", "\u00A0") : text;
 }
 
 /** The line shown while a Block or Unblock request is out. */

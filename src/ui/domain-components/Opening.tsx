@@ -1,5 +1,6 @@
 import { Text } from "tamagui";
 
+import { OPENING_HIDDEN_TEXT } from "../../client/logic/blockMessages";
 import { hiddenReason, isBlockPending, isOpeningObscured } from "../../client/logic/blocks";
 import { useBlocks } from "../../client/hooks/useBlocks";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
@@ -21,7 +22,12 @@ export function Opening({ text, authorId, isMine, quoted = false }: OpeningProps
 
   if (isOpeningObscured(blocks, authorId, isMine)) {
     if (authorId === undefined) {
-      return <ObscuredPassage text={text} label={hiddenLabels.opening("authorUnknown")} />;
+      return (
+        <ObscuredPassage
+          label={OPENING_HIDDEN_TEXT}
+          webAccessibleName={hiddenLabels.opening("authorUnknown")}
+        />
+      );
     }
 
     const blockId = blocks.blockIdFor(authorId);
@@ -35,8 +41,8 @@ export function Opening({ text, authorId, isMine, quoted = false }: OpeningProps
 
     return (
       <ObscuredPassage
-        text={text}
-        label={hiddenLabels.opening(hiddenReason(blocks.status, blockId))}
+        label={OPENING_HIDDEN_TEXT}
+        webAccessibleName={hiddenLabels.opening(hiddenReason(blocks.status, blockId))}
       />
     );
   }

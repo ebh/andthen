@@ -69,7 +69,7 @@ A project hook (`tools/verify/requireMutationPass.ts`, set in `.claude/settings.
 The flows are in `e2e/store-app/`, one happy-path flow per journey, as `.claude/rules/e2e-tests.md` asks of the web suite:
 
 - share the invite link and join by the app's link (the phone joins a story another writer started, then starts its own and opens the share sheet)
-- join and write (with the keyboard still up when "Add to the story" is tapped)
+- join and write (from the "Write your passage" button, with the keyboard still up when "Add to the story" is tapped)
 - skip
 - my stories after a relaunch
 - leave and rejoin
@@ -83,8 +83,9 @@ How the flows are built:
 - A script cannot fail the flow: Maestro's engine settles the steps after the script returns, so a refused step cannot throw into the flow. `subflows/second-writer.yaml` asserts that `output.secondWriterError` is empty, and the script logs the reason.
 - `e2e/store-app/config.yaml` fixes the order, so the first flow joins on a simulator whose user may still have no name.
 - The phone's name is made up per run, because display names are unique across users. A simulator whose user already has a name keeps it. The rejoin flow taps "Rejoin as <name>" by pattern.
-- The turn order, Skip and Leave are in the story sheet, which the writers' row opens. A flow taps the row's headline first.
-- On a phone with nothing written and the passage box below the screen, the Write button stands in for the length line and buttons. `subflows/type-passage.yaml` taps it first.
+- The turn order, Skip and Leave are in the story's details, which the turn line in the header opens. `subflows/open-story-details.yaml` taps it.
+- A name on the story page is wrapped in invisible characters that keep its direction, so a flow matches it as `.?<name>.?`.
+- On a phone with nothing written, "Write your passage" stands in for the writing bar until the passage box has the focus. `subflows/type-passage.yaml` taps it first.
 - The flows target on-screen text. Each field is found by its accessible name, which is its label.
 - The other writers are device tokens the flow makes up (`e2e/store-app/entries/new-writer.ts`) and sends in `X-Device-Token`. The Worker creates the user on the first join.
 - Joining opens the app's own `andthen://<storyId>` link. The share sheet sends the https link, which opens the app through universal links. Apple fetches the association file ahead of time, and the flows can't tap a link in another app. So no flow carries the shared link from one phone to another. Universal links are checked by hand (see [Universal links](deployment.md#universal-links)).

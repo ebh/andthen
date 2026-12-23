@@ -1,0 +1,65 @@
+import { isWeb } from "tamagui";
+
+/** For a `Button.Text`, which does not take the text props its button is given. */
+export const buttonTextStyle = { fontSize: 16, lineHeight: "20px", fontWeight: "600" } as const;
+
+const button = {
+  size: "xl",
+  h: "auto",
+  minH: 48,
+  py: 8,
+  px: 20,
+  rounded: 10,
+  ...buttonTextStyle,
+  // On iOS a button does not pass its own weight on.
+  textProps: { fontWeight: "600" },
+} as const;
+
+export const primaryButton = {
+  ...button,
+  borderWidth: 0,
+  bg: "primary hover:primary press:primary focus:primary",
+  color: "on-primary",
+} as const;
+
+export const secondaryButton = { ...button, variant: "outlined", color: "color" } as const;
+
+export const quietButton = { ...button, variant: "quiet", color: "primary" } as const;
+
+export const notReadyButton = {
+  ...button,
+  borderWidth: 0,
+  bg: "soft",
+  color: "muted",
+  disabled: true,
+  opacity: 1,
+} as const;
+
+export const textButton = {
+  ...button,
+  variant: "quiet",
+  color: "primary",
+  minH: 44,
+  px: 0,
+  fontSize: 15,
+} as const;
+
+export const signButton = {
+  size: "xl",
+  variant: "quiet",
+  w: 44,
+  h: 44,
+  px: 0,
+  py: 0,
+  rounded: 22,
+  color: "muted",
+  shrink: 0,
+} as const;
+
+export const keepsFieldFocus = isWeb
+  ? {
+      onMouseDown: (event: { preventDefault: () => void }) => {
+        event.preventDefault();
+      },
+    }
+  : {};

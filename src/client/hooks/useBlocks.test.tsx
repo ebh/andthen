@@ -129,8 +129,8 @@ describe("useBlocks", () => {
 
     // Block: what is out shows until the list has reloaded, and a second change is ignored.
     act(() => {
-      result.current.change("block", ben);
-      result.current.change("block", "u3");
+      void result.current.change("block", ben);
+      void result.current.change("block", "u3");
     });
     expect(result.current.working).toBe("Blocking…");
     block.resolve(jsonResponse(201, { blockId: "b1" }));
@@ -147,7 +147,7 @@ describe("useBlocks", () => {
 
     // Unblock: by the block's ID.
     act(() => {
-      result.current.change("unblock", ben);
+      void result.current.change("unblock", ben);
     });
     expect(result.current.working).toBe("Unblocking…");
     await waitFor(() => {
@@ -157,14 +157,14 @@ describe("useBlocks", () => {
 
     // A refused change reports why and keeps the list; the next attempt clears the report.
     act(() => {
-      result.current.change("block", ben);
+      void result.current.change("block", ben);
     });
     await waitFor(() => {
       expect(result.current.error).toBe("Couldn’t block. Reload the page.");
     });
     expect(result.current.status).toBe("ready");
     act(() => {
-      result.current.change("block", ben);
+      void result.current.change("block", ben);
     });
     expect(result.current.error).toBeNull();
 
@@ -177,7 +177,7 @@ describe("useBlocks", () => {
 
     // The next change recovers it.
     act(() => {
-      result.current.change("block", ben);
+      void result.current.change("block", ben);
     });
     await waitFor(() => {
       expect(result.current.status).toBe("ready");
@@ -583,7 +583,7 @@ describe("a signed-in session", () => {
     });
 
     act(() => {
-      result.current.change("block", ben);
+      void result.current.change("block", ben);
     });
     await waitFor(() => {
       expect(result.current.working).toBeNull();

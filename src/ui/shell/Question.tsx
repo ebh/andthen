@@ -1,0 +1,94 @@
+import { useRef } from "react";
+import { AlertDialog, Button, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
+
+import { focusInPlace } from "../../client/platform/platformFocus";
+import { primaryButton, secondaryButton } from "./buttonStyles";
+import { sectionTitleStyle } from "./textStyles";
+
+/** Side by side and equal on a phone, each as wide as its words on a wide screen. */
+const buttonWidth = { flex: "1 md:none", flexBasis: "0 md:auto" } as const;
+
+interface QuestionProps {
+  open: boolean;
+  title: string;
+  /** What agreeing does. The platform's own alert reads it as one string. */
+  description: string;
+  agree: string;
+  destructive: boolean;
+  /** Where focus goes once it closes, such as the button that asked. Null leaves focus alone. */
+  returnFocusTo: () => TamaguiElement | null;
+  onAgree: () => void;
+  onCancel: () => void;
+}
+
+/** Must sit outside a sheet: the web sheet makes everything outside itself inert (#365). */
+export function Question(props: QuestionProps) {
+  const { open, title, description, agree, destructive, returnFocusTo, onAgree, onCancel } = props;
+  // The store apps' alert reads "Destructive" for a red button and "Action" for a plain one.
+  const agreed = useRef(false);
+  const Agree = destructive ? AlertDialog.Destructive : AlertDialog.Action;
+
+  return (
+    <AlertDialog
+      native
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !agreed.current) {
+          onCancel();
+        }
+        agreed.current = false;
+      }}
+    >
+      {/* The store apps' native alert renders only through its trigger and throws without one. */}
+      <AlertDialog.Trigger asChild>
+        <YStack position="absolute" />
+      </AlertDialog.Trigger>
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay theme="scrim" opacity={0.55} />
+        <AlertDialog.Content
+          theme="level2"
+          gap={6}
+          p={22}
+          maxW="narrow"
+          mx="5"
+          rounded={14}
+          onCloseAutoFocus={(event) => {
+            const next = returnFocusTo();
+            if (next !== null) {
+              event.cancel();
+              focusInPlace(next);
+            }
+          }}
+        >
+          <AlertDialog.Title {...sectionTitleStyle}>{title}</AlertDialog.Title>
+          <AlertDialog.Description fontSize={15} lineHeight="21px">
+            {description}
+          </AlertDialog.Description>
+          <XStack flexWrap="wrap" justify="flex-end" gap={10} mt={12}>
+            <AlertDialog.Cancel asChild aria-label="Cancel">
+              <Button {...secondaryButton} {...buttonWidth}>
+                Cancel
+              </Button>
+            </AlertDialog.Cancel>
+            <Agree
+              asChild
+              aria-label={agree}
+              onPress={() => {
+                agreed.current = true;
+                onAgree();
+              }}
+            >
+              <Button
+                {...primaryButton}
+                {...buttonWidth}
+                {...(destructive && isWeb && { bg: "error hover:error press:error focus:error" })}
+              >
+                {agree}
+              </Button>
+            </Agree>
+          </XStack>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog>
+  );
+}

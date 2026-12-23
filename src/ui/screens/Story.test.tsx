@@ -1,7 +1,8 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import {
   ME,
   OTHER,
@@ -9,11 +10,14 @@ import {
   noContentResponse,
   storyView,
 } from "../../client/testing/testFixtures";
+import { drafts } from "../../client/services/drafts";
 import { params } from "../testing/routerStub";
 import { Story } from "./Story";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
+// A browser has no header of its own, so the real one draws nothing to find.
+vi.mock("../shell/PlainHeader", () => ({ PlainHeader: () => <span>Way back</span> }));
 
 // A loaded story opens a live socket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
 vi.mock("../../client/services/storyLive", () => ({
@@ -32,6 +36,7 @@ const view = storyView({ participants: [ME, OTHER], holderId: OTHER, lastWriterI
 const NOT_PARTICIPANT = { error: "not_participant" };
 const LEFT_STORY = {
   error: "left_story",
+  participantId: ME,
   displayName: "Ana",
   opening: "The bell rang once.",
   openingAuthorId: "u2",
@@ -54,23 +59,16 @@ describe("Story", () => {
     const user = userEvent.setup();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(
-      within(screen.getByRole("status", { name: "Loading the story" })).getByRole("progressbar", {
-        name: "Loading the story",
-      }),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Invite link")).not.toBeInTheDocument();
+    expect(screen.getByText("Opening the story…")).toBeInTheDocument();
 
     loading.fail(new TypeError("offline"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Can’t reach the server");
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText("Opening the story…")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
-    for (const alert of screen.getAllByRole("alert")) {
-      expect(alert).toBeEmptyDOMElement();
-    }
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.urls("story")).toEqual(["/api/stories/abc12", "/api/stories/abc12"]);
   });
 
@@ -228,7 +226,7 @@ describe("Story", () => {
     });
     await act(async () => Promise.resolve());
 
-    expect(screen.getByRole("status", { name: "Loading the story" })).toBeInTheDocument();
+    expect(screen.getByText("Opening the story…")).toBeInTheDocument();
 
     rerender(inTheme(<Story />, fakeBlocks()));
     expect(screen.getByRole("region", { name: "The story so far" })).toBeInTheDocument();
@@ -271,18 +269,24 @@ describe("Story", () => {
     const blocked = fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }] });
     rerender(inTheme(<Story />, blocked));
     expect(screen.queryByText("“The bell rang once.”")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("img", { name: "Opening passage, hidden because you blocked its author" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: hiddenLabels.opening("blocked") })).toBeInTheDocument();
 
     // A list that failed to load hides the opening too, and offers to load it again.
     const tryAgain = vi.fn<() => void>();
     rerender(inTheme(<Story />, fakeBlocks({ status: "failed", tryAgain })));
-    expect(
-      screen.getByRole("img", { name: /hidden until your blocked users load$/ }),
-    ).toBeVisible();
+    expect(screen.getByRole("img", { name: hiddenLabels.opening("blocksUnknown") })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(tryAgain).toHaveBeenCalledOnce();
+    // Only the words change: an error beside "Trying…" would read as a retry that failed, and a region
+    // that appears with its words in it may not be announced.
+    const failure = screen.getByText(/^Couldn’t load who/);
+    expect(failure).toHaveAttribute("role", "alert");
+    const statuses = screen.getAllByRole("status");
+    rerender(inTheme(<Story />, fakeBlocks({ status: "failed", retrying: true })));
+    expect(screen.getByRole("button", { name: "Trying…" })).toHaveAttribute("aria-busy", "true");
+    expect(statuses).toContain(screen.getByText("Loading blocked users…"));
+    expect(failure).toBeInTheDocument();
+    expect(failure).toHaveTextContent(/^$/);
     rerender(inTheme(<Story />, fakeBlocks({ status: "loading" })));
     expect(screen.getByRole("status", { name: "Loading the opening" })).toHaveTextContent("…");
     expect(screen.queryByText("“The bell rang once.”")).not.toBeInTheDocument();
@@ -335,6 +339,92 @@ type Reply = Response | Promise<Response>;
  * then a default: the joined writer's story, a user with no name, and an error for a join or
  * rejoin nobody queued.
  */
+describe("a draft whose passage was added while its reply was lost", () => {
+  it("is gone once the story that holds the passage has loaded", async () => {
+    const api = stubApi();
+    drafts.save(ME, { text: "She ran.", startsParagraph: false, sentAfter: "c1" });
+    const added = view.passages.map((passage) => ({ ...passage, id: "c2", text: "She ran." }));
+    api.queue("story", jsonResponse(200, { ...view, passages: [...view.passages, ...added] }));
+
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    expect(drafts.read(ME).text).toBe("");
+  });
+});
+
+// Pins that a draft does not outlive leaving the story when this page never had the reply to the leave:
+// it was lost, or the writer left on another device. Rejoining would bring the words back.
+// Pins the way back in a store app, whose header the story may have hidden before the page changed.
+describe("the header of a page shown where the story was", () => {
+  it.each([
+    { page: "an address that is no story ID", storyId: "nowhere", reply: null, says: "Not found" },
+    {
+      page: "a missing story",
+      storyId: "abc12",
+      reply: jsonResponse(404, { error: "not_found" }),
+      says: "Not found",
+    },
+    {
+      page: "a story to join",
+      storyId: "abc12",
+      reply: jsonResponse(403, NOT_PARTICIPANT),
+      says: "Join this story",
+    },
+    {
+      page: "a story to rejoin",
+      storyId: "abc12",
+      reply: jsonResponse(403, LEFT_STORY),
+      says: "You left this story",
+    },
+  ])("is set back on $page", async ({ storyId, reply, says }) => {
+    params["storyId"] = storyId;
+    const api = stubApi();
+    if (reply !== null) {
+      api.queue("story", reply);
+    }
+
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("heading", { name: says })).toBeInTheDocument();
+    expect(screen.getByText("Way back")).toBeInTheDocument();
+  });
+
+  it("is left to the story while it is open", async () => {
+    stubApi();
+
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    expect(screen.queryByText("Way back")).not.toBeInTheDocument();
+  });
+});
+
+// Two people who share a device may be in the same story, and only one of them has left it.
+describe("a draft in a story the reader has left", () => {
+  const draft = { text: "She ran.", startsParagraph: false, sentAfter: null };
+
+  it.each([
+    { title: "goes, and another writer's stays", reply: LEFT_STORY, left: "" },
+    {
+      title: "stays when an older Worker does not say who left",
+      reply: { ...LEFT_STORY, participantId: undefined },
+      left: draft.text,
+    },
+  ])("$title", async ({ reply, left }) => {
+    const api = stubApi();
+    drafts.save(ME, draft);
+    drafts.save(OTHER, draft);
+    api.queue("story", jsonResponse(403, reply));
+
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("heading", { name: "You left this story" })).toBeInTheDocument();
+    expect(drafts.read(ME).text).toBe(left);
+    expect(drafts.read(OTHER)).toEqual(draft);
+  });
+});
+
 function stubApi() {
   const queued: { [route in Route]: Reply[] } = { story: [], me: [], join: [], rejoin: [] };
   const sent: { route: Route; url: string; body: unknown }[] = [];

@@ -4,7 +4,6 @@ import type { TextInputInstance } from "react-native";
 import { TextArea, isWeb, useMedia } from "tamagui";
 
 import { passageFieldLines, passageType } from "../../client/logic/passageFieldHeight";
-import { isSubmitChord } from "../../client/logic/submitChord";
 
 interface PassageFieldProps {
   id: string;
@@ -24,14 +23,20 @@ interface PassageFieldProps {
   /** Called with the new text after `onChange`, for a writer's own changes only. */
   onType?: (text: string) => void;
   onCaretMove?: (selectionEnd: number) => void;
-  /** Called for ⌘↵ and Ctrl+Enter on the web. */
-  onSubmit?: () => void;
+  /** Called for each key on the web, and in a store app for Backspace alone. */
+  onKey?: (event: unknown) => void;
+  wide?: boolean;
+  minHeight?: number;
 }
 
 // `TextArea` fixes its own height from `rows`, so these grow the field only with `h="auto"`.
 const GROWS_WITH_TEXT_PROPS = isWeb
   ? { style: { fieldSizing: "content" } as const }
   : { numberOfLines: 0, scrollEnabled: false };
+
+// React Native's field keeps a touch that turns into a scroll, takes its end for a tap, and opens the
+// keyboard. The page scrolls under a finger on this field, so the page may take the touch.
+const DRAG_SCROLLS_PAGE_PROPS = isWeb ? {} : { rejectResponderTermination: false };
 
 /** Too small to show, as layout rounds to whole pixels. */
 const REMEASURE_HEIGHT = 0.01;
@@ -51,14 +56,17 @@ export function PassageField({
   onBlur,
   onType,
   onCaretMove,
-  onSubmit,
+  onKey,
+  wide,
+  minHeight = 0,
 }: PassageFieldProps) {
   const media = useMedia();
+  const large = wide ?? media.md;
   const [width, setWidth] = useState(0);
   // React Native measures the field before it takes a text set by code, so a suggestion longer than the
   // draft it replaces would be cut off. A second render with another height measures it again.
   const isMeasured = useDeferredValue(value) === value || isWeb;
-  const { fontSize, lineHeight } = passageType(media.md);
+  const { fontSize, lineHeight } = passageType(large);
   const minLines = bare ? 2 : 3;
   const lines = growsWithText() ? minLines : passageFieldLines(value, width, fontSize, minLines);
 
@@ -76,20 +84,28 @@ export function PassageField({
         onChange(text);
         onType?.(text);
       }}
-      {...(placeholder === undefined ? {} : { placeholder })}
+      {...(placeholder === undefined ? {} : { placeholder, placeholderTextColor: "muted" })}
       {...(onFocus === undefined ? {} : { onFocus })}
       {...(onBlur === undefined ? {} : { onBlur })}
       onSelectionChange={(event) => {
         onCaretMove?.(event.nativeEvent.selection.end);
       }}
       onKeyDown={(event: unknown) => {
-        if (onSubmit !== undefined && isSubmitChord(event)) {
-          onSubmit();
-        }
+        onKey?.(event);
       }}
-      minH={lines * lineHeight + (isMeasured ? 0 : REMEASURE_HEIGHT)}
+      {...(!isWeb &&
+        onKey !== undefined && {
+          onKeyPress: ({ nativeEvent }) => {
+            if (nativeEvent.key === "Backspace") {
+              onKey(nativeEvent);
+            }
+          },
+        })}
+      // iOS can measure the field from text a few letters old while a person types fast.
+      minH={Math.max(lines * lineHeight, minHeight) + (isMeasured ? 0 : REMEASURE_HEIGHT)}
       h="auto"
       {...GROWS_WITH_TEXT_PROPS}
+      {...DRAG_SCROLLS_PAGE_PROPS}
       onLayout={(event) => {
         setWidth(event.nativeEvent.layout.width);
       }}
@@ -99,8 +115,10 @@ export function PassageField({
             outlineWidth: 0,
             bg: "transparent",
             p: "0",
-            fontSize: "xl md:2xl",
-            lineHeight: "2xl md:3xl",
+            color: "draft",
+            caretColor: "primary",
+            fontSize,
+            lineHeight: large ? "36px" : "32px",
           }
         : {})}
     />

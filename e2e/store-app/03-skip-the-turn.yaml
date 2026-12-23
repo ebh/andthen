@@ -1,43 +1,45 @@
 appId: page.andthen.app
 ---
-- runFlow:
-    file: subflows/start-story.yaml
+# The host starts a story, Bea joins it and takes the turn, and the phone joins after her, so the
+# phone is next when it skips Bea.
+- runScript:
+    file: scripts/new-writer.js
     env:
-      OPENING: The tide table was wrong again.
+      WHO: host
+      BASE: Host
 - runScript:
     file: scripts/new-writer.js
     env:
       WHO: bea
       BASE: Bea
-- runScript:
-    file: scripts/new-writer.js
+- runFlow:
+    file: subflows/second-writer.yaml
     env:
-      WHO: cy
-      BASE: Cy
+      ACTION: start
+      DEVICE_TOKEN: ${output.hostToken}
+      NAME: ${output.hostName}
+      TEXT: The tide table was wrong again.
 - runFlow:
     file: subflows/second-writer.yaml
     env:
       ACTION: join
-      STORY_ID: ${output.storyId}
+      STORY_ID: ${output.startedStoryId}
       DEVICE_TOKEN: ${output.beaToken}
       NAME: ${output.beaName}
 - runFlow:
-    file: subflows/second-writer.yaml
+    file: subflows/join-by-app-link.yaml
     env:
-      ACTION: join
-      STORY_ID: ${output.storyId}
-      DEVICE_TOKEN: ${output.cyToken}
-      NAME: ${output.cyName}
-# Skip is in the story sheet, which the writers' row opens.
+      STORY_ID: ${output.startedStoryId}
+# A right-to-left name is wrapped in invisible characters that keep its direction; ".?" allows for them.
 - extendedWaitUntil:
-    visible: "It’s ${output.beaName}’s turn"
+    visible: "It’s .?${output.beaName}.?’s turn.*"
     timeout: 15000
-- tapOn: "It’s ${output.beaName}’s turn"
+- runFlow: subflows/open-story-details.yaml
+- tapOn: "Skip .?${output.beaName}.?’s turn"
 - extendedWaitUntil:
-    visible: "Skip ${output.beaName}"
-    timeout: 15000
-- tapOn: "Skip ${output.beaName}"
-# The sheet stays open over the page and its turn order names the new holder.
+    visible: "Skip turn"
+    timeout: 10000
+- tapOn: "Skip turn"
 - extendedWaitUntil:
-    visible: "${output.cyName} \\(has the turn\\)"
+    visible: "It’s your turn.*"
     timeout: 15000

@@ -101,9 +101,9 @@ describe("SafeAreaFrame", () => {
     expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: "center" });
   });
 
-  // Pins that the store apps pad the page by the side and bottom insets, so the last control
-  // clears the home indicator, and leave the top to the native header.
-  it("pads the page by the side and bottom insets in a store app", () => {
+  // Pins that the store apps pad the page by the side insets alone. A page scrolls under the header
+  // and the home indicator, and leaves its own room for both.
+  it("pads the page by the side insets in a store app", () => {
     renderPage(
       <NativeSafeAreaFrame>
         <Text>page</Text>
@@ -114,10 +114,10 @@ describe("SafeAreaFrame", () => {
 
     expect(frame).toHaveStyle({
       paddingRight: "3px",
-      paddingBottom: "34px",
       paddingLeft: "5px",
     });
     expect(frame).not.toHaveStyle({ paddingTop: "47px" });
+    expect(frame).not.toHaveStyle({ paddingBottom: "34px" });
   });
 });
 

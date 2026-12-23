@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { Configuration, XStack, YStack } from "tamagui";
+
+import { animations } from "../../client/platform/platformAnimations";
+import { Wordmark } from "./Wordmark";
+
+interface PageBarProps {
+  hidden: boolean;
+  wide: boolean;
+  children: ReactNode;
+}
+
+const HEIGHT = 56;
+const ROOM = 64;
+
+export function PageBar({ hidden, children }: PageBarProps) {
+  return (
+    <Configuration animationDriver={animations}>
+      <XStack
+        position="absolute"
+        z={2}
+        t={0}
+        l={0}
+        r={0}
+        minH={HEIGHT}
+        px="3"
+        py="1.5"
+        gap="3"
+        items="center"
+        justify="space-between"
+        bg="background"
+        borderBottomWidth={1}
+        borderColor="soft"
+        transition="quickLessBouncy"
+        y={hidden ? -HEIGHT - 4 : 0}
+        opacity={hidden ? 0 : 1}
+        pointerEvents={hidden ? "none" : "auto"}
+        aria-hidden={hidden}
+      >
+        <YStack shrink={0}>
+          <Wordmark />
+        </YStack>
+        {children}
+      </XStack>
+    </Configuration>
+  );
+}
+
+export function usePageBarRoom(_wide: boolean): number {
+  return ROOM;
+}

@@ -8,7 +8,16 @@ import { renderPage } from "../testing/testRender";
 import { Wordmark as NativeWordmark } from "./Wordmark.native";
 import { YourStoriesLink as NativeYourStoriesLink } from "../domain-components/YourStoriesLink.native";
 
+interface StandInScreenProps {
+  name: string;
+  options: object;
+  dangerouslySingular?: (name: string, params: { storyId: string }) => string;
+}
+
 const screens = vi.hoisted(() => new Map<string, { title?: string; headerBackTitle?: string }>());
+const sharedPages = vi.hoisted(
+  () => new Map<string, (name: string, params: { storyId: string }) => string>(),
+);
 const stack = vi.hoisted((): { listeners: object } => ({ listeners: {} }));
 const openNotifiedStory = vi.hoisted(() => vi.fn<() => void>());
 
@@ -21,8 +30,11 @@ vi.mock("expo-router", () => ({
       return <>{children}</>;
     },
     {
-      Screen: ({ name, options }: { name: string; options: object }) => {
+      Screen: ({ name, options, dangerouslySingular: pageFor }: StandInScreenProps) => {
         screens.set(name, options);
+        if (pageFor !== undefined) {
+          sharedPages.set(name, pageFor);
+        }
 
         return null;
       },
@@ -51,6 +63,18 @@ describe("app navigation", () => {
     expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
     expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
     expect(screens.get("+not-found")).toMatchObject({ title: "Not found" });
+  });
+
+  // Pins that opening one story from another, by a link or a notification, does not stack pages. The
+  // router reuses the page whose name here is the same, so one name for every story means one page.
+  it("shows every story in one page on iOS", () => {
+    renderPage(<NativeAppNavigator />);
+    const pageFor = sharedPages.get("[storyId]");
+
+    expect(pageFor?.("[storyId]", { storyId: "abc12" })).toBeDefined();
+    expect(pageFor?.("[storyId]", { storyId: "abc12" })).toBe(
+      pageFor?.("[storyId]", { storyId: "xyz89" }),
+    );
   });
 
   // Pins that a page coming into view opens a tapped notification's story: a tap that launched the

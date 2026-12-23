@@ -2,56 +2,67 @@ import type { KeyboardEvent } from "react";
 import { Text, isWeb } from "tamagui";
 
 import { isRevealKey } from "../../../client/logic/blocks";
-import { standIn } from "../../../client/logic/standIn";
 
 interface ObscuredPassageProps {
-  text: string;
+  id?: string;
   label: string;
+  webAccessibleName: string;
   onReveal?: () => void;
 }
 
 /**
- * Must stay a `Text`: a button is one box and cannot wrap inline with the words around it. iOS draws
- * no `filter` on nested text, and VoiceOver reads the nested words and ignores an `aria-label` there.
+ * Must stay a `Text`: a button is one box and cannot wrap inline with the words around it. iOS ignores
+ * padding and rounding on nested text, so the tint there is padded with spaces, and VoiceOver reads the
+ * nested words and ignores an `aria-label` there.
  */
-export function ObscuredPassage({ text, label, onReveal }: ObscuredPassageProps) {
+export function ObscuredPassage({ id, label, webAccessibleName, onReveal }: ObscuredPassageProps) {
+  const pressable =
+    onReveal === undefined ? {} : { role: "button" as const, cursor: "pointer", onPress: onReveal };
+  const look = {
+    ...(id !== undefined && { id }),
+    color: "muted",
+    bg: "soft",
+    fontFamily: "body",
+    fontSize: 15,
+  } as const;
+
   if (!isWeb) {
     return (
-      <Text
-        color="muted"
-        {...(onReveal !== undefined && {
-          role: "button" as const,
-          onPress: onReveal,
-          textDecorationLine: "underline",
-        })}
-      >
-        {label}
+      <Text {...look} {...pressable}>
+        {storeAppLabel(label)}
       </Text>
     );
   }
 
-  const behaviour =
-    onReveal === undefined
-      ? { role: "img" as const }
-      : {
-          role: "button" as const,
-          tabIndex: 0,
-          cursor: "pointer",
-          onPress: onReveal,
-          onKeyDown: (event: KeyboardEvent) => {
-            if (isRevealKey(event.key)) {
-              event.preventDefault();
-              onReveal();
-            }
-          },
-        };
-
   return (
-    <Text aria-label={label} {...behaviour}>
-      {/* The blur sits on the filler, so a focus ring on the outer span stays sharp. */}
-      <Text aria-hidden filter="blur(4px)">
-        {standIn(text)}
-      </Text>
+    <Text
+      {...look}
+      display="inline-block"
+      maxW="100%"
+      lineHeight="22px"
+      px={9}
+      py={1}
+      rounded={6}
+      select="none"
+      aria-label={webAccessibleName}
+      {...(onReveal === undefined
+        ? { role: "img" as const }
+        : {
+            ...pressable,
+            tabIndex: 0,
+            onKeyDown: (event: KeyboardEvent) => {
+              if (isRevealKey(event.key)) {
+                event.preventDefault();
+                onReveal();
+              }
+            },
+          })}
+    >
+      {label}
     </Text>
   );
+}
+
+export function storeAppLabel(label: string): string {
+  return `\u00A0${label}\u00A0`;
 }

@@ -7,7 +7,6 @@ import {
   type Extent,
   type WrittenField,
 } from "../../client/logic/scrollPastField";
-import type { Store } from "../../client/services/store";
 import { PageScrollContext } from "./PageScrollContext";
 
 interface TargetLayout {
@@ -23,16 +22,10 @@ interface KeyboardClearance {
   onTargetLayout: (event: TargetLayout, text: string) => void;
 }
 
-/**
- * The browser brings the caret into view itself, but it does not know of a bar that floats over the
- * page. `clearanceBelow` holds that bar's height.
- */
-export function useKeepAboveKeyboard(
-  target: RefObject<unknown>,
-  clearanceBelow?: Store<number>,
-): KeyboardClearance {
+/** The browser brings the caret into view itself, but not the button under the field. */
+export function useKeepAboveKeyboard(target: RefObject<unknown>): KeyboardClearance {
   const page = useContext(PageScrollContext);
-  const [clearance] = useState(() => keepAboveBar(page, target, clearanceBelow));
+  const [clearance] = useState(() => keepInView(page, target));
 
   return clearance;
 }
@@ -40,15 +33,10 @@ export function useKeepAboveKeyboard(
 /** No on-screen keyboard is this short, and no browser toolbar is this tall. */
 const SHORTEST_KEYBOARD = 120;
 
-function keepAboveBar(
-  page: RefObject<unknown>,
-  target: RefObject<unknown>,
-  clearanceBelow: Store<number> | undefined,
-): KeyboardClearance {
+function keepInView(page: RefObject<unknown>, target: RefObject<unknown>): KeyboardClearance {
   let stopFollowing: (() => void) | null = null;
   let pageWidth = 0;
   let pageHeight = 0;
-  let clearance = 0;
   let targetHeight = 0;
 
   function onFocus(): void {
@@ -59,26 +47,21 @@ function keepAboveBar(
 
     pageWidth = page.current.clientWidth;
     pageHeight = page.current.clientHeight;
-    clearance = clearanceBelow?.getSnapshot() ?? 0;
     const resized = new ResizeObserver(([entry]) => {
       if (entry !== undefined) {
         const { clientWidth, clientHeight } = entry.target;
-        followRoom({ pageWidth: clientWidth, pageHeight: clientHeight, clearance });
+        followPageSize(clientWidth, clientHeight);
       }
     });
     resized.observe(page.current);
-    const stopClearance = clearanceBelow?.subscribe(() => {
-      followRoom({ pageWidth, pageHeight, clearance: clearanceBelow.getSnapshot() });
-    });
     // The browser places the caret just after the focus.
     const caretPlaced = setTimeout(() => {
-      if (isKeyboardOpen() || !caretShows(pageHeight - clearance)) {
+      if (isKeyboardOpen() || !caretShows(pageHeight)) {
         scrollTargetIntoView();
       }
     }, 0);
     stopFollowing = () => {
       resized.disconnect();
-      stopClearance?.();
       clearTimeout(caretPlaced);
     };
   }
@@ -88,21 +71,20 @@ function keepAboveBar(
     stopFollowing = null;
   }
 
-  // A writer who has scrolled up to reread is left there: they did not change the room. Turning the phone
-  // wraps the whole story anew, so where the caret was before says nothing, and they are taken to it.
-  function followRoom(next: { pageWidth: number; pageHeight: number; clearance: number }): void {
+  // A writer who has scrolled up to reread is left there: they did not change the page. Turning the phone
+  // wraps the page's text anew, so where the caret was before says nothing, and they are taken to it.
+  function followPageSize(nextWidth: number, nextHeight: number): void {
     // A field that unmounts with the focus gets no blur event.
     if (target.current === null) {
       onBlur();
       return;
     }
 
-    const turned = next.pageWidth !== pageWidth;
-    const previousRoom = pageHeight - clearance;
-    pageWidth = next.pageWidth;
-    pageHeight = next.pageHeight;
-    clearance = next.clearance;
-    if (turned || (pageHeight - clearance !== previousRoom && caretShows(previousRoom))) {
+    const turned = nextWidth !== pageWidth;
+    const previousHeight = pageHeight;
+    pageWidth = nextWidth;
+    pageHeight = nextHeight;
+    if (turned || (pageHeight !== previousHeight && caretShows(previousHeight))) {
       scrollTargetIntoView();
     }
   }
@@ -113,7 +95,7 @@ function keepAboveBar(
     const { height } = event.nativeEvent.layout;
     const growth = height - targetHeight;
     targetHeight = height;
-    if (growth > 0 && caretShows(pageHeight - clearance + growth)) {
+    if (growth > 0 && caretShows(pageHeight + growth)) {
       scrollIfFollowing();
     }
   }
@@ -124,13 +106,13 @@ function keepAboveBar(
     }
   }
 
-  function caretShows(room: number): boolean {
+  function caretShows(height: number): boolean {
     const field = writtenField();
 
     return (
       field !== null &&
       page.current instanceof HTMLElement &&
-      caretLineShows(visibleIn(page.current, room), field)
+      caretLineShows(visibleIn(page.current, height), field)
     );
   }
 
@@ -141,7 +123,7 @@ function keepAboveBar(
       page.current instanceof HTMLElement &&
       target.current instanceof HTMLElement
     ) {
-      const visible = visibleIn(page.current, page.current.clientHeight - clearance);
+      const visible = visibleIn(page.current, page.current.clientHeight);
       const distance = scrollPastField(visible, target.current.getBoundingClientRect(), field);
       if (distance > 0) {
         // Safari on a phone applies a `scrollBy` twice while a field has the caret.
@@ -170,10 +152,10 @@ function isKeyboardOpen(): boolean {
   );
 }
 
-function visibleIn(page: HTMLElement, room: number): Extent {
+function visibleIn(page: HTMLElement, height: number): Extent {
   const { top } = page.getBoundingClientRect();
 
-  return { top, bottom: top + room };
+  return { top, bottom: top + height };
 }
 
 function writtenField(): WrittenField | null {

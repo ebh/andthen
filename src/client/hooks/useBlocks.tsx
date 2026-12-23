@@ -7,7 +7,13 @@ import {
   type ReactNode,
 } from "react";
 
-import { blockIdFor, blocksAnswered, type BlockAction, type BlocksStatus } from "../logic/blocks";
+import {
+  blockIdFor,
+  blocksAnswered,
+  type BlockAction,
+  type BlockChange,
+  type BlocksStatus,
+} from "../logic/blocks";
 import { createBlockList } from "../services/blockList";
 
 export interface BlocksValue {
@@ -23,10 +29,10 @@ export interface BlocksValue {
   /** Says which authors a page is about to show, as their text arrives. It fetches the list again for any it has not seen. */
   authorsSeen: (userIds: readonly string[]) => void;
   /**
-   * Blocks or unblocks the user, then reloads the list. Ignored while another change is out, and
-   * for an unblock of a user the list holds no block on.
+   * Blocks or unblocks the user, then reloads the list, and says how it went. Ignored while
+   * another change is out, and for an unblock of a user the list holds no block on.
    */
-  change: (action: BlockAction, userId: string) => void;
+  change: (action: BlockAction, userId: string) => Promise<BlockChange>;
   /** Loads the list again after it failed. Ignored while a retry is out. */
   tryAgain: () => void;
   /** Whether an answer about the list is on its way, as `status` keeps `failed` until one arrives. */

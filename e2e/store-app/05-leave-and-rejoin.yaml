@@ -1,34 +1,34 @@
 appId: page.andthen.app
 ---
-- runFlow:
-    file: subflows/start-story.yaml
-    env:
-      OPENING: The last bus never came.
+# The phone joins the host's story, so leaving it is the phone's only change to it.
 - runScript:
     file: scripts/new-writer.js
     env:
-      WHO: bea
-      BASE: Bea
+      WHO: host
+      BASE: Host
 - runFlow:
     file: subflows/second-writer.yaml
     env:
-      ACTION: join
-      STORY_ID: ${output.storyId}
-      DEVICE_TOKEN: ${output.beaToken}
-      NAME: ${output.beaName}
-# The live update moves the page, and a tap sent before it lands misses the button.
+      ACTION: start
+      DEVICE_TOKEN: ${output.hostToken}
+      NAME: ${output.hostName}
+      TEXT: The last bus never came.
+- runFlow:
+    file: subflows/join-by-app-link.yaml
+    env:
+      STORY_ID: ${output.startedStoryId}
 - extendedWaitUntil:
-    visible: "It’s ${output.beaName}’s turn"
+    visible: "It’s your turn.*"
     timeout: 15000
-# Leave is in the story sheet, which the writers' row opens.
-- tapOn: "It’s ${output.beaName}’s turn"
+- runFlow: subflows/open-story-details.yaml
+# The details open at part of the screen's height, with Leave below the fold.
 - scrollUntilVisible:
     element: "Leave story"
 - tapOn: "Leave story"
 - extendedWaitUntil:
     visible: "Leave this story\\?"
     timeout: 10000
-# The alert's button and the page's trigger share a label; the alert covers the page, so the first match is the alert's.
+# The alert's button and the row under it share a label, and the alert's comes first.
 - tapOn:
     text: "Leave story"
     index: 0
@@ -36,8 +36,11 @@ appId: page.andthen.app
     visible: "You left the story\\."
     timeout: 15000
 
-# Opening the story's app link (andthen://, which a flow opens instead of the https link the share sheet sends) offers the rejoin.
-- openLink: andthen://${output.storyId}
+# After a restart, the story's app link (andthen://, which a flow opens instead of the https link the
+# share sheet sends) offers the rejoin.
+- launchApp:
+    stopApp: true
+- openLink: andthen://${output.startedStoryId}
 - runFlow:
     when:
       visible: "Open in “And then”?"
@@ -46,11 +49,11 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "You left this story"
     timeout: 15000
-# The paragraph above the button also starts "Rejoin as" and goes on to the turn order, so it is
-# left out; any name the button carries matches.
+# The paragraph above the button also starts "Rejoin as" and goes on to the turn order, so it is left
+# out; any name the button carries matches.
 - tapOn: "Rejoin as (?!.*turn order).*"
-# The writers' row says whose turn it is once the phone is back in the story.
+# The header says whose turn it is once the phone is back in the story.
 - extendedWaitUntil:
-    visible: "It’s .*’s turn|It’s your turn"
+    visible: "It’s your turn.*"
     timeout: 15000
 - assertVisible: ".*The last bus never came\\..*"

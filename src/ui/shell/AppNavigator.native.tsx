@@ -4,6 +4,12 @@ import { useTheme } from "tamagui";
 import { openNotifiedStory } from "../../client/platform/platformNotificationTap.native";
 
 /**
+ * A link or a notification shows its story in the page already open. A second page over it would
+ * leave the first one working underneath, and each one more to go back through.
+ */
+const ONE_STORY_PAGE = (name: string): string => name;
+
+/**
  * The iOS native stack: a header with a large title, the system back button and swipe back. Each
  * route sets its own title; the story has none, so the story is the page and the header stays
  * quiet above it.
@@ -23,7 +29,11 @@ export function AppNavigator() {
       }}
     >
       <Stack.Screen name="index" options={{ title: "And then…", headerLargeTitleEnabled: true }} />
-      <Stack.Screen name="[storyId]" options={{ title: "", headerBackTitle: "Your stories" }} />
+      <Stack.Screen
+        name="[storyId]"
+        dangerouslySingular={ONE_STORY_PAGE}
+        options={{ title: "", headerBackTitle: "Your stories" }}
+      />
       <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
       <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
     </Stack>

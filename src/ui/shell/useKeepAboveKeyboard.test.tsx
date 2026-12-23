@@ -1,13 +1,11 @@
-import { act, renderHook } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createStore } from "../../client/services/store";
 import { PageScrollContext } from "./PageScrollContext";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard";
 
-const PAGE_BOTTOM = 500;
-const BAR_HEIGHT = 170;
+const PAGE_BOTTOM = 330;
 const SCROLLED = 1000;
 const DRAFT = Array.from({ length: 10 }, () => "x".repeat(20)).join("\n");
 
@@ -39,7 +37,7 @@ function layout(height: number) {
   return { nativeEvent: { layout: { height } } };
 }
 
-/** A page whose bottom edge is at 500, a target that ends at `targetEnd`, and the field in it. */
+/** A page whose bottom edge is at 330, a target that ends at `targetEnd`, and the field in it. */
 function setUp({
   targetEnd,
   pageIsElement = true,
@@ -72,9 +70,8 @@ function setUp({
     () => new DOMRect(0, scrolledUp + 10, 300, targetEnd - 10),
   );
 
-  const bar = createStore(BAR_HEIGHT);
   const targetRef: { current: HTMLElement | null } = { current: target };
-  const { result } = renderHook(() => useKeepAboveKeyboard(targetRef, bar), {
+  const { result } = renderHook(() => useKeepAboveKeyboard(targetRef), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <PageScrollContext value={{ current: pageIsElement ? page : {} }}>
         {children}
@@ -86,7 +83,6 @@ function setUp({
     ...result.current,
     field,
     scrolledBy: () => page.scrollTop - SCROLLED,
-    bar,
     /** Moves the target down the screen, as scrolling up to reread does. */
     scrollUp: (distance: number) => {
       scrolledUp = distance;
@@ -119,15 +115,15 @@ describe("useKeepAboveKeyboard in a browser", () => {
     vi.useRealTimers();
   });
 
-  // Pins the case this exists for: the browser stops with the caret at the page's edge, which is
-  // under the floating bar.
-  it("scrolls the target clear of the bar when the keyboard makes the page shorter", () => {
+  // Pins the case this exists for: the browser stops with the caret at the page's edge, and the button
+  // under the field stays out of sight.
+  it("shows the end of the target when the keyboard makes the page shorter", () => {
     const { onFocus, scrolledBy, resizePage } = setUp({ targetEnd: 200 });
     onFocus();
 
-    resizePage(300);
+    resizePage(130);
 
-    expect(scrolledBy()).toBe(200 - (300 - BAR_HEIGHT));
+    expect(scrolledBy()).toBe(200 - 130);
   });
 
   // Pins that a writer who taps early in a long draft still sees where they tapped.
@@ -136,22 +132,22 @@ describe("useKeepAboveKeyboard in a browser", () => {
     field.setSelectionRange(0, 0);
     onFocus();
 
-    resizePage(300);
+    resizePage(130);
 
     expect(scrolledBy()).toBe(0);
   });
 
-  it("does not scroll a target that is already clear of the bar", () => {
+  it("does not scroll a target that already shows", () => {
     const { onFocus, scrolledBy, resizePage } = setUp({ targetEnd: 130 });
     onFocus();
 
-    resizePage(300);
+    resizePage(130);
 
     expect(scrolledBy()).toBe(0);
   });
 
-  // Pins that focus alone moves nothing while the caret shows, even with the end of the target behind the
-  // bar: the observer reports the page's size as it starts, and Safari's toolbar covers a little of it.
+  // Pins that focus alone moves nothing while the caret shows, even with the end of the target below
+  // the page: the observer reports the page's size as it starts, and Safari's toolbar covers a little of it.
   it("does not scroll when a field whose caret shows takes focus", () => {
     openKeyboard(PAGE_BOTTOM - 90);
     const { onFocus, field, scrolledBy } = setUp({ targetEnd: 480 });
@@ -168,7 +164,7 @@ describe("useKeepAboveKeyboard in a browser", () => {
   // Pins the way from the name field to the opening passage: the keyboard is up already, so no change of
   // size is on its way, and "Start the story" would stay behind it.
   it("scrolls once the field takes focus when the keyboard is already open", () => {
-    openKeyboard(300);
+    openKeyboard(130);
     const { onFocus, scrolledBy } = setUp({ targetEnd: 350 });
 
     onFocus();
@@ -178,29 +174,14 @@ describe("useKeepAboveKeyboard in a browser", () => {
     expect(scrolledBy()).toBe(20);
   });
 
-  // Pins that a field reached with the Tab key does not leave its caret under the bar, where the browser
-  // thinks that it shows.
-  it("scrolls when the field takes focus with its caret under the bar", () => {
+  // Pins that a field reached with the Tab key does not leave its caret out of sight.
+  it("scrolls when the field takes focus with its caret below the page", () => {
     const { onFocus, scrolledBy } = setUp({ targetEnd: 480 });
 
     onFocus();
     vi.runAllTimers();
 
     expect(scrolledBy()).toBe(150);
-  });
-
-  // Pins that a caret behind the bar counts as out of sight: the writer had already scrolled it away.
-  it("leaves a caret that was behind the bar when the bar changes", () => {
-    const { onFocus, scrolledBy, bar } = setUp({ targetEnd: 400 });
-    onFocus();
-    vi.runAllTimers();
-    const before = scrolledBy();
-
-    act(() => {
-      bar.update(() => BAR_HEIGHT + 30);
-    });
-
-    expect(scrolledBy()).toBe(before);
   });
 
   it("does not scroll for a focus that is lost at once", () => {
@@ -214,33 +195,17 @@ describe("useKeepAboveKeyboard in a browser", () => {
   });
 
   // Pins that a writer who has scrolled up to reread is not pulled back by a change they did not make,
-  // such as "Your turn passed" in the bar, or the notice of a new version under the page.
-  it("leaves a writer who is rereading where they are when the bar or the page changes", () => {
-    const { onFocus, scrolledBy, scrollUp, resizePage, bar } = setUp({ targetEnd: 300 });
+  // such as the notice of a new version under the page.
+  it("leaves a writer who is rereading where they are when the page changes size", () => {
+    const { onFocus, scrolledBy, scrollUp, resizePage } = setUp({ targetEnd: 300 });
     onFocus();
     vi.runAllTimers();
     scrollUp(600);
 
-    act(() => {
-      bar.update(() => BAR_HEIGHT + 30);
-    });
-    resizePage(440);
-    act(() => {
-      bar.update(() => BAR_HEIGHT);
-    });
+    resizePage(270);
+    resizePage(PAGE_BOTTOM);
 
     expect(scrolledBy()).toBe(0);
-  });
-
-  it("scrolls when the bar grows", () => {
-    const { onFocus, scrolledBy, bar } = setUp({ targetEnd: PAGE_BOTTOM - BAR_HEIGHT });
-    onFocus();
-
-    act(() => {
-      bar.update(() => BAR_HEIGHT + 30);
-    });
-
-    expect(scrolledBy()).toBe(30);
   });
 
   it("follows a field that grows as the writer adds to the end", () => {
@@ -253,13 +218,13 @@ describe("useKeepAboveKeyboard in a browser", () => {
   });
 
   // Pins the growth that decides "showed before": a field that grows by a line pushes the caret, which
-  // was in sight, to just under the bar's edge.
+  // was in sight, to just under the page's edge.
   it("follows a caret that the growth itself has pushed out of sight", () => {
     const { onFocus, onTargetLayout, scrolledBy, scrollUp } = setUp({ targetEnd: 410 });
     onFocus();
     onTargetLayout(layout(370), DRAFT);
     const before = scrolledBy();
-    // The last line, 40 tall, now starts at the bar's top edge.
+    // The last line, 40 tall, now starts at the page's bottom edge.
     scrollUp(-40);
 
     onTargetLayout(layout(410), DRAFT);
@@ -275,7 +240,7 @@ describe("useKeepAboveKeyboard in a browser", () => {
 
     turnPhone(700);
 
-    expect(scrolledBy()).toBe(900 - (PAGE_BOTTOM - BAR_HEIGHT));
+    expect(scrolledBy()).toBe(900 - PAGE_BOTTOM);
   });
 
   // Pins that a field which unmounts with the focus, and so gets no blur event, stops listening.
@@ -316,8 +281,8 @@ describe("useKeepAboveKeyboard in a browser", () => {
     expect(scrolledBy()).toBe(0);
   });
 
-  // Pins that the writer sees what they type after scrolling up to reread: the browser takes a caret
-  // under the bar for one that shows.
+  // Pins that the writer sees what they type after scrolling up to reread: the browser
+  // shows the caret, but not the button under it.
   it("scrolls back to the caret when the writer types", () => {
     const { onFocus, onType, scrolledBy } = setUp({ targetEnd: 350 });
     onFocus();
@@ -339,13 +304,12 @@ describe("useKeepAboveKeyboard in a browser", () => {
   });
 
   it("does nothing before focus, or after the field loses it", () => {
-    const { onFocus, onBlur, onTargetLayout, scrolledBy, bar } = setUp({ targetEnd: 480 });
+    const { onFocus, onBlur, onTargetLayout, scrolledBy } = setUp({ targetEnd: 480 });
 
     onTargetLayout(layout(340), DRAFT);
     onFocus();
     onBlur();
     onTargetLayout(layout(400), DRAFT);
-    bar.update(() => 300);
 
     expect(scrolledBy()).toBe(0);
     expect(resizing.observed).toBe(0);
@@ -369,7 +333,7 @@ describe("useKeepAboveKeyboard in a browser", () => {
   });
 });
 
-/** `height` is what a phone's keyboard leaves of a page that is 500 tall. */
+/** `height` is what a phone's keyboard leaves of a page that is 330 tall. */
 function openKeyboard(height: number): void {
   vi.stubGlobal("visualViewport", { height, scale: 1 });
   vi.spyOn(document.body, "clientHeight", "get").mockReturnValue(PAGE_BOTTOM);

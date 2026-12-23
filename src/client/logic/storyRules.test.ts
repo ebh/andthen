@@ -5,10 +5,8 @@ import {
   canSkipTurn,
   headline,
   myUserId,
-  skipLabel,
   turnAfterLeaving,
   turnAfterSkipping,
-  turnPassedLine,
 } from "./storyRules";
 import { ME, OTHER, THIRD, storyView, userIdOf } from "../testing/testFixtures";
 
@@ -96,16 +94,6 @@ describe("headline", () => {
   });
 });
 
-describe("skipLabel", () => {
-  it.each([
-    [true, "Sam", "Skipping…"],
-    [false, "Sam", "Skip Sam"],
-    [false, null, "Skip this turn"],
-  ])("with skipping %s and holder %s reads %s", (skipping, holderName, label) => {
-    expect(skipLabel(skipping, holderName)).toBe(label);
-  });
-});
-
 describe("turnAfterLeaving", () => {
   it("leaves the turn alone when someone else holds it", () => {
     const view = storyView({ participants: [ME, OTHER, THIRD], holderId: OTHER, lastWriterId: ME });
@@ -159,15 +147,5 @@ describe("turnAfterSkipping", () => {
     expect(
       turnAfterSkipping({ ...view, turn: { ...view.turn, holderId: ME, endsAt: 1 } }),
     ).toBeNull();
-  });
-});
-
-describe("turnPassedLine", () => {
-  it("names who holds the turn now", () => {
-    expect(turnPassedLine("Sam")).toBe("Your turn passed. It’s Sam’s turn.");
-  });
-
-  it("says only that the turn passed while the story waits for someone to join", () => {
-    expect(turnPassedLine(null)).toBe("Your turn passed.");
   });
 });

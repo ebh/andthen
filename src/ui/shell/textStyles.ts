@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 export const wordmarkStyle = {
   fontFamily: "story",
   fontSize: "xl",
@@ -25,3 +27,10 @@ export const landingHeadlineStyle = {
   lineHeight: "4xl md:6xl",
   fontWeight: "600",
 } as const;
+
+export const noteStyle = { fontSize: 15, lineHeight: "22px" } as const;
+
+export const smallNoteStyle = { fontSize: 14, lineHeight: "20px" } as const;
+
+// Spread onto text that must keep its size. A browser has no such setting and rejects the prop.
+export const fixedTextSize = Platform.OS === "web" ? {} : { allowFontScaling: false };

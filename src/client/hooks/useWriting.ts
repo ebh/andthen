@@ -1,0 +1,240 @@
+import { useState } from "react";
+
+import { createPassage } from "../api/api";
+import { lengthAnnouncement } from "../logic/passageLength";
+import {
+  applySuggestion,
+  editDraft,
+  sendOutcome,
+  turnLostLine,
+  undoSuggestion,
+  type DraftState,
+} from "../logic/storyBoard";
+import { isMyTurn } from "../logic/storyRules";
+import { announce } from "../platform/platformAnnounce";
+import { drafts, EMPTY_DRAFT, wasAdded } from "../services/drafts";
+import { lastReadPassage } from "../services/lastReadPassage";
+import { currentSession } from "../services/sessionToken";
+import type { StoryView } from "../../shared/api";
+import { useStore } from "./useStore";
+import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../../shared/validation";
+
+export interface Writing {
+  draft: string;
+  length: number;
+  startsParagraph: boolean;
+  hasReplacedDraft: boolean;
+  suggestionUnchanged: boolean;
+  sending: boolean;
+  error: string | null;
+  turnLost: string | null;
+  focused: boolean;
+  composing: boolean;
+  idle: boolean;
+  ready: boolean;
+  myTurn: boolean;
+  edit: (text: string) => void;
+  setStartsParagraph: (starts: boolean) => void;
+  setFocused: (focused: boolean) => void;
+  send: () => void;
+  pick: (suggestion: string) => void;
+  restore: () => void;
+  discard: () => void;
+}
+
+/** A failure to add a passage. `turnVersion` is null when the turn had moved on already. */
+interface SendError {
+  notice: string;
+  turnVersion: number | null;
+}
+
+interface WritingStory {
+  storyId: string;
+  view: StoryView;
+  refreshFailed: boolean;
+  refetch: () => void;
+  now: number;
+}
+
+export function useWriting({ storyId, view, refreshFailed, refetch, now }: WritingStory): Writing {
+  const myTurn = isMyTurn(view);
+  const [kept] = useState(() => drafts.read(view.me));
+  const [{ draft, replacedDraft }, setDraftState] = useState<DraftState>({
+    draft: kept.text,
+    replacedDraft: kept.replacedDraft ?? null,
+  });
+  const [picked, setPicked] = useState<string | null>(null);
+  const [startsParagraph, setStartsParagraph] = useState(kept.startsParagraph);
+  const [sentAfter, setSentAfter] = useState(kept.sentAfter);
+  const [focused, setFocused] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sentPassageId, setSentPassageId] = useState<string | null>(null);
+  const [error, setError] = useState<SendError | null>(null);
+  const [turnLost, setTurnLost] = useState<string | null>(null);
+  const [viewSeen, setViewSeen] = useState(view);
+  const changesElsewhere = useStore(drafts.changesElsewhere);
+  const [changesSeen, setChangesSeen] = useState(changesElsewhere);
+  const hasDraft = draft.trim() !== "";
+  const length = passageLength(draft);
+
+  if (viewSeen !== view) {
+    setViewSeen(view);
+    if (viewSeen.turn.holderId === view.me && !myTurn && hasDraft && !sending) {
+      setTurnLost(turnLostLine(viewSeen.turn.endsAt, now));
+    }
+  }
+  if (error !== null && !(myTurn && [null, view.turn.version].includes(error.turnVersion))) {
+    setError(null);
+  }
+  if (myTurn && turnLost !== null) {
+    setTurnLost(null);
+  }
+  const sent =
+    sentPassageId !== null &&
+    (refreshFailed || view.passages.some(({ id }) => id === sentPassageId));
+  if (sent || (!sending && wasAdded({ text: draft, startsParagraph, sentAfter }, view, viewSeen))) {
+    const stored = drafts.read(view.me);
+    // Another tab may have saved other words since these were sent.
+    const next = stored.text === draft ? EMPTY_DRAFT : stored;
+    setSentPassageId(null);
+    setSentAfter(next.sentAfter);
+    setSending(false);
+    setDraftState({ draft: next.text, replacedDraft: next.replacedDraft ?? null });
+    setStartsParagraph(next.startsParagraph);
+    if (next.text === "") {
+      setFocused(false);
+    }
+    setTurnLost(null);
+    setError(null);
+  }
+  if (changesElsewhere !== changesSeen) {
+    setChangesSeen(changesElsewhere);
+    const changed = drafts.read(view.me);
+    if (!sending || changed.text === "") {
+      setDraftState({ draft: changed.text, replacedDraft: changed.replacedDraft ?? null });
+      setStartsParagraph(changed.startsParagraph);
+      setSentAfter(changed.sentAfter);
+    }
+  }
+
+  const composing = myTurn || (hasDraft && !sending) || (turnLost !== null && focused);
+  // A field that leaves the page does not say that it lost focus.
+  if (focused && !composing) {
+    setFocused(false);
+  }
+
+  // Words sent are still words: a change would be kept as a draft after the story has them.
+  const change = (next: DraftState, starts = startsParagraph): void => {
+    if (sending) {
+      return;
+    }
+
+    setDraftState(next);
+    setStartsParagraph(starts);
+    setError(null);
+    drafts.save(view.me, {
+      text: next.draft,
+      startsParagraph: starts,
+      sentAfter,
+      replacedDraft: next.replacedDraft,
+    });
+  };
+
+  const send = (): void => {
+    if (sending || !myTurn) {
+      return;
+    }
+    if (!validatePassage(draft).ok) {
+      if (length > MAX_PASSAGE_LENGTH) {
+        announce(`Too long to add. ${(length - MAX_PASSAGE_LENGTH).toString()} characters over.`);
+      }
+
+      return;
+    }
+
+    const session = currentSession();
+    const lastPassageId = view.passages.at(-1)?.id ?? null;
+    setSending(true);
+    setError(null);
+    setSentAfter(lastPassageId);
+    drafts.save(view.me, {
+      text: draft,
+      startsParagraph,
+      sentAfter: lastPassageId,
+      replacedDraft,
+    });
+    void (async () => {
+      const result = await createPassage(storyId, {
+        text: draft,
+        turnVersion: view.turn.version,
+        startsParagraph,
+      });
+      const outcome = sendOutcome(result);
+      if (result.ok) {
+        drafts.clearIfStill(view.me, draft);
+        // The next person on the device has not read this far.
+        if (currentSession() === session) {
+          lastReadPassage.reach(storyId, result.value.passageId);
+        }
+        setSentPassageId(result.value.passageId);
+        refetch();
+      }
+      if (outcome.type === "failed") {
+        setSending(false);
+        setError({
+          notice: outcome.notice,
+          turnVersion: outcome.refetch ? null : view.turn.version,
+        });
+        if (outcome.refetch) {
+          refetch();
+        }
+      }
+    })();
+  };
+
+  return {
+    draft,
+    length,
+    startsParagraph,
+    hasReplacedDraft: replacedDraft !== null,
+    suggestionUnchanged: replacedDraft !== null && draft === picked,
+    sending,
+    error: error?.notice ?? null,
+    turnLost: myTurn || !hasDraft ? null : (turnLost ?? turnLostLine(null, now)),
+    focused,
+    composing,
+    idle: myTurn && !focused && !sending && !hasDraft,
+    ready: myTurn && validatePassage(draft).ok,
+    myTurn,
+    edit: (text) => {
+      if (sending) {
+        return;
+      }
+
+      const heard = lengthAnnouncement(length, passageLength(text));
+      if (heard !== null) {
+        announce(heard);
+      }
+      change(editDraft({ draft, replacedDraft }, text));
+    },
+    setStartsParagraph: (starts) => {
+      change({ draft, replacedDraft }, starts);
+    },
+    setFocused,
+    send,
+    pick: (suggestion) => {
+      if (!sending) {
+        setPicked(suggestion);
+      }
+      change(applySuggestion({ draft, replacedDraft }, suggestion));
+    },
+    restore: () => {
+      change(undoSuggestion({ draft, replacedDraft }));
+    },
+    discard: () => {
+      drafts.clear(view.me);
+      setDraftState({ draft: "", replacedDraft: null });
+      setStartsParagraph(false);
+    },
+  };
+}

@@ -1,5 +1,4 @@
-# Starts a story on the phone and leaves its ID in output.storyId (read back from the invite link).
-# Needs OPENING. The name field only shows while the device user has no name.
+# Starts a story on the phone. Needs OPENING. The name field only shows while the device user has no name.
 appId: page.andthen.app
 ---
 - launchApp:
@@ -42,8 +41,4 @@ appId: page.andthen.app
 # The keyboard stays up: the page keeps the form clear of it, and hideKeyboard on iOS starts the
 # story before this tap.
 - tapOn: "Start the story"
-- assertVisible: "Waiting for someone to join"
-# The invite link is http on a development build against pnpm dev, https otherwise.
-- copyTextFrom:
-    text: "https?://.*"
-- evalScript: ${output.storyId = maestro.copiedText.split("/").pop()}
+- assertVisible: "Waiting for someone to join.*"

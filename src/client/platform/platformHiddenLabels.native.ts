@@ -1,8 +1,8 @@
+import { OPENING_HIDDEN_TEXT, hiddenPassageText } from "../logic/blockMessages";
 import type { HiddenLabels } from "./platformHiddenLabels";
 
-/** What a store app shows, and VoiceOver reads, in place of hidden text. It never holds that text. */
+/** VoiceOver reads the words that a store app shows in place of hidden text, so the two are one. */
 export const hiddenLabels: HiddenLabels = {
-  passage: (authorName, reason) =>
-    reason === "blocked" ? `Hidden: you blocked ${authorName}` : "Hidden passage",
-  opening: () => "Hidden opening",
+  passage: hiddenPassageText,
+  opening: () => OPENING_HIDDEN_TEXT,
 };

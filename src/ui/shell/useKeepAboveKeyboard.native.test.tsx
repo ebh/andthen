@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HeaderHeightContext } from "expo-router/react-navigation";
 
-import { createStore } from "../../client/services/store";
 import { PageScrollContext } from "./PageScrollContext";
 import { useKeepAboveKeyboard } from "./useKeepAboveKeyboard.native";
 
@@ -58,9 +57,8 @@ vi.mock("react-native", () => ({
 }));
 
 const PAGE_TOP = 59;
-const BAR = 200;
-const LETTERS: Frame = { screenX: 0, screenY: 540, width: 400, height: 334 };
-const EMOJI: Frame = { ...LETTERS, screenY: 490, height: 384 };
+const LETTERS: Frame = { screenX: 0, screenY: 340, width: 400, height: 334 };
+const EMOJI: Frame = { ...LETTERS, screenY: 290, height: 384 };
 const NO_SIZE: Frame = { screenX: 0, screenY: 0, width: 0, height: 0 };
 
 const TEN_LINES = Array.from({ length: 10 }, () => "x".repeat(20)).join("\n");
@@ -100,14 +98,13 @@ function layout(height: number) {
   return { nativeEvent: { layout: { height } } };
 }
 
-function setUp(page: unknown, clearanceBelow = 0, headerHeight = 0) {
+function setUp(page: unknown, headerHeight = 0) {
   let formTop = 200;
   const scrollToKeyboard = vi.fn<(node: unknown, offset: number, prevent: boolean) => void>();
   const target: { current: ReturnType<typeof framed> | null } = {
     current: framed(FORM_HEIGHT, () => formTop),
   };
   keyboard.field = framed(FIELD_HEIGHT, () => formTop);
-  const clearance = createStore(clearanceBelow);
   const pageRef = {
     current:
       page === "scroller"
@@ -122,7 +119,7 @@ function setUp(page: unknown, clearanceBelow = 0, headerHeight = 0) {
       <PageScrollContext value={pageRef}>{children}</PageScrollContext>
     </HeaderHeightContext>
   );
-  const { result } = renderHook(() => useKeepAboveKeyboard(target, clearance), { wrapper });
+  const { result } = renderHook(() => useKeepAboveKeyboard(target), { wrapper });
 
   const { onFocus, onType, onCaretMove } = result.current;
   onType(TEN_LINES);
@@ -141,9 +138,6 @@ function setUp(page: unknown, clearanceBelow = 0, headerHeight = 0) {
     /** Scrolls the page until the form ends there. */
     scrollFormEndTo: (bottom: number) => {
       formTop = bottom - FORM_HEIGHT;
-    },
-    setClearance: (height: number) => {
-      clearance.update(() => height);
     },
   };
 }
@@ -173,56 +167,6 @@ describe("useKeepAboveKeyboard on a phone", () => {
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP, true);
   });
 
-  // Pins that what floats above the keyboard under the target is kept clear: without it the
-  // story page's floating bar covers the passage field the writer is typing in.
-  it("leaves room under the target for what floats above the keyboard", () => {
-    keyboard.frame = LETTERS;
-    const { focus, scrollToKeyboard, target } = setUp("scroller", 200);
-
-    focus(AT_END);
-
-    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 200, true);
-  });
-
-  // Pins that the clearance is read when the scroll runs, not when focus happened: the bar is
-  // measured only once it mounts, after the page has scrolled to the field.
-  it("uses the clearance as it is when the keyboard has opened", () => {
-    const { focus, scrollToKeyboard, target, setClearance } = setUp("scroller", 0);
-
-    focus(AT_END);
-    setClearance(200);
-    showKeyboard(LETTERS);
-
-    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 200, true);
-  });
-
-  // Pins that a bar which grows while the writer types, such as the turn-passed line, scrolls the
-  // field up again. Without it the last lines of the draft sit under the bar.
-  it("scrolls again when what floats above the keyboard grows while the field has focus", () => {
-    keyboard.frame = LETTERS;
-    const { focus, scrollFormEndTo, scrollToKeyboard, target, setClearance } = setUp(
-      "scroller",
-      BAR,
-    );
-    focus(AT_END);
-    scrollFormEndTo(LETTERS.screenY - BAR);
-    scrollToKeyboard.mockClear();
-
-    setClearance(240);
-
-    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + 240, true);
-  });
-
-  // Pins that a field that is not being typed in is left alone when the bar changes size.
-  it("does not scroll when the clearance changes without focus", () => {
-    keyboard.frame = LETTERS;
-    const { scrollToKeyboard, setClearance } = setUp("scroller", 200);
-
-    setClearance(240);
-
-    expect(scrollToKeyboard).not.toHaveBeenCalled();
-  });
-
   // Pins that the scroll waits for the keyboard to finish opening, since the keyboard's height is
   // only known then.
   it("scrolls once the keyboard has opened", () => {
@@ -239,12 +183,12 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // Pins that a scroll cut short is made again: each time iOS reports the keyboard, React Native may
   // move the page itself, which cancels the scroll under way.
   it("scrolls again when the keyboard reports the same place and the caret is still hidden", () => {
-    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller", BAR);
+    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
     scrollToKeyboard.mockClear();
 
-    // The last line ends on the keyboard's top edge, behind the bar.
+    // The last line ends on the keyboard's top edge, with the button behind it.
     scrollFormEndTo(LETTERS.screenY + FORM_HEIGHT - FIELD_HEIGHT);
     showKeyboard(LETTERS);
 
@@ -252,15 +196,15 @@ describe("useKeepAboveKeyboard on a phone", () => {
   });
 
   // Pins that a taller keyboard, or the same one after the phone turns, moves the page again.
-  // Without it the last lines of the draft are behind the bar the keyboard has lifted.
+  // Without it the button is behind it.
   it.each([
     ["changes height", EMOJI],
     ["turns with the phone", { ...LETTERS, width: 800 }],
   ])("scrolls again when the keyboard %s", (_name, frame) => {
-    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller", 100);
+    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
-    scrollFormEndTo(LETTERS.screenY - 50);
+    scrollFormEndTo(LETTERS.screenY + 20);
     scrollToKeyboard.mockClear();
 
     showKeyboard(frame);
@@ -269,16 +213,14 @@ describe("useKeepAboveKeyboard on a phone", () => {
   });
 
   // Pins that a writer who has scrolled up to reread, with the field still focused, is not pulled back
-  // by a change they did not make, such as "Your turn passed" in the bar.
-  it("leaves a writer who is rereading where they are when the bar or the keyboard changes", () => {
-    const { focus, scrollFormEndTo, scrollToKeyboard, setClearance } = setUp("scroller", BAR);
+  // by a change they did not make.
+  it("leaves a writer who is rereading where they are when the keyboard changes", () => {
+    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
     scrollFormEndTo(1200);
     scrollToKeyboard.mockClear();
 
-    setClearance(240);
-    setClearance(BAR);
     showKeyboard(EMOJI);
 
     expect(scrollToKeyboard).not.toHaveBeenCalled();
@@ -287,7 +229,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // Pins the way back from the suggestions: the sheet hides the keyboard, the page settles lower, and the
   // same keyboard returns with no new focus.
   it("scrolls again when the same keyboard returns", () => {
-    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller", BAR);
+    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
     scrollToKeyboard.mockClear();
@@ -300,7 +242,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
   });
 
   it("leaves a writer who is rereading where they are when the same keyboard returns", () => {
-    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller", BAR);
+    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
     scrollFormEndTo(1200);
@@ -312,24 +254,10 @@ describe("useKeepAboveKeyboard on a phone", () => {
     expect(scrollToKeyboard).not.toHaveBeenCalled();
   });
 
-  // Pins that the bar a writer cannot see past counts: a caret that was under it had already left.
-  it("takes a caret that was behind the bar for one out of sight", () => {
-    keyboard.frame = LETTERS;
-    const { focus, scrollFormEndTo, scrollToKeyboard, setClearance } = setUp("scroller", BAR);
-    focus(AT_END);
-    // The last line is from 440 to 480, and the bar starts at 340.
-    scrollFormEndTo(580);
-    scrollToKeyboard.mockClear();
-
-    setClearance(240);
-
-    expect(scrollToKeyboard).not.toHaveBeenCalled();
-  });
-
   // Pins the finish of React Native's own move: a taller keyboard takes the page to the caret, which
-  // lands just above the keyboard and so behind the bar.
-  it("brings the caret out from behind the bar when a taller keyboard has moved the page", () => {
-    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller", BAR);
+  // lands just above the keyboard, with the button behind it.
+  it("brings the button out from behind a taller keyboard that has moved the page", () => {
+    const { focus, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
     // The last line ends at the taller keyboard's top edge.
@@ -343,16 +271,16 @@ describe("useKeepAboveKeyboard on a phone", () => {
 
   // Pins the distance where the caret's line, not the form's end, sets it. Line six of ten runs from 400
   // to 440 and needs a line of 32 under it, so the page moves by 472 - 340 = 132. React Native would put
-  // the form's end, at 700, on the keyboard's top edge, at 540, so the offset takes that 160 off.
+  // the form's end, at 700, on the keyboard's top edge, at 340, so the offset takes that 360 off.
   it("scrolls no further than the caret's line needs", () => {
     keyboard.frame = LETTERS;
-    const { focus, scrollToKeyboard, target } = setUp("scroller", BAR);
+    const { focus, scrollToKeyboard, target } = setUp("scroller");
 
     focus(TEN_LINES.split("\n").slice(0, 6).join("\n").length);
 
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(
       target.current,
-      PAGE_TOP + 132 - 160,
+      PAGE_TOP + 132 - 360,
       true,
     );
   });
@@ -362,13 +290,13 @@ describe("useKeepAboveKeyboard on a phone", () => {
   it("judges the caret's line at the reader's text size", () => {
     phone.fontScale = 3;
     keyboard.frame = LETTERS;
-    const { focus, scrollToKeyboard, target } = setUp("scroller", BAR);
+    const { focus, scrollToKeyboard, target } = setUp("scroller");
 
     focus(TEN_LINES.split("\n").slice(0, 6).join("\n").length);
 
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(
       target.current,
-      PAGE_TOP + 196 - 160,
+      PAGE_TOP + 196 - 360,
       true,
     );
   });
@@ -377,13 +305,13 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // from 560 to 600, so under a header that ends at 520 there are 40 to spare.
   it("keeps the caret's line below the header", () => {
     keyboard.frame = LETTERS;
-    const { focus, scrollToKeyboard, target } = setUp("scroller", BAR, 520);
+    const { focus, scrollToKeyboard, target } = setUp("scroller", 520);
 
     focus(AT_END);
 
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(
       target.current,
-      PAGE_TOP + 40 - 160,
+      PAGE_TOP + 40 - 360,
       true,
     );
   });
@@ -392,10 +320,8 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // code and reports nothing, so the old position would leave the caret behind the keyboard.
   it("follows the caret to the end of a text that code has put in the field", () => {
     keyboard.frame = LETTERS;
-    const { focus, onTargetLayout, onType, onCaretMove, scrollToKeyboard, target } = setUp(
-      "scroller",
-      BAR,
-    );
+    const { focus, onTargetLayout, onType, onCaretMove, scrollToKeyboard, target } =
+      setUp("scroller");
     focus(AT_END);
     onType("Short");
     onCaretMove("Short".length);
@@ -404,13 +330,13 @@ describe("useKeepAboveKeyboard on a phone", () => {
 
     onTargetLayout(layout(FORM_HEIGHT), TEN_LINES);
 
-    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP + BAR, true);
+    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(target.current, PAGE_TOP, true);
   });
 
   // Pins that a picked suggestion shows even when it is shorter than the draft it replaces.
   it("scrolls to a shorter text that code has put in the field", () => {
     keyboard.frame = LETTERS;
-    const { focus, onTargetLayout, scrollToKeyboard } = setUp("scroller", BAR);
+    const { focus, onTargetLayout, scrollToKeyboard } = setUp("scroller");
     onTargetLayout(layout(FORM_HEIGHT), TEN_LINES);
     focus(AT_END);
     scrollToKeyboard.mockClear();
@@ -420,11 +346,11 @@ describe("useKeepAboveKeyboard on a phone", () => {
     expect(scrollToKeyboard).toHaveBeenCalledTimes(1);
   });
 
-  // Pins that what happens to a passage after "Add to the story" moves nobody who has scrolled up to
+  // Pins that what happens to a passage after "Start the story" moves nobody who has scrolled up to
   // reread: a send that fails puts an error line under the field, and one that works empties it.
   it("leaves a writer who is rereading where they are when their passage fails to send or is sent", () => {
     keyboard.frame = LETTERS;
-    const { focus, onTargetLayout, scrollFormEndTo, scrollToKeyboard } = setUp("scroller", BAR);
+    const { focus, onTargetLayout, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
     onTargetLayout(layout(FORM_HEIGHT), TEN_LINES);
     focus(AT_END);
     scrollFormEndTo(1200);
@@ -439,7 +365,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
   });
 
   // Pins the growth that decides "showed before": a field that grows by a line pushes the caret, which
-  // was in sight, to just under the bar's edge.
+  // was in sight, to just under the keyboard's edge.
   it("follows a caret that the growth itself has pushed out of sight", () => {
     keyboard.frame = LETTERS;
     const { focus, onTargetLayout, scrollFormEndTo, scrollToKeyboard } = setUp("scroller");
@@ -476,16 +402,12 @@ describe("useKeepAboveKeyboard on a phone", () => {
 
   // Pins that nothing scrolls against a keyboard of no size, whose top edge is the top of the screen.
   it("does not scroll while the app is in the background", () => {
-    const { focus, onTargetLayout, onType, scrollToKeyboard, setClearance } = setUp(
-      "scroller",
-      BAR,
-    );
+    const { focus, onTargetLayout, onType, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     showKeyboard(LETTERS);
     showKeyboard(NO_SIZE);
     scrollToKeyboard.mockClear();
 
-    setClearance(240);
     onType(TEN_LINES);
     onTargetLayout(layout(900), TEN_LINES);
 
@@ -508,7 +430,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
   });
 
   // Pins that the page follows the draft as it wraps onto a new line, which React Native does not do:
-  // without it the line being typed goes behind the bar.
+  // without it the line being typed goes behind the keyboard.
   it("scrolls when the target grows, and only then", () => {
     keyboard.frame = LETTERS;
     const { focus, onTargetLayout, scrollToKeyboard } = setUp("scroller");
@@ -527,12 +449,11 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // Pins that a writer who taps an earlier line of a long draft keeps it in view, whatever moves the
   // page: scrolling to the end of the draft would take it off the top of a small phone.
   it("never scrolls the caret's line away", () => {
-    const { focus, onTargetLayout, scrollToKeyboard, setClearance } = setUp("scroller", 200);
+    const { focus, onTargetLayout, scrollToKeyboard } = setUp("scroller");
 
     focus(ON_LINE_ONE);
     showKeyboard(LETTERS);
     showKeyboard(EMOJI);
-    setClearance(210);
     onTargetLayout(layout(900), TEN_LINES);
 
     expect(scrollToKeyboard).not.toHaveBeenCalled();
@@ -557,7 +478,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // deleting the end of a long draft would otherwise scroll to the old place of the caret.
   it("waits for the caret when the writer types", () => {
     keyboard.frame = LETTERS;
-    const { focus, onType, onCaretMove, onBlur, scrollToKeyboard } = setUp("scroller", BAR);
+    const { focus, onType, onCaretMove, onBlur, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     scrollToKeyboard.mockClear();
 
@@ -577,7 +498,7 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // as when the writer comes from the name field, the last known caret would be out of date.
   it("waits for the caret when the keyboard is already up", () => {
     keyboard.frame = LETTERS;
-    const { focus, scrollToKeyboard } = setUp("scroller", 200);
+    const { focus, scrollToKeyboard } = setUp("scroller");
 
     focus(ON_LINE_ONE);
 
@@ -619,29 +540,6 @@ describe("useKeepAboveKeyboard on a phone", () => {
     expect(keyboard.hideListeners.size).toBe(0);
   });
 
-  // Pins that the bar growing after the writer has left the field scrolls nothing.
-  it("does not scroll for the clearance once the field has lost focus", () => {
-    keyboard.frame = LETTERS;
-    const { focus, onBlur, scrollToKeyboard, setClearance } = setUp("scroller", 200);
-    focus(AT_END);
-    onBlur();
-    scrollToKeyboard.mockClear();
-
-    setClearance(240);
-
-    expect(scrollToKeyboard).not.toHaveBeenCalled();
-  });
-
-  // Pins that a bar which appears before the keyboard has opened does not scroll the page twice.
-  it("leaves the scroll to the keyboard when the clearance changes before it has opened", () => {
-    const { focus, scrollToKeyboard, setClearance } = setUp("scroller", 0);
-    focus(AT_END);
-
-    setClearance(200);
-
-    expect(scrollToKeyboard).not.toHaveBeenCalled();
-  });
-
   // Pins that a second focus with no blur between does not leave the first one's listener behind.
   it("waits once however often the field takes focus", () => {
     const { focus } = setUp("scroller");
@@ -655,13 +553,12 @@ describe("useKeepAboveKeyboard on a phone", () => {
   // Pins that a field which unmounts with the focus, and so gets no blur event, scrolls nothing and
   // stops listening: the next field to open the keyboard would otherwise move the page.
   it("scrolls nothing and stops listening once the field has gone", () => {
-    const { focus, target, scrollToKeyboard, setClearance } = setUp("scroller", 200);
+    const { focus, target, scrollToKeyboard } = setUp("scroller");
     focus(AT_END);
     target.current = null;
 
     showKeyboard(LETTERS);
     target.current = framed(FORM_HEIGHT, () => 200);
-    setClearance(240);
 
     expect(keyboard.listeners.size).toBe(0);
     expect(scrollToKeyboard).not.toHaveBeenCalled();

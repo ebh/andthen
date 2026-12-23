@@ -2,6 +2,7 @@ import { Button, Paragraph, XStack, YStack } from "tamagui";
 
 import { useAppUpdate } from "../../client/platform/platformAppUpdate";
 import { useClientOutdated } from "../../client/services/clientOutdated";
+import { useScreenInsets } from "./useScreenInsets";
 
 /**
  * A quiet bar under the page that says a newer version has been downloaded. It sits below the
@@ -11,15 +12,15 @@ import { useClientOutdated } from "../../client/services/clientOutdated";
 export function UpdateReady() {
   const { updateReady, applyUpdate } = useAppUpdate();
   const outdated = useClientOutdated();
+  const { bottom } = useScreenInsets();
 
   // The status region is always present and only its content comes and goes: a screen reader
   // announces text added to a live region that already exists, but often misses one that appears whole.
   return (
-    <YStack role="status">
+    <YStack role="status" theme="level2" bg="background">
       {updateReady && !outdated && (
         <XStack
-          theme="level2"
-          bg="background"
+          mb={bottom}
           borderTopWidth={1}
           borderColor="border-color"
           px="5"

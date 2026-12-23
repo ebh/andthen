@@ -1,0 +1,145 @@
+import { useState, type Ref } from "react";
+import { Button, Paragraph, Text, YStack, type TamaguiElement } from "tamagui";
+
+import { turnAlertsMessages } from "../../client/platform/platformTurnAlertsMessages";
+import { shareLinkLabel } from "../../client/platform/platformShareLink";
+import { turnLine } from "../../client/logic/turnSummary";
+import { switchFlags, useTurnAlerts } from "../../client/services/turnAlerts";
+import type { StoryView } from "../../shared/api";
+import { BlocksLoadFailure } from "./BlocksLoadFailure";
+import { primaryButton, secondaryButton } from "../shell/buttonStyles";
+import { noteStyle } from "../shell/textStyles";
+
+interface StoryEndProps {
+  view: StoryView;
+  outOfDate: boolean;
+  blocksFailed: boolean;
+  composing: boolean;
+  wide: boolean;
+  justAdded: boolean;
+  endRef: Ref<TamaguiElement>;
+  onRefresh: () => void;
+  onInvite: () => void;
+}
+
+const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of date.";
+
+export function StoryEnd(props: StoryEndProps) {
+  const { view, outOfDate, blocksFailed, composing, wide, endRef } = props;
+  if (!outOfDate && !blocksFailed && composing && view.turn.holderId !== null) {
+    return null;
+  }
+
+  return (
+    <YStack
+      ref={endRef}
+      tabIndex={-1}
+      outlineStyle="none"
+      mt={wide ? 64 : 32}
+      gap={32}
+      items="flex-start"
+    >
+      <BlocksLoadFailure hidesText={blocksFailed} />
+      {outOfDate ? <RefreshFailure onRefresh={props.onRefresh} /> : <Turn {...props} />}
+    </YStack>
+  );
+}
+
+function RefreshFailure({ onRefresh }: { onRefresh: () => void }) {
+  const [trying, setTrying] = useState(false);
+
+  return (
+    <YStack gap={12} items="flex-start">
+      <Paragraph role="alert" {...noteStyle} color="error">
+        {REFRESH_FAILED}
+      </Paragraph>
+      <Button
+        {...secondaryButton}
+        aria-busy={trying}
+        onPress={() => {
+          setTrying(true);
+          setTimeout(() => {
+            setTrying(false);
+          }, TRYING_MS);
+          onRefresh();
+        }}
+      >
+        {trying ? "Trying…" : "Try again"}
+      </Button>
+    </YStack>
+  );
+}
+
+const TRYING_MS = 1000;
+
+function Turn({ view, composing, justAdded, onInvite }: StoryEndProps) {
+  const line = turnLine(view);
+  if (view.turn.holderId === null) {
+    return (
+      <YStack gap={12} items="flex-start">
+        <Paragraph {...noteStyle} color="muted">
+          Nobody else has joined yet. Share the invite link with your friends. The first to join
+          gets the next turn.
+        </Paragraph>
+        <Button {...primaryButton} onPress={onInvite}>
+          {shareLinkLabel}
+        </Button>
+      </YStack>
+    );
+  }
+  if (composing || line === null) {
+    return null;
+  }
+
+  return (
+    <YStack gap={12} items="flex-start">
+      <Paragraph {...noteStyle} color="muted">
+        {justAdded && "Added. "}
+        <Text {...noteStyle} fontFamily="body" color="color" fontWeight="600">
+          {line.now}
+        </Text>{" "}
+        {line.mine}
+      </Paragraph>
+      <NotifyOffer />
+    </YStack>
+  );
+}
+
+function NotifyOffer() {
+  const { state, turnOn } = useTurnAlerts();
+  const [asked, setAsked] = useState(false);
+  if (state.type !== "ready") {
+    return null;
+  }
+
+  const { on, busy, failed } = switchFlags(state);
+  if (on) {
+    return asked ? (
+      <Paragraph role="status" {...noteStyle} color="muted">
+        You’ll be told when it’s your turn.
+      </Paragraph>
+    ) : null;
+  }
+
+  return (
+    <>
+      <Button
+        {...secondaryButton}
+        aria-busy={busy}
+        onPress={() => {
+          setAsked(true);
+          if (!busy) {
+            void turnOn();
+          }
+        }}
+      >
+        {busy ? "Turning on…" : "Notify me when it’s my turn"}
+      </Button>
+      {failed && (
+        <Paragraph role="alert" {...noteStyle} color="error">
+          {turnAlertsMessages.turnOnFailed}
+        </Paragraph>
+      )}
+    </>
+  );
+}

@@ -7,7 +7,6 @@ import { useMedia } from "tamagui";
 import { caretInNewText } from "../../client/logic/caretInNewText";
 import { passageType, type PassageType } from "../../client/logic/passageFieldHeight";
 import { caretLineShows, scrollPastField, type Extent } from "../../client/logic/scrollPastField";
-import type { Store } from "../../client/services/store";
 import { PageScrollContext } from "./PageScrollContext";
 
 interface TargetLayout {
@@ -65,17 +64,13 @@ const SCROLL_ANIMATION_MS = 400;
 /**
  * The page's own `automaticallyAdjustKeyboardInsets` only brings the field into view as the keyboard
  * opens, so a button under the field, or the line being typed, would end up behind the keyboard.
- * `clearanceBelow` holds the height of what floats above the keyboard under the target.
  */
-export function useKeepAboveKeyboard(
-  target: RefObject<unknown>,
-  clearanceBelow?: Store<number>,
-): KeyboardClearance {
+export function useKeepAboveKeyboard(target: RefObject<unknown>): KeyboardClearance {
   const page = useContext(PageScrollContext);
   const headerBottom = useContext(HeaderHeightContext) ?? 0;
   const { md: isWide } = useMedia();
   const { fontScale } = useWindowDimensions();
-  const [follower] = useState(() => keepAboveKeyboard(page, target, clearanceBelow));
+  const [follower] = useState(() => keepAboveKeyboard(page, target));
 
   const { fontSize, lineHeight } = passageType(isWide);
   const surroundings = {
@@ -98,16 +93,11 @@ export function useKeepAboveKeyboard(
   };
 }
 
-function keepAboveKeyboard(
-  page: RefObject<unknown>,
-  target: RefObject<unknown>,
-  clearanceBelow: Store<number> | undefined,
-): KeyboardFollower {
+function keepAboveKeyboard(page: RefObject<unknown>, target: RefObject<unknown>): KeyboardFollower {
   let stopFollowing: (() => void) | null = null;
   let caretReported: ReturnType<typeof setTimeout> | undefined;
   let takenToCaretAt = Number.NEGATIVE_INFINITY;
   let keyboardFrame: KeyboardMetrics | null = null;
-  let clearance = 0;
   let targetHeight = 0;
   let written: Written = {
     text: "",
@@ -122,15 +112,6 @@ function keepAboveKeyboard(
 
     written = { ...written, ...surroundings };
     keyboardFrame = openKeyboard();
-    clearance = clearanceBelow?.getSnapshot() ?? 0;
-    const stopClearance = clearanceBelow?.subscribe(() => {
-      const previous = clearance;
-      clearance = clearanceBelow.getSnapshot();
-      const keyboard = openKeyboard();
-      if (keyboard !== null) {
-        scrollTargetIntoView(keyboard.screenY - previous);
-      }
-    });
     const shown = Keyboard.addListener("keyboardDidShow", ({ endCoordinates }) => {
       if (endCoordinates.height > 0) {
         const previous = keyboardFrame;
@@ -145,7 +126,6 @@ function keepAboveKeyboard(
     stopFollowing = () => {
       shown.remove();
       hidden.remove();
-      stopClearance?.();
     };
     if (keyboardFrame !== null) {
       scrollOnceCaretIsReported();
@@ -205,11 +185,11 @@ function keepAboveKeyboard(
     }
 
     const onTheWayToCaret = Date.now() - takenToCaretAt < SCROLL_ANIMATION_MS;
-    scrollTargetIntoView(onTheWayToCaret ? undefined : keyboard.screenY - clearance + growth);
+    scrollTargetIntoView(onTheWayToCaret ? undefined : keyboard.screenY + growth);
   }
 
-  // As the keyboard changes height, React Native moves the page until the caret is just above it, which
-  // is behind what floats there. So a caret anywhere above the keyboard is one the writer is taken to.
+  // As the keyboard changes height, React Native moves the page until the caret is just above it, with
+  // the button under it still hidden. So a caret anywhere above the keyboard is one the writer is taken to.
   function followKeyboard(keyboard: KeyboardMetrics, previous: KeyboardMetrics | null): void {
     if (previous === null || previous.width !== keyboard.width) {
       scrollTargetIntoView();
@@ -241,7 +221,6 @@ function keepAboveKeyboard(
       scrollAboveKeyboard(page.current, target.current, field, {
         ...written,
         keyboardTop: keyboard.screenY,
-        clearance,
         caretShownAbove,
       });
     }
@@ -267,13 +246,11 @@ function scrollAboveKeyboard(
   field: Measurable,
   {
     keyboardTop,
-    clearance,
     headerBottom,
     caretShownAbove,
     ...written
   }: Written & {
     keyboardTop: number;
-    clearance: number;
     /** Leave a page alone whose caret did not show above this. */
     caretShownAbove: number | undefined;
   },
@@ -291,7 +268,7 @@ function scrollAboveKeyboard(
           return;
         }
 
-        const visible = { top, bottom: keyboardTop - clearance };
+        const visible = { top, bottom: keyboardTop };
         const distance = scrollPastField(visible, targetFrame, writtenField);
         if (distance > 0) {
           // React Native puts the target's end at the keyboard's top edge, plus this offset. It

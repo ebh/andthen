@@ -95,6 +95,45 @@ self.addEventListener("message", (event) => {
   }
 });
 
+test("the notice stays at the foot of the page while a story opens for the first time", async ({
+  page,
+  names,
+  baseURL,
+}) => {
+  const proxy = await startVersionProxy(baseURL ?? "");
+
+  try {
+    const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+    await joinStory(page, `/${storyId}`, names.ana);
+    await page.goto(proxy.url);
+    await offerNewVersion(page, proxy);
+    // A page that is empty for a few frames lets the notice up to the top, too briefly for a check
+    // that waits for the page to settle.
+    await page.evaluate(() => {
+      const tops = new Set<number>();
+      const look = (): void => {
+        const notice = [...document.querySelectorAll("[role=status]")].find(({ textContent }) =>
+          textContent.includes("A new version is ready."),
+        );
+        tops.add(Math.round(notice?.getBoundingClientRect().top ?? -1));
+        requestAnimationFrame(look);
+      };
+      look();
+      Object.assign(window, { noticeTops: tops });
+    });
+
+    await page.getByRole("region", { name: "Your stories" }).getByRole("link").click();
+    await expect(page.getByLabel("Your passage")).toBeVisible();
+
+    const places = await page.evaluate(() =>
+      "noticeTops" in window && window.noticeTops instanceof Set ? window.noticeTops.size : 0,
+    );
+    expect(places).toBe(1);
+  } finally {
+    await proxy.close();
+  }
+});
+
 // A story fills the window and keeps bars of its own at the foot of it, where the notice also sits.
 // Playwright clicks only what a pointer can reach, so a bar laid over the notice fails these.
 for (const { name, viewport } of [

@@ -6,12 +6,14 @@ const serwists = vi.hoisted(() => {
     readonly listeners = new Map<string, () => void>();
     readonly register = vi.fn<
       () => Promise<{
+        active: object;
         waiting: object | null;
         installing: null;
         unregister: () => Promise<boolean>;
       }>
     >(() =>
       Promise.resolve({
+        active: {},
         waiting: state.updateWaiting ? {} : null,
         installing: null,
         unregister: () => Promise.resolve(true),

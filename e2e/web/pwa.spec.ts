@@ -134,6 +134,40 @@ test("the notice stays at the foot of the page while a story opens for the first
   }
 });
 
+test("once one tab has updated, another offers to reload and keeps its draft", async ({
+  page,
+  context,
+  names,
+  baseURL,
+}) => {
+  const proxy = await startVersionProxy(baseURL ?? "");
+
+  try {
+    const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+    await joinStory(page, `/${storyId}`, names.ana);
+    await page.goto(`${proxy.url}/${storyId}`);
+    await page.getByLabel("Your passage").fill("A boat drifted in.");
+    await expectControlled(page);
+    // The slow way to update clears every cache and the worker, and turn notifications with it.
+    await page.evaluate(async () => {
+      await caches.open("still here");
+    });
+    const other = await context.newPage();
+    await other.goto(proxy.url);
+    await offerNewVersion(other, proxy);
+    await update(other);
+
+    await expect(page.getByLabel("Your passage")).toHaveValue("A boat drifted in.");
+    await update(page);
+
+    await expect(page.getByLabel("Your passage")).toHaveValue("A boat drifted in.");
+    await expect(page.getByRole("button", { name: "Update" })).toHaveCount(0);
+    expect(await page.evaluate(async () => caches.has("still here"))).toBe(true);
+  } finally {
+    await proxy.close();
+  }
+});
+
 // This build has every page in one script, so the tests ask for a file that is not there, just after
 // moving in the app, as an older build does to open a page.
 test.describe("a tab that asks for a file an older build had", () => {

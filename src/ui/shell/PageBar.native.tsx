@@ -1,0 +1,73 @@
+import { Host, Rectangle } from "@expo/ui/swift-ui";
+import { foregroundStyle, glassEffect } from "@expo/ui/swift-ui/modifiers";
+import { Stack } from "expo-router";
+import type { ReactNode } from "react";
+import { Platform, StyleSheet, useWindowDimensions } from "react-native";
+import { YStack } from "tamagui";
+
+import { EdgeFade } from "./EdgeFade";
+import { useScreenInsets } from "./useScreenInsets";
+
+interface PageBarProps {
+  hidden: boolean;
+  wide: boolean;
+  children: ReactNode;
+}
+
+const PHONE_BAR = 54;
+const WIDE_BAR = 68;
+const GLASS_BOTTOM = 67;
+const BACK_BUTTON_AND_GAPS = 84;
+const WIDE_MAX = 440;
+// A phone on its side has no top inset, yet iOS 26 still sets its header this far down.
+const HEADER_TOP_WITHOUT_INSET = 24;
+
+export function PageBar({ hidden, wide, children }: PageBarProps) {
+  const { width } = useWindowDimensions();
+  const { top } = useScreenInsets();
+  const maxWidth = wide ? WIDE_MAX : width - BACK_BUTTON_AND_GAPS;
+
+  const title = (
+    <YStack maxW={maxWidth} self="center" rounded={22} {...(!HAS_GLASS && FLAT)}>
+      {HAS_GLASS && (
+        <Host style={StyleSheet.absoluteFill}>
+          <Rectangle modifiers={GLASS} />
+        </Host>
+      )}
+      {children}
+    </YStack>
+  );
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerShown: !hidden,
+          headerTransparent: true,
+          // `PlainHeader` colours the same header before someone joins, and the router keeps that.
+          headerStyle: CLEAR,
+          headerBackButtonDisplayMode: wide ? "default" : "minimal",
+          headerTitle: () => (children === null ? null : title),
+        }}
+      />
+      {/* The header is glass, so the story would show behind it, and behind the clock without it. */}
+      <EdgeFade edge="top" height={hidden ? top : headerTop(top) + GLASS_BOTTOM} solid={hidden} />
+    </>
+  );
+}
+
+const HAS_GLASS = Platform.OS === "ios" && Number.parseInt(Platform.Version, 10) >= 26;
+const GLASS = [
+  foregroundStyle("transparent"),
+  glassEffect({ glass: { variant: "regular", interactive: true }, shape: "capsule" }),
+];
+const CLEAR = { backgroundColor: "transparent" } as const;
+const FLAT = { bg: "background", borderWidth: 1, borderColor: "soft" } as const;
+
+export function usePageBarRoom(wide: boolean): number {
+  return headerTop(useScreenInsets().top) + (wide ? WIDE_BAR : PHONE_BAR);
+}
+
+function headerTop(topInset: number): number {
+  return HAS_GLASS && topInset === 0 ? HEADER_TOP_WITHOUT_INSET : topInset;
+}

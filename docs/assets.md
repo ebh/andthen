@@ -62,7 +62,8 @@ An icon the script cannot draw from the foreground glyph (a hand-tuned small siz
 
 ## Licences of third-party files
 
-| Files                              | From                                                            | Licence                   |
-| ---------------------------------- | --------------------------------------------------------------- | ------------------------- |
-| Inter, Source Serif 4 fonts        | `@expo-google-fonts/inter`, `@expo-google-fonts/source-serif-4` | SIL Open Font License 1.1 |
-| The glyph in `icon-foreground.svg` | Outline of "A" in Source Serif 4                                | SIL Open Font License 1.1 |
+| Files                                        | From                                                            | Licence                                                                                               |
+| -------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Inter, Source Serif 4 fonts                  | `@expo-google-fonts/inter`, `@expo-google-fonts/source-serif-4` | SIL Open Font License 1.1                                                                             |
+| The glyph in `icon-foreground.svg`           | Outline of "A" in Source Serif 4                                | SIL Open Font License 1.1                                                                             |
+| `src/ui/domain-components/google-logo-*.png` | Google's sign-in branding download                              | Used under Google's [branding guidelines](https://developers.google.com/identity/branding-guidelines) |

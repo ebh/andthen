@@ -157,13 +157,20 @@ describe("SignIn", () => {
     setViewport(1280, 800);
     renderPage(<SignIn />);
 
+    expect(screen.getByRole("heading", { name: /^Write it together/ })).toHaveTextContent(
+      "Write it together, one turn at a time.",
+    );
     expect(screen.getByText("Your email stays private")).toBeInTheDocument();
     expect(screen.getAllByText(PRIVACY_NOTE)).toHaveLength(1);
+    expect(screen.getByText("An account is optional")).toBeInTheDocument();
+    expect(screen.getByText("You can write in a story without signing in.")).toBeInTheDocument();
 
     goTo("#/create");
     expect(screen.getByText("Choosing a password")).toBeInTheDocument();
+    expect(screen.getByText(/^Use at least 15 characters/)).toBeInTheDocument();
     goTo("#/factor-one");
     expect(screen.getByText("Waiting for a code?")).toBeInTheDocument();
+    expect(screen.getByText("Check your spam folder, or send a new one.")).toBeInTheDocument();
     expect(screen.queryByText("Choosing a password")).not.toBeInTheDocument();
 
     act(() => {

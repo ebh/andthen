@@ -139,6 +139,57 @@ describe("focus after a question", () => {
   );
 });
 
+// Pins that a keyboard reaches every tool before a word is written: they went as Tab left the empty
+// field, which dropped focus on the page.
+describe("Tab from an empty field", () => {
+  it.each([
+    { screenSize: "a desk", width: 1440, first: "New paragraph", second: "Suggest" },
+    { screenSize: "a tablet", width: 820, first: "New paragraph", second: "Suggest" },
+    { screenSize: "a phone", width: 390, first: "Suggest", second: "New paragraph" },
+  ])("goes through the tools on $screenSize, and only then puts them away", async (at) => {
+    setViewport(at.width, 1000);
+    const { rerender } = renderPage(board(myTurn));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Write your passage" }));
+
+    await user.tab();
+    expect(tool(at.first)).toHaveFocus();
+    await user.tab();
+    expect(tool(at.second)).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Write your passage" })).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Write your passage" })).toBeInTheDocument();
+
+    // A turn that passes takes the tool with it, and the next turn starts at rest.
+    await user.click(screen.getByLabelText("Your passage"));
+    await user.tab();
+    rerender(inTheme(board({ ...samsTurn, passages: myTurn.passages })));
+    rerender(inTheme(board(myTurn)));
+    expect(screen.getByRole("button", { name: "Write your passage" })).toBeInTheDocument();
+  });
+});
+
+// Pins that the tools go with the focus they were up for. The window's new width draws them again
+// elsewhere, and a browser does not say that the button with focus has gone.
+it("puts the tools away when a narrower window takes the button that had focus", async () => {
+  setViewport(1440, 1000);
+  renderPage(board(myTurn));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Write your passage" }));
+  await user.tab();
+  // Safari skips a control that has no `tabindex` of its own.
+  expect(tool("New paragraph")).toHaveAttribute("tabindex", "0");
+  await user.tab();
+  expect(tool("Suggest")).toHaveFocus();
+
+  act(() => {
+    setViewport(390, 1000);
+  });
+
+  expect(screen.getByRole("button", { name: "Write your passage" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Suggest" })).not.toBeInTheDocument();
+});
+
 describe("focus when what had it goes", () => {
   // Pins that keys and a screen reader stay out of the page a list lies over, where nothing they
   // reach can be seen.
@@ -337,6 +388,10 @@ function board(view: StoryView) {
 
 function turnBar(): HTMLElement {
   return screen.getByRole("button", { name: /Story details$/ });
+}
+
+function tool(name: string): HTMLElement {
+  return screen.getByRole(name === "New paragraph" ? "checkbox" : "button", { name });
 }
 
 function piece(passageId: string): HTMLElement | null {

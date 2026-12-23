@@ -37,6 +37,7 @@ import {
   focused,
   focusIfLost,
   focusInPlace,
+  focusStaysIn,
 } from "../../client/platform/platformFocus";
 import { keyboardHeight } from "../../client/platform/platformKeyboard";
 import { pieceId } from "../../client/logic/pieceId";
@@ -123,6 +124,7 @@ export function StoryBoard({
   // The author's menu takes focus from the field. The dock waits for it to close, or the menu would
   // move under the pointer that opened it, and letting go would choose "Block".
   const [menuOverField, setMenuOverField] = useState(false);
+  const [writingHasFocus, setWritingHasFocus] = useState(false);
   const [revealed, setRevealed] = useState<RevealedPassages>(new Map());
   const [working, setWorking] = useState<StoryActions["working"]>(null);
   const [dockHeight, setDockHeight] = useState(0);
@@ -134,13 +136,24 @@ export function StoryBoard({
   const whoWroteWhatButton = useRef<TamaguiElement>(null);
   const skipButton = useRef<TamaguiElement>(null);
   const leaveButton = useRef<TamaguiElement>(null);
+  const writingArea = useRef<TamaguiElement>(null);
+  const toolsInDock = useRef<TamaguiElement>(null);
   const end = useRef<TamaguiElement>(null);
   const page = useRef<TamaguiElement>(null);
   const inviter = useRef<unknown>(null);
   const lengthLabelId = useId();
 
   const inPage = toolsInPage(kind, keyboard > 0);
-  const idle = writing.idle && !suggesting && !menuOverField;
+  const [toolsWereInPage, setToolsWereInPage] = useState(inPage);
+  // A tool that leaves the page does not say that it lost focus.
+  if (toolsWereInPage !== inPage) {
+    // They are drawn again in the other place, and focus went with the old ones.
+    setToolsWereInPage(inPage);
+    setWritingHasFocus(false);
+  } else if (writingHasFocus && !writing.composing) {
+    setWritingHasFocus(false);
+  }
+  const idle = writing.idle && !suggesting && !menuOverField && !writingHasFocus;
   const picked = view.passages.find(({ id }) => id === pickedPassageId) ?? null;
   const inFront = useIsFocused();
   const unpick = (): void => {
@@ -176,7 +189,7 @@ export function StoryBoard({
     keyboardUp: keyboard > 0,
     passagePicked: picked !== null,
     composing: writing.composing,
-    fieldFocused: writing.focused || menuOverField,
+    fieldFocused: writing.focused || menuOverField || writingHasFocus,
     idle,
     // Until then every field is below the screen, and room for its button would move the opening place.
     fieldBelowScreen: scroll.fieldBelowScreen && (scroll.opened || !wide),
@@ -218,6 +231,15 @@ export function StoryBoard({
         }
       },
     );
+  };
+
+  // The tools would go before a Tab from an empty field could reach them.
+  const leaveWriting = (event: unknown): void => {
+    const stays = focusStaysIn(event, [writingArea.current, toolsInDock.current]);
+    // React may keep an update that changes nothing, and apply it over the reset while rendering.
+    if (stays !== writingHasFocus) {
+      setWritingHasFocus(stays);
+    }
   };
 
   const write = (): void => {
@@ -617,6 +639,8 @@ export function StoryBoard({
               <Composer
                 writing={writing}
                 wide={wide}
+                areaRef={writingArea}
+                onAreaBlur={leaveWriting}
                 fieldRef={field}
                 placeRef={scroll.fieldRef}
                 caretRef={scroll.caretRef}
@@ -711,7 +735,11 @@ export function StoryBoard({
               />
             )
           }
-          writingTools={tools}
+          writingTools={
+            <YStack ref={toolsInDock} {...(isWeb && { onBlur: leaveWriting })}>
+              {tools}
+            </YStack>
+          }
           onWrite={write}
           onGoToArrived={reading.goToArrived}
           onHeight={setDockHeight}

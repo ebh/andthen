@@ -1,4 +1,4 @@
-import { Checkbox, Paragraph, Text, YStack } from "tamagui";
+import { Checkbox, Paragraph, Text, YStack, isWeb } from "tamagui";
 
 import { keepsFieldFocus } from "../shell/buttonStyles";
 import { fixedTextSize, smallNoteStyle } from "../shell/textStyles";
@@ -12,6 +12,7 @@ interface NewParagraphProps {
 }
 
 const LABEL = "New paragraph";
+const FOCUS_RING_ROOM = 6;
 
 export function NewParagraph({ checked, onChange, look, largestTextScale }: NewParagraphProps) {
   return (
@@ -21,6 +22,8 @@ export function NewParagraph({ checked, onChange, look, largestTextScale }: NewP
         onChange(next === true);
       }}
       aria-label={LABEL}
+      // Safari's Tab skips a control that has none.
+      {...(isWeb && { tabIndex: 0 })}
       flexDirection="row"
       items="center"
       justify="center"
@@ -29,7 +32,8 @@ export function NewParagraph({ checked, onChange, look, largestTextScale }: NewP
       minH={44}
       minW={44}
       gap={8}
-      px={look === "words" ? 0 : look === "sign" ? 0 : 8}
+      px={look === "words" ? FOCUS_RING_ROOM : look === "sign" ? 0 : 8}
+      mx={look === "words" ? -FOCUS_RING_ROOM : 0}
       shrink={0}
       cursor="pointer"
       borderWidth={0}

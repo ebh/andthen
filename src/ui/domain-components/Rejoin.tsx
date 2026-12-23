@@ -1,10 +1,6 @@
-import { useState } from "react";
 import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
-import { rejoinStory } from "../../client/api/api";
-import { joinOutcome } from "../../client/logic/joinOutcome";
-import { describeFailure } from "../../client/logic/messages";
-import { MAX_PARTICIPANTS } from "../../shared/validation";
+import { useRejoin } from "../../client/hooks/useRejoin";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { Opening } from "./Opening";
 import { pageTitleStyle } from "../shell/textStyles";
@@ -32,26 +28,7 @@ export function Rejoin({
   openingIsMine,
   onRejoined,
 }: RejoinProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [rejoining, setRejoining] = useState(false);
-  const [full, setFull] = useState(false);
-
-  const rejoin = (): void => {
-    setRejoining(true);
-    setError(null);
-    void (async () => {
-      const result = await rejoinStory(storyId);
-      setRejoining(false);
-      const outcome = joinOutcome(result);
-      if (outcome.type === "joined") {
-        onRejoined();
-        return;
-      }
-
-      setFull(!outcome.canRetry);
-      setError(describeFailure(outcome.failure, FAILURE_MESSAGES));
-    })();
-  };
+  const { rejoin, rejoining, error, full } = useRejoin(storyId, onRejoined);
 
   return (
     <YStack gap="3" items="flex-start">
@@ -73,8 +50,3 @@ export function Rejoin({
     </YStack>
   );
 }
-
-const FAILURE_MESSAGES = {
-  story_full: `This story is full (${MAX_PARTICIPANTS.toString()} writers), so you can’t rejoin it.`,
-  stale_turn: "The story just changed. Try again.",
-};

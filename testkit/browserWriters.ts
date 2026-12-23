@@ -100,7 +100,7 @@ export async function openWriter(browser: Browser, options: WriterOptions): Prom
  */
 export async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/sign-in");
-  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(email);
   // Clerk shows the code boxes before it has sent the code, and a code typed in that gap is
   // refused ("You need to send a verification code before attempting to verify"). The code is
   // sent when Clerk's `prepare_first_factor` call answers, so the page waits for that.

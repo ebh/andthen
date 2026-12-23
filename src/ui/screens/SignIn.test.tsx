@@ -10,6 +10,7 @@ import { dismissTo, routerStub } from "../testing/routerStub";
 import { SignIn } from "./SignIn";
 import { SignIn as NativeSignIn } from "./SignIn.native";
 import { renderPage } from "../testing/testRender";
+import { setViewport } from "../testing/testScreen";
 
 const clerkSignIn = vi.hoisted(() => vi.fn<(props: unknown) => void>());
 const startSSOFlow = vi.hoisted(() => vi.fn<StartSSOFlow>());
@@ -28,9 +29,10 @@ vi.mock("../../client/services/account", () => ({
   addDeviceUserToAccount: vi.fn<() => Promise<void>>(),
 }));
 
-// What the page hands Clerk's form: how it routes, and a colour for every role it draws. A
-// colour is checked only to be set, because the theme owns its value.
+// What the page hands Clerk's form: how it routes, where it goes afterwards, and how it is drawn.
+// A colour or a style is checked only to be set, because the theme owns its value.
 const colour = z.string().min(1);
+const style = z.record(z.string(), z.unknown()).refine((css) => Object.keys(css).length > 0);
 const clerkProps = z.strictObject({
   routing: z.literal("hash"),
   withSignUp: z.literal(true),
@@ -38,6 +40,11 @@ const clerkProps = z.strictObject({
   fallbackRedirectUrl: z.literal("/sign-in"),
   signUpFallbackRedirectUrl: z.literal("/sign-in"),
   appearance: z.strictObject({
+    options: z.strictObject({
+      elevation: z.literal("flush"),
+      termsPageUrl: z.literal("/legal/terms-of-service"),
+      privacyPageUrl: z.literal("/legal/privacy-policy"),
+    }),
     variables: z.strictObject({
       colorBackground: colour,
       colorForeground: colour,
@@ -51,14 +58,27 @@ const clerkProps = z.strictObject({
       colorInputForeground: colour,
       fontFamily: z.literal("Inter_400Regular, system-ui, sans-serif"),
     }),
+    elements: z.record(z.string(), style),
   }),
 });
+
+const PRIVACY_NOTE = /Other writers see the name you pick/;
+
+/** Moves Clerk's form to another step, which it names in the address. */
+function goTo(hash: string): void {
+  act(() => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+}
 
 beforeEach(() => {
   resetClerk();
   dismissTo.mockClear();
   clerkSignIn.mockClear();
   startSSOFlow.mockReset();
+  setViewport(375, 800);
+  window.location.hash = "";
   vi.mocked(addDeviceUserToAccount).mockReset().mockResolvedValue(undefined);
 });
 
@@ -73,6 +93,7 @@ describe("SignIn", () => {
 
     // Clerk is still loading: the form shows, set up for sign-in or sign-up.
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
+    expect(screen.getByText(PRIVACY_NOTE)).toBeInTheDocument();
     expect(screen.getByTestId("clerk-sign-in")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(() => clerkProps.parse(clerkSignIn.mock.lastCall?.[0])).not.toThrow();
@@ -93,6 +114,9 @@ describe("SignIn", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("clerk-sign-in")).not.toBeInTheDocument();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("And then…");
+    expect(screen.getByRole("status", { name: "Signing you in" })).not.toContainElement(heading);
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
     expect(dismissTo).not.toHaveBeenCalled();
 
@@ -102,6 +126,28 @@ describe("SignIn", () => {
       expect(dismissTo).toHaveBeenCalledWith("/");
     });
     expect(addDeviceUserToAccount).toHaveBeenCalledOnce();
+  });
+
+  // Pins what sits beside Clerk's form as it moves between its steps, which it names in the
+  // address. Without it a reader on the code step would still be told about passwords.
+  it("changes the help beside the form with Clerk's step, and drops the phone note after the first", () => {
+    setViewport(1280, 800);
+    renderPage(<SignIn />);
+
+    expect(screen.getByText("Your email stays private")).toBeInTheDocument();
+    expect(screen.getAllByText(PRIVACY_NOTE)).toHaveLength(1);
+
+    goTo("#/create");
+    expect(screen.getByText("Choosing a password")).toBeInTheDocument();
+    goTo("#/factor-one");
+    expect(screen.getByText("Waiting for a code?")).toBeInTheDocument();
+    expect(screen.queryByText("Choosing a password")).not.toBeInTheDocument();
+
+    act(() => {
+      setViewport(375, 800);
+    });
+    expect(screen.queryByText("Waiting for a code?")).not.toBeInTheDocument();
+    expect(screen.queryByText(PRIVACY_NOTE)).not.toBeInTheDocument();
   });
 
   // Pins that a wait that goes on says so. Without it a slow merge looks like a frozen page.

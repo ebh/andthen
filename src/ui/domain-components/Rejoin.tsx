@@ -15,7 +15,7 @@ interface RejoinProps {
   /** The user ID of the opening's author: the user may have blocked them. Missing means unknown. */
   openingAuthorId: string | undefined;
   openingIsMine: boolean;
-  /** Called after the server accepts the rejoin, or says the writer is already back in. */
+  /** Called after the rejoin, or when the story's page has something else to show. */
   onRejoined: () => void;
 }
 

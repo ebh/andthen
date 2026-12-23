@@ -43,7 +43,7 @@ export function useSuggestions(
       const outcome = suggestionsOutcome(
         await resultWithin(SUGGESTIONS_WAIT_LIMIT_MS, requestSuggestions(storyId)),
       );
-      if (outcome.turnLost) {
+      if (outcome.refetch) {
         heard.onTurnLost();
       }
       // Closed, or the turn has passed since: the reply is neither shown nor announced.

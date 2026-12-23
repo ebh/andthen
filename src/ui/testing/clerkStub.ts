@@ -11,7 +11,7 @@ export interface FakeClerk {
   /** The primary email address of the signed-in user. */
   email: string | null;
   getToken: (options?: { skipCache?: boolean }) => Promise<string | null>;
-  signOut: () => Promise<void>;
+  signOut: (callback?: () => void) => Promise<void>;
   /** What `useSignIn().signIn` hands the email form; every call succeeds until a test says not. */
   signInAttempt: SignInAttempt;
   /** What `useSignUp().signUp` hands the email form. */
@@ -89,7 +89,12 @@ function currentSession(): ClerkSession | null | undefined {
   return clerk.isSignedIn ? { status: "active", getToken: clerk.getToken } : null;
 }
 
-const clerkClient: ClerkClient & { readonly loaded: boolean; readonly client: object } = {
+interface StubbedClerkClient extends ClerkClient, Pick<FakeClerk, "signOut"> {
+  readonly loaded: boolean;
+  readonly client: object;
+}
+
+const clerkClient: StubbedClerkClient = {
   get loaded() {
     return clerk.isLoaded;
   },
@@ -99,6 +104,7 @@ const clerkClient: ClerkClient & { readonly loaded: boolean; readonly client: ob
   get session() {
     return currentSession();
   },
+  signOut: (callback) => clerk.signOut(callback),
   addListener(listener) {
     if (clerk.isLoaded) {
       listener({ session: currentSession() });

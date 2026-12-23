@@ -24,7 +24,7 @@ export function useRejoin(storyId: string, onRejoined: () => void): RejoinContro
       const result = await rejoinStory(storyId);
       setRejoining(false);
       const outcome = joinOutcome(result);
-      if (outcome.type === "joined") {
+      if (outcome.type !== "failed") {
         onRejoined();
         return;
       }

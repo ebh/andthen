@@ -16,7 +16,7 @@ import { pageTitleStyle } from "../shell/textStyles";
 
 interface JoinFormProps {
   storyId: string;
-  /** Called after the server accepts the join, or says this browser already joined. */
+  /** Called after the join, or when the story's page has something else to show. */
   onJoined: () => void;
 }
 
@@ -45,7 +45,7 @@ export function JoinForm({ storyId, onJoined }: JoinFormProps) {
       const result = await joinStory(storyId, toSend.request);
       setSubmitting(false);
       const outcome = joinOutcome(result);
-      if (outcome.type === "joined") {
+      if (outcome.type !== "failed") {
         onJoined();
         return;
       }

@@ -22,6 +22,12 @@ describe("describeFailure", () => {
     expect(describeFailure({ type: "unknown_code", status: 418, code: "made_up" })).toBe(GENERIC);
   });
 
+  it("says a refused session could not be checked", () => {
+    expect(describeFailure({ type: "rejected", status: 401, code: "invalid_session_token" })).toBe(
+      "Couldn’t check that you’re signed in. Try again.",
+    );
+  });
+
   it("tells an outdated client to reload", () => {
     expect(describeFailure({ type: "client_outdated" })).toBe(
       "This version of the app is out of date. Reload the page to update.",

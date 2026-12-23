@@ -19,7 +19,15 @@ export function AccountSessionProvider({ children }: { children: ReactNode }) {
     }),
   );
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const value = useMemo<AccountSessionValue>(() => ({ ...state, session }), [state, session]);
+  const value = useMemo<AccountSessionValue>(
+    () => ({
+      ...state,
+      session,
+      // Without a callback Clerk opens the home page once the session has ended.
+      end: () => clerk.signOut(() => undefined),
+    }),
+    [state, session, clerk],
+  );
 
   return <AccountSessionContext.Provider value={value}>{children}</AccountSessionContext.Provider>;
 }

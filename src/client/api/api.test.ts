@@ -552,6 +552,20 @@ describe("the session token on API calls", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  // Pins that a writer whose session is good is not told it was refused: a token that expired while
+  // Clerk is out of reach says nothing about the session.
+  it("reports a connection failure when a signed-in user's fresh token can't be fetched", async () => {
+    setSessionSource({
+      isLoaded: true,
+      isSignedIn: true,
+      getToken: (options) => Promise.resolve(options?.skipCache === true ? null : "stale"),
+    });
+    const fetchMock = stubReplies(rejected(), stories());
+
+    expect(await listMyStories()).toEqual({ ok: false, failure: { type: "network" } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("does not retry other failures", async () => {
     signedInAs("tok-1", "tok-2");
     const fetchMock = stubReplies(jsonResponse(409, { error: "stale_turn" }), stories());

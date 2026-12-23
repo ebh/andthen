@@ -14,6 +14,12 @@ describe("joinOutcome", () => {
     expect(joinOutcome({ ok: false, failure })).toEqual({ type: "joined" });
   });
 
+  it("leaves a refused session to the page, which offers a sign-in", () => {
+    const failure: ApiFailure = { type: "rejected", status: 401, code: "invalid_session_token" };
+
+    expect(joinOutcome({ ok: false, failure })).toEqual({ type: "session_refused" });
+  });
+
   it.each<[string, ApiFailure, boolean]>([
     ["story_full", { type: "rejected", status: 409, code: "story_full" }, false],
     ["stale_turn", { type: "rejected", status: 409, code: "stale_turn" }, true],

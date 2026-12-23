@@ -11,7 +11,10 @@ import {
   storyView,
 } from "../../client/testing/testFixtures";
 import { drafts } from "../../client/services/drafts";
-import { params } from "../testing/routerStub";
+import { setSessionSource } from "../../client/services/sessionToken";
+import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
+import { params, push } from "../testing/routerStub";
 import { Story } from "./Story";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 
@@ -25,6 +28,8 @@ vi.mock("../../client/services/storyLive", () => ({
 }));
 
 beforeEach(() => {
+  resetClerk();
+  window.sessionStorage.clear();
   params["storyId"] = "abc12";
 });
 
@@ -34,6 +39,7 @@ afterEach(() => {
 
 const view = storyView({ participants: [ME, OTHER], holderId: OTHER, lastWriterId: ME });
 const NOT_PARTICIPANT = { error: "not_participant" };
+const REFUSED_SESSION = { error: "invalid_session_token" };
 const LEFT_STORY = {
   error: "left_story",
   participantId: ME,
@@ -331,6 +337,100 @@ describe("Story", () => {
   });
 });
 
+describe("Story, for a writer whose session has ended", () => {
+  beforeEach(() => {
+    push.mockClear();
+    drafts.clearAll();
+  });
+
+  // Pins that a writer in the middle of a passage learns what happened, that their words are safe, and
+  // how to come back. The join form in its place would make them a second person in the story.
+  it("says they are signed out and that their words are kept, and offers a sign-in that returns", async () => {
+    drafts.save(ME, { text: "She ran.", startsParagraph: false, sentAfter: null });
+    const api = stubApi();
+    api.queue("story", jsonResponse(200, view));
+    renderPage(<Story />);
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+
+    const signedIn = {
+      isLoaded: true,
+      isSignedIn: true,
+      getToken: () => Promise.resolve("jwt"),
+    };
+    setSessionSource(signedIn);
+    api.queue("story", jsonResponse(403, NOT_PARTICIPANT));
+    act(() => {
+      setSessionSource({ ...signedIn, isSignedIn: false });
+    });
+
+    expect(await screen.findByRole("heading", { name: "You’ve been signed out" })).toHaveFocus();
+    expect(screen.queryByRole("heading", { name: "Join this story" })).not.toBeInTheDocument();
+    expect(screen.getByText("What you wrote is kept on this device.")).toBeInTheDocument();
+    expect(screen.queryByText("She ran.")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
+
+    // "Sign out" in another tab clears the drafts just after the session ends.
+    act(() => {
+      drafts.clearAll();
+    });
+    expect(screen.queryByText("What you wrote is kept on this device.")).not.toBeInTheDocument();
+
+    expect(storyAfterSignIn.read()).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Sign in" }));
+    expect(storyAfterSignIn.read()).toBe("abc12");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/sign-in?from=story");
+    expect(clerk.signOut).not.toHaveBeenCalled();
+  });
+
+  // Pins that the forms in the story's place lead there too. Their own message has nothing to press.
+  it.each([
+    { form: "rejoin", first: LEFT_STORY, route: "rejoin", button: "Rejoin as Ana" },
+    { form: "join", first: NOT_PARTICIPANT, route: "join", button: "Join" },
+  ] as const)("asks for a sign-in when the server refuses a $form", async (asked) => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(403, asked.first), jsonResponse(401, REFUSED_SESSION));
+    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
+    api.queue(asked.route, jsonResponse(401, REFUSED_SESSION));
+    renderPage(<Story />);
+    const button = await screen.findByRole("button", { name: asked.button });
+    await vi.waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+
+    await userEvent.setup().click(button);
+
+    expect(
+      await screen.findByRole("heading", { name: "You’ve been signed out" }),
+    ).toBeInTheDocument();
+  });
+
+  // Pins the way out when Clerk still holds a session the server refuses: the sign-in page would take
+  // that session for a finished sign-in and come straight back here.
+  it("ends a session the server refuses before it asks for a sign-in", async () => {
+    setSignedIn(true);
+    vi.mocked(clerk.signOut).mockRejectedValueOnce(new Error("offline"));
+    const api = stubApi();
+    api.queue("story", jsonResponse(401, REFUSED_SESSION));
+    renderPage(<Story />);
+    const user = userEvent.setup();
+    const signIn = await screen.findByRole("button", { name: "Sign in" });
+    expect(screen.queryByText("What you wrote is kept on this device.")).not.toBeInTheDocument();
+
+    await user.click(signIn);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t reach the sign-in service. Try again.",
+    );
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(signIn);
+    await vi.waitFor(() => {
+      expect(push).toHaveBeenCalledExactlyOnceWith("/sign-in?from=story");
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(clerk.signOut).toHaveBeenCalledTimes(2);
+  });
+});
+
 type Route = "story" | "me" | "join" | "rejoin";
 type Reply = Response | Promise<Response>;
 
@@ -370,6 +470,12 @@ describe("the header of a page shown where the story was", () => {
       storyId: "abc12",
       reply: jsonResponse(403, NOT_PARTICIPANT),
       says: "Join this story",
+    },
+    {
+      page: "a story whose reader is signed out",
+      storyId: "abc12",
+      reply: jsonResponse(401, REFUSED_SESSION),
+      says: "You’ve been signed out",
     },
     {
       page: "a story to rejoin",

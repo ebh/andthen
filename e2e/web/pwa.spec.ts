@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { startVersionProxy } from "./versionProxy.ts";
+import { startVersionProxy, type VersionProxy } from "./versionProxy.ts";
+import { PHONE, addPassage, apiWriter, joinStory, test } from "./writers.ts";
 
 // The config blocks service workers so route mocks keep working; these tests are about the worker.
 test.use({ serviceWorkers: "allow" });
@@ -93,6 +94,88 @@ self.addEventListener("message", (event) => {
     await proxy.close();
   }
 });
+
+// A story fills the window and keeps bars of its own at the foot of it, where the notice also sits.
+// Playwright clicks only what a pointer can reach, so a bar laid over the notice fails these.
+for (const { name, viewport } of [
+  { name: "a laptop", viewport: { width: 1440, height: 800 } },
+  { name: "a tablet", viewport: { width: 820, height: 1180 } },
+  { name: "a phone", viewport: PHONE },
+]) {
+  test(`on ${name} a writer can update in the middle of a turn, and keeps the draft`, async ({
+    page,
+    names,
+    baseURL,
+  }) => {
+    const proxy = await startVersionProxy(baseURL ?? "");
+
+    try {
+      await page.setViewportSize(viewport);
+      const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+      await joinStory(page, `/${storyId}`, names.ana);
+      // A cookie belongs to a host, not a port, so the writer is still herself through the proxy.
+      await page.goto(`${proxy.url}/${storyId}`);
+      const draft = "A boat drifted in, and nobody was aboard. ".repeat(6).trim();
+      await page.getByLabel("Your passage").fill(draft);
+      await offerNewVersion(page, proxy);
+
+      const send = page.getByRole("button", { name: "Add to the story" });
+      await expect(send).toBeInViewport({ ratio: 1 });
+      await send.click({ trial: true });
+      await update(page);
+
+      await expect(page).toHaveURL(`${proxy.url}/${storyId}`);
+      await expect(page.getByLabel("Your passage")).toHaveValue(draft);
+      await expect(page.getByRole("button", { name: "Update" })).toHaveCount(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test(`on ${name} a writer can update while someone else has the turn`, async ({
+    page,
+    names,
+    baseURL,
+  }) => {
+    const proxy = await startVersionProxy(baseURL ?? "");
+
+    try {
+      await page.setViewportSize(viewport);
+      const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+      await joinStory(page, `/${storyId}`, names.ana);
+      await addPassage(page, "A boat drifted in.");
+      await page.goto(`${proxy.url}/${storyId}`);
+      await expect(page.getByText("A boat drifted in.")).toBeVisible();
+      await offerNewVersion(page, proxy);
+
+      await update(page);
+
+      await expect(page.getByText("A boat drifted in.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Update" })).toHaveCount(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+}
+
+/** Deploys a build that differs only by a comment, and waits until the page offers it. */
+async function offerNewVersion(page: Page, proxy: VersionProxy): Promise<void> {
+  await expectControlled(page);
+  const current = await (await page.request.get("/sw.js")).text();
+  proxy.replaceWorkerScript(`${current}\n// A newer build.`);
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.ready).update();
+  });
+
+  await expect(page.getByText("A new version is ready.")).toBeInViewport({ ratio: 1 });
+}
+
+async function update(page: Page): Promise<void> {
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Update" }).click(),
+  ]);
+}
 
 async function expectShellFromWorker(page: Page, path: string): Promise<void> {
   const response = await page.goto(path);

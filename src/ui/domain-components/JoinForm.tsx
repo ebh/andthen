@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Form, H2, Paragraph } from "tamagui";
+import { Button, Form, H2, Paragraph, XStack } from "tamagui";
 
 import { joinStory } from "../../client/api/api";
 import { joinOutcome } from "../../client/logic/joinOutcome";
@@ -8,10 +8,14 @@ import {
   describeFailure,
   describeNameProblem,
 } from "../../client/logic/messages";
+import { SIGN_IN_FROM_STORY } from "../../client/logic/signInPath";
 import { nameIsSettled, nameStep, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useUserName } from "../../client/hooks/useUserName";
+import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import { NameField } from "./NameField";
+import { RouteLink } from "../shell/RouteLink";
 import { pageTitleStyle } from "../shell/textStyles";
 
 interface JoinFormProps {
@@ -22,10 +26,12 @@ interface JoinFormProps {
 
 /**
  * What a browser that hasn't joined sees: no story text, only a join button, with a name field
- * while the user has no name.
+ * while the user has no name. It may be a writer on a new device or after their session ended, so
+ * it offers a sign-in too: joining would make them a second person in the story.
  */
 export function JoinForm({ storyId, onJoined }: JoinFormProps) {
   const { load, reload } = useUserName();
+  const { isSignedIn } = useAccountSession();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -83,6 +89,19 @@ export function JoinForm({ storyId, onJoined }: JoinFormProps) {
       <Paragraph role="alert" minH="6" color="error">
         {error}
       </Paragraph>
+      {isSignedIn === false && (
+        <XStack flexWrap="wrap" items="center" columnGap="2">
+          <Paragraph color="muted">Already writing in this story?</Paragraph>
+          <RouteLink
+            href={SIGN_IN_FROM_STORY}
+            onPress={() => {
+              storyAfterSignIn.keep(storyId);
+            }}
+          >
+            Sign in
+          </RouteLink>
+        </XStack>
+      )}
     </Form>
   );
 }

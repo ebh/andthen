@@ -154,8 +154,12 @@ describe("Story", () => {
 
     // The name is taken: the message suggests signing in, and the writer can try another.
     joining.finish(jsonResponse(409, { error: "name_taken" }));
-    expect(await screen.findByText(/sign in/)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Someone already uses that name.");
+    expect(await screen.findByText(/sign in/)).toHaveTextContent("Someone already uses that name.");
+    expect(screen.getByText("Already writing in this story?")).toBeInTheDocument();
+    const signIn = screen.getByRole("link", { name: "Sign in" });
+    expect(signIn).toHaveAttribute("href", "/sign-in?from=story");
+    await user.click(signIn);
+    expect(storyAfterSignIn.read()).toBe("abc12");
     expect(screen.getByRole("button", { name: "Join" })).toBeEnabled();
     expect(screen.getByLabelText("Your name")).toHaveValue("  Sam ");
     expect(api.sent("me")).toHaveLength(1);
@@ -173,6 +177,7 @@ describe("Story", () => {
   // reloaded, and a full story ends the attempts. Without it a user who lost their name could
   // never join, or a full story would invite endless retries.
   it("lets a writer with a name join, reloads a stale name, and stops at a full story", async () => {
+    setSignedIn(true);
     const api = stubApi();
     api.queue("story", jsonResponse(403, NOT_PARTICIPANT));
     api.queue(
@@ -190,6 +195,9 @@ describe("Story", () => {
     expect(await screen.findByText("Couldn’t check your name.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    // Someone signed in is not asked to sign in.
+    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
 
     // A known name needs no field, and goes out as no name.
     const join = await screen.findByRole("button", { name: "Join" });

@@ -218,6 +218,67 @@ describe("following the caret", () => {
 
     expect(page.scrolls()).toEqual([542]);
   });
+
+  // Pins that a letter typed right after End on a Mac is seen. End leaves the caret where it was and
+  // scrolls, and the letter comes while the browser is still on its way.
+  it("comes back to a letter typed while the browser was scrolling somewhere else", () => {
+    const page = typedALetter();
+
+    page.report({ y: END });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(page.scrolls()).toHaveLength(2);
+    const { top, bottom } = page.hook().range();
+    expect(top).toBeLessThan(900);
+    expect(bottom).toBeGreaterThan(900 + 64);
+  });
+
+  // Pins that only a scroll by hand after the letter leaves the writer there, not one before it.
+  it("comes back to a letter from a writer who had scrolled by hand before they typed it", () => {
+    const page = typedALetter({ scrolledByHandFirst: true });
+
+    page.report({ y: END });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(page.scrolls()).toHaveLength(2);
+  });
+
+  it.each([
+    [
+      "presses another key",
+      (page: StoryScroll) => {
+        page.keyPressed();
+      },
+    ],
+    [
+      "turns the wheel",
+      (page: StoryScroll) => {
+        page.scroller.grabbed();
+      },
+    ],
+    [
+      "leaves the field",
+      (page: StoryScroll) => {
+        page.leaveCaret();
+      },
+    ],
+  ])("leaves a writer where they went, who after a letter %s", (_what, then) => {
+    const page = typedALetter();
+
+    act(() => {
+      then(page.hook());
+    });
+    page.report({ y: END });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(page.scrolls()).toEqual([542]);
+  });
 });
 
 describe("what is on the screen", () => {
@@ -359,6 +420,27 @@ describe("going somewhere", () => {
   });
 });
 
+/** A writer whose letter has just gone in, on a line the page shows. */
+function typedALetter({ scrolledByHandFirst = false } = {}) {
+  const page = setUp({ coveredBelow: 100, fieldFocused: true });
+  page.field(900);
+  page.report();
+  act(() => {
+    page.hook().caretLineAt(64);
+  });
+  page.userScrolls(542);
+  act(() => {
+    vi.advanceTimersByTime(1000);
+    if (scrolledByHandFirst) {
+      page.hook().scroller.grabbed();
+    }
+    page.hook().followCaret(0);
+    vi.advanceTimersByTime(0);
+  });
+
+  return page;
+}
+
 function element(top: number, height: number) {
   return { getBoundingClientRect: () => ({ top, height }) };
 }
@@ -399,7 +481,7 @@ function setUp(overrides: Partial<StoryScrollFacts>) {
   return {
     hook,
     scrolls: () => scrollTo.mock.calls.map(([{ y }]) => y),
-    report: (size: { viewportHeight?: number; contentHeight?: number } = {}) => {
+    report: (size: { y?: number; viewportHeight?: number; contentHeight?: number } = {}) => {
       move({ viewportHeight: VIEWPORT, contentHeight: CONTENT, ...size });
     },
     userScrolls: (y: number) => {

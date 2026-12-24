@@ -14,6 +14,7 @@ export interface PageScroller {
   /** Holds the page where it is for a moment against a scroll nobody asked for. */
   stay: () => void;
   grabbed: () => void;
+  letGo: () => void;
   isInHand: () => boolean;
   isScrollingItself: () => boolean;
 }
@@ -102,6 +103,9 @@ export function createPageScroller(): PageScroller {
       staying = { y: position.y, until: Date.now() + STAYS_FOR_MS };
     },
     grabbed,
+    letGo() {
+      inHand = false;
+    },
     isInHand: () => inHand,
     // A busy browser can report a jump long after it was asked for.
     isScrollingItself: () => goingTo !== null && (Date.now() < goingTo.until || isWhereSent()),

@@ -313,6 +313,28 @@ describe("a desk writer's suggestions", () => {
   });
 });
 
+// Pins that a key pressed after a letter still scrolls the page, which otherwise goes back to the
+// letter from a scroll that nobody asked for.
+it.each([
+  { title: "goes back to a letter just typed", keys: "s", returns: true },
+  { title: "stays where a key pressed after a letter sent it", keys: "s{End}", returns: false },
+])("$title", async ({ keys, returns }) => {
+  const page = await open(myTurn);
+  const field = screen.getByLabelText("Your passage");
+  await page.placeElement(field.closest("div"), { top: 1500, height: 72 });
+  await page.userScrolls(END);
+  const user = userEvent.setup();
+  await user.type(field, "I looked");
+  await act(() => layout.settle());
+  const before = layout.scrolls.length;
+
+  await user.keyboard(keys);
+  await page.browserScrolls(0);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+
+  expect(layout.scrolls.length > before).toBe(returns);
+});
+
 function turnBar(): HTMLElement | null {
   return screen.queryByRole("button", { name: /Story details$/ });
 }
@@ -391,6 +413,7 @@ async function open(view: StoryView, { placeMark, blocked = [] }: Opening = {}) 
       seen = layout.scrolls.length;
       await scroll(y);
     },
+    browserScrolls: scroll,
     async placeElement(element: Element | null | undefined, box: { top: number; height: number }) {
       if (element === null || element === undefined) {
         throw new Error("Nothing to place");

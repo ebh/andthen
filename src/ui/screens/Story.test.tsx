@@ -290,7 +290,7 @@ describe("Story", () => {
 
   // Pins the way back for a writer who left: the old name and story are offered, a failed
   // rejoin leaves a message and a button that still works, and rejoining opens the board. The
-  // second address checks that a full story stops the rejoin. Without it a writer who left would
+  // second address checks that a full story offers a new one in its place. Without it a writer who left would
   // be stuck on a blank page, or could press on a full story forever.
   it("offers a writer who left their old name, then shows the story once they rejoin", async () => {
     const api = stubApi();
@@ -306,7 +306,9 @@ describe("Story", () => {
 
     expect(await screen.findByRole("heading", { name: "You left this story" })).toBeInTheDocument();
     expect(screen.getByText("“The bell rang once.”")).toBeInTheDocument();
-    expect(screen.getByText(/Rejoin as Ana\. You’ll take the last place/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/If you rejoin, you take the last place in the turn order\.$/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
 
     // A blocked opening author keeps the opening out of the page; blocks.test.ts has the variants.
@@ -336,9 +338,11 @@ describe("Story", () => {
     expect(screen.queryByText("“The bell rang once.”")).not.toBeInTheDocument();
     rerender(inTheme(<Story />, blocked));
 
-    // Held in flight: the button says so and can't be pressed again.
+    // Held in flight: the button says so, and a second press sends nothing (see the count below).
     await user.click(screen.getByRole("button", { name: "Rejoin as Ana" }));
-    expect(await screen.findByRole("button", { name: "Rejoining…" })).toBeDisabled();
+    const busy = await screen.findByRole("button", { name: "Rejoining…" });
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    await user.click(busy);
 
     // The turn moved on: the message says the story changed, and the writer can try again.
     rejoining.finish(jsonResponse(409, { error: "stale_turn" }));
@@ -346,8 +350,8 @@ describe("Story", () => {
     expect(screen.getByRole("button", { name: "Rejoin as Ana" })).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "Rejoin as Ana" }));
-    expect(await screen.findByRole("button", { name: "Rejoining…" })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/^$/);
+    expect(await screen.findByRole("button", { name: "Rejoining…" })).toBeInTheDocument();
+    expect(screen.queryByText(/The story just changed/)).not.toBeInTheDocument();
     rejoiningAgain.finish(noContentResponse());
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
@@ -371,7 +375,9 @@ describe("Story", () => {
     expect(
       await screen.findByText("This story is full (50 writers), so you can’t rejoin it."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rejoin as Ana" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Rejoin as Ana" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/If you rejoin/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
   });
 });
 

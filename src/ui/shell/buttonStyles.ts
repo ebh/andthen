@@ -1,5 +1,7 @@
 import { isWeb } from "tamagui";
 
+export const BUTTON_CORNER = 10;
+
 /** For a `Button.Text`, which does not take the text props its button is given. */
 export const buttonTextStyle = { fontSize: 16, lineHeight: "20px", fontWeight: "600" } as const;
 
@@ -9,7 +11,7 @@ const button = {
   minH: 48,
   py: 8,
   px: 20,
-  rounded: 10,
+  rounded: BUTTON_CORNER,
   ...buttonTextStyle,
   // On iOS a button does not pass its own weight on.
   textProps: { fontWeight: "600" },

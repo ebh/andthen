@@ -15,7 +15,6 @@ import { JoinForm } from "../domain-components/JoinForm";
 import { NotFound } from "./NotFound";
 import { LeftStory } from "../domain-components/LeftStory";
 import { OpeningStory } from "../domain-components/OpeningStory";
-import { Rejoin } from "../domain-components/Rejoin";
 import { SignedOutStory } from "../domain-components/SignedOutStory";
 import { StoryBoard } from "../domain-components/StoryBoard";
 import { StoryFrame } from "../domain-components/StoryFrame";
@@ -84,25 +83,17 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
   if (load.type === "signed_out") {
     return <SignedOutStory storyId={storyId} participantId={load.participantId} />;
   }
-  if (load.type === "left" && wasOpen) {
-    return (
-      <EmptyStoryPage>
-        <LeftStory storyId={storyId} displayName={load.displayName} onRejoined={refetch} />
-      </EmptyStoryPage>
-    );
-  }
   if (load.type === "left" && blocksKnown) {
     return (
-      <SimplePage>
-        <Rejoin
-          storyId={storyId}
-          displayName={load.displayName}
-          opening={load.opening}
-          openingAuthorId={load.openingAuthorId}
-          openingIsMine={load.openingIsMine}
-          onRejoined={refetch}
-        />
-      </SimplePage>
+      <LeftStory
+        storyId={storyId}
+        displayName={load.displayName}
+        opening={load.opening}
+        openingAuthorId={load.openingAuthorId}
+        openingIsMine={load.openingIsMine}
+        replacesStory={wasOpen}
+        onRejoined={refetch}
+      />
     );
   }
   if (load.type === "failed") {

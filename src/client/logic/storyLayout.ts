@@ -77,6 +77,11 @@ function layoutKind(isWeb: boolean, width: number, height: number): StoryLayoutK
   return width >= PAD_MIN_WIDTH && height >= PAD_MIN_HEIGHT ? "pad" : "phone";
 }
 
+/** How wide a desk draws the column that says who wrote what. */
+export function columnWidth(panel: PanelPlace): number {
+  return panel === "over" ? 320 : 264;
+}
+
 function panelPlace(width: number): PanelPlace {
   if (width >= PANEL_BESIDE_MIN_WIDTH) {
     return "beside";

@@ -3,7 +3,7 @@ import { Button, ScrollView, YStack } from "tamagui";
 
 import type { RevealedPassages } from "../../client/logic/blocks";
 import type { OpenPanel } from "../../client/logic/pageCover";
-import type { PanelPlace, StoryLayout } from "../../client/logic/storyLayout";
+import { columnWidth, type PanelPlace, type StoryLayout } from "../../client/logic/storyLayout";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { PassageView, StoryView } from "../../shared/api";
 import { focusHeadingIn } from "../../client/platform/platformFocus";
@@ -38,8 +38,6 @@ interface StoryPanelsProps {
 
 const TITLES = { details: "The story", who: "Who wrote what", suggestions: "Suggestions" } as const;
 const MANY_WRITERS = 6;
-const PANEL_WIDTH = 264;
-const PANEL_OVER_WIDTH = 320;
 
 export function StoryPanels(props: StoryPanelsProps) {
   const { open, layout, onClose } = props;
@@ -80,7 +78,7 @@ function panelContent(open: OpenPanel, props: StoryPanelsProps): PanelContent {
         {open === "suggestions" && props.suggestions}
       </>
     ),
-    overlay: props.toast,
+    foot: props.toast,
   };
 }
 
@@ -94,7 +92,7 @@ function WhoWroteWhatColumn({ panel, ...props }: StoryPanelsProps & { panel: Pan
   const parts = { ...props, open: "who", column: panel } as const;
 
   return (
-    <SideColumn over={panel === "over"} label={TITLES.who} onClose={props.onClose}>
+    <SideColumn panel={panel} label={TITLES.who} onClose={props.onClose}>
       <YStack px={14} pt={18}>
         <Heading {...parts} />
         <Filter {...parts} />
@@ -163,16 +161,18 @@ function List({ view, column, pickedPassageId, ...props }: PanelPartProps) {
 }
 
 function SideColumn({
-  over,
+  panel,
   label,
   onClose,
   children,
 }: {
-  over: boolean;
+  panel: PanelPlace;
   label: string;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const over = panel === "over";
+
   return (
     <>
       {over && (
@@ -199,7 +199,7 @@ function SideColumn({
         b={0}
         r={0}
         z={over ? 21 : 8}
-        w={over ? PANEL_OVER_WIDTH : PANEL_WIDTH}
+        w={columnWidth(panel)}
         bg="background"
         borderLeftWidth={1}
         borderColor="soft"

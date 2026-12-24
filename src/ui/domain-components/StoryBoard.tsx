@@ -17,7 +17,15 @@ import {
   turnHolder,
 } from "../../client/logic/storyRules";
 import { roomBelow } from "../../client/logic/roomBelow";
-import { STORY_COLUMN } from "../../client/logic/storyLayout";
+import {
+  MARGIN_GAP,
+  MARGIN_WIDTH,
+  RAIL_WIDTH,
+  STORY_COLUMN,
+  columnWidth,
+  type StoryLayout,
+} from "../../client/logic/storyLayout";
+import { useFontScale } from "../../client/hooks/useFontScale";
 import { isolated } from "../../client/logic/turnSummary";
 import { useBlocks } from "../../client/hooks/useBlocks";
 import { useNow } from "../../client/hooks/useNow";
@@ -98,7 +106,8 @@ export function StoryBoard({
   const now = useNow(CLOCK_TICK_MS);
   const blocks = useBlocks();
   const keyboard = useStore(keyboardHeight);
-  const { top: topInset } = useScreenInsets();
+  const { top: topInset, bottom: bottomInset } = useScreenInsets();
+  const textScale = useFontScale();
   const topRoom = topRoomFor(layout, usePageBarRoom(wide));
   const me = myUserId(view);
   const myTurn = isMyTurn(view);
@@ -569,9 +578,12 @@ export function StoryBoard({
       onRetry={askForSuggestions}
     />
   );
-  const toastBar = (
+  const barAway = dock.type === "go" && scroll.barHidden;
+  const coveredByDock = barAway ? 0 : dockHeight;
+  const toastAbove = (covered: number): ReactNode => (
     <Toast
       message={toast.message}
+      aboveOther={covered > 0}
       onUndo={toast.close}
       onClose={() => {
         updateThen(toast.close, () => {
@@ -743,6 +755,8 @@ export function StoryBoard({
               dock: dock.type,
               covered: dockHeight,
               keyboard,
+              inset: bottomInset,
+              textScale,
             })}
           />
         </StoryFrame>
@@ -791,7 +805,7 @@ export function StoryBoard({
         writer={writerShown}
         onWriterChange={setWriterShown}
         suggestions={suggestionList}
-        toast={toastBar}
+        toast={toastAbove(0)}
         actions={actions}
         onBack={() => {
           cover.open("details");
@@ -818,7 +832,58 @@ export function StoryBoard({
         onLeave={leave}
         onCancel={cover.cancelQuestion}
       />
-      {(cover.panel === null || desk) && toastBar}
+      {(cover.panel === null || desk) && (
+        <ToastPlace
+          layout={layout}
+          listOpen={cover.panel === "who"}
+          above={coveredByDock + keyboard}
+        >
+          {toastAbove(coveredByDock + keyboard)}
+        </ToastPlace>
+      )}
+    </YStack>
+  );
+}
+
+/** Holds a message at the bottom of the story's column, above the dock and the keyboard. */
+function ToastPlace({
+  layout,
+  listOpen,
+  above,
+  children,
+}: {
+  layout: StoryLayout;
+  listOpen: boolean;
+  above: number;
+  children: ReactNode;
+}) {
+  const desk = layout.kind === "desk";
+  const besideList = listOpen && layout.panel === "over";
+  const right = besideList ? columnWidth(layout.panel) : layout.sideRoom;
+
+  return (
+    <YStack
+      position="absolute"
+      b={above}
+      l={desk ? RAIL_WIDTH + layout.sideRoom : 0}
+      r={desk ? right : 0}
+      // Over the scrim that a list lying over the page draws.
+      z={30}
+      pointerEvents="box-none"
+    >
+      <YStack
+        w="100%"
+        self="center"
+        pointerEvents="box-none"
+        // Centred on the words of the story, which have the names beside them.
+        {...(desk &&
+          !besideList && {
+            maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH,
+            pr: MARGIN_GAP + MARGIN_WIDTH,
+          })}
+      >
+        {children}
+      </YStack>
     </YStack>
   );
 }

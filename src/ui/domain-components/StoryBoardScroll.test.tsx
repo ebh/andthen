@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +27,12 @@ vi.mock("expo-router", async () => (await import("../testing/routerStub")).route
 vi.mock("../../client/services/lastReadPassage", () => ({ lastReadPassage: { reach } }));
 
 vi.setConfig({ testTimeout: 20_000 });
+
+interface Box {
+  top: number;
+  height: number;
+  width?: number;
+}
 
 const VIEWPORT = 600;
 const CONTENT = 2000;
@@ -305,6 +311,86 @@ it("looks for the caret's line with the rest of its word", async () => {
   expect(screen.getByText(/\u200B$/u).textContent).toBe("Well, abcall\u200B");
 });
 
+// Pins that a message lies over nothing a person has to press or read: it sits on whatever is at
+// the bottom of the screen, and in a sheet it takes its own room.
+describe("a short message", () => {
+  it("sits above a phone's main button, and at the foot once that has gone", async () => {
+    const page = await open(myTurn);
+    await page.userScrolls(0);
+    await page.placeElement(dockOf(writeButton()), { top: 826, height: 74 });
+    await blockFromMenu(userEvent.setup());
+
+    const message = placeOf(await screen.findByRole("button", { name: "Undo" }));
+    expect(message).toHaveStyle({ bottom: "74px", left: "0px", right: "0px" });
+
+    await page.userScrolls(300);
+
+    expect(message).toHaveStyle({ bottom: "0px" });
+  });
+
+  it("sits above a desk's main button, in the story's part of the page", async () => {
+    setViewport(1728, 900);
+    const page = await open(myTurn);
+    const tools = writeButton().closest("div")?.parentElement;
+    await page.placeElement(tools, { top: 1500, height: 58 });
+    await page.userScrolls(100);
+    await page.placeElement(dockOf(writeButton()), { top: 826, height: 74 });
+    await blockFromMargin(userEvent.setup());
+
+    expect(placeOf(await screen.findByRole("button", { name: "Undo" }))).toHaveStyle({
+      bottom: "74px",
+      left: "436px",
+      right: "164px",
+    });
+  });
+
+  it("keeps clear of a list that lies over a narrow desk's page", async () => {
+    setViewport(1100, 900);
+    await open(theirTurn);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Who wrote what" }));
+    await user.click(screen.getByRole("button", { name: "Kim" }));
+    await user.click(screen.getByRole("button", { name: "Block Kim" }));
+
+    expect(placeOf(await screen.findByRole("button", { name: "Undo" }))).toHaveStyle({
+      left: "272px",
+      right: "320px",
+    });
+  });
+
+  it("takes its own room under a phone's sheet", async () => {
+    await open(theirTurn);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /turn/ }));
+    const sheet = screen.getByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Who wrote what" }));
+    const list = screen.getByRole("dialog");
+    await user.click(within(list).getByRole("button", { name: "Kim" }));
+    await user.click(within(list).getByRole("button", { name: "Block Kim" }));
+
+    const undo = await within(list).findByRole("button", { name: "Undo" });
+    expect(placeOf(undo)).toBe(placeOf(within(list).getByRole("heading", { level: 2 })));
+  });
+});
+
+// Pins that the button does not shrink under the pointer that has just pressed it.
+it("keeps the width of the button that adds a passage while it is sent", async () => {
+  setViewport(1440, 900);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockReturnValueOnce(Promise.withResolvers<Response>().promise),
+  );
+  const page = await open(myTurn);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Your passage"), "I looked.");
+  const label = screen.getByText("Add to the story").parentElement;
+  await page.placeElement(label, { top: 0, height: 20, width: 124 });
+
+  await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+  expect((await screen.findByText("Adding…")).parentElement).toHaveStyle({ minWidth: "124px" });
+});
+
 describe("a desk writer's suggestions", () => {
   it("brings the suggestions under the field into view", async () => {
     setViewport(1440, 900);
@@ -432,7 +518,7 @@ async function open(view: StoryView, { placeMark, blocked = [] }: Opening = {}) 
       await scroll(y);
     },
     browserScrolls: scroll,
-    async placeElement(element: Element | null | undefined, box: { top: number; height: number }) {
+    async placeElement(element: Element | null | undefined, box: Box) {
       if (element === null || element === undefined) {
         throw new Error("Nothing to place");
       }
@@ -445,4 +531,38 @@ async function open(view: StoryView, { placeMark, blocked = [] }: Opening = {}) 
       await act(() => layout.settle());
     },
   };
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function blockFromMargin(user: User): Promise<void> {
+  await user.click(screen.getByRole("button", { name: "Kim, passage 2" }));
+  await user.click(screen.getByRole("button", { name: "Block" }));
+}
+
+async function blockFromMenu(user: User): Promise<void> {
+  await user.click(screen.getByText("Nobody moved."));
+  await user.click(screen.getByRole("button", { name: "More for Kim" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Block Kim" }));
+}
+
+/** The nearest box round an element that is taken out of the page's flow. */
+function placeOf(element: Element): HTMLElement {
+  for (let at = element.parentElement; at !== null; at = at.parentElement) {
+    if (["absolute", "fixed"].includes(getComputedStyle(at).position)) {
+      return at;
+    }
+  }
+
+  return document.body;
+}
+
+/** The one in the dock, as a desk also has one in the page. */
+function writeButton(): Element {
+  return screen.getAllByRole("button", { name: "Write your passage" }).at(-1) ?? document.body;
+}
+
+/** The box whose height the page takes as the dock's: the one held at the bottom, less its holder. */
+function dockOf(element: Element): Element | null {
+  return placeOf(element).firstElementChild;
 }

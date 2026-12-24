@@ -13,6 +13,7 @@ import { animations } from "../../client/platform/platformAnimations";
 import { AboveKeyboard } from "../shell/AboveKeyboard";
 import { buttonTextStyle, primaryButton } from "../shell/buttonStyles";
 import { Chevron } from "../shell/Chevron";
+import { EdgeFade, FADE } from "../shell/EdgeFade";
 import { useScreenInsets } from "../shell/useScreenInsets";
 
 interface StoryDockProps {
@@ -127,17 +128,23 @@ function WritingBar({ layout, foot, children }: BarProps) {
 
 function MainButtonBar({ layout, foot, hidden, children }: BarProps & { hidden: boolean }) {
   const phone = layout.kind === "phone";
+  const desk = layout.kind === "desk";
 
   return (
     <Configuration animationDriver={animations}>
-      <YStack overflow="hidden" pointerEvents="box-none">
+      <YStack
+        overflow="hidden"
+        pointerEvents="box-none"
+        // Room to draw the fade in, which adds nothing to the height the dock gives.
+        {...(desk && { mt: -FADE, pt: FADE })}
+      >
         <YStack
           bg="background"
-          borderTopWidth={layout.kind === "desk" ? 0 : 1}
+          borderTopWidth={desk ? 0 : 1}
           borderColor="soft"
           pt={10}
           px={phone ? 16 : 20}
-          pb={layout.kind === "desk" ? 16 : foot}
+          pb={desk ? 16 : foot}
           items="center"
           transition="quickLessBouncy"
           y={hidden ? 140 : 0}
@@ -145,6 +152,11 @@ function MainButtonBar({ layout, foot, hidden, children }: BarProps & { hidden: 
           pointerEvents={hidden ? "none" : "auto"}
           aria-hidden={hidden}
         >
+          {desk && (
+            <YStack position="absolute" t={-FADE} l={0} r={0} h={FADE} pointerEvents="none">
+              <EdgeFade edge="bottom" height={FADE} />
+            </YStack>
+          )}
           {phone ? (
             <YStack w="100%" maxW={480}>
               {children}

@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Button, Paragraph, Progress, XStack, YStack, isWeb } from "tamagui";
+import { Button, Paragraph, XStack, YStack, isWeb } from "tamagui";
 
 import type { StoryLayout } from "../../client/logic/storyLayout";
-import { nearsLimit, passageLengthView } from "../../client/logic/passageLength";
+import { lengthLabel, passageLengthView } from "../../client/logic/passageLength";
 import type { Writing } from "../../client/hooks/useWriting";
 import {
   buttonTextStyle,
@@ -12,6 +12,7 @@ import {
   keepsFieldFocus,
 } from "../shell/buttonStyles";
 import { SuggestSign } from "../shell/SuggestSign";
+import { LengthBar } from "./LengthBar";
 import { NewParagraph } from "./NewParagraph";
 
 interface WritingToolsProps {
@@ -37,7 +38,7 @@ export function WritingTools(props: WritingToolsProps) {
   const phone = layout.kind === "phone";
   const desk = layout.kind === "desk";
   const [labelWidth, setLabelWidth] = useState(0);
-  const { percent, over } = passageLengthView(length);
+  const { over } = passageLengthView(length);
   const oneRow = phone ? ONE_ROW_ON_A_PHONE : ONE_ROW_ON_A_TABLET;
   const gap = phone ? (layout.barRoom === "full" ? 6 : 2) : 10;
   const stretch = !phone && layout.largeText ? 1 : 0;
@@ -132,19 +133,7 @@ export function WritingTools(props: WritingToolsProps) {
   return (
     <YStack pt={place === "page" ? 10 : 0}>
       {place === "page" && notes}
-      <Progress
-        aria-hidden
-        value={percent}
-        w="auto"
-        minW={0}
-        h={over ? 5 : 3}
-        mb={place === "page" ? 12 : over ? 8 : 10}
-        mx={phone ? -12 : 0}
-        rounded={phone ? 0 : 2}
-        bg="soft"
-      >
-        <Progress.Indicator bg={over ? "error" : "primary"} />
-      </Progress>
+      <LengthBar length={length} phone={phone} gapBelow={place === "page" ? 12 : over ? 8 : 10} />
       {place === "bar" && <YStack px={phone ? 10 : 0}>{notes}</YStack>}
       <XStack
         items="center"
@@ -185,13 +174,4 @@ export function WritingTools(props: WritingToolsProps) {
       </XStack>
     </YStack>
   );
-}
-
-function lengthLabel(length: number, wordy: boolean): string {
-  const { over, label } = passageLengthView(length);
-  if (over) {
-    return wordy ? label.replace("over", "characters over") : label;
-  }
-
-  return nearsLimit(length) ? label : "";
 }

@@ -23,8 +23,18 @@ export function passageLengthView(length: number): PassageLengthView {
   };
 }
 
-export function nearsLimit(length: number): boolean {
-  return MAX_PASSAGE_LENGTH - length <= NEAR_LIMIT;
+/**
+ * What stands beside a field a passage is written in: nothing until the limit is near. `wordy` spells
+ * the unit out, where there is room.
+ */
+export function lengthLabel(length: number, wordy: boolean): string {
+  if (MAX_PASSAGE_LENGTH - length > NEAR_LIMIT) {
+    return "";
+  }
+
+  const { over, label } = passageLengthView(length);
+
+  return wordy && over ? label.replace("over", "characters over") : label;
 }
 
 export function lengthAnnouncement(before: number, after: number): string | null {

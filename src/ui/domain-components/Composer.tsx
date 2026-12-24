@@ -1,24 +1,11 @@
-import { useId, useState, type ReactNode, type Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { TextInputInstance } from "react-native";
-import {
-  Label,
-  Paragraph,
-  VisuallyHidden,
-  XStack,
-  YStack,
-  isWeb,
-  type TamaguiElement,
-} from "tamagui";
+import { XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
 
-import { caretInNewText } from "../../client/logic/caretInNewText";
-import { textToCaretWordEnd } from "../../client/logic/caretWord";
 import { draftKeyAction } from "../../client/logic/draftKeys";
-import { useStore } from "../../client/hooks/useStore";
-import { focusedCaret } from "../../client/platform/platformCaret";
 import type { Writing } from "../../client/hooks/useWriting";
-import { MAX_PASSAGE_LENGTH } from "../../shared/validation";
 import { NewParagraph } from "./NewParagraph";
-import { PassageField } from "./PassageField";
+import { WritingField } from "./WritingField";
 
 interface ComposerProps {
   writing: Writing;
@@ -59,38 +46,30 @@ export function Composer({
   children,
 }: ComposerProps) {
   const { draft, startsParagraph, setStartsParagraph, suggestionUnchanged } = writing;
-  const fieldId = useId();
-  const [reported, setReported] = useState({ draft, caret: draft.length });
-  const [caretLineBottom, setCaretLineBottom] = useState(0);
-  if (reported.draft !== draft) {
-    setReported({ draft, caret: caretInNewText(reported, draft) });
-  }
-  const caret = useStore(focusedCaret) ?? reported.caret;
 
-  const change = (text: string): void => {
+  const change = (text: string): boolean => {
     // A store app cannot stop Return from reaching the field, so it arrives as a line at the start.
-    if (!isWeb && text === `\n${draft}` && !startsParagraph) {
+    const startsNewParagraph = !isWeb && text === `\n${draft}` && !startsParagraph;
+    if (startsNewParagraph) {
       setStartsParagraph(true);
     } else {
       writing.edit(text);
-      setReported((last) => ({ ...last, draft: text }));
     }
     onType();
+
+    return !startsNewParagraph;
   };
 
-  const press = (event: unknown): void => {
+  const press = (event: unknown, caret: number): boolean => {
     const action = draftKeyAction(event, {
       caretAtStart: caretIsAtStart(event, caret),
       startsParagraph,
       suggestionUnchanged,
     });
     if (action === null) {
-      return;
+      return false;
     }
 
-    if (isCancellable(event)) {
-      event.preventDefault();
-    }
     if (action === "add") {
       onAdd();
     } else if (action === "restore") {
@@ -101,6 +80,8 @@ export function Composer({
     if (action !== "add") {
       onType();
     }
+
+    return true;
   };
 
   return (
@@ -110,55 +91,21 @@ export function Composer({
       mt={startsParagraph ? PARAGRAPH_GAP : 0}
       {...(isWeb && { onBlur: onAreaBlur })}
     >
-      <VisuallyHidden aria-hidden>
-        <Label htmlFor={fieldId}>Your passage</Label>
-      </VisuallyHidden>
-      <YStack ref={placeRef} position="relative">
-        <PassageField
-          id={fieldId}
-          label="Your passage"
-          value={draft}
-          onChange={change}
-          fieldRef={fieldRef}
-          describedBy={lengthLabelId}
-          invalid={writing.length > MAX_PASSAGE_LENGTH}
-          bare
-          wide={wide}
-          placeholder="And then…"
-          onFocus={onFocus}
-          onBlur={onBlur}
-          onCaretMove={(position) => {
-            setReported((last) => ({ ...last, caret: position }));
-          }}
-          minHeight={caretLineBottom}
-          onKey={press}
-        />
-        {/* No platform says where a caret is drawn, so the text up to it is laid out again to find its line. */}
-        <YStack
-          ref={caretRef}
-          aria-hidden
-          position="absolute"
-          t={0}
-          l={0}
-          r={0}
-          opacity={0}
-          pointerEvents="none"
-          onLayout={(event) => {
-            const { height } = event.nativeEvent.layout;
-            setCaretLineBottom(height);
-            onCaretLine(height);
-          }}
-        >
-          <Paragraph
-            fontFamily="story"
-            fontSize={wide ? 24 : 20}
-            lineHeight={wide ? "36px" : "32px"}
-            whiteSpace="pre-wrap"
-          >
-            {`${textToCaretWordEnd(draft, caret)}\u200B`}
-          </Paragraph>
-        </YStack>
-      </YStack>
+      <WritingField
+        label="Your passage"
+        placeholder="And then…"
+        value={draft}
+        onChange={change}
+        wide={wide}
+        fieldRef={fieldRef}
+        placeRef={placeRef}
+        caretRef={caretRef}
+        lengthLabelId={lengthLabelId}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onCaretLine={onCaretLine}
+        onKey={press}
+      />
       {offersParagraph && (
         <XStack mt={4}>
           <NewParagraph look="words" checked={startsParagraph} onChange={setStartsParagraph} />
@@ -180,12 +127,4 @@ function caretIsAtStart(event: unknown, caret: number): boolean {
 
 function isTextArea(target: unknown): target is HTMLTextAreaElement {
   return isWeb && target instanceof HTMLTextAreaElement;
-}
-
-function isCancellable(event: unknown): event is { preventDefault: () => void } {
-  return (
-    event instanceof Object &&
-    "preventDefault" in event &&
-    typeof event.preventDefault === "function"
-  );
 }

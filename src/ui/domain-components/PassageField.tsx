@@ -26,6 +26,9 @@ interface PassageFieldProps {
   /** Called for each key on the web, and in a store app for Backspace alone. */
   onKey?: (event: unknown) => void;
   wide?: boolean;
+  readOnly?: boolean;
+  /** Whether the field has the cursor as its page opens. */
+  startsFocused?: boolean;
   minHeight?: number;
 }
 
@@ -58,6 +61,8 @@ export function PassageField({
   onCaretMove,
   onKey,
   wide,
+  readOnly = false,
+  startsFocused = false,
   minHeight = 0,
 }: PassageFieldProps) {
   const media = useMedia();
@@ -82,6 +87,8 @@ export function PassageField({
       aria-describedby={describedBy}
       aria-invalid={invalid}
       value={value}
+      readOnly={readOnly}
+      {...(startsFocused && (isWeb ? { autoFocus: true } : { autoFocusNative: true }))}
       onChangeText={(text) => {
         onChange(text);
         onType?.(text);

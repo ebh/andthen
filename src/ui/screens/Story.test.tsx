@@ -13,6 +13,7 @@ import {
 import { drafts } from "../../client/services/drafts";
 import { setSessionSource } from "../../client/services/sessionToken";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { STORY_WAIT_LIMIT_MS } from "../../client/services/requestLimit";
 import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
 import { params, push } from "../testing/routerStub";
 import { Story } from "./Story";
@@ -23,6 +24,13 @@ vi.mock("expo-router", async () => (await import("../testing/routerStub")).route
 vi.mock("../shell/PlainHeader", () => ({ PlainHeader: () => <span>Way back</span> }));
 
 // A loaded story opens a live socket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
+// A story that failed to load is loaded again by itself, which would race with the presses here.
+// story.test.ts covers it.
+vi.mock("../../client/platform/platformRetryChance", () => ({
+  isAppHidden: () => true,
+  onRetryChance: () => () => undefined,
+}));
+
 vi.mock("../../client/services/storyLive", () => ({
   startStoryLive: () => ({ setTurnEnd: () => undefined, stop: () => undefined }),
 }));
@@ -34,6 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -59,8 +68,8 @@ describe("Story", () => {
     params["storyId"] = "ABC12";
     const api = stubApi();
     const loading = inFlight();
-    api.queue("story", loading.response);
-    api.queue("story", jsonResponse(200, view));
+    const second = inFlight();
+    api.queue("story", loading.response, second.response);
     renderPage(<Story />);
     const user = userEvent.setup();
 
@@ -72,10 +81,27 @@ describe("Story", () => {
     expect(screen.queryByText("Opening the story…")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
+    const trying = await screen.findByRole("button", { name: "Trying…" });
+    expect(trying).toHaveFocus();
+    expect(trying).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Opening the story…")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    second.finish(jsonResponse(200, view));
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.urls("story")).toEqual(["/api/stories/abc12", "/api/stories/abc12"]);
+  });
+
+  it("says the server hasn't answered when a load runs out of time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    renderPage(<Story />);
+
+    await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The server hasn’t answered yet. Wait a moment, or try again.",
+    );
   });
 
   // Pins that a load the server rejects names what failed, where the generic message would not.

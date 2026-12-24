@@ -10,7 +10,7 @@ paths:
 
 # Asset rules
 
-These apply when you add, change or move an image, icon, font or other static file. `docs/assets.md` holds the layout, the size rules and where each future kind of file goes. Read it first.
+These apply when you add, change or move an image, icon, font or other static file. `docs/assets.md` holds the layout, what uses each icon and where each future kind of file goes. Read it first.
 
 - **Hand-made art goes in `assets/brand/` and nowhere else.** Every icon, splash and favicon size is made from it.
 - **Never edit a generated file.** `assets/generated/` and the icons in `public/` are made by `tools/build/renderIcons.ts` on `pnpm install` and are not in git. Change the source, then run `pnpm icons`.

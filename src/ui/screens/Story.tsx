@@ -22,7 +22,6 @@ import { StoryFrame } from "../domain-components/StoryFrame";
 import { StoryRail } from "../domain-components/StoryRail";
 import { primaryButton } from "../shell/buttonStyles";
 import { usePageBarRoom } from "../shell/PageBar";
-import { PlainHeader } from "../shell/PlainHeader";
 import { SimplePage } from "../shell/SimplePage";
 import { Toast } from "../shell/Toast";
 import { noteStyle } from "../shell/textStyles";
@@ -38,12 +37,7 @@ export function Story() {
   const toast = useToast();
 
   if (storyId === null) {
-    return (
-      <>
-        <PlainHeader />
-        <NotFound />
-      </>
-    );
+    return <NotFound />;
   }
 
   return (
@@ -78,28 +72,17 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
   }
 
   if (load.type === "not_found") {
-    return (
-      <>
-        <PlainHeader />
-        <NotFound message="That story doesn’t exist. Check the link and try again." />
-      </>
-    );
+    return <NotFound message="That story doesn’t exist. Check the link and try again." />;
   }
   if (load.type === "not_joined") {
     return (
       <SimplePage>
-        <PlainHeader />
         <JoinForm storyId={storyId} onJoined={refetch} />
       </SimplePage>
     );
   }
   if (load.type === "signed_out") {
-    return (
-      <SimplePage>
-        <PlainHeader />
-        <SignedOutStory storyId={storyId} participantId={load.participantId} />
-      </SimplePage>
-    );
+    return <SignedOutStory storyId={storyId} participantId={load.participantId} />;
   }
   if (load.type === "left" && wasOpen) {
     return (
@@ -111,7 +94,6 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
   if (load.type === "left" && blocksKnown) {
     return (
       <SimplePage>
-        <PlainHeader />
         <Rejoin
           storyId={storyId}
           displayName={load.displayName}

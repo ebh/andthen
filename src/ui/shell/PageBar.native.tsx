@@ -11,6 +11,7 @@ import { useScreenInsets } from "./useScreenInsets";
 interface PageBarProps {
   hidden: boolean;
   wide: boolean;
+  title?: string;
   children: ReactNode;
 }
 
@@ -24,14 +25,14 @@ const WIDE_MAX = 440;
 // A phone on its side has no top inset, yet iOS 26 still sets its header this far down.
 const HEADER_TOP_WITHOUT_INSET = 24;
 
-export function PageBar({ hidden, wide, children }: PageBarProps) {
+export function PageBar({ hidden, wide, title, children }: PageBarProps) {
   const { width } = useWindowDimensions();
   const { top } = useScreenInsets();
   // Any lower, and the fade would wash out the first line of a story that is scrolled to its start.
   const fadeEnd = usePageBarRoom(wide) + ABOVE_LETTERS;
   const maxWidth = wide ? WIDE_MAX : width - BACK_BUTTON_AND_GAPS;
 
-  const title = (
+  const glass = (
     <YStack maxW={maxWidth} self="center" rounded={22} {...(!HAS_GLASS && FLAT)}>
       {HAS_GLASS && (
         <Host style={StyleSheet.absoluteFill}>
@@ -48,10 +49,9 @@ export function PageBar({ hidden, wide, children }: PageBarProps) {
         options={{
           headerShown: !hidden,
           headerTransparent: true,
-          // `PlainHeader` colours the same header before someone joins, and the router keeps that.
           headerStyle: CLEAR,
           headerBackButtonDisplayMode: wide ? "default" : "minimal",
-          headerTitle: () => (children === null ? null : title),
+          headerTitle: title ?? (() => (children === null ? null : glass)),
         }}
       />
       {/* The header is glass, so the story would show behind it, and behind the clock without it. */}

@@ -28,10 +28,18 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
 // The native header, as far as the bar asks anything of it.
 vi.mock("expo-router", () => ({
   Stack: {
-    Screen: ({ options }: { options: { headerShown: boolean; headerTitle: () => ReactNode } }) =>
-      options.headerShown ? createElement("header", null, options.headerTitle()) : null,
+    Screen: ({
+      options,
+    }: {
+      options: { headerShown: boolean; headerTitle: string | (() => ReactNode) };
+    }) =>
+      options.headerShown ? createElement("header", null, titleOf(options.headerTitle)) : null,
   },
 }));
+
+function titleOf(title: string | (() => ReactNode)): ReactNode {
+  return typeof title === "string" ? title : title();
+}
 
 function turnBar(hidden: boolean) {
   return (
@@ -58,6 +66,17 @@ describe("PageBar in a store app", () => {
     expect(screen.getByTestId("glass")).toBeInTheDocument();
     rerender(inTheme(turnBar(true)));
     expect(screen.queryByText("Your turn")).not.toBeInTheDocument();
+  });
+
+  it("names a page that puts nothing else in the header", () => {
+    renderPage(
+      <PageBar hidden={false} wide={false} title="New story">
+        {null}
+      </PageBar>,
+    );
+
+    expect(screen.getByRole("banner")).toHaveTextContent("New story");
+    expect(screen.queryByTestId("glass")).not.toBeInTheDocument();
   });
 
   it("leaves the header empty where there is nothing to say", () => {

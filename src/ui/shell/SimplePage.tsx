@@ -1,32 +1,150 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { YStack, isWeb } from "tamagui";
 
+import { useStore } from "../../client/hooks/useStore";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
-import { wordmarkPlace } from "../../client/logic/storyLayout";
+import { toolsInPage } from "../../client/logic/storyDock";
+import {
+  MARGIN_GAP,
+  MARGIN_WIDTH,
+  STORY_COLUMN,
+  pageSides,
+  topRoomFor,
+} from "../../client/logic/storyLayout";
+import { keyboardHeight } from "../../client/platform/platformKeyboard";
+import { createFieldInView } from "../../client/services/fieldInView";
+import { createPageScroller } from "../../client/services/pageScroller";
+import { reduceMotion } from "../../client/services/reduceMotion";
+import { EdgeFade } from "./EdgeFade";
+import { KeyboardFrame } from "./KeyboardFrame";
+import { PageBar, usePageBarRoom } from "./PageBar";
+import { PageFieldsContext } from "./PageFieldsContext";
+import { PageRail } from "./PageRail";
 import { PageScroll } from "./PageScroll";
-import { Wordmark } from "./Wordmark";
+import { useScreenInsets } from "./useScreenInsets";
+import { YourStoriesLink } from "./YourStoriesLink";
 
-/**
- * A centred column for pages with one short thing to say or do. The web puts the wordmark above it, in
- * the same place as on every other page.
- */
-export function SimplePage({ children }: { children: ReactNode }) {
-  const place = wordmarkPlace(useStoryLayout());
+interface SimplePageProps {
+  children: ReactNode;
+  /** What a store app's header calls the page. */
+  title?: string;
+  /** What a desk's rail says under the way home. */
+  rail?: ReactNode;
+  /**
+   * The page's main action and what is said about it. It follows the text, or is docked at the bottom
+   * of a screen held in the hand, above the keyboard.
+   */
+  action?: ReactNode;
+  /** Draws no line above a docked action that has one of its own. */
+  actionHasEdge?: boolean;
+  /** Comes after the action where that follows the text. */
+  below?: ReactNode;
+  /** Stands in for the whole app, so there is nowhere to go from it. */
+  alone?: boolean;
+}
+
+const LEAST_FOOT = 10;
+
+/** A page with one thing to say or ask, laid out in the story page's column. */
+export function SimplePage({
+  children,
+  title,
+  rail,
+  action,
+  actionHasEdge = false,
+  below,
+  alone = false,
+}: SimplePageProps) {
+  const layout = useStoryLayout();
+  const { top, bottom } = useScreenInsets();
+  const keyboardUp = useStore(keyboardHeight) > 0;
+  const still = useStore(reduceMotion);
+  const desk = layout.kind === "desk";
+  const phone = layout.kind === "phone";
+  const barRoom = usePageBarRoom(!phone);
+  // Outside the navigator a store app has no header to clear.
+  const topRoom = alone && !isWeb ? top : topRoomFor(layout, barRoom);
+  const docked = useIsActionDocked() && action !== undefined;
+  const [scroller] = useState(createPageScroller);
+  const [{ bodyRef, actionRef, fields, moved }] = useState(() => createFieldInView(scroller));
+  const { left, right } = pageSides(layout);
+  const foot = keyboardUp ? LEAST_FOOT : Math.max(LEAST_FOOT, bottom);
 
   return (
-    <PageScroll>
-      <YStack bg="background" grow={1}>
-        {isWeb && (
-          <YStack pl={place.left} pt={place.top}>
-            <Wordmark />
+    <PageFieldsContext value={fields}>
+      <KeyboardFrame>
+        {desk && (
+          <PageRail offset={layout.sideRoom} alone={alone}>
+            {rail}
+          </PageRail>
+        )}
+        {!desk && (isWeb || !alone) && (
+          <PageBar
+            hidden={false}
+            wide={!phone}
+            {...(title !== undefined && { title })}
+            alone={alone}
+          >
+            {isWeb && !alone ? <YourStoriesLink /> : null}
+          </PageBar>
+        )}
+        <PageScroll
+          ownsInsets
+          scroller={scroller}
+          onScrollPosition={(position) => {
+            moved(position, { coveredAbove: topRoom, animates: !isWeb && !still });
+          }}
+        >
+          <YStack
+            ref={bodyRef}
+            bg="background"
+            grow={1}
+            pt={topRoom}
+            pb={docked ? "7" : Math.max(28, bottom)}
+            pl={left}
+            pr={right}
+          >
+            <YStack
+              w="100%"
+              self="center"
+              {...(!phone && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
+            >
+              <YStack
+                w="100%"
+                maxW={STORY_COLUMN}
+                self={desk ? "flex-start" : "center"}
+                pt={phone ? "2.5" : desk ? "0" : "5"}
+                gap="3.5"
+              >
+                {children}
+                {!docked && action !== undefined && (
+                  <YStack ref={actionRef} gap="2" items="flex-start">
+                    {action}
+                  </YStack>
+                )}
+                {below}
+              </YStack>
+            </YStack>
+          </YStack>
+        </PageScroll>
+        {docked && (
+          <YStack
+            bg="background"
+            {...(!actionHasEdge && { borderTopWidth: 1, borderColor: "soft", px: "4", pt: "2.5" })}
+            pb={foot}
+          >
+            <YStack w="100%" maxW={STORY_COLUMN} self="center" gap="2">
+              {action}
+            </YStack>
           </YStack>
         )}
-        <YStack p="5" pt={isWeb ? "8" : "5"} w="100%" items="center">
-          <YStack gap="4" maxW="simplePage" w="100%">
-            {children}
-          </YStack>
-        </YStack>
-      </YStack>
-    </PageScroll>
+        {!docked && bottom > 0 && <EdgeFade edge="bottom" height={bottom + 6} />}
+      </KeyboardFrame>
+    </PageFieldsContext>
   );
+}
+
+/** Whether the page's action is at the bottom of the screen, and not in the page after the text. */
+export function useIsActionDocked(): boolean {
+  return !toolsInPage(useStoryLayout().kind, useStore(keyboardHeight) > 0);
 }

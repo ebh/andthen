@@ -4,7 +4,6 @@ import { useRejoin } from "../../client/hooks/useRejoin";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { Opening } from "./Opening";
 import { pageTitleStyle } from "../shell/textStyles";
-import { YourStoriesLink } from "../shell/YourStoriesLink";
 
 interface RejoinProps {
   storyId: string;
@@ -45,7 +44,6 @@ export function Rejoin({
         <Button size="xl" theme="brand" disabled={rejoining || full} onPress={rejoin}>
           {rejoining ? "Rejoining…" : `Rejoin as ${displayName}`}
         </Button>
-        <YourStoriesLink />
       </XStack>
     </YStack>
   );

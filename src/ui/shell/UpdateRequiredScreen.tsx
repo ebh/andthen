@@ -22,7 +22,7 @@ export function UpdateRequiredScreen({
   const [storeFailed, setStoreFailed] = useState(false);
 
   return (
-    <SimplePage>
+    <SimplePage alone>
       <YStack gap="3" items="flex-start">
         <H2 {...pageTitleStyle}>Update to continue</H2>
         <Paragraph>This version of the app is out of date.</Paragraph>

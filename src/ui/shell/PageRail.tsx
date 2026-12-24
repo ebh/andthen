@@ -12,6 +12,8 @@ interface PageRailProps {
   label?: string;
   /** Holds the content to the rail's height, for content that fits itself to the room. */
   fillsHeight?: boolean;
+  /** Stands beside a page there is nowhere to go from. */
+  alone?: boolean;
   children?: ReactNode;
 }
 
@@ -25,7 +27,13 @@ const RAIL_PADDING = {
 } as const;
 
 /** The column at the left of a desk's page: the wordmark, the way back and what the page puts there. */
-export function PageRail({ offset, label, fillsHeight = false, children }: PageRailProps) {
+export function PageRail({
+  offset,
+  label,
+  fillsHeight = false,
+  alone = false,
+  children,
+}: PageRailProps) {
   return (
     <YStack
       {...(label !== undefined && { role: "complementary", "aria-label": label })}
@@ -42,10 +50,12 @@ export function PageRail({ offset, label, fillsHeight = false, children }: PageR
         contentContainerStyle={{ ...RAIL_PADDING, ...(fillsHeight && { height: "100%" }) }}
       >
         <YStack items="flex-start" shrink={0}>
-          <Wordmark />
-          <YStack mt={7} ml={3}>
-            <YourStoriesLink />
-          </YStack>
+          <Wordmark isLink={!alone} />
+          {!alone && (
+            <YStack mt={7} ml={3}>
+              <YourStoriesLink />
+            </YStack>
+          )}
         </YStack>
         {children}
       </ScrollView>

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
+import { Button, H2, Paragraph } from "tamagui";
 
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useStore } from "../../client/hooks/useStore";
@@ -8,8 +8,9 @@ import { SIGN_IN_FROM_STORY } from "../../client/logic/signInPath";
 import { focusOrAnnounce } from "../../client/platform/platformFocus";
 import { drafts } from "../../client/services/drafts";
 import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
-import { pageTitleStyle } from "../shell/textStyles";
-import { YourStoriesLink } from "../shell/YourStoriesLink";
+import { primaryButton } from "../shell/buttonStyles";
+import { SimplePage } from "../shell/SimplePage";
+import { bodyTextStyle, noteStyle, pageTitleStyle } from "../shell/textStyles";
 
 const SIGNED_OUT = "You’ve been signed out";
 
@@ -46,24 +47,30 @@ export function SignedOutStory({ storyId, participantId }: SignedOutStoryProps) 
   };
 
   return (
-    <YStack gap="3" items="flex-start">
+    <SimplePage
+      action={
+        <>
+          {failed && (
+            <Paragraph role="alert" {...noteStyle} color="error">
+              Couldn’t reach the sign-in service. Try again.
+            </Paragraph>
+          )}
+          <Button {...primaryButton} onPress={signIn}>
+            Sign in
+          </Button>
+        </>
+      }
+    >
       <H2 ref={saySignedOut} tabIndex={-1} outlineStyle="none" {...pageTitleStyle}>
         {SIGNED_OUT}
       </H2>
-      <Paragraph>Sign in again to go back to this story.</Paragraph>
-      {hasDraft && <Paragraph color="muted">What you wrote is kept on this device.</Paragraph>}
-      {failed && (
-        <Paragraph role="alert" color="error">
-          Couldn’t reach the sign-in service. Try again.
+      <Paragraph {...bodyTextStyle}>Sign in again to go back to this story.</Paragraph>
+      {hasDraft && (
+        <Paragraph {...noteStyle} color="muted">
+          What you wrote is kept on this device.
         </Paragraph>
       )}
-      <XStack flexWrap="wrap" items="center" gap="4" pt="3">
-        <Button size="xl" theme="brand" onPress={signIn}>
-          Sign in
-        </Button>
-        <YourStoriesLink />
-      </XStack>
-    </YStack>
+    </SimplePage>
   );
 }
 

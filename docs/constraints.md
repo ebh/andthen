@@ -53,7 +53,7 @@ Traps the tools and platforms set for someone writing new code. A trap that only
   - Compare `pnpm expo-updates fingerprint:generate --platform ios` before and after a change that may touch it, and `--platform android` for the Android app.
 - **In a worktree, Metro can serve a stale bundle after an edit.** Restart `expo start` with `--clear` and relaunch the app before judging a change on the simulator.
 - **An iOS header with no large title and no `headerStyle.backgroundColor` can be white in both schemes.** It takes the `card` colour of the router's own theme when `headerTransparent` is `false`, or unset before iOS 26. Set the page's colour there. Leave it unset on a page with a large title, because on iOS 26 it hides the title.
-- **Options set by `<Stack.Screen options>` stay on the route after the component that set them goes.** Components that take turns on one route must each set every header option the other sets, as `PlainHeader.native.tsx` and `PageBar.native.tsx` do.
+- **Options set by `<Stack.Screen options>` stay on the route after the component that set them goes.** Components that take turns on one route must each set every header option the other sets, as `PageBar.native.tsx` does.
 - **`expo start` rewrites `tsconfig.json`** unless `EXPO_NO_TYPESCRIPT_SETUP=1` is set, as `tools/dev/dev.ts` does.
 - **React is pinned to the exact version Expo pins.** `expo install --check` flags any other.
 - **The dev server and the Worker are different origins,** so the browser would hit CORS, the Worker's `Origin` check and the `SameSite=Lax` cookie. `tools/dev/dev.ts` puts a proxy on one port.

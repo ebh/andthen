@@ -20,8 +20,6 @@ import { Story } from "./Story";
 import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
-// A browser has no header of its own, so the real one draws nothing to find.
-vi.mock("../shell/PlainHeader", () => ({ PlainHeader: () => <span>Way back</span> }));
 
 // A story that failed to load is loaded again by itself, which would race with the presses here.
 // story.test.ts covers it.
@@ -555,8 +553,7 @@ describe("a passage that was added when the story can't be loaded again", () => 
 
 // Pins that a draft does not outlive leaving the story when this page never had the reply to the leave:
 // it was lost, or the writer left on another device. Rejoining would bring the words back.
-// Pins the way back in a store app, whose header the story may have hidden before the page changed.
-describe("the header of a page shown where the story was", () => {
+describe("a page shown where the story was", () => {
   it.each([
     { page: "an address that is no story ID", storyId: "nowhere", reply: null, says: "Not found" },
     {
@@ -583,7 +580,7 @@ describe("the header of a page shown where the story was", () => {
       reply: jsonResponse(403, LEFT_STORY),
       says: "You left this story",
     },
-  ])("is set back on $page", async ({ storyId, reply, says }) => {
+  ])("leads back to the reader's stories from $page", async ({ storyId, reply, says }) => {
     params["storyId"] = storyId;
     const api = stubApi();
     if (reply !== null) {
@@ -593,16 +590,7 @@ describe("the header of a page shown where the story was", () => {
     renderPage(<Story />);
 
     expect(await screen.findByRole("heading", { name: says })).toBeInTheDocument();
-    expect(screen.getByText("Way back")).toBeInTheDocument();
-  });
-
-  it("is left to the story while it is open", async () => {
-    stubApi();
-
-    renderPage(<Story />);
-
-    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
-    expect(screen.queryByText("Way back")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
   });
 });
 

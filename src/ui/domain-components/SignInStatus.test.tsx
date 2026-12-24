@@ -24,7 +24,7 @@ beforeEach(() => {
   alerts.turnOff.mockReset().mockResolvedValue(true);
 });
 
-// NewStory's tests reach the signed-out link and a successful sign-out through the page. What
+// Home's tests reach the signed-out link and a successful sign-out through the page. What
 // only Clerk's own state decides is covered here.
 describe("SignInStatus", () => {
   // Pins that nothing shows while Clerk is still loading, since until then the component cannot

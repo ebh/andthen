@@ -52,7 +52,7 @@ const LIST_BELOW_WORDMARK = 199;
 const keptPlace = createKeptValue<number>();
 
 /** `/`: pick a name, write the opening passage, get an invite link. */
-export function NewStory() {
+export function Home() {
   const { isSignedIn } = useAccountSession();
   const hasStarted = useRef(false);
 
@@ -71,7 +71,7 @@ export function NewStory() {
         }
       }}
     >
-      <NewStoryPage
+      <HomePage
         onStarted={() => {
           // The new story is at the top of the list, so that is where the way back goes.
           hasStarted.current = true;
@@ -83,7 +83,7 @@ export function NewStory() {
 }
 
 /** The page's content. It sits under `PageScroll` so the form can scroll the page clear of the keyboard. */
-function NewStoryPage({ onStarted }: { onStarted: () => void }) {
+function HomePage({ onStarted }: { onStarted: () => void }) {
   const router = useRouter();
   const media = useMedia();
   const place = wordmarkPlace(useStoryLayout());

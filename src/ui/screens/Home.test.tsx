@@ -8,7 +8,7 @@ import type { StorySummary } from "../../shared/api";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { UNNOTICED_WAIT_MS } from "../../client/hooks/useHasWaited";
 import { keptStories } from "../../client/services/myStories";
-import { NewStory } from "./NewStory";
+import { Home } from "./Home";
 import { push, refocus } from "../testing/routerStub";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import { keyboardClearance } from "../testing/keyboardClearanceStub";
@@ -39,7 +39,7 @@ afterEach(() => {
 // The wording of each name failure is messages.test.ts's, how a name is read is userName.test.ts's,
 // and how a passage is counted and trimmed is validation.test.ts's. These sessions check that the
 // screen shows one case of each, in the order a person meets them.
-describe("NewStory", () => {
+describe("Home", () => {
   // Pins the first visit: nothing is offered until the browser has answered, every way a submit
   // can fail leaves the form usable, and a stale name is fixed by reloading it. Without it a
   // submit could go out before the name is known, or an error could leave the form stuck.
@@ -57,7 +57,7 @@ describe("NewStory", () => {
       staleName.response,
       jsonResponse(201, { storyId: "abc12" }),
     );
-    renderPage(<NewStory />);
+    renderPage(<Home />);
     const user = userEvent.setup();
 
     // Loading: the form waits with the pitch, the list and the name, which decide where it goes.
@@ -174,7 +174,7 @@ describe("NewStory", () => {
   // "Start the story" ends up behind the keyboard.
   it("reports the opening's focus, typing, caret and size, and not the name's", async () => {
     stubApi();
-    renderPage(<NewStory />);
+    renderPage(<Home />);
     const user = userEvent.setup();
 
     await user.type(await screen.findByRole("textbox", { name: "Your name" }), "Ada");
@@ -201,7 +201,7 @@ describe("NewStory", () => {
       const api = stubApi();
       api.queue("stories", inFlight().response);
       api.queue("me", inFlight().response);
-      renderPage(<NewStory />);
+      renderPage(<Home />);
 
       await act(() => vi.advanceTimersByTimeAsync(UNNOTICED_WAIT_MS - 1));
       expect(screen.queryByLabelText("Opening passage")).not.toBeInTheDocument();
@@ -225,12 +225,12 @@ describe("NewStory", () => {
     api.queue("create", jsonResponse(201, { storyId: "abc12" }));
     const user = userEvent.setup();
 
-    const first = renderPage(<NewStory />);
+    const first = renderPage(<Home />);
     await screen.findByLabelText("Opening passage");
     fireEvent.scroll(scrollingElement(), { target: { scrollTop: 300 } });
     first.unmount();
 
-    const second = renderPage(<NewStory />);
+    const second = renderPage(<Home />);
     expect(scrollingElement().scrollTop).toBe(300);
     await user.type(await screen.findByLabelText("Opening passage"), "It began.");
     await user.click(screen.getByRole("button", { name: "Start the story" }));
@@ -240,7 +240,7 @@ describe("NewStory", () => {
     fireEvent.scroll(scrollingElement(), { target: { scrollTop: 280 } });
     second.unmount();
 
-    renderPage(<NewStory />);
+    renderPage(<Home />);
     expect(scrollingElement().scrollTop).toBe(0);
   });
 
@@ -255,7 +255,7 @@ describe("NewStory", () => {
       jsonResponse(200, { stories: [summary({ id: "aaaaa" })], nextCursor: null }),
     );
 
-    renderPage(<NewStory />);
+    renderPage(<Home />);
     const list = screen.getByRole("region", { name: "Your stories" });
     const status = within(list).getByRole("status");
     expect(status).toBeEmptyDOMElement();
@@ -277,7 +277,7 @@ describe("NewStory", () => {
     const api = stubApi();
     api.queue("stories", jsonResponse(200, { stories: [], nextCursor: null }));
     api.queue("me", jsonResponse(200, { displayName: "Ana" }));
-    renderPage(<NewStory />);
+    renderPage(<Home />);
     const user = userEvent.setup();
     const opening = await screen.findByLabelText("Opening passage");
     await user.type(opening, "A draft.");
@@ -340,7 +340,7 @@ describe("NewStory", () => {
     api.queue("me", jsonResponse(200, { displayName: "Ana" }));
     const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
     const blocks = { blocked: [{ id: "b1", blockedUserId: "u2" }], authorsSeen };
-    const { rerender } = renderPage(<NewStory />, fakeBlocks({ ...blocks, status: "loading" }));
+    const { rerender } = renderPage(<Home />, fakeBlocks({ ...blocks, status: "loading" }));
     const user = userEvent.setup();
 
     // Until the page knows whom the writer blocks it could only hide every opening, so it waits.
@@ -349,7 +349,7 @@ describe("NewStory", () => {
     });
     expect(screen.getByRole("status", { name: "Loading your stories" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    rerender(inTheme(<NewStory />, fakeBlocks(blocks)));
+    rerender(inTheme(<Home />, fakeBlocks(blocks)));
 
     const region = await screen.findByRole("region", { name: "Your stories" });
     expect(within(region).getByRole("heading", { name: "Your stories" })).toBeInTheDocument();
@@ -366,15 +366,15 @@ describe("NewStory", () => {
       }),
     ).toBeInTheDocument();
     // While the list loads again the page stays, and says nothing yet about an opening it may hide.
-    rerender(inTheme(<NewStory />, fakeBlocks({ ...blocks, blocked: [], status: "loading" })));
+    rerender(inTheme(<Home />, fakeBlocks({ ...blocks, blocked: [], status: "loading" })));
     expect(within(region).getAllByRole("link")[1]).toHaveTextContent(/writers…$/);
     // A list that failed offers to load again, and never hides the writer's own opening.
     const tryAgain = vi.fn<() => void>();
-    rerender(inTheme(<NewStory />, fakeBlocks({ ...blocks, status: "failed", tryAgain })));
+    rerender(inTheme(<Home />, fakeBlocks({ ...blocks, status: "failed", tryAgain })));
     expect(within(region).getAllByRole("link")[0]).toHaveTextContent("Mine to write.");
     await user.click(within(region).getByRole("button", { name: "Try again" }));
     expect(tryAgain).toHaveBeenCalledOnce();
-    rerender(inTheme(<NewStory />, fakeBlocks(blocks)));
+    rerender(inTheme(<Home />, fakeBlocks(blocks)));
     // The openings' authors are reported, so a list that predates seeing one is fetched again.
     expect(authorsSeen).toHaveBeenCalledWith(expect.arrayContaining(["u2"]));
     expect(links[2]).toHaveTextContent("Waiting for someone to join");
@@ -442,7 +442,7 @@ describe("NewStory", () => {
       jsonResponse(500, { error: "internal_error" }),
       jsonResponse(200, { stories: [summary({})], nextCursor: null }),
     );
-    const { unmount } = renderPage(<NewStory />);
+    const { unmount } = renderPage(<Home />);
     const user = userEvent.setup();
 
     expect(await screen.findByText("Couldn’t load your stories.")).toBeInTheDocument();
@@ -458,7 +458,7 @@ describe("NewStory", () => {
     expect(api.sent("stories")).toHaveLength(2);
     unmount();
 
-    renderPage(<NewStory />);
+    renderPage(<Home />);
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
 
     // The native stack keeps this page under a story, and what was done there can change the list.

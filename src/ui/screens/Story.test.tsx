@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,6 +13,7 @@ import {
 import { drafts } from "../../client/services/drafts";
 import { setSessionSource } from "../../client/services/sessionToken";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { STORY_WAIT_LIMIT_MS } from "../../client/services/requestLimit";
 import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
 import { params, push } from "../testing/routerStub";
 import { Story } from "./Story";
@@ -23,6 +24,13 @@ vi.mock("expo-router", async () => (await import("../testing/routerStub")).route
 vi.mock("../shell/PlainHeader", () => ({ PlainHeader: () => <span>Way back</span> }));
 
 // A loaded story opens a live socket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
+// A story that failed to load is loaded again by itself, which would race with the presses here.
+// story.test.ts covers it.
+vi.mock("../../client/platform/platformRetryChance", () => ({
+  isAppHidden: () => true,
+  onRetryChance: () => () => undefined,
+}));
+
 vi.mock("../../client/services/storyLive", () => ({
   startStoryLive: () => ({ setTurnEnd: () => undefined, stop: () => undefined }),
 }));
@@ -34,6 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -59,8 +68,8 @@ describe("Story", () => {
     params["storyId"] = "ABC12";
     const api = stubApi();
     const loading = inFlight();
-    api.queue("story", loading.response);
-    api.queue("story", jsonResponse(200, view));
+    const second = inFlight();
+    api.queue("story", loading.response, second.response);
     renderPage(<Story />);
     const user = userEvent.setup();
 
@@ -72,10 +81,27 @@ describe("Story", () => {
     expect(screen.queryByText("Opening the story…")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Try again" }));
+    const trying = await screen.findByRole("button", { name: "Trying…" });
+    expect(trying).toHaveFocus();
+    expect(trying).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Opening the story…")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    second.finish(jsonResponse(200, view));
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.urls("story")).toEqual(["/api/stories/abc12", "/api/stories/abc12"]);
+  });
+
+  it("says the server hasn't answered when a load runs out of time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    renderPage(<Story />);
+
+    await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The server hasn’t answered yet. Wait a moment, or try again.",
+    );
   });
 
   // Pins that a load the server rejects names what failed, where the generic message would not.
@@ -390,6 +416,41 @@ describe("Story, for a writer whose session has ended", () => {
     expect(clerk.signOut).not.toHaveBeenCalled();
   });
 
+  it("promises no kept words when the only draft is someone else's, and shows no error yet", async () => {
+    drafts.save(OTHER, { text: "She ran.", startsParagraph: false, sentAfter: null });
+    const api = stubApi();
+    api.queue("story", jsonResponse(200, view), jsonResponse(403, NOT_PARTICIPANT));
+    renderPage(<Story />);
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    const signedIn = { isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("jwt") };
+    setSessionSource(signedIn);
+
+    act(() => {
+      setSessionSource({ ...signedIn, isSignedIn: false });
+    });
+
+    await screen.findByRole("heading", { name: "You’ve been signed out" });
+    expect(screen.queryByText("What you wrote is kept on this device.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // Pins that a later sign-in from the home page does not go to a story opened long before.
+  it.each([
+    { kept: "abc12", left: "" },
+    { kept: "def34", left: "def34" },
+  ])(
+    "forgets a story kept for a sign-in once that story is open: $kept",
+    async ({ kept, left }) => {
+      storyAfterSignIn.keep(kept);
+      stubApi().queue("story", jsonResponse(200, view));
+
+      renderPage(<Story />);
+
+      expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+      expect(storyAfterSignIn.read()).toBe(left);
+    },
+  );
+
   // Pins that the forms in the story's place lead there too. Their own message has nothing to press.
   it.each([
     { form: "rejoin", first: LEFT_STORY, route: "rejoin", button: "Rejoin as Ana" },
@@ -439,7 +500,7 @@ describe("Story, for a writer whose session has ended", () => {
   });
 });
 
-type Route = "story" | "me" | "join" | "rejoin";
+type Route = "story" | "passage" | "me" | "join" | "rejoin";
 type Reply = Response | Promise<Response>;
 
 /**
@@ -458,6 +519,32 @@ describe("a draft whose passage was added while its reply was lost", () => {
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
     expect(drafts.read(ME).text).toBe("");
+  });
+});
+
+// Pins the whole of a send whose reload fails, as a writer sees it: their words move from the field into
+// the story and stay there, and the page does not offer them the turn again.
+describe("a passage that was added when the story can't be loaded again", () => {
+  it("is in the story, with the turn passed on", async () => {
+    const api = stubApi();
+    const myTurn = storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER });
+    api.queue("story", jsonResponse(200, myTurn), jsonResponse(500, { error: "internal_error" }));
+    api.queue("passage", jsonResponse(201, { passageId: "c2" }));
+    renderPage(<Story />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Write your passage" }));
+    await user.type(screen.getByLabelText("Your passage"), "The gate creaked");
+
+    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+    expect(await screen.findByText(/Couldn’t refresh the story\./)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "The story so far" })).getByText(
+        /The gate creaked/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
+    expect(screen.queryByText("It’s your turn")).not.toBeInTheDocument();
   });
 });
 
@@ -540,7 +627,13 @@ describe("a draft in a story the reader has left", () => {
 });
 
 function stubApi() {
-  const queued: { [route in Route]: Reply[] } = { story: [], me: [], join: [], rejoin: [] };
+  const queued: { [route in Route]: Reply[] } = {
+    story: [],
+    passage: [],
+    me: [],
+    join: [],
+    rejoin: [],
+  };
   const sent: { route: Route; url: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     const route = routeOf(url);
@@ -564,6 +657,9 @@ function routeOf(url: string): Route {
   if (url === "/api/users/me") {
     return "me";
   }
+  if (url.endsWith("/passages")) {
+    return "passage";
+  }
   if (url.endsWith("/participants")) {
     return "join";
   }
@@ -572,7 +668,7 @@ function routeOf(url: string): Route {
 }
 
 function defaultReply(route: Route): Response {
-  if (route === "join" || route === "rejoin") {
+  if (route === "join" || route === "rejoin" || route === "passage") {
     throw new Error(`A ${route} nobody queued reached the server.`);
   }
 

@@ -19,21 +19,26 @@ export interface StoryLive {
   stop: () => void;
 }
 
-/**
- * Calls `refetch` whenever the story may have changed: a push from the server, a reconnect, or a
- * turn timing out. Runs until it is stopped.
- */
+/** What to do when the story may have changed. */
+export interface StoryLiveListener {
+  /** A push from the server, or a reconnect. */
+  refetch: () => void;
+  /** The turn has run out. Called again every few seconds until `setTurnEnd` gives a new end. */
+  turnEnded: () => void;
+}
+
+/** Tells `listener` whenever the story may have changed. Runs until it is stopped. */
 export function startStoryLive(
   storyId: string,
   endsAt: number | null,
-  refetch: () => void,
+  { refetch, turnEnded }: StoryLiveListener,
 ): StoryLive {
   const closeSocket = keepSocketOpen(
     { url: liveUrl(livePage(storeAppConnection, window.location), storyId), refetch },
     browserDeps,
   );
   let timedEnd = endsAt;
-  let cancelTimer = refetchWhenTurnEnds(endsAt, refetch, browserDeps);
+  let cancelTimer = refetchWhenTurnEnds(endsAt, turnEnded, browserDeps);
 
   return {
     setTurnEnd(next) {
@@ -44,7 +49,7 @@ export function startStoryLive(
 
       timedEnd = next;
       cancelTimer();
-      cancelTimer = refetchWhenTurnEnds(next, refetch, browserDeps);
+      cancelTimer = refetchWhenTurnEnds(next, turnEnded, browserDeps);
     },
     stop() {
       closeSocket();

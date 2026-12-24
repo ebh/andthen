@@ -115,14 +115,33 @@ it("gives up on a request that stalls, and asks again", async () => {
   expect(result.current.state.type).toBe("shown");
 });
 
+// Pins that the page finds out when the server refuses the turn or the session, and only then.
+it.each([
+  { refusal: "a lost turn", status: 409, error: "not_your_turn", reloads: 1 },
+  { refusal: "a refused session", status: 401, error: "invalid_session_token", reloads: 1 },
+  { refusal: "the hourly limit", status: 429, error: "rate_limited", reloads: 0 },
+])("asks for the story again after $refusal: $reloads times", async (reply) => {
+  vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(reply.status, { error: reply.error })));
+  const { result, onTurnLost } = setUp();
+
+  await act(async () => {
+    result.current.ask();
+    await pause();
+  });
+
+  expect(result.current.state.type).toBe("failed");
+  expect(onTurnLost).toHaveBeenCalledTimes(reply.reloads);
+});
+
 function setUp() {
+  const onTurnLost = vi.fn<() => void>();
   const onAnswer = vi.fn<(state: SuggestionsState) => void>();
   const { result, rerender } = renderHook(
-    ({ myTurn }) => useSuggestions("abc12", myTurn, { onAnswer, onTurnLost: () => undefined }),
+    ({ myTurn }) => useSuggestions("abc12", myTurn, { onAnswer, onTurnLost }),
     { initialProps: { myTurn: true } },
   );
 
-  return { result, rerender, onAnswer };
+  return { result, rerender, onAnswer, onTurnLost };
 }
 
 async function answer(reply: PromiseWithResolvers<Response>, suggestion: string): Promise<void> {

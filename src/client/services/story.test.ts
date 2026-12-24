@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
+import { tellPassageAdded } from "./addedPassages";
 import { drafts } from "./drafts";
+import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { setSessionSource, type SessionSource } from "./sessionToken";
 import { otherAuthorsIn, createStory, nextLoad, type StoryLoad } from "./story";
 import { startStoryLive } from "./storyLive";
@@ -14,6 +16,14 @@ const live = vi.hoisted(() => ({
 // Opens a real WebSocket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
 vi.mock("./storyLive", () => ({ startStoryLive: vi.fn<typeof startStoryLive>(() => live) }));
 
+// Listens to the browser, which a Node test has none of. loadRetry.jsdom.test.ts covers it.
+// The page is hidden unless a test is about loading again by itself, which would race with the rest.
+const app = vi.hoisted(() => ({ hidden: true }));
+vi.mock("../platform/platformRetryChance", () => ({
+  isAppHidden: () => app.hidden,
+  onRetryChance: () => () => undefined,
+}));
+
 const SIGNED_IN: SessionSource = {
   isLoaded: true,
   isSignedIn: true,
@@ -24,6 +34,7 @@ const SIGNED_IN: SessionSource = {
 const openPages = new Set<() => void>();
 
 afterEach(() => {
+  app.hidden = true;
   for (const close of openPages) {
     close();
   }
@@ -42,6 +53,14 @@ const viewOthersWrote = storyView({
   lastWriterId: OTHER,
 });
 
+function afterMs(ms: number, reply: () => Response): Promise<Response> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(reply());
+    }, ms);
+  });
+}
+
 function openPage() {
   const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
   const story = createStory("abc12", authorsSeen);
@@ -49,6 +68,10 @@ function openPage() {
   openPages.add(close);
 
   return { story, authorsSeen, close };
+}
+
+function textsIn(load: StoryLoad): string[] {
+  return load.type === "loaded" ? load.view.passages.map(({ text }) => text) : [];
 }
 
 describe("createStory", () => {
@@ -85,6 +108,114 @@ describe("createStory", () => {
     });
   });
 
+  // Pins that a server which takes the request and never answers does not leave the page opening for ever.
+  it("gives up on a load that is not answered in time", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    const { story } = openPage();
+
+    await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS - 1);
+    expect(story.getSnapshot()).toEqual({ type: "loading" });
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(story.getSnapshot()).toEqual({
+      type: "failed",
+      failure: { type: "network" },
+      unanswered: true,
+    });
+    vi.useRealTimers();
+  });
+
+  describe("with a server that always takes longer than the limit", () => {
+    const SLOW_MS = STORY_WAIT_LIMIT_MS + 5000;
+
+    beforeEach(() => {
+      app.hidden = false;
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // Pins that the retries do not throw away the answer that is on its way, so the page never opens.
+    it.each([
+      { answer: "the story", reply: () => jsonResponse(200, view), shows: "loaded" },
+      {
+        answer: "a refusal",
+        reply: () => jsonResponse(403, { error: "not_participant" }),
+        shows: "not_joined",
+      },
+    ])("shows $answer when it comes, and stops trying", async ({ reply, shows }) => {
+      const fetchMock = vi.fn<typeof fetch>(() => afterMs(SLOW_MS, reply));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+
+      await vi.advanceTimersByTimeAsync(SLOW_MS);
+
+      expect(story.getSnapshot().type).toBe(shows);
+      const calls = fetchMock.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(story.getSnapshot().type).toBe(shows);
+      expect(fetchMock).toHaveBeenCalledTimes(calls);
+    });
+
+    // Pins that the turn's timer, which goes on until the turn has changed, lets the story load.
+    it("sends one load at a time when a turn has ended, and shows its answer", async () => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, view))
+        .mockImplementation(() => afterMs(6000, () => jsonResponse(200, viewOthersWrote)));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+      await vi.advanceTimersByTimeAsync(0);
+      const listener = vi.mocked(startStoryLive).mock.lastCall?.[2];
+
+      listener?.turnEnded();
+      await vi.advanceTimersByTimeAsync(5000);
+      listener?.turnEnded();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      listener?.turnEnded();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it("drops the answer once a later try has been answered", async () => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockImplementationOnce(() => afterMs(SLOW_MS, () => jsonResponse(200, view)))
+        .mockResolvedValueOnce(jsonResponse(200, viewOthersWrote));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+
+      await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS + 1000);
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+      await vi.advanceTimersByTimeAsync(SLOW_MS);
+
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+    });
+
+    it("drops an answer from before the page asked for the story again", async () => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, viewOthersWrote))
+        .mockImplementationOnce(() => afterMs(SLOW_MS, () => jsonResponse(200, view)))
+        .mockImplementation(() => new Promise(() => undefined));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+      await vi.advanceTimersByTimeAsync(0);
+      story.refetch();
+      await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS);
+
+      story.refetch();
+      await vi.advanceTimersByTimeAsync(SLOW_MS);
+
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+    });
+  });
+
   it("drops the reply of a request that a newer one has overtaken", async () => {
     const replies: ((response: Response) => void)[] = [];
     vi.stubGlobal(
@@ -112,6 +243,191 @@ describe("createStory", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(story.getSnapshot().type).toBe("loaded");
+  });
+
+  // Pins that a passage the server has accepted never leaves the page again: the load that follows may fail.
+  it("shows an added passage at once, and keeps it when the story can't be reloaded", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, viewOthersWrote))
+      .mockRejectedValue(new TypeError("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story, close } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    const added = {
+      storyId: "abc12",
+      participantId: ME,
+      turnVersion: viewOthersWrote.turn.version,
+      passageId: "c2",
+      text: "The gate creaked",
+      startsParagraph: false,
+    };
+
+    tellPassageAdded({ ...added, storyId: "def34" });
+    expect(textsIn(story.getSnapshot())).not.toContain("The gate creaked");
+    tellPassageAdded(added);
+    expect(textsIn(story.getSnapshot())).toContain("The gate creaked");
+    expect(story.getSnapshot()).toMatchObject({ view: { turn: { holderId: OTHER } } });
+
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toMatchObject({ refreshFailed: true });
+    });
+    expect(textsIn(story.getSnapshot())).toContain("The gate creaked");
+
+    close();
+    const last = story.getSnapshot();
+    tellPassageAdded({ ...added, passageId: "c3", participantId: OTHER });
+    expect(story.getSnapshot()).toBe(last);
+  });
+
+  // Pins that a story opened without a signal opens by itself once there is one.
+  it("opens by itself after a load that failed, and stops trying once it has", async () => {
+    app.hidden = false;
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue(jsonResponse(200, view));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(story.getSnapshot().type).toBe("failed");
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(story.getSnapshot().type).toBe("loaded");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
+  it("clears a failed reload by itself", async () => {
+    app.hidden = false;
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, view))
+        .mockRejectedValueOnce(new TypeError("offline"))
+        .mockResolvedValueOnce(jsonResponse(200, view)),
+    );
+    const { story } = openPage();
+    await vi.advanceTimersByTimeAsync(0);
+    story.refetch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(story.getSnapshot()).toMatchObject({ refreshFailed: true });
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(story.getSnapshot()).toMatchObject({ type: "loaded", refreshFailed: false });
+    vi.useRealTimers();
+  });
+
+  it("stops trying once the page is gone", async () => {
+    app.hidden = false;
+    vi.useFakeTimers();
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { close } = openPage();
+    await vi.advanceTimersByTimeAsync(0);
+
+    close();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  describe("when the reader tries again", () => {
+    const TRYING = { type: "failed", retrying: true };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("says that it is trying, and asks once however often they press", async () => {
+      const second = Promise.withResolvers<Response>();
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockRejectedValueOnce(new TypeError("offline"))
+        .mockReturnValue(second.promise);
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+      await vi.advanceTimersByTimeAsync(0);
+
+      story.tryAgain();
+      story.tryAgain();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(story.getSnapshot()).toMatchObject(TRYING);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      second.resolve(jsonResponse(500, { error: "internal_error" }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(story.getSnapshot()).toEqual({
+        type: "failed",
+        failure: { type: "rejected", status: 500, code: "internal_error" },
+      });
+    });
+
+    it("does nothing to a story that is open", async () => {
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, view));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+      await vi.advanceTimersByTimeAsync(0);
+
+      story.tryAgain();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(story.getSnapshot().type).toBe("loaded");
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    // Pins that a press does not throw away the answer that is on its way.
+    it("still opens on the answer to the load before", async () => {
+      vi.stubGlobal("fetch", () => afterMs(20_000, () => jsonResponse(200, view)));
+      const { story } = openPage();
+      await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS + 1000);
+
+      story.tryAgain();
+      await vi.advanceTimersByTimeAsync(3999);
+      expect(story.getSnapshot()).toMatchObject(TRYING);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+
+    // Pins that the error does not come back while the try the reader asked for is still waiting.
+    it("keeps trying when the load before it runs out of time", async () => {
+      app.hidden = false;
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockRejectedValueOnce(new TypeError("offline"))
+        .mockImplementation(() => new Promise(() => undefined));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+      // The page tries by itself first.
+      await vi.advanceTimersByTimeAsync(500);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(9500);
+
+      story.tryAgain();
+      await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS - 1);
+      expect(story.getSnapshot()).toMatchObject(TRYING);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(story.getSnapshot()).toEqual({
+        type: "failed",
+        failure: { type: "network" },
+        unanswered: true,
+      });
+    });
   });
 
   it("drops the reply that arrives after the page is gone", async () => {
@@ -193,7 +509,7 @@ describe("createStory", () => {
       expect(startStoryLive).toHaveBeenCalledExactlyOnceWith(
         "abc12",
         view.turn.endsAt,
-        story.refetch,
+        expect.objectContaining({ refetch: story.refetch }),
       );
     });
 
@@ -338,6 +654,75 @@ describe("createStory", () => {
     setSessionSource(SIGNED_IN);
 
     expect(story.getSnapshot().type).toBe("loaded");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("shows the answer to a reload that was out when someone signed in", async () => {
+    const reload = Promise.withResolvers<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, view))
+      .mockReturnValueOnce(reload.promise);
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    setSessionSource(SIGNED_IN);
+    reload.resolve(jsonResponse(200, viewOthersWrote));
+
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  // Pins that a refusal of the reader who has gone is not shown to the one who has signed in.
+  it("asks again when a reload is refused after someone else has signed in", async () => {
+    const reload = Promise.withResolvers<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, view))
+      .mockReturnValueOnce(reload.promise)
+      .mockResolvedValue(jsonResponse(200, viewOthersWrote));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    setSessionSource(SIGNED_IN);
+    reload.resolve(jsonResponse(403, { error: "not_participant" }));
+
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toMatchObject({ type: "loaded", view: viewOthersWrote });
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not come back to life when someone signs in after the page has gone", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(jsonResponse(403, { error: "not_participant" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story, close } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("not_joined");
+    });
+
+    close();
+    setSessionSource(SIGNED_IN);
+
+    expect(story.getSnapshot().type).toBe("not_joined");
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 

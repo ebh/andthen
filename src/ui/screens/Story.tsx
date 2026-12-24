@@ -3,14 +3,13 @@ import { useState, type ReactNode } from "react";
 import { Button, Paragraph, YStack } from "tamagui";
 import { z } from "zod";
 
-import type { ApiFailure } from "../../client/api/api";
 import { describeFailure } from "../../client/logic/messages";
 import { STORY_COLUMN } from "../../client/logic/storyLayout";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useStory } from "../../client/hooks/useStory";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useToast } from "../../client/hooks/useToast";
-import { otherAuthorsIn } from "../../client/services/story";
+import { otherAuthorsIn, type StoryLoad } from "../../client/services/story";
 import { normaliseStoryId } from "../../shared/validation";
 import { JoinForm } from "../domain-components/JoinForm";
 import { NotFound } from "./NotFound";
@@ -27,6 +26,8 @@ import { PlainHeader } from "../shell/PlainHeader";
 import { SimplePage } from "../shell/SimplePage";
 import { Toast } from "../shell/Toast";
 import { noteStyle } from "../shell/textStyles";
+
+type FailedLoad = Extract<StoryLoad, { type: "failed" }>;
 
 const paramsSchema = z.object({ storyId: z.string() });
 
@@ -65,7 +66,7 @@ interface LoadedStoryProps {
 }
 
 function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
-  const { load, refetch } = useStory(storyId);
+  const { load, refetch, tryAgain } = useStory(storyId);
   const [wasOpen, setWasOpen] = useState(false);
   const showsText = load.type === "loaded" || load.type === "left";
   const blocksKnown = useBlocksAnswered(showsText ? otherAuthorsIn(load) : null);
@@ -124,11 +125,18 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
     return (
       <EmptyStoryPage>
         <YStack gap={12} items="flex-start">
-          <Paragraph role="alert" {...noteStyle} fontWeight="600">
-            {describeLoadFailure(load.failure)}
-          </Paragraph>
-          <Button {...primaryButton} onPress={refetch}>
-            Try again
+          {/* The button stays while it tries, so a keyboard keeps its place on the page. */}
+          {load.retrying === true ? (
+            <Paragraph key="trying" role="status" {...noteStyle} color="muted">
+              Opening the story…
+            </Paragraph>
+          ) : (
+            <Paragraph key="failure" role="alert" {...noteStyle} fontWeight="600">
+              {describeLoadFailure(load)}
+            </Paragraph>
+          )}
+          <Button {...primaryButton} aria-busy={load.retrying === true} onPress={tryAgain}>
+            {load.retrying === true ? "Trying…" : "Try again"}
           </Button>
         </YStack>
       </EmptyStoryPage>
@@ -174,7 +182,11 @@ function EmptyStoryPage({ children }: { children: ReactNode }) {
 }
 
 // The generic message names nothing, so only a network failure, which already says what to do, keeps its own.
-function describeLoadFailure(failure: ApiFailure): string {
+function describeLoadFailure({ failure, unanswered }: FailedLoad): string {
+  if (unanswered === true) {
+    return "The server hasn’t answered yet. Wait a moment, or try again.";
+  }
+
   return failure.type === "network"
     ? describeFailure(failure)
     : "Couldn’t load the story. Try again.";

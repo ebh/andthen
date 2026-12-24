@@ -22,12 +22,15 @@ describe("resultWithin", () => {
 
   it("counts a request that is still out at the limit as a network failure", async () => {
     const settled = vi.fn<(result: ApiResult<string>) => void>();
-    void resultWithin<string>(1000, new Promise(() => undefined)).then(settled);
+    const limitPassed = vi.fn<() => void>();
+    void resultWithin<string>(1000, new Promise(() => undefined), limitPassed).then(settled);
 
     await vi.advanceTimersByTimeAsync(999);
     expect(settled).not.toHaveBeenCalled();
+    expect(limitPassed).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
 
     expect(settled).toHaveBeenCalledExactlyOnceWith({ ok: false, failure: { type: "network" } });
+    expect(limitPassed).toHaveBeenCalledOnce();
   });
 });

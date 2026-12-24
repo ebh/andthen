@@ -23,9 +23,13 @@ export interface DraftState {
   replacedDraft: string | null;
 }
 
-export function sendOutcome(result: ApiResult<unknown>): SendOutcome {
+/** `timedOut` says the server has yet to answer, so it may still add the passage. */
+export function sendOutcome(result: ApiResult<unknown>, timedOut = false): SendOutcome {
   if (result.ok) {
     return { type: "sent" };
+  }
+  if (timedOut) {
+    return { type: "failed", refetch: true, notice: NO_ANSWER };
   }
 
   return {
@@ -103,6 +107,10 @@ export const ANSWERED_LATE = {
   skip: "You opened another page first, so you didn’t skip that turn.",
   leave: "You opened another page first, so you didn’t leave that story.",
 };
+
+// `docs/turn-persistence.md` says why it can’t be added twice.
+const NO_ANSWER =
+  "The server hasn’t answered yet. Your text is kept. You can send it again, and it won’t be added twice.";
 
 const CONTRIBUTE_MESSAGES = {
   stale_turn:

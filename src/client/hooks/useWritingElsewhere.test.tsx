@@ -289,7 +289,6 @@ function setUp(view: StoryView) {
       useWriting({
         storyId: "abc12",
         view: shown,
-        refreshFailed: false,
         refetch: () => undefined,
         now: 0,
       }),

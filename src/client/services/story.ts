@@ -2,7 +2,11 @@ import type { StoryView } from "../../shared/api";
 import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { withPassageAdded } from "../logic/withPassageAdded";
+import { onPassageAdded } from "./addedPassages";
 import { drafts } from "./drafts";
+import { createLoadRetry, mayPass } from "./loadRetry";
+import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { storyAfterSignIn } from "./storyAfterSignIn";
@@ -26,7 +30,9 @@ export type StoryLoad =
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
     }
-  | { type: "failed"; failure: ApiFailure };
+  // `unanswered` when the wait for the server ran out. It may still answer, and the story then opens.
+  // `retrying` once the reader has asked for another try.
+  | { type: "failed"; failure: ApiFailure; unanswered?: true; retrying?: true };
 
 /** `participantId` is who the reader was in the story, or null if this page never showed it. */
 export interface SignedOut {
@@ -39,6 +45,8 @@ const LOADING: StoryLoad = { type: "loading" };
 export interface StoryStore extends Store<StoryLoad> {
   /** Loads the story again. Does nothing once the page has gone. */
   refetch: () => void;
+  /** Loads a story that failed to load again, and says that it is trying. */
+  tryAgain: () => void;
 }
 
 /**
@@ -49,12 +57,21 @@ export interface StoryStore extends Store<StoryLoad> {
  * blocks is fetched again for an author it may not know. It hears nothing while the authors stay
  * the same: after a sign-in the list must wait for the merge, and a refetch would load it early.
  * A reply that a newer request has overtaken is dropped.
+ *
+ * A load that fails for a reason that may pass is tried again until one is answered. One that takes
+ * too long counts as failed, but its answer is still used if it comes first.
  */
 export function createStory(
   storyId: string,
   authorsSeen: (userIds: readonly string[]) => void,
 ): StoryStore {
   const latest = createLatestRequest();
+  // The last load sent, until its wait runs out. It alone may say that the server can't be reached.
+  let newest: object | null = null;
+  // A retry overtakes nothing: a slow server may still answer the load before it.
+  const retry = createLoadRetry(() => {
+    ask(latest.join());
+  });
   let live: StoryLive | null = null;
   let open = false;
   // Set once a session has ended under this page, so an unknown reader is not taken for a new one.
@@ -89,40 +106,97 @@ export function createStory(
       }
     });
 
+    // The words the reader sent stay on the page even when the load that follows fails.
+    const stopAdded = onPassageAdded((added) => {
+      const load = story.getSnapshot();
+      if (load.type === "loaded" && added.storyId === storyId) {
+        show({ ...load, view: withPassageAdded(load.view, added, Date.now()) });
+      }
+    });
+
     return () => {
       open = false;
+      stopAdded();
       stopSessionEnd();
       stopSessionStart();
       latest.cancel();
+      retry.cancel();
       stopLive();
     };
   });
 
   function refetch(): void {
+    ask(latest.start());
+  }
+
+  // It asks again every few seconds, so it must not overtake or pile up on a server slower than that.
+  function turnEnded(): void {
+    if (newest === null) {
+      ask(latest.join());
+    }
+  }
+
+  function tryAgain(): void {
+    const load = story.getSnapshot();
+    if (load.type === "failed" && load.retrying !== true) {
+      show({ ...load, retrying: true });
+      ask(latest.join());
+    }
+  }
+
+  function ask(isLatest: () => boolean): void {
     // A send or a skip can finish after the writer has left the page.
     if (!open) {
       return;
     }
 
-    const isLatest = latest.start();
+    retry.cancel();
+    const thisLoad = {};
+    newest = thisLoad;
     void (async () => {
       // The request waits for this too, so what it goes out as is known.
       await sessionIsLoaded();
       const askedAs = currentSession();
-      const result = await fetchStory(storyId);
-      if (!isLatest()) {
-        return;
+      const request = fetchStory(storyId);
+      const limit = { passed: false };
+      const result = await resultWithin(STORY_WAIT_LIMIT_MS, request, () => {
+        limit.passed = true;
+      });
+      const isNewest = newest === thisLoad;
+      if (isNewest) {
+        newest = null;
       }
-
-      const previous = story.getSnapshot();
-      // Clerk was slow, so the answer is for nobody in particular and someone has signed in since.
-      if (previous.type === "loading" && currentSession() !== askedAs) {
-        refetch();
-        return;
+      if (isLatest() && (isNewest || isAnswer(result))) {
+        take(result, askedAs, limit.passed);
       }
-
-      show(nextLoad(previous, result, ended));
+      if (limit.passed) {
+        const late = await request;
+        if (isLatest() && isAnswer(late)) {
+          take(late, askedAs, false);
+        }
+      }
     })();
+  }
+
+  function take(result: ApiResult<StoryView>, askedAs: number | null, unanswered: boolean): void {
+    const previous = story.getSnapshot();
+    // The answer is for whoever was signed in then. A slow Clerk makes that nobody.
+    const isRefusal = !result.ok && isAnswer(result);
+    if (currentSession() !== askedAs && (previous.type === "loading" || isRefusal)) {
+      refetch();
+      return;
+    }
+
+    if (isAnswer(result)) {
+      latest.cancel();
+    }
+    const next = nextLoad(previous, result, ended);
+    show(next.type === "failed" && unanswered ? { ...next, unanswered } : next);
+    if (result.ok) {
+      retry.reset();
+    } else {
+      retry.after(result.failure);
+    }
   }
 
   function reopen(): void {
@@ -147,13 +221,23 @@ export function createStory(
     if (load.type !== "loaded") {
       stopLive();
     } else if (live === null) {
-      live = startStoryLive(storyId, load.view.turn.endsAt, refetch);
+      live = startStoryLive(storyId, load.view.turn.endsAt, { refetch, turnEnded });
     } else {
       live.setTurnEnd(load.view.turn.endsAt);
     }
   }
 
-  return { subscribe: story.subscribe, getSnapshot: story.getSnapshot, refetch };
+  return {
+    subscribe: story.subscribe,
+    getSnapshot: story.getSnapshot,
+    refetch,
+    tryAgain,
+  };
+}
+
+/** Whether the server has said how the story stands, so that no other request need be waited for. */
+function isAnswer(result: ApiResult<StoryView>): boolean {
+  return result.ok || !mayPass(result.failure);
 }
 
 /** The user IDs of everyone but the reader whose text the page shows for this load. */
@@ -216,7 +300,7 @@ export function nextLoad(
       openingIsMine: failure.openingIsMine,
     };
   }
-  // A failed reload keeps the story on screen: the live socket retries on its own.
+  // A failed reload keeps the story on screen.
   if (previous.type === "loaded") {
     return { ...previous, refreshFailed: true };
   }

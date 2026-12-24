@@ -41,13 +41,14 @@ The app exists to be read. Every visual decision serves the story text first.
 - Browser-only code stays off the store apps. `InstallButton.native.tsx` renders nothing. Wording and behaviour that differ by platform sit in a `platform*.ts` pair in `src/client/platform`, so a domain component or screen has no platform twin for them. The UI components that differ because the platform's UI does (`SafeAreaFrame`, `AboveKeyboard`, `RouteLink`, `AppNavigator`, `Wordmark`, the sign-in form) have a `.native.tsx`, and `useKeepAboveKeyboard` has a `.native.ts`. A client hook that a shared component needs stays in both bundles and picks its platform through its `platform*.ts` pair.
 - A notice from the app (not from the page) sits in a bar under the page, in the page flow. It takes its space from the bottom, so the story text and controls never move or hide behind it.
 - A simple page (loading, error, not found, a lone form) is one centred column, at most `simplePage` wide. The web adds the wordmark at its top-left; on iOS the header names the page.
+- The sign-in page (`SignInPage`) is more than a simple page. Its form stays one `narrow` column, and on the web from `md` up a tinted pane beside it holds the wordmark, a headline and help for the step the form is on. On a phone the wordmark sits above the form.
 - The page is flat, like a printed page: a region is set apart by a `border-color` hairline or a tint, never by a shadow or elevation.
 - A region on the page may take the `level2` tint, such as the join card, the home page's panel and the update bar. Only what floats over the page, such as a dialog, a menu or a sheet, is raised: `theme="level2"` with the `background` fill and a `border-color` hairline.
 - Your stories on the home page is a hairline list in the order the Worker returns, which puts the stories where it is your turn first.
   - Each row is a `RouteLink` holding a status line above the story's opening.
   - The row for your turn takes the `level2` tint and a `primary` rule on its left, and its status line is `primary` and semibold. The words "Your turn" are the sign that does not depend on colour.
   - The link takes `py="0"` and a `YStack` inside it holds the padding and stacks the two lines. The native link adds its own `py="3"` and sets direct text children in one line.
-- A layout becomes a pattern for other screens only once a second screen needs it. The home page's two-column wide layout is its own and is not copied.
+- A layout becomes a pattern for other screens only once a second screen needs it. The two-column wide layouts of the home page and the sign-in page are their own and are not copied.
 - The story page puts the story first. `StoryBoard` holds the page and `StoryFrame` lays it out.
   - **Whose turn it is** shows in one place: the bar at the top on a phone and a tablet (`TurnBar`), which opens the story's details, and the rail on a desk (`StoryRail`), which shows them. The holder's initials are filled and the words say whose turn it is, so colour is not the only sign. The bar steps aside while someone types with less than two lines of room between it and the writing bar, as on a phone on its side.
   - **What opens over the story** is held by `usePageCover`: the story's details, who wrote what, a phone's suggestions, or a question. `StoryPanels` draws it as a sheet on a phone, a floating panel on a tablet and a column on a desk.
@@ -82,7 +83,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - The proof is the library's source: the stock components tried, the prop or behaviour missing, and the file and line. A comment of ours is not proof.
   - A look we dislike, such as a pale focus ring or low contrast, is a theme matter or a library bug filed as an issue, not a reason.
   - The folder is a short list of exceptions, not examples to copy. Adding to it is rare.
-- One exception: the web sign-in page (`src/ui/screens/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and passes it `appearance` colour values taken from our theme roles, and our font. Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
+- One exception: the web sign-in page (`src/ui/screens/SignIn.tsx`) hosts Clerk's own `<SignIn/>` component and styles it through `appearance`: colours taken from our theme roles, our fonts, and the sizes and layout of its parts. Its words change only through `localization` (`src/client/logic/clerkText.ts`). Clerk draws its form with its own CSS, so it takes values, not theme keys. Nothing else on the page, and no other page, uses Clerk's components.
 - The obscured stand-in (`src/ui/ui-components/custom/ObscuredPassage.tsx`) is a `Text` that sets `role`, `aria-label`, `tabIndex` and `onKeyDown` on the web, and `role` in the store apps. A `Button` is a block and would break the paragraph's line. No other `Text` sets `onKeyDown`, and none sets `aria-label` but the "…" in place of a passage that is loading. A revealed passage takes `tabIndex={-1}` so focus stays at its place in the story. A `Paragraph` takes `role` only as `status` or `alert`.
 - Each page has one level-1 heading, the wordmark, and a level-2 heading for each section that has a title. A heading takes its font props from `src/ui/shell/textStyles.ts` (`.claude/rules/design-system.md`).
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default 2px outset border shows on the `Switch`'s `<button>` and the thumb sits over it. Its one known side effect: a `TextArea` loses its resize grip.
@@ -92,6 +93,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 - Page code names theme keys that say a role: `background`, `color`, `border-color`, `muted`, `highlight`, `primary`, `error`.
 - It names themes by role too: `level2`, `brand`, `destructive`, `scrim`.
 - It never names a palette token such as `brand-600`, or a ramp key such as `color-4`.
+- The sign-in provider buttons are the exception. Each provider's branding rules fix their colours, which are literal values in `src/client/logic/providerButtonColours.ts`.
 
 ### Choosing a control
 
@@ -113,7 +115,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 
 ### Buttons
 
-Every button states its rank, and every button is `size="xl"`. On the story page each rank is a set of props in `src/ui/shell/buttonStyles.ts`.
+Every button states its rank, and every button is `size="xl"`. On the story page and the sign-in page each rank is a set of props in `src/ui/shell/buttonStyles.ts`.
 
 - Primary: `theme="brand"`, a solid fill. A screen has at most one, for its main action.
 - Secondary: `variant="outlined"`. This is the default for any action that is not the main one.

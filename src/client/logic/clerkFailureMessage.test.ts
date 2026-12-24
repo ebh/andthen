@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clerkFailureCodes, clerkFailureMessage } from "./clerkFailureMessage";
+import { blamesInput, clerkFailureCodes, clerkFailureMessage } from "./clerkFailureMessage";
 
 describe("clerkFailureMessage", () => {
   it.each([
@@ -79,5 +79,22 @@ describe("clerkFailureMessage", () => {
     ["something that is not an object", "boom"],
   ])("falls back for %s, never showing Clerk's text", (_name, failure) => {
     expect(clerkFailureMessage(failure, "Fallback.")).toBe("Fallback.");
+  });
+});
+
+describe("blamesInput", () => {
+  it.each([
+    ["a form code", { code: "form_code_incorrect" }, true],
+    [
+      "a form code in the error list",
+      { code: "api_response_error", errors: [{ code: "form_password_pwned" }] },
+      true,
+    ],
+    ["too many requests", { code: "too_many_requests" }, false],
+    ["a network failure", { code: "network_error" }, false],
+    ["a code that only mentions a form", { code: "platform_form_error" }, false],
+    ["something that is not a failure", "boom", false],
+  ])("answers for %s", (_name, failure, blamed) => {
+    expect(blamesInput(failure)).toBe(blamed);
   });
 });

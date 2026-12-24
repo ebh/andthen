@@ -1,6 +1,12 @@
 import type { SessionState } from "./accountSession";
 import { createStore, type Store } from "./store";
 
+/** How long finishing may take before the page says that it is slow. */
+export const SLOW_AFTER_MS = 8_000;
+
+/** `form` asks for a sign-in; `finishing` and `slow` bring this device's stories into the account. */
+export type SignInStage = "form" | "finishing" | "slow";
+
 export interface SignInCompletionEnvironment {
   /** Brings this device's stories into the account. Settles once the account holds them. */
   addDeviceUser: () => Promise<void>;
@@ -9,18 +15,18 @@ export interface SignInCompletionEnvironment {
 }
 
 /**
- * Whether the sign-in page is finishing a sign-in rather than asking for one. Once a session is
+ * What the sign-in page shows: the form, or a sign-in that is finishing. Once a session is
  * there, on arrival or later, it brings this device's stories into the account and then opens the
  * home page, so the home page lists them. A reader who leaves the page first is not sent home.
  */
 export function createSignInCompletion(
   session: Store<SessionState>,
   { addDeviceUser, openHome }: SignInCompletionEnvironment,
-): Store<boolean> {
+): Store<SignInStage> {
   let shown = false;
   let running = false;
 
-  const finishing = createStore(isSignedIn(), () => {
+  const stage = createStore<SignInStage>(stageNow(), () => {
     shown = true;
     follow();
     const stop = session.subscribe(follow);
@@ -32,7 +38,7 @@ export function createSignInCompletion(
   });
 
   function follow(): void {
-    finishing.update(isSignedIn);
+    stage.update((previous) => (previous === "slow" && isSignedIn() ? previous : stageNow()));
     if (isSignedIn() && !running) {
       void finish();
     }
@@ -40,16 +46,24 @@ export function createSignInCompletion(
 
   async function finish(): Promise<void> {
     running = true;
+    const slow = setTimeout(() => {
+      stage.update((previous) => (previous === "finishing" ? "slow" : previous));
+    }, SLOW_AFTER_MS);
     await addDeviceUser();
+    clearTimeout(slow);
     running = false;
     if (shown && isSignedIn()) {
       openHome();
     }
   }
 
+  function stageNow(): SignInStage {
+    return isSignedIn() ? "finishing" : "form";
+  }
+
   function isSignedIn(): boolean {
     return session.getSnapshot().isSignedIn === true;
   }
 
-  return finishing;
+  return stage;
 }

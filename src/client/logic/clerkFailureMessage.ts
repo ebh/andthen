@@ -69,6 +69,11 @@ export function clerkFailureCodes(failure: unknown): string[] {
   return codes.filter((code) => code !== undefined);
 }
 
+/** Whether a failure is about what was typed: Clerk starts those codes with `form_`. */
+export function blamesInput(failure: unknown): boolean {
+  return clerkFailureCodes(failure).some((code) => code.startsWith("form_"));
+}
+
 function messageFor(entry: {
   code?: string | undefined;
   meta?: { paramName?: string | undefined } | undefined;

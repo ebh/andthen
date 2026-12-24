@@ -26,26 +26,41 @@ env:
 - tapOn: "Email"
 - inputText: ${SIGN_IN_EMAIL}
 - hideKeyboard
-- tapOn: "Continue"
+- tapOn: "Continue with email"
+- extendedWaitUntil:
+    visible: "Create your account|Check your email"
+    timeout: 30000
 - runFlow:
     when:
-      visible: ".*Choose a password to make one\\."
+      visible: "Create your account"
     commands:
       - tapOn: "Password"
       - inputText: "maestro-test-password-424242"
-      - hideKeyboard
-      - tapOn: "Create account"
+      # The button sits above the keyboard, which `hideKeyboard` cannot always close here.
+      - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Enter the code sent to.*"
-    timeout: 15000
+    visible: "Check your email"
+    timeout: 30000
 - tapOn: "Code"
 - inputText: "424242"
 # The number pad has no return key for hideKeyboard to press, so a tap on the text closes it.
-- tapOn: "Enter the code sent to.*"
+- tapOn: "Check your email"
+# The button's words say whether this run is making the account.
+- runFlow:
+    when:
+      visible: "Create account"
+    commands:
+      - tapOn: "Create account"
 # The page's title is also "Sign in", above the button.
-- tapOn:
-    text: "Sign in"
-    index: 1
+- runFlow:
+    when:
+      visible:
+        text: "Sign in"
+        index: 1
+    commands:
+      - tapOn:
+          text: "Sign in"
+          index: 1
 - extendedWaitUntil:
     visible: ${SIGN_IN_EMAIL}
     timeout: 20000

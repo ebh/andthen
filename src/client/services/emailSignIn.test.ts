@@ -10,6 +10,7 @@ import {
   type EmailStep,
   startSignIn,
   startSignUp,
+  sendNewCode,
   type ClerkFailure,
 } from "./emailSignIn";
 
@@ -19,7 +20,11 @@ const rejected = (code: string, longMessage?: string): Promise<{ error: ClerkFai
 const longPassword = "p".repeat(MIN_PASSWORD_LENGTH);
 // A mapped code, so a message hard-coded in place of the mapping would not match.
 const refuse = () => rejected("too_many_requests", "Clerk’s own text.");
-const REFUSED = "Too many attempts. Wait a moment, then try again.";
+const REFUSED = {
+  type: "failed",
+  message: "Too many attempts. Wait a moment, then try again.",
+  isInputWrong: false,
+} as const;
 
 describe("startSignIn", () => {
   it("emails a code to an address that has an account", async () => {
@@ -76,6 +81,7 @@ describe("startSignIn", () => {
     await expect(startSignIn(clerk.signInAttempt, "nope")).resolves.toEqual({
       type: "failed",
       message: "That email address doesn’t look right. Check it and try again.",
+      isInputWrong: true,
     });
 
     vi.mocked(clerk.signInAttempt.create).mockImplementation(() => rejected("other"));
@@ -83,6 +89,7 @@ describe("startSignIn", () => {
     await expect(startSignIn(clerk.signInAttempt, "nope")).resolves.toEqual({
       type: "failed",
       message: "Couldn’t sign in. Try again.",
+      isInputWrong: false,
     });
   });
 
@@ -95,6 +102,7 @@ describe("startSignIn", () => {
     await expect(startSignIn(clerk.signInAttempt, "a@example.com")).resolves.toEqual({
       type: "failed",
       message: "Too many attempts. Wait a moment, then try again.",
+      isInputWrong: false,
     });
   });
 });
@@ -122,6 +130,7 @@ describe("startSignUp", () => {
     ).resolves.toEqual({
       type: "failed",
       message: `The password needs at least ${MIN_PASSWORD_LENGTH.toString()} characters.`,
+      isInputWrong: true,
     });
     expect(clerk.signUpAttempt.password).not.toHaveBeenCalled();
   });
@@ -133,6 +142,7 @@ describe("startSignUp", () => {
     await expect(startSignUp(clerk.signUpAttempt, "a@example.com", longPassword)).resolves.toEqual({
       type: "failed",
       message: "Couldn’t create your account. Try again.",
+      isInputWrong: false,
     });
   });
 
@@ -145,6 +155,7 @@ describe("startSignUp", () => {
     await expect(startSignUp(clerk.signUpAttempt, "a@example.com", longPassword)).resolves.toEqual({
       type: "failed",
       message: "That password has appeared in a data breach. Choose a different one.",
+      isInputWrong: true,
     });
 
     resetClerk();
@@ -155,6 +166,7 @@ describe("startSignUp", () => {
     await expect(startSignUp(clerk.signUpAttempt, "a@example.com", longPassword)).resolves.toEqual({
       type: "failed",
       message: "Too many attempts. Wait a moment, then try again.",
+      isInputWrong: false,
     });
   });
 });
@@ -191,10 +203,12 @@ describe("finishSignIn and finishSignUp", () => {
     await expect(finishSignIn(clerk.signInAttempt, "000000")).resolves.toEqual({
       type: "failed",
       message: "That code isn’t right. Check it and try again.",
+      isInputWrong: true,
     });
     await expect(finishSignUp(clerk.signUpAttempt, "000000")).resolves.toEqual({
       type: "failed",
       message: "That code isn’t right. Check it and try again.",
+      isInputWrong: true,
     });
     expect(clerk.signInAttempt.finalize).not.toHaveBeenCalled();
     expect(clerk.signUpAttempt.finalize).not.toHaveBeenCalled();
@@ -208,10 +222,12 @@ describe("finishSignIn and finishSignUp", () => {
     await expect(finishSignIn(clerk.signInAttempt, "424242")).resolves.toEqual({
       type: "failed",
       message: "Couldn’t sign in. Try again.",
+      isInputWrong: false,
     });
     await expect(finishSignUp(clerk.signUpAttempt, "424242")).resolves.toEqual({
       type: "failed",
       message: "Couldn’t create your account. Try again.",
+      isInputWrong: false,
     });
   });
 
@@ -288,5 +304,43 @@ describe("submitStep", () => {
 
     expect(clerk.signInAttempt.create).toHaveBeenCalledWith({ identifier: "a@example.com" });
     expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledWith({ code: "424242" });
+  });
+
+  it.each([
+    ["no address", emailStep, "Enter your email address."],
+    ["no code", signInCode, "Enter the 6-digit code."],
+  ] as const)("asks for what is missing with %s, without calling Clerk", async (_n, step, text) => {
+    resetClerk();
+
+    await expect(
+      submitStep(step, { email: "  ", password: "", code: " " }, attempts),
+    ).resolves.toEqual({ step, error: { type: "failed", message: text, isInputWrong: true } });
+    expect(clerk.signInAttempt.create).not.toHaveBeenCalled();
+    expect(clerk.signInAttempt.emailCode.verifyCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendNewCode", () => {
+  const attempts = { signIn: clerk.signInAttempt, signUp: clerk.signUpAttempt };
+
+  it.each([
+    ["sign-in", clerk.signInAttempt.emailCode.sendCode],
+    ["sign-up", clerk.signUpAttempt.verifications.sendEmailCode],
+  ] as const)("emails a new code for a %s", async (flow, send) => {
+    resetClerk();
+
+    await expect(sendNewCode(flow, attempts)).resolves.toEqual({ type: "code_sent" });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("says a new code could not be sent", async () => {
+    resetClerk();
+    vi.mocked(clerk.signInAttempt.emailCode.sendCode).mockImplementation(() => rejected("other"));
+
+    await expect(sendNewCode("sign-in", attempts)).resolves.toEqual({
+      type: "failed",
+      message: "Couldn’t send a new code. Try again.",
+      isInputWrong: false,
+    });
   });
 });

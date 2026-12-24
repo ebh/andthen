@@ -9,6 +9,7 @@ import { TamaguiProvider } from "tamagui";
 import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
+import { clerkText } from "../client/logic/clerkText";
 import { themeNameFor } from "../client/logic/themeName";
 import { AccountSessionProvider } from "../client/hooks/AccountSessionProvider";
 import { APP_FONTS } from "../client/platform/platformFonts";
@@ -53,7 +54,12 @@ export default function Layout() {
   );
 
   return (
-    <ClerkProvider publishableKey={publishableKey} {...(tokenCache && { tokenCache })}>
+    <ClerkProvider
+      publishableKey={publishableKey}
+      localization={clerkText}
+      signInUrl="/sign-in"
+      {...(tokenCache && { tokenCache })}
+    >
       {DevDeviceTokenGate === null ? app : <DevDeviceTokenGate>{app}</DevDeviceTokenGate>}
     </ClerkProvider>
   );

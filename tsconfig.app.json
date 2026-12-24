@@ -17,7 +17,8 @@
     "src/client",
     "tamagui.config.ts",
     "tamagui.build.ts",
-    "css.d.ts"
+    "css.d.ts",
+    "assets.d.ts"
   ],
   // live.test.ts belongs to tsconfig.test.json, which types it without the DOM.
   "exclude": ["src/client/api/live.test.ts"]

@@ -4,11 +4,13 @@ interface EdgeFadeProps {
   edge: "top" | "bottom";
   height: number;
   solid?: boolean;
+  /** How much of the height the fade itself takes. */
+  fade?: number;
 }
 
 const FADE = 22;
 
-export function EdgeFade({ edge, height, solid = false }: EdgeFadeProps) {
+export function EdgeFade({ edge, height, solid = false, fade = FADE }: EdgeFadeProps) {
   const background = useTheme().background.val;
   const direction = edge === "top" ? "to bottom" : "to top";
 
@@ -24,7 +26,7 @@ export function EdgeFade({ edge, height, solid = false }: EdgeFadeProps) {
         ? { bg: "background" }
         : {
             style: {
-              experimental_backgroundImage: `linear-gradient(${direction}, ${background} ${(height - FADE).toString()}px, ${background}00)`,
+              experimental_backgroundImage: `linear-gradient(${direction}, ${background} ${(height - fade).toString()}px, ${background}00)`,
             },
           })}
     />

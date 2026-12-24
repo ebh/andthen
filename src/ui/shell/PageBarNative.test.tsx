@@ -96,6 +96,27 @@ describe("PageBar in a store app", () => {
     );
   });
 
+  // A fade that reaches the letters washes out the first line of a story that is scrolled to its start.
+  // Each line's box starts more than this far above its letters.
+  it.each([{ wide: false }, { wide: true }])(
+    "ends the fade above the letters of the first line, wide: $wide",
+    ({ wide }) => {
+      const aboveLetters = 5;
+      const { container } = renderPage(
+        <PageBar hidden={false} wide={wide}>
+          <span>Your turn</span>
+        </PageBar>,
+      );
+      const { result } = renderHook(() => usePageBarRoom(wide));
+
+      const fade = container.querySelector("header ~ *");
+      expect(fade).not.toBeNull();
+      expect(
+        fade === null ? Infinity : Number.parseFloat(getComputedStyle(fade).height),
+      ).toBeLessThan(result.current + aboveLetters);
+    },
+  );
+
   it("steps aside for a writer typing on a phone on its side", () => {
     screenInsets.now = ON_ITS_SIDE;
     const viewportHeight = 402;

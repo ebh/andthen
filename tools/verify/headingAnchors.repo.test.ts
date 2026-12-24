@@ -5,8 +5,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { anchorReferences, findDeadAnchors, headingAnchors } from "./headingAnchors.ts";
+import { clearGitEnvironment } from "./testGitRepo.ts";
 
 const topLevel = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+clearGitEnvironment();
 
 const markdownByFile = new Map(
   execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {

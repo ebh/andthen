@@ -14,8 +14,22 @@ export type TestRepo = {
   remove: () => void;
 };
 
+/**
+ * Deletes every `GIT_*` variable from this process. Git exports `GIT_DIR` and others under
+ * `git rebase --exec`, and they outrank the working directory, so git run by a test, or by the code
+ * it tests, would write to the real repo.
+ */
+export function clearGitEnvironment(): void {
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith("GIT_")) {
+      Reflect.deleteProperty(process.env, name);
+    }
+  }
+}
+
 /** A throwaway git repo on `main` with one commit holding a package.json, a Stryker config and `src/shared/a.ts`. */
 export function createTestRepo(): TestRepo {
+  clearGitEnvironment();
   const dir = mkdtempSync(join(tmpdir(), "test-repo-"));
   const git = (...args: string[]): string =>
     execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

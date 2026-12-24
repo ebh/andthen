@@ -395,10 +395,13 @@ describe("the participant cap", () => {
     expect((await readStory(ana, storyId)).participants).toHaveLength(MAX_PARTICIPANTS);
   });
 
-  it("refuses a rejoin to a full story with 409 story_full, and changes nothing", async () => {
+  // The second round has two leavers race for one place. Both pass the check before the write, so
+  // the loser's story_full can only come from the re-read after its write is refused.
+  it("refuses a rejoin to a full story with 409 story_full, before the write and after it", async () => {
     const { ana, storyId } = await storyWithParticipants(MAX_PARTICIPANTS);
     await ana.post(`/api/stories/${storyId}/leave`, {});
-    await newBrowser().post(joinPath(storyId), { displayName: nameInTest("Newcomer") });
+    const newcomer = newBrowser();
+    await newcomer.post(joinPath(storyId), { displayName: nameInTest("Newcomer") });
 
     const response = await ana.post(`/api/stories/${storyId}/rejoin`, {});
 
@@ -406,6 +409,21 @@ describe("the participant cap", () => {
     expect(await readError(response)).toBe("story_full");
     const stillLeft = await ana.get(`/api/stories/${storyId}`);
     expect(await readError(stillLeft)).toBe("left_story");
+
+    await newcomer.post(`/api/stories/${storyId}/leave`, {});
+    const gate = { env: { DB: gateLoads(testEnv.env.DB, 2) } };
+
+    const { statuses, errors } = await raced([
+      () => ana.post(`/api/stories/${storyId}/rejoin`, {}, gate),
+      () => newcomer.post(`/api/stories/${storyId}/rejoin`, {}, gate),
+    ]);
+
+    expect(statuses).toEqual([204, 409]);
+    expect(errors).toEqual(["story_full"]);
+    const reads = await Promise.all(
+      [ana, newcomer].map((browser) => browser.get(`/api/stories/${storyId}`)),
+    );
+    expect(reads.map((read) => read.status).toSorted((x, y) => x - y)).toEqual([200, 403]);
   });
 
   // The turn_version guard already makes the second join lose, so this pins the route-level result
@@ -658,7 +676,8 @@ describe("concurrent writes to one story", () => {
 
   const gated = (requests: number) => ({ env: { DB: gateLoads(testEnv.env.DB, requests) } });
 
-  it("lets one of two leaves from the same browser win", async () => {
+  // The rejoin round pins that a refused rejoin write answers stale_turn while there is room.
+  it("lets one of two leaves, then one of two rejoins, from the same browser win", async () => {
     const { as, storyId } = await storyWith([nameInTest("Ben"), nameInTest("Cat")]);
     const [ben, cat] = [as(nameInTest("Ben")), as(nameInTest("Cat"))];
     const gate = gated(2);
@@ -669,6 +688,15 @@ describe("concurrent writes to one story", () => {
     expect(statuses).toEqual([204, 409]);
     expect(errors).toEqual(["stale_turn"]);
     expect((await readStory(cat, storyId)).turn.version).toBe(3);
+
+    const rejoinGate = gated(2);
+    const sendRejoin = () => ben.post(`/api/stories/${storyId}/rejoin`, {}, rejoinGate);
+
+    const rejoins = await raced([sendRejoin, sendRejoin]);
+
+    expect(rejoins.statuses).toEqual([204, 409]);
+    expect(rejoins.errors).toEqual(["stale_turn"]);
+    expect((await readStory(cat, storyId)).turn.version).toBe(4);
   });
 
   it("lets one of a leave and a join win", async () => {

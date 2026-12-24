@@ -33,7 +33,7 @@ appId: page.andthen.app
 # A right-to-left name is wrapped in invisible characters that keep its direction; ".?" allows for them.
 - extendedWaitUntil:
     visible: "It’s .?${output.beaName}.?’s turn.*"
-    timeout: 15000
+    timeout: 30000
 - runFlow: subflows/open-story-details.yaml
 - tapOn: "Skip .?${output.beaName}.?’s turn"
 - extendedWaitUntil:
@@ -42,4 +42,4 @@ appId: page.andthen.app
 - tapOn: "Skip turn"
 - extendedWaitUntil:
     visible: "It’s your turn.*"
-    timeout: 15000
+    timeout: 30000

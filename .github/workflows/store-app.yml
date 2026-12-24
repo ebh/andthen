@@ -1,0 +1,136 @@
+name: Store app
+
+# Runs the end-to-end flows in `e2e/store-app/` against a release build of the iOS app, on a simulator
+# and a Worker started on the runner. It is the only check that runs the app as people install it: a
+# development build leaves out Tamagui's compiler, so a fault the compiler causes shows in no other
+# check. It uses no secret and nothing deployed, so a fork's pull request can run it.
+#
+# It runs on pull requests only, so a failure shows before the merge and never holds up a release.
+on:
+  pull_request:
+    # Everything runs it but what can't reach the app or these flows, so a new file is covered
+    # without being listed here.
+    paths-ignore:
+      - "**/*.md"
+      - LICENSE
+      - .claude/**
+      - e2e/web/**
+      - public/**
+      - src/service-worker/**
+      - .github/workflows/ci.yml
+      - .github/workflows/native-build.yml
+      - .github/workflows/testflight.yml
+      - .github/workflows/deploy.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      # Maestro needs Java 17 or later.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - run: pnpm install --frozen-lockfile
+
+      # What decides the native half of the app: the fingerprint, Xcode, and how it is built. The
+      # JavaScript is not in it, and is compiled again on every run.
+      - name: Name the native build
+        id: native
+        run: |
+          fingerprint=$(pnpm -s expo-updates fingerprint:generate --platform ios | jq -er .hash)
+          xcode=$(xcodebuild -version | awk '/Build version/ { print $3 }')
+          echo "folder=$HOME/Library/Caches/andthen/builds/$fingerprint-release-shell" >> "$GITHUB_OUTPUT"
+          echo "key=release-shell-$fingerprint-$xcode-${{ hashFiles('tools/dev/iosCommands.ts') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the native build
+        id: native-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.native.outputs.folder }}
+          key: ${{ steps.native.outputs.key }}
+
+      # Wrangler needs the folder its assets come from, and the app never asks for one of them.
+      - name: Start the local Worker
+        run: |
+          mkdir -p dist
+          pnpm db:migrate:local
+          pnpm dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          curl --silent --show-error --fail --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8787/api/health
+
+      - name: Build the release app and install it on a simulator
+        run: pnpm dev:ios --release
+
+      # Saved before the flows run, so a failed flow doesn't cost the next run a native build.
+      - name: Save the native build
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.native.outputs.folder }}
+          key: ${{ steps.native.outputs.key }}
+
+      - name: Run the flows
+        run: pnpm maestro test --exclude-tags needs-clerk e2e/store-app
+        env:
+          # The first start of Maestro's driver is slow on a runner; its default is 15 seconds.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+
+      # Signing in needs Clerk's development instance, so an outage there would fail every pull request.
+      # Only an outage skips the flow: no connection, or a server error. A missing key or a refusal
+      # is a fault here, and would otherwise skip it for good.
+      - name: Run the sign-in flow
+        run: |
+          host=$(sed -n 's/^EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_//p' .env | base64 --decode | tr -d '$')
+          if [ -z "$host" ]; then
+            echo "::error::.env has no development Clerk key, so flow 06 cannot run."
+            exit 1
+          fi
+          # curl prints 000 when it gets no answer at all.
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --retry 3 "https://$host/v1/environment") || true
+          case "$status" in
+            2??) ;;
+            000 | 5??)
+              echo "::warning title=Sign-in not tested::Clerk's development instance is down (status $status), so flow 06 was skipped."
+              exit 0
+              ;;
+            *)
+              echo "::error::Clerk's development instance answered $status, which is not an outage."
+              exit 1
+              ;;
+          esac
+          pnpm maestro test e2e/store-app/06-sign-in.yaml
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+
+      # `.local/` stays out: it holds the key of the certificate the simulator trusts.
+      - name: Upload the results
+        # Not failure(), which leaves out a run that timed out.
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-app-results
+          path: |
+            .maestro-output/
+            ${{ runner.temp }}/dev.log
+          include-hidden-files: true
+          retention-days: 7

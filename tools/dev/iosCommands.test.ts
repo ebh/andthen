@@ -12,17 +12,18 @@ import {
 
 describe("parseDevIosArgs", () => {
   it.each([
-    [[], { ipad: false, keep: false }],
-    [["--ipad"], { ipad: true, keep: false }],
-    [["--keep"], { ipad: false, keep: true }],
-    [["--keep", "--ipad"], { ipad: true, keep: true }],
+    [[], { ipad: false, keep: false, release: false }],
+    [["--ipad"], { ipad: true, keep: false, release: false }],
+    [["--keep"], { ipad: false, keep: true, release: false }],
+    [["--release"], { ipad: false, keep: false, release: true }],
+    [["--keep", "--ipad", "--release"], { ipad: true, keep: true, release: true }],
   ])("reads %j", (args, options) => {
     expect(parseDevIosArgs(args)).toEqual(options);
   });
 
   it("refuses an argument it does not know, with the usage", () => {
     expect(() => parseDevIosArgs(["--ipad", "--tablet"])).toThrow(
-      "Unknown argument --tablet. Usage: pnpm dev:ios [--ipad] [--keep]",
+      "Unknown argument --tablet. Usage: pnpm dev:ios [--release] [--ipad] [--keep]",
     );
   });
 });
@@ -47,22 +48,38 @@ describe("build command lines", () => {
   });
 
   it("builds Debug for any simulator, signed ad hoc, for the host architecture", () => {
-    const args = xcodebuildArgs("/derived", "arm64");
+    const args = xcodebuildArgs("development-client", "/derived", "arm64");
 
     expect(args).toContain("generic/platform=iOS Simulator");
     expect(args).toContain("ARCHS=arm64");
     expect(args).toContain("CODE_SIGN_IDENTITY=-");
+    expect(args[args.indexOf("-configuration") + 1]).toBe("Debug");
     expect(args.at(-1)).toBe("build");
     expect(args[args.indexOf("-derivedDataPath") + 1]).toBe("/derived");
   });
 
   it("builds for x86_64 on an Intel Mac", () => {
-    expect(xcodebuildArgs("/derived", "x64")).toContain("ARCHS=x86_64");
+    expect(xcodebuildArgs("development-client", "/derived", "x64")).toContain("ARCHS=x86_64");
   });
 
-  it("finds the app where Debug builds for the simulator leave it", () => {
-    expect(builtAppPath("/derived")).toBe(
-      "/derived/Build/Products/Debug-iphonesimulator/Andthen.app",
+  // The shell is cached by native fingerprint, which JavaScript does not change. JavaScript built
+  // into it would be old by the next run, and a run that failed to replace it would test that.
+  it("builds the release shell in Release, with no JavaScript in it", () => {
+    const args = xcodebuildArgs("release-shell", "/derived", "arm64");
+
+    expect(args[args.indexOf("-configuration") + 1]).toBe("Release");
+    expect(args).toContain("SKIP_BUNDLING=1");
+    expect(xcodebuildArgs("development-client", "/derived", "arm64")).not.toContain(
+      "SKIP_BUNDLING=1",
+    );
+  });
+
+  it.each([
+    ["development-client", "Debug"],
+    ["release-shell", "Release"],
+  ] as const)("finds the %s where %s builds for the simulator leave it", (nativeApp, folder) => {
+    expect(builtAppPath(nativeApp, "/derived")).toBe(
+      `/derived/Build/Products/${folder}-iphonesimulator/Andthen.app`,
     );
   });
 });

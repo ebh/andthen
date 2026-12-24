@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const DEV_SERVERS = ["proxy", "worker", "metro", "inspector"] as const;
+export const DEV_SERVERS = ["proxy", "worker", "metro", "inspector", "workerHttps"] as const;
 
 export type DevServer = (typeof DEV_SERVERS)[number];
 
@@ -11,6 +11,7 @@ export const DEFAULT_DEV_PORTS: DevPorts = {
   worker: 8787,
   metro: 8081,
   inspector: 9229,
+  workerHttps: 8443,
 };
 
 export const LOCAL_DIR = ".local";
@@ -29,6 +30,7 @@ export const devPortsSchema = z.strictObject({
   worker: portSchema,
   metro: portSchema,
   inspector: portSchema,
+  workerHttps: portSchema,
 });
 
 export function parseDevPorts(text: string): DevPorts {

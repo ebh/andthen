@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { buildMaestroScripts } from "../build/maestroScripts.ts";
 import { originOf, parseDevPorts, PORTS_FILE, type DevPorts } from "./devPorts.ts";
+import { APP_ID } from "./iosCommands.ts";
 import {
   clearScreenArgs,
   endTestModeArgs,
@@ -26,6 +27,7 @@ import {
   MAESTRO_VERSION,
   pinnedMaestroBinary,
 } from "./maestroInstall.ts";
+import { isReleaseApp } from "./releaseApp.ts";
 import { seedStory } from "./seedStory.ts";
 import { readSimulatorRegistry, simulatorRegistryPath } from "./simulatorRegistry.ts";
 
@@ -66,11 +68,11 @@ async function run(args: string[]): Promise<void> {
   const devices = isTestRun(args) ? runDevices(args, simulator) : [];
   if (isTestRun(args) && devices.length === 0) {
     console.warn(
-      "No simulator is named, so iOS's typing tip may cover a flow. Name one with `--device <id>`.",
+      "No simulator is named, so iOS's typing tip or its prompt for an app link may cover a flow. Name one with `--device <id>`.",
     );
   }
   for (const device of devices) {
-    clearScreenArgs(device).forEach(simctl);
+    clearScreenArgs(device, hasReleaseBuild(device)).forEach(simctl);
   }
   const endTestMode = (): void => {
     for (const device of devices) {
@@ -93,6 +95,15 @@ async function run(args: string[]): Promise<void> {
     endTestMode();
     process.exit(code ?? 1);
   });
+}
+
+/** Whether the app installed on `device` is a release build. */
+function hasReleaseBuild(device: string): boolean {
+  const result = spawnSync("xcrun", ["simctl", "get_app_container", device, APP_ID], {
+    encoding: "utf8",
+  });
+
+  return result.status === 0 && isReleaseApp(result.stdout.trim());
 }
 
 /** Runs `xcrun simctl`. A failure is only reported: the flows can pass without these settings. */

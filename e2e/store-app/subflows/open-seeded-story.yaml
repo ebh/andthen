@@ -1,16 +1,19 @@
-# Opens a story that `pnpm maestro` seeded on the local Worker, as the writer who holds its turn.
+# Opens a story that `pnpm maestro` seeded on the local Worker, with the phone holding its turn.
 # Needs SEED_STORY_ID and SEED_DEVICE_TOKEN, which `pnpm maestro` passes when the flows run against
-# the Worker of `pnpm dev`. The development build applies the device token from the link.
+# the Worker of `pnpm dev`. The seeded writer who holds the turn leaves and the phone joins in their
+# place: a release build takes no device token from a link, so the phone can't open the story as them.
 appId: page.andthen.app
 ---
-- launchApp:
-    stopApp: true
-- openLink: andthen://${SEED_STORY_ID}?devDeviceToken=${SEED_DEVICE_TOKEN}
 - runFlow:
-    when:
-      visible: "Open in “And then”?"
-    commands:
-      - tapOn: "Open"
+    file: second-writer.yaml
+    env:
+      ACTION: leave
+      STORY_ID: ${SEED_STORY_ID}
+      DEVICE_TOKEN: ${SEED_DEVICE_TOKEN}
+- runFlow:
+    file: join-by-app-link.yaml
+    env:
+      STORY_ID: ${SEED_STORY_ID}
 - extendedWaitUntil:
     visible: "It’s your turn.*"
-    timeout: 20000
+    timeout: 30000

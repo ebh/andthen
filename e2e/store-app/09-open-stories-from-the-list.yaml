@@ -15,7 +15,7 @@ appId: page.andthen.app
 - launchApp
 - extendedWaitUntil:
     visible: "Your stories"
-    timeout: 15000
+    timeout: 30000
 
 - runFlow:
     file: subflows/scroll-to-story.yaml
@@ -25,7 +25,7 @@ appId: page.andthen.app
 # "Share invite link" is on the story page and not in the list, so it tells the two apart.
 - extendedWaitUntil:
     visible: "Share invite link"
-    timeout: 10000
+    timeout: 30000
 - assertVisible: ".*The piano was warm to the touch ${output.stamp}\\..*"
 
 - tapOn: "Your stories"
@@ -36,7 +36,7 @@ appId: page.andthen.app
 # story page to go. The list is removed until its reload finishes, and its heading returns with it.
 - extendedWaitUntil:
     visible: "Your stories"
-    timeout: 15000
+    timeout: 30000
 - runFlow:
     file: subflows/scroll-to-story.yaml
     env:
@@ -44,6 +44,6 @@ appId: page.andthen.app
 - tapOn: ".*The kite string went slack ${output.stamp}\\..*"
 - extendedWaitUntil:
     visible: "Share invite link"
-    timeout: 10000
+    timeout: 30000
 - assertVisible: ".*The kite string went slack ${output.stamp}\\..*"
 - assertNotVisible: ".*The piano was warm to the touch ${output.stamp}\\..*"

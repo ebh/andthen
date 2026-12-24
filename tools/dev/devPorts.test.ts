@@ -27,11 +27,23 @@ describe("chooseDevPorts", () => {
   });
 
   it("never gives two servers the same port", async () => {
-    const defaults: DevPorts = { proxy: 3000, worker: 3000, metro: 3001, inspector: 3000 };
+    const defaults: DevPorts = {
+      proxy: 3000,
+      worker: 3000,
+      metro: 3001,
+      inspector: 3000,
+      workerHttps: 3000,
+    };
 
     const ports = await chooseDevPorts(busy(), defaults);
 
-    expect(ports).toEqual({ proxy: 3000, worker: 3001, metro: 3002, inspector: 3003 });
+    expect(ports).toEqual({
+      proxy: 3000,
+      worker: 3001,
+      metro: 3002,
+      inspector: 3003,
+      workerHttps: 3004,
+    });
   });
 
   it("gives up after a hundred ports past the default", async () => {
@@ -59,17 +71,20 @@ describe("parseDevPorts", () => {
   });
 
   it.each([
-    ["a missing server", '{"proxy":1,"worker":2,"metro":3}'],
-    ["a port out of range", '{"proxy":1,"worker":2,"metro":3,"inspector":70000}'],
-    ["a port that is not whole", '{"proxy":1.5,"worker":2,"metro":3,"inspector":4}'],
-    ["an unknown key", '{"proxy":1,"worker":2,"metro":3,"inspector":4,"extra":5}'],
+    ["a missing server", '{"proxy":1,"worker":2,"metro":3,"inspector":4}'],
+    ["a port out of range", '{"proxy":1,"worker":2,"metro":3,"inspector":4,"workerHttps":70000}'],
+    [
+      "a port that is not whole",
+      '{"proxy":1.5,"worker":2,"metro":3,"inspector":4,"workerHttps":5}',
+    ],
+    ["an unknown key", '{"proxy":1,"worker":2,"metro":3,"inspector":4,"workerHttps":5,"extra":6}'],
   ])("rejects %s", (_name, text) => {
     expect(() => parseDevPorts(text)).toThrow(/./);
   });
 });
 
 describe("wranglerDevArgs", () => {
-  const ports: DevPorts = { proxy: 1, worker: 2, metro: 3, inspector: 4 };
+  const ports: DevPorts = { proxy: 1, worker: 2, metro: 3, inspector: 4, workerHttps: 5 };
 
   it("gives wrangler its own port, inspector port and state folder", () => {
     expect(wranglerDevArgs(ports, false)).toEqual([

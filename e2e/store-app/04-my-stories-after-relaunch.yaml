@@ -12,7 +12,7 @@ appId: page.andthen.app
 - launchApp
 - extendedWaitUntil:
     visible: "Your stories"
-    timeout: 15000
+    timeout: 30000
 - runFlow:
     file: subflows/scroll-to-story.yaml
     env:

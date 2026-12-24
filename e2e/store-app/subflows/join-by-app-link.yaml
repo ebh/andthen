@@ -1,6 +1,7 @@
 # The phone opens a story by the app's own link, andthen://<STORY_ID>, and joins it. Needs STORY_ID.
 # The share sheet sends the https link, which opens the app through universal links. A flow can't
 # depend on Apple having fetched the association file, so it opens the app's own link instead.
+# `pnpm maestro` has already accepted iOS's prompt for such a link (clearScreenArgs).
 # Leaves the phone's name in output.phoneName, which the name field gets only while the device user
 # has no name yet; a fresh simulator has none until its first story.
 appId: page.andthen.app
@@ -8,17 +9,12 @@ appId: page.andthen.app
 - launchApp:
     stopApp: true
 - openLink: andthen://${STORY_ID}
-- runFlow:
-    when:
-      visible: "Open in “And then”?"
-    commands:
-      - tapOn: "Open"
 - extendedWaitUntil:
     visible: "Join this story"
-    timeout: 15000
+    timeout: 30000
 - extendedWaitUntil:
     notVisible: "Loading…"
-    timeout: 15000
+    timeout: 30000
 - runScript:
     file: ../scripts/new-writer.js
     env:

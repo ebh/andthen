@@ -26,7 +26,3 @@ The page stops waiting for a passage after `STORY_WAIT_LIMIT_MS` (`src/client/se
 - **The same version.** Both sends name it, and the guard lets one of them through.
 - **A later version, and the first send landed.** The story and its version are read together, so the view holds the passage and the page clears the matching draft (`wasAdded` in `src/client/services/drafts.ts`).
 - **A later version, and the first send did not land.** A join, a skip or an expired turn raised it. The first send names a version that has gone, so it can no longer land.
-
-## Out of scope
-
-- **Invisible text:** passages and names made only of zero-width or filler characters (e.g. U+200B, U+3164) pass validation. `trim()` doesn't remove them, and each counts as a grapheme.

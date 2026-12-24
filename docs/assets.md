@@ -18,31 +18,26 @@ src/ui/         an image that one screen shows sits beside that screen
 
 `assets/` is Expo's folder for files the native build reads. `public/` is Expo's web root: everything in it is copied to `dist/` as it is.
 
-`dist/legal/` holds the legal pages as HTML, `<id>.html` for the current version and `<id>/v<n>.html` for each version. `tools/build/buildLegalPages.ts` makes them from `legal/<id>/v<n>.md` during `pnpm build`, after the Expo export. Nothing in it is committed.
-
 ## How the icons are made
 
-`assets/brand/icon-foreground.svg` is the glyph on a transparent 1024 px square. `pnpm install` runs `tools/build/renderIcons.ts` (the `postinstall` script), and `pnpm icons` runs it again after an art change. It lays the brand colour behind the glyph where an output needs a background, then draws every size with `@resvg/resvg-wasm`. That renderer is WebAssembly, so it needs no download or approval on install and draws the same pixels everywhere.
+`assets/brand/icon-foreground.svg` is the glyph on a transparent 1024 px square. `pnpm install` runs `tools/build/renderIcons.ts` (the `postinstall` script), and `pnpm icons` runs it again after an art change. It lays the paper colour behind the glyph where an output needs a background, then draws every size with `@resvg/resvg-wasm`. That renderer is WebAssembly, so it needs no download or approval on install and draws the same pixels everywhere.
 
-Every output is one row in `PNG_OUTPUTS` in `tools/build/icons.ts`:
+The sizes are in `tools/build/icons.ts`. What uses each output:
 
-| Output                                | Size     | Background            | Used by                                        |
-| ------------------------------------- | -------- | --------------------- | ---------------------------------------------- |
-| `assets/generated/icon.png`           | 1024     | yes, no alpha channel | iOS app icon (`app.json` `icon`)               |
-| `assets/generated/adaptive-icon.png`  | 1024     | no                    | Android adaptive icon foreground               |
-| `assets/generated/splash-icon.png`    | 1024     | no                    | Splash screen on both phones                   |
-| `public/icon-192.png`, `icon-512.png` | 192, 512 | yes                   | Web app manifest                               |
-| `public/icon-maskable-512.png`        | 512      | yes                   | Web app manifest, maskable                     |
-| `public/apple-touch-icon.png`         | 180      | yes                   | iPhone "Add to Home Screen"                    |
-| `public/icon.svg`                     | vector   | yes                   | Browser tab icon; cached by the service worker |
-| `public/favicon.ico`                  | 48       | yes                   | Browser tab icon; cached by the service worker |
+| Output                                | Used by                                        |
+| ------------------------------------- | ---------------------------------------------- |
+| `assets/generated/icon.png`           | iOS app icon (`app.json` `icon`)               |
+| `assets/generated/adaptive-icon.png`  | Android adaptive icon foreground               |
+| `assets/generated/splash-icon.png`    | Splash screen on both phones                   |
+| `public/icon-192.png`, `icon-512.png` | Web app manifest                               |
+| `public/icon-maskable-512.png`        | Web app manifest, maskable                     |
+| `public/apple-touch-icon.png`         | iPhone "Add to Home Screen"                    |
+| `public/icon.svg`                     | Browser tab icon; cached by the service worker |
+| `public/favicon.ico`                  | Browser tab icon; cached by the service worker |
 
-## Size rules
+Keep the glyph inside the centre two thirds of the square, which Android's mask keeps; `tools/build/icons.test.ts` checks it. Keep it also inside a centred circle 80% as wide as the square, which a maskable web icon keeps; no test checks that.
 
-- **iOS icon:** exactly 1024 by 1024, RGB, no alpha channel. App Store Connect rejects an alpha channel even when every pixel is opaque, so `opaquePng` writes RGB.
-- **Android adaptive icon:** the phone masks the outer third, so the glyph stays inside the centre 66%. A test checks it.
-- **Maskable web icon:** the glyph stays inside the centre 80%.
-- **Brand colour:** `#f6f1e7` is `BACKGROUND_COLOUR` in `tools/build/icons.ts`. It is also in `app.json` and `public/manifest.json`; the three must match.
+The paper colour behind the glyph, `#f6f1e7`, is `BACKGROUND_COLOUR` in `tools/build/icons.ts`. It is repeated in `app.json`, `public/manifest.json`, `public/index.html`, `src/shared/legalPages.ts` and `tamagui.config.ts`, and no test compares them. Change them together until [#138](https://github.com/ebh/andthen/issues/138) gives it one home.
 
 ## When you add a file
 
@@ -51,7 +46,7 @@ Every output is one row in `PNG_OUTPUTS` in `tools/build/icons.ts`:
 | New art for the app icon (#91)                                                                                                          | `assets/brand/`                                           | Keep the file name, or change `tools/build/renderIcons.ts` to read the new one.                                                                                                             |
 | Android themed icon (monochrome SVG)                                                                                                    | `assets/brand/`                                           | Add one output row, then name it in `app.json` as `android.adaptiveIcon.monochromeImage`.                                                                                                   |
 | iOS 26 icon made in Icon Composer (`.icon` folder)                                                                                      | `assets/brand/`                                           | Name it in `app.json` as `ios.icon`. The tool runs only on macOS, so this is the one icon that is not generated.                                                                            |
-| Android notification icon (white on transparent)                                                                                        | `assets/brand/`, with an output row                       | Needed with #108.                                                                                                                                                                           |
+| Android notification icon (white on transparent)                                                                                        | `assets/brand/`, with an output row                       | Needed with [#275](https://github.com/ebh/andthen/issues/275).                                                                                                                              |
 | A picture one screen shows                                                                                                              | Beside its component in `src/ui/`                         | Import it; Metro hashes it into the bundle on all three platforms.                                                                                                                          |
 | A custom font                                                                                                                           | `assets/fonts/`                                           | Fonts today come from `@expo-google-fonts/*`. Record the licence below.                                                                                                                     |
 | A file a third party fetches at a fixed address (`robots.txt`, `.well-known/assetlinks.json`, `.well-known/apple-app-site-association`) | `public/`, hand-written                                   | Check the service worker does not cache it. Values that differ by environment need a build step, not a committed copy. `public/_headers` sets the content type of a file with no extension. |

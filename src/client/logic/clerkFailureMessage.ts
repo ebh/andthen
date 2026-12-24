@@ -16,6 +16,7 @@ const clerkFailureSchema = z.object({
 
 const MESSAGES = new Map([
   ["form_code_incorrect", "That code isn’t right. Check it and try again."],
+  ["form_password_incorrect", "That password isn’t right. Check it and try again."],
   ["form_password_pwned", "That password has appeared in a data breach. Choose a different one."],
   [
     "form_password_not_strong_enough",
@@ -25,6 +26,8 @@ const MESSAGES = new Map([
   ["form_password_size_in_bytes_exceeded", "That password is too long. Choose a shorter one."],
   ["form_identifier_exists", "That email address already has an account. Sign in with it instead."],
   ["too_many_requests", "Too many attempts. Wait a moment, then try again."],
+  // The Clerk instance locks an account for an hour.
+  ["user_locked", "This account is locked after too many wrong tries. Try again in an hour."],
   ["network_error", "Couldn’t reach the sign-in service. Try again."],
 ]);
 

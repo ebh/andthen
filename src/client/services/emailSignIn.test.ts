@@ -11,6 +11,7 @@ import {
   startSignIn,
   startSignUp,
   sendNewCode,
+  signInWithPassword,
   type ClerkFailure,
 } from "./emailSignIn";
 
@@ -65,6 +66,36 @@ describe("startSignIn", () => {
 
     await expect(startSignIn(clerk.signInAttempt, "a@example.com")).resolves.toEqual({
       type: "no_account",
+    });
+  });
+
+  // Pins the store reviewer's account, which Clerk lets in by password alone. Clerk reports success
+  // when asked to email it a code but sends none, so without this the reviewer waits for nothing.
+  it("asks a password-only account for its password without sending a code", async () => {
+    resetClerk();
+    clerk.signInAttempt.supportedFirstFactors = [{ strategy: "password" }];
+
+    await expect(startSignIn(clerk.signInAttempt, "a@example.com")).resolves.toEqual({
+      type: "needs_password",
+    });
+    expect(clerk.signInAttempt.emailCode.sendCode).not.toHaveBeenCalled();
+  });
+
+  it("emails a code to an account that has no password", async () => {
+    resetClerk();
+    clerk.signInAttempt.supportedFirstFactors = [{ strategy: "email_code" }];
+
+    await expect(startSignIn(clerk.signInAttempt, "a@example.com")).resolves.toEqual({
+      type: "code_sent",
+    });
+  });
+
+  it("does not ask for a password that Clerk does not offer", async () => {
+    resetClerk();
+    clerk.signInAttempt.supportedFirstFactors = [];
+
+    await expect(startSignIn(clerk.signInAttempt, "a@example.com")).resolves.toEqual({
+      type: "code_sent",
     });
   });
 
@@ -171,6 +202,47 @@ describe("startSignUp", () => {
   });
 });
 
+describe("signInWithPassword", () => {
+  it("signs in once the password is right and the session is made active", async () => {
+    resetClerk();
+
+    await expect(signInWithPassword(clerk.signInAttempt, "short")).resolves.toEqual({
+      type: "signed_in",
+    });
+    expect(clerk.signInAttempt.password).toHaveBeenCalledWith({ password: "short" });
+    expect(clerk.signInAttempt.finalize).toHaveBeenCalledOnce();
+  });
+
+  // Pins that a wrong password stops before `finalize`, so no session starts on a failed check.
+  it("fails on a wrong password without making a session active", async () => {
+    resetClerk();
+    vi.mocked(clerk.signInAttempt.password).mockImplementation(() =>
+      rejected("form_password_incorrect"),
+    );
+
+    await expect(signInWithPassword(clerk.signInAttempt, "wrong")).resolves.toEqual({
+      type: "failed",
+      message: "That password isn’t right. Check it and try again.",
+      isInputWrong: true,
+    });
+    expect(clerk.signInAttempt.finalize).not.toHaveBeenCalled();
+  });
+
+  it("says the sign-in failed when a failure has no sentence of its own", async () => {
+    resetClerk();
+    vi.mocked(clerk.signInAttempt.password).mockImplementationOnce(() => rejected("other"));
+    vi.mocked(clerk.signInAttempt.finalize).mockImplementation(() => rejected("other"));
+    const failure = {
+      type: "failed",
+      message: "Couldn’t sign in. Try again.",
+      isInputWrong: false,
+    };
+
+    await expect(signInWithPassword(clerk.signInAttempt, "p")).resolves.toEqual(failure);
+    await expect(signInWithPassword(clerk.signInAttempt, "p")).resolves.toEqual(failure);
+  });
+});
+
 describe("finishSignIn and finishSignUp", () => {
   it("sign in once the code is right and the session is made active", async () => {
     resetClerk();
@@ -259,7 +331,8 @@ describe("submitStep", () => {
   };
   const attempts = { signIn: clerk.signInAttempt, signUp: clerk.signUpAttempt };
   const emailStep: EmailStep = { type: "email" };
-  const passwordStep: EmailStep = { type: "password" };
+  const passwordStep: EmailStep = { type: "password", flow: "sign-up" };
+  const ownPassword: EmailStep = { type: "password", flow: "sign-in" };
   const signInCode: EmailStep = { type: "code", flow: "sign-in" };
   const signUpCode: EmailStep = { type: "code", flow: "sign-up" };
 
@@ -268,9 +341,12 @@ describe("submitStep", () => {
   it.each([
     ["an address with an account", emailStep, "sign-in code", signInCode, null],
     ["an address with no account", emailStep, "no account", passwordStep, null],
+    ["an address with only a password", emailStep, "password only", ownPassword, null],
     ["a failed address", emailStep, "email failed", emailStep, REFUSED],
     ["a good password", passwordStep, "ok", signUpCode, null],
     ["a refused password", passwordStep, "password failed", passwordStep, REFUSED],
+    ["the account's own password", ownPassword, "ok", ownPassword, null],
+    ["a wrong password", ownPassword, "password failed", ownPassword, REFUSED],
     ["a right sign-in code", signInCode, "ok", signInCode, null],
     ["a wrong sign-in code", signInCode, "code failed", signInCode, REFUSED],
     ["a right sign-up code", signUpCode, "ok", signUpCode, null],
@@ -281,9 +357,12 @@ describe("submitStep", () => {
       vi.mocked(clerk.signInAttempt.create).mockImplementation(() =>
         rejected("form_identifier_not_found"),
       );
+    } else if (setup === "password only") {
+      clerk.signInAttempt.supportedFirstFactors = [{ strategy: "password" }];
     } else if (setup === "email failed") {
       vi.mocked(clerk.signInAttempt.create).mockImplementation(refuse);
     } else if (setup === "password failed") {
+      vi.mocked(clerk.signInAttempt.password).mockImplementation(refuse);
       vi.mocked(clerk.signUpAttempt.password).mockImplementation(refuse);
     } else if (setup === "code failed") {
       vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mockImplementation(refuse);
@@ -308,6 +387,7 @@ describe("submitStep", () => {
 
   it.each([
     ["no address", emailStep, "Enter your email address."],
+    ["no password", ownPassword, "Enter your password."],
     ["no code", signInCode, "Enter the 6-digit code."],
   ] as const)("asks for what is missing with %s, without calling Clerk", async (_n, step, text) => {
     resetClerk();
@@ -316,6 +396,7 @@ describe("submitStep", () => {
       submitStep(step, { email: "  ", password: "", code: " " }, attempts),
     ).resolves.toEqual({ step, error: { type: "failed", message: text, isInputWrong: true } });
     expect(clerk.signInAttempt.create).not.toHaveBeenCalled();
+    expect(clerk.signInAttempt.password).not.toHaveBeenCalled();
     expect(clerk.signInAttempt.emailCode.verifyCode).not.toHaveBeenCalled();
   });
 });

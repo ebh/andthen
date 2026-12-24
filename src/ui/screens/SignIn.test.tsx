@@ -407,6 +407,42 @@ describe("SignIn on native", () => {
   });
 });
 
+describe("A password-only account on the store apps' sign-in", () => {
+  // Pins the store reviewer's way in: the step asks for the account's own password, in its own
+  // words, and the password signs them in. Without it the step could show the sign-up wording, or
+  // the phone could offer to make a new password.
+  it("asks for the account's password instead of a code, and signs in with it", async () => {
+    clerk.signInAttempt.supportedFirstFactors = [{ strategy: "password" }];
+    vi.mocked(clerk.signInAttempt.password).mockResolvedValueOnce({
+      error: { code: "form_password_incorrect", message: "m" },
+    });
+    const user = userEvent.setup();
+    renderPage(<NativeSignIn />);
+
+    await user.type(screen.getByLabelText("Email"), "writer@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+
+    const password = await screen.findByLabelText("Password");
+    expect(screen.getByRole("heading", { name: "Enter your password" })).toBeInTheDocument();
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(screen.queryByText("At least 15 characters.")).not.toBeInTheDocument();
+
+    await user.type(password, "wrong");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That password isn’t right. Check it and try again.",
+    );
+
+    await user.clear(password);
+    await user.type(password, "right");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => {
+      expect(clerk.signInAttempt.finalize).toHaveBeenCalledOnce();
+    });
+    expect(clerk.signInAttempt.password).toHaveBeenLastCalledWith({ password: "right" });
+  });
+});
+
 describe("Google on the store apps' sign-in", () => {
   // Pins the button's wiring: it asks Clerk for Google, shows why a failed attempt failed, and
   // says nothing when the writer closes the browser. The outcomes are tested in

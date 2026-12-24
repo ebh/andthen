@@ -16,6 +16,8 @@ export interface FakeClerk {
   signInAttempt: SignInAttempt;
   /** What `useSignUp().signUp` hands the email form. */
   signUpAttempt: SignUpAttempt;
+  /** The ids of the client's current attempts, which `useClerk().client` reports. */
+  attemptIds: { signIn: string | undefined; signUp: string | undefined };
 }
 
 const ok = () => Promise.resolve({ error: null });
@@ -23,6 +25,7 @@ const ok = () => Promise.resolve({ error: null });
 /** What a component test sets to decide what the mocked `@clerk/expo` hooks report. */
 export const clerk: FakeClerk = {
   isLoaded: true,
+  attemptIds: { signIn: undefined, signUp: undefined },
   isSignedIn: false,
   userId: null,
   email: null,
@@ -61,6 +64,7 @@ export function resetClerk(): void {
   setSignedIn(false);
   clerk.userId = null;
   clerk.email = null;
+  clerk.attemptIds = { signIn: undefined, signUp: undefined };
   vi.mocked(clerk.getToken).mockReset().mockResolvedValue(null);
   vi.mocked(clerk.signOut).mockReset().mockResolvedValue(undefined);
   for (const call of [
@@ -85,7 +89,13 @@ function currentSession(): ClerkSession | null | undefined {
   return clerk.isSignedIn ? { status: "active", getToken: clerk.getToken } : null;
 }
 
-const clerkClient: ClerkClient = {
+const clerkClient: ClerkClient & { readonly loaded: boolean; readonly client: object } = {
+  get loaded() {
+    return clerk.isLoaded;
+  },
+  get client() {
+    return { signIn: { id: clerk.attemptIds.signIn }, signUp: { id: clerk.attemptIds.signUp } };
+  },
   get session() {
     return currentSession();
   },

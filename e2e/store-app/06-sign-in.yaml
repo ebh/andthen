@@ -25,7 +25,8 @@ env:
     timeout: 10000
 - tapOn: "Email"
 - inputText: ${SIGN_IN_EMAIL}
-- hideKeyboard
+# The keyboard stays up: the page keeps the button above it, and hideKeyboard on iOS can send the
+# form before this tap.
 - tapOn: "Continue with email"
 - extendedWaitUntil:
     visible: "Create your account|Check your email"

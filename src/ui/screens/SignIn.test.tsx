@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { addDeviceUserToAccount } from "../../client/services/account";
+import type { StartAppleFlow } from "../../client/services/appleSignIn";
 import type { StartSSOFlow } from "../../client/services/googleSignIn";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { dismissTo, routerStub } from "../testing/routerStub";
@@ -14,6 +15,7 @@ import { setViewport } from "../testing/testScreen";
 
 const clerkSignIn = vi.hoisted(() => vi.fn<(props: unknown) => void>());
 const startSSOFlow = vi.hoisted(() => vi.fn<StartSSOFlow>());
+const startAppleFlow = vi.hoisted(() => vi.fn<StartAppleFlow>());
 
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("@clerk/expo/web", () => ({
@@ -23,6 +25,22 @@ vi.mock("@clerk/expo/web", () => ({
     return <div data-testid="clerk-sign-in" />;
   },
 }));
+vi.mock("@clerk/expo/apple", () => ({
+  useSignInWithApple: () => ({ startAppleAuthenticationFlow: startAppleFlow }),
+}));
+// Apple's button is a native view, which jsdom can't draw. The stub is not a `button` element,
+// because the view around it is one on react-native-web while it is disabled.
+vi.mock("expo-apple-authentication", () => ({
+  AppleAuthenticationButtonStyle: { BLACK: 2, WHITE: 0 },
+  AppleAuthenticationButtonType: { CONTINUE: 1 },
+  AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) => (
+    <div role="button" tabIndex={0} onClick={onPress} onKeyDown={onPress}>
+      Continue with Apple
+    </div>
+  ),
+}));
+// The tests run as the web platform, which the app does not offer Apple on.
+vi.mock("../../client/platform/platformAppleSignIn", () => ({ offersAppleSignIn: true }));
 vi.mock("@clerk/expo/experimental", () => ({ useSSO: () => ({ startSSOFlow }) }));
 vi.mock("expo-router", () => routerStub);
 // The store app's form asks how tall the header is; jsdom has no navigation stack to say.
@@ -83,6 +101,7 @@ beforeEach(() => {
   startSSOFlow.mockReset();
   setViewport(375, 800);
   window.location.hash = "";
+  startAppleFlow.mockReset();
   vi.mocked(addDeviceUserToAccount).mockReset().mockResolvedValue(undefined);
 });
 
@@ -138,13 +157,20 @@ describe("SignIn", () => {
     setViewport(1280, 800);
     renderPage(<SignIn />);
 
+    expect(screen.getByRole("heading", { name: /^Write it together/ })).toHaveTextContent(
+      "Write it together, one turn at a time.",
+    );
     expect(screen.getByText("Your email stays private")).toBeInTheDocument();
     expect(screen.getAllByText(PRIVACY_NOTE)).toHaveLength(1);
+    expect(screen.getByText("An account is optional")).toBeInTheDocument();
+    expect(screen.getByText("You can write in a story without signing in.")).toBeInTheDocument();
 
     goTo("#/create");
     expect(screen.getByText("Choosing a password")).toBeInTheDocument();
+    expect(screen.getByText(/^Use at least 15 characters/)).toBeInTheDocument();
     goTo("#/factor-one");
     expect(screen.getByText("Waiting for a code?")).toBeInTheDocument();
+    expect(screen.getByText("Check your spam folder, or send a new one.")).toBeInTheDocument();
     expect(screen.queryByText("Choosing a password")).not.toBeInTheDocument();
 
     act(() => {
@@ -404,5 +430,59 @@ describe("Google on the store apps' sign-in", () => {
     flow.resolve({ createdSessionId: null, authSessionResult: { type: "dismiss" } });
 
     expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeEnabled();
+  });
+});
+
+describe("Apple on the store apps' sign-in", () => {
+  // Pins the button's wiring: Apple comes first; while its sheet is open the page says so and the
+  // other ways in are disabled; an attempt that Clerk made and could not finish shows why, while a
+  // closed sheet says nothing; and a finished one activates the session. Without it a sign-in could
+  // fail in silence, or two could run at once. The outcomes are tested in `appleSignIn.test.ts`.
+  it("waits on Apple with the rest disabled, shows a failure but not a closed sheet, and signs in", async () => {
+    const setActive = vi.fn<(params: { session: string }) => Promise<void>>().mockResolvedValue();
+    const noSession = { createdSessionId: null, setActive };
+    const sheet = Promise.withResolvers<Awaited<ReturnType<StartAppleFlow>>>();
+    startAppleFlow.mockReturnValueOnce(sheet.promise);
+    const user = userEvent.setup();
+    renderPage(<NativeSignIn />);
+
+    const [first] = screen.getAllByRole("button", { name: /^Continue with/ });
+    expect(first).toHaveAccessibleName("Continue with Apple");
+
+    await user.click(screen.getByRole("button", { name: "Continue with Apple" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Waiting for Apple…");
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Continue with email" })).toBeDisabled();
+    // The view around Apple's button stands in for it, as one disabled button.
+    expect(screen.getAllByRole("button", { name: "Continue with Apple" })[0]).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    // Clerk made a sign-up and no session.
+    clerk.attemptIds = { signIn: undefined, signUp: "sua_1" };
+    sheet.resolve(noSession);
+
+    expect(
+      await screen.findByText("Apple didn’t finish signing you in. Try again."),
+    ).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+
+    // The sheet is closed: no new attempt, so nothing to say.
+    startAppleFlow.mockResolvedValueOnce(noSession);
+    await user.click(screen.getByRole("button", { name: "Continue with Apple" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    startAppleFlow.mockResolvedValueOnce({ createdSessionId: "sess_1", setActive });
+    await user.click(screen.getByRole("button", { name: "Continue with Apple" }));
+
+    await waitFor(() => {
+      expect(setActive).toHaveBeenCalledWith({ session: "sess_1" });
+    });
   });
 });

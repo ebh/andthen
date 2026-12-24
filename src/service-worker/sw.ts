@@ -1,6 +1,8 @@
 import { Serwist, type PrecacheEntry } from "serwist";
 
+import { isPrecachedFile } from "../client/services/precachedFile";
 import { openNotifiedStory, showPushedNotification } from "../client/services/pushHandlers";
+import { scriptOrReload } from "../client/services/staleTab";
 import { LEGAL_PAGE_PREFIX } from "../shared/legalPageUrl";
 
 // Replaced with the list of files to precache when `tools/build/buildServiceWorker.ts` bundles this file.
@@ -14,6 +16,16 @@ const serwist = new Serwist({
   clientsClaim: true,
   precacheOptions: {
     cleanupOutdatedCaches: true,
+    // A file that is refused fails the install, so the old build stays until the next check. This takes
+    // the place of Serwist's own check of the status.
+    plugins: [
+      {
+        cacheWillUpdate: ({ request, response }) =>
+          Promise.resolve(
+            isPrecachedFile(new URL(request.url).pathname, response) ? response : null,
+          ),
+      },
+    ],
     // The app is a single-page export, so any page address is served by the cached shell, except the API.
     navigateFallback: "/index.html",
     // Legal pages are static files, not app routes. The prefix ends in a slash, so `/legal` alone (a
@@ -28,6 +40,14 @@ serwist.addEventListeners();
 // same payload to this handler.
 if (self instanceof ServiceWorkerGlobalScope) {
   const scope: ServiceWorkerGlobalScope = self;
+
+  // Every script of this build is cached, and the cache answers first, so one that gets here belongs
+  // to another build.
+  serwist.registerCapture(
+    ({ url, sameOrigin, request }) =>
+      sameOrigin && request.destination === "script" && url.pathname.startsWith("/_expo/"),
+    ({ url, request }) => scriptOrReload(url.pathname, () => scope.fetch(request)),
+  );
 
   scope.addEventListener("push", (event) => {
     event.waitUntil(showPushedNotification(event.data?.text(), scope.registration));

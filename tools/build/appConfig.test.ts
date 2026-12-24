@@ -6,6 +6,7 @@ const appJson = {
   name: "And then",
   slug: "andthen",
   ios: { bundleIdentifier: "page.andthen.app" },
+  plugins: ["expo-router", "expo-secure-store"],
 };
 
 function configFor(origin: string | undefined) {
@@ -37,6 +38,20 @@ describe("app.config.ts", () => {
 
   it("claims nothing when eas-cli reads the config with no origin set", () => {
     expect(configFor(undefined).ios?.associatedDomains).toBeUndefined();
+  });
+
+  // Pins that the web setting stays out of a store build, whose fingerprint it would change.
+  it("puts every page in the first download of a web export, and changes nothing else", () => {
+    vi.stubEnv("WEB_EXPORT", "1");
+
+    expect(configFor(undefined).plugins).toEqual([
+      ["expo-router", { asyncRoutes: { web: false } }],
+      "expo-secure-store",
+    ]);
+
+    vi.stubEnv("WEB_EXPORT", undefined);
+
+    expect(configFor(undefined).plugins).toEqual(appJson.plugins);
   });
 
   it("throws when the origin has a path", () => {

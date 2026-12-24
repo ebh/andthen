@@ -37,11 +37,14 @@ const precache = await getManifest({
   modifyURLPrefix: { "": "/" },
   // Expo puts a content hash in these names, so the URL already changes with the content.
   dontCacheBustURLsMatching: /[-.][0-9a-f]{32}\./,
+  // The default of 2 MB leaves out the script that holds every page.
+  maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
 });
 
-const { manifestEntries } = precache;
-if (manifestEntries === undefined) {
-  throw new Error(`No precache list was built: ${precache.warnings.join("; ")}`);
+// A file left out, such as one over the size limit, is only a warning, and the app then fails offline.
+const { manifestEntries, warnings } = precache;
+if (manifestEntries === undefined || warnings.length > 0) {
+  throw new Error(`The precache list is not complete: ${warnings.join("; ")}`);
 }
 
 const precached = manifestEntries.map((entry) => entry.url);

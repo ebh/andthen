@@ -18,9 +18,10 @@ function setUp(
     updateFails?: boolean;
     foundByUpdate?: boolean;
     registerFails?: boolean;
+    firstVisit?: boolean;
   } = {},
 ) {
-  const listeners = new Map<string, Listener>();
+  const listeners = new Map<string, Listener[]>();
   const stateListeners: Listener[] = [];
   const build = {
     state: "installing",
@@ -30,6 +31,7 @@ function setUp(
   };
   const unregister = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const registration: ServiceWorkerRegistrationHandle = {
+    active: options.firstVisit === true ? null : {},
     waiting: options.waitingAtRegister === true ? {} : null,
     installing: null,
     unregister,
@@ -54,7 +56,7 @@ function setUp(
     }),
     messageSkipWaiting: vi.fn<() => void>(),
     addEventListener: vi.fn<ServiceWorkerHandle["addEventListener"]>((type, listener) => {
-      listeners.set(type, listener);
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     }),
   } satisfies ServiceWorkerHandle;
   let becameVisible: Listener | undefined;
@@ -87,7 +89,14 @@ function setUp(
         listener();
       });
     },
-    fire: (type: string) => listeners.get(type)?.(),
+    fire: (type: string) => {
+      listeners.get(type)?.forEach((listener) => {
+        listener();
+      });
+    },
+    switchElsewhere: () => {
+      registration.waiting = null;
+    },
     becomeVisible: () => becameVisible?.(),
   };
 }
@@ -237,6 +246,75 @@ describe("createAppUpdate", () => {
     expect(environment.reload).toHaveBeenCalledTimes(1);
     expect(registration.unregister).not.toHaveBeenCalled();
     expect(environment.deleteCaches).not.toHaveBeenCalled();
+  });
+
+  it("offers a reload, and only reloads, once another tab has switched to the new build", async () => {
+    const { appUpdate, environment, registration, worker, fire } = setUp();
+    const heard = vi.fn<() => void>();
+    appUpdate.subscribe(heard);
+    await appUpdate.start();
+
+    fire("controlling");
+
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(appUpdate.getSnapshot()).toBe(true);
+    expect(environment.reload).not.toHaveBeenCalled();
+
+    await appUpdate.apply();
+
+    expect(environment.reload).toHaveBeenCalledTimes(1);
+    // Unregistering would switch this browser's turn notifications off.
+    expect(registration.unregister).not.toHaveBeenCalled();
+    expect(worker.messageSkipWaiting).not.toHaveBeenCalled();
+  });
+
+  it("only reloads when another tab switches while this one is still checking", async () => {
+    const { appUpdate, environment, registration, worker, fire, switchElsewhere } = setUp({
+      waitingAtRegister: true,
+    });
+    await appUpdate.start();
+    const check = Promise.withResolvers<undefined>();
+    worker.update.mockReturnValueOnce(check.promise);
+
+    const applied = appUpdate.apply();
+    // The page hears of the takeover only later.
+    switchElsewhere();
+    check.resolve(undefined);
+    await applied;
+    fire("controlling");
+
+    expect(environment.reload).toHaveBeenCalledTimes(1);
+    expect(registration.unregister).not.toHaveBeenCalled();
+  });
+
+  it("hands over to a build that is newer still, after another tab has switched", async () => {
+    const { appUpdate, environment, registration, worker, fire, finishInstalling } = setUp({
+      foundByUpdate: true,
+    });
+    await appUpdate.start();
+    fire("controlling");
+
+    const applied = appUpdate.apply();
+    await vi.advanceTimersByTimeAsync(0);
+    finishInstalling();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(worker.messageSkipWaiting).toHaveBeenCalledTimes(1);
+    fire("controlling");
+    await applied;
+
+    expect(environment.reload).toHaveBeenCalledTimes(1);
+    expect(registration.unregister).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing when the worker of a first visit takes control, but does for the build after it", async () => {
+    const { appUpdate, fire } = setUp({ firstVisit: true });
+    await appUpdate.start();
+
+    fire("controlling");
+    expect(appUpdate.getSnapshot()).toBe(false);
+
+    fire("controlling");
+    expect(appUpdate.getSnapshot()).toBe(true);
   });
 
   it("clears the worker and the caches instead if the waiting build does not take over in time", async () => {

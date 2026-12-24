@@ -13,11 +13,12 @@ export interface AppUpdate {
   /**
    * Switches to the newer version and restarts. On the web, with none waiting or one that does not
    * take over in time, it clears the service worker and its caches and reloads, so the page comes
-   * fresh from the network. In a store app, with none downloaded, it does nothing.
+   * fresh from the network. When another tab has switched already, a reload is enough. In a store app,
+   * with none downloaded, it does nothing.
    */
   apply: () => Promise<void>;
   subscribe: (listener: () => void) => () => void;
-  /** True while a newer version has been downloaded and is waiting to be applied. */
+  /** True while a newer version is waiting to be applied, or has taken over from under this page. */
   getSnapshot: () => boolean;
 }
 
@@ -41,6 +42,8 @@ export interface ServiceWorkerHandle {
 
 /** The part of a `ServiceWorkerRegistration` that `createAppUpdate` uses. */
 export interface ServiceWorkerRegistrationHandle {
+  /** Null on a first visit, until the worker has installed. */
+  active: object | null;
   /** Set while a newer worker has installed and is waiting to take over. */
   waiting: object | null;
   /** Set while a newer worker has been found and is still downloading its files. */
@@ -66,6 +69,7 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
   const listeners = new Set<() => void>();
   let registration: ServiceWorkerRegistrationHandle | undefined;
   let waiting = false;
+  let tookOver = false;
   let started: Promise<void> | undefined;
 
   function markWaiting(): void {
@@ -106,9 +110,24 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
     if (registration?.waiting) {
       markWaiting();
     }
+    watchForTakeover(worker, registration?.active !== null);
 
     environment.onBecameVisible(() => void checkForUpdate());
     setInterval(() => void checkForUpdate(), CHECK_INTERVAL_MS);
+  }
+
+  // Every open tab gets the new build's worker once one of them switches. This page still runs the
+  // old script, and the old build's files are gone from the cache, so it offers the reload. It does not
+  // reload by itself: the reader may be in the middle of a sentence.
+  function watchForTakeover(handle: ServiceWorkerHandle, hadWorker: boolean): void {
+    let isFirst = !hadWorker;
+    handle.addEventListener("controlling", () => {
+      if (!isFirst) {
+        tookOver = true;
+        markWaiting();
+      }
+      isFirst = false;
+    });
   }
 
   async function apply(): Promise<void> {
@@ -123,8 +142,13 @@ export function createAppUpdate(environment: AppUpdateEnvironment): AppUpdate {
       }
     }
 
-    await registration?.unregister();
-    await environment.deleteCaches();
+    // Checked last, because another tab may switch during the wait above. The build that waited is then
+    // gone from here, a moment before the page hears of the takeover.
+    const anotherTabSwitched = tookOver || (waiting && registration?.waiting === null);
+    if (!anotherTabSwitched) {
+      await registration?.unregister();
+      await environment.deleteCaches();
+    }
     environment.reload();
   }
 

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-import { startVersionProxy } from "./versionProxy.ts";
+import { startVersionProxy, type VersionProxy } from "./versionProxy.ts";
+import { PHONE, addPassage, apiWriter, joinStory, startStory, storyText, test } from "./writers.ts";
 
 // The config blocks service workers so route mocks keep working; these tests are about the worker.
 test.use({ serviceWorkers: "allow" });
@@ -93,6 +94,253 @@ self.addEventListener("message", (event) => {
     await proxy.close();
   }
 });
+
+test("the notice stays at the foot of the page while a story opens for the first time", async ({
+  page,
+  names,
+  baseURL,
+}) => {
+  const proxy = await startVersionProxy(baseURL ?? "");
+
+  try {
+    const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+    await joinStory(page, `/${storyId}`, names.ana);
+    await page.goto(proxy.url);
+    await offerNewVersion(page, proxy);
+    // A page that is empty for a few frames lets the notice up to the top, too briefly for a check
+    // that waits for the page to settle.
+    await page.evaluate(() => {
+      const tops = new Set<number>();
+      const look = (): void => {
+        const notice = [...document.querySelectorAll("[role=status]")].find(({ textContent }) =>
+          textContent.includes("A new version is ready."),
+        );
+        tops.add(Math.round(notice?.getBoundingClientRect().top ?? -1));
+        requestAnimationFrame(look);
+      };
+      look();
+      Object.assign(window, { noticeTops: tops });
+    });
+
+    await page.getByRole("region", { name: "Your stories" }).getByRole("link").click();
+    await expect(page.getByLabel("Your passage")).toBeVisible();
+
+    const places = await page.evaluate(() =>
+      "noticeTops" in window && window.noticeTops instanceof Set ? window.noticeTops.size : 0,
+    );
+    expect(places).toBe(1);
+  } finally {
+    await proxy.close();
+  }
+});
+
+test("once one tab has updated, another offers to reload and keeps its draft", async ({
+  page,
+  context,
+  names,
+  baseURL,
+}) => {
+  const proxy = await startVersionProxy(baseURL ?? "");
+
+  try {
+    const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+    await joinStory(page, `/${storyId}`, names.ana);
+    await page.goto(`${proxy.url}/${storyId}`);
+    await page.getByLabel("Your passage").fill("A boat drifted in.");
+    await expectControlled(page);
+    // The slow way to update clears every cache and the worker, and turn notifications with it.
+    await page.evaluate(async () => {
+      await caches.open("still here");
+    });
+    const other = await context.newPage();
+    await other.goto(proxy.url);
+    await offerNewVersion(other, proxy);
+    await update(other);
+
+    await expect(page.getByLabel("Your passage")).toHaveValue("A boat drifted in.");
+    await update(page);
+
+    await expect(page.getByLabel("Your passage")).toHaveValue("A boat drifted in.");
+    await expect(page.getByRole("button", { name: "Update" })).toHaveCount(0);
+    expect(await page.evaluate(async () => caches.has("still here"))).toBe(true);
+  } finally {
+    await proxy.close();
+  }
+});
+
+test("a new version is not offered when the server no longer has its script", async ({
+  page,
+  baseURL,
+}) => {
+  const proxy = await startVersionProxy(baseURL ?? "");
+
+  try {
+    await page.goto(proxy.url);
+    await expectControlled(page);
+    const current = await (await page.request.get("/sw.js")).text();
+    const gone = current.replaceAll(/entry-[0-9a-f]+\.js/g, "entry-0123.js");
+    expect(gone).not.toBe(current);
+    proxy.replaceWorkerScript(gone);
+
+    const outcome = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      const installing = await new Promise<ServiceWorker | null>((resolve) => {
+        registration.addEventListener("updatefound", () => {
+          resolve(registration.installing);
+        });
+        void registration.update();
+      });
+      await new Promise<void>((resolve) => {
+        installing?.addEventListener("statechange", () => {
+          resolve();
+        });
+      });
+
+      return installing?.state;
+    });
+
+    expect(outcome).toBe("redundant");
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "And then…" })).toBeVisible();
+    await expect(page.getByText("A new version is ready.")).toHaveCount(0);
+  } finally {
+    await proxy.close();
+  }
+});
+
+// This build has every page in one script, so the tests ask for a file that is not there, just after
+// moving in the app, as an older build does to open a page.
+test.describe("a tab that asks for a file an older build had", () => {
+  test("reloads once, on the story its reader has just opened", async ({ page, names }) => {
+    const opening = "The lighthouse went dark at noon.";
+    const storyId = await apiWriter().start(opening, names.ben);
+    await joinStory(page, `/${storyId}`, names.ana);
+    await page.goto("/");
+    await expectControlled(page);
+    await page.getByRole("region", { name: "Your stories" }).getByRole("link").click();
+    await expect(page).toHaveURL(`/${storyId}`);
+
+    await expectOneReload(page);
+
+    await expect(page).toHaveURL(`/${storyId}`);
+    await expect(storyText(page)).toContainText(opening);
+  });
+
+  test("reloads on the story its writer has just started", async ({ page, names }) => {
+    const opening = "Rain fell on the empty station.";
+    await page.goto("/");
+    await expectControlled(page);
+    const story = await startStory(page, names.ana, opening);
+
+    await expectOneReload(page);
+
+    await expect(page).toHaveURL(story);
+    await expect(storyText(page)).toContainText(opening);
+  });
+});
+
+async function expectOneReload(page: Page): Promise<void> {
+  let loads = 0;
+  page.on("request", (request) => {
+    loads += request.isNavigationRequest() && request.frame() === page.mainFrame() ? 1 : 0;
+  });
+  const askForGoneFile = (): Promise<void> =>
+    page.evaluate(() => {
+      const script = document.createElement("script");
+      script.src = "/_expo/static/js/web/gone-0123.js";
+      document.body.append(script);
+    });
+
+  await askForGoneFile();
+  await expect.poll(() => loads).toBe(1);
+  await page.waitForLoadState("load");
+  // Asking again must not start a loop.
+  await askForGoneFile();
+  await page.waitForTimeout(1500);
+  expect(loads).toBe(1);
+}
+
+// A story fills the window and keeps bars of its own at the foot of it, where the notice also sits.
+// Playwright clicks only what a pointer can reach, so a bar laid over the notice fails these.
+for (const { name, viewport } of [
+  { name: "a laptop", viewport: { width: 1440, height: 800 } },
+  { name: "a tablet", viewport: { width: 820, height: 1180 } },
+  { name: "a phone", viewport: PHONE },
+]) {
+  test(`on ${name} a writer can update in the middle of a turn, and keeps the draft`, async ({
+    page,
+    names,
+    baseURL,
+  }) => {
+    const proxy = await startVersionProxy(baseURL ?? "");
+
+    try {
+      await page.setViewportSize(viewport);
+      const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+      await joinStory(page, `/${storyId}`, names.ana);
+      // A cookie belongs to a host, not a port, so the writer is still herself through the proxy.
+      await page.goto(`${proxy.url}/${storyId}`);
+      const draft = "A boat drifted in, and nobody was aboard. ".repeat(6).trim();
+      await page.getByLabel("Your passage").fill(draft);
+      await offerNewVersion(page, proxy);
+
+      const send = page.getByRole("button", { name: "Add to the story" });
+      await expect(send).toBeInViewport({ ratio: 1 });
+      await send.click({ trial: true });
+      await update(page);
+
+      await expect(page).toHaveURL(`${proxy.url}/${storyId}`);
+      await expect(page.getByLabel("Your passage")).toHaveValue(draft);
+      await expect(page.getByRole("button", { name: "Update" })).toHaveCount(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  test(`on ${name} a writer can update while someone else has the turn`, async ({
+    page,
+    names,
+    baseURL,
+  }) => {
+    const proxy = await startVersionProxy(baseURL ?? "");
+
+    try {
+      await page.setViewportSize(viewport);
+      const storyId = await apiWriter().start("The lighthouse went dark at noon.", names.ben);
+      await joinStory(page, `/${storyId}`, names.ana);
+      await addPassage(page, "A boat drifted in.");
+      await page.goto(`${proxy.url}/${storyId}`);
+      await expect(page.getByText("A boat drifted in.")).toBeVisible();
+      await offerNewVersion(page, proxy);
+
+      await update(page);
+
+      await expect(page.getByText("A boat drifted in.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Update" })).toHaveCount(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+}
+
+/** Deploys a build that differs only by a comment, and waits until the page offers it. */
+async function offerNewVersion(page: Page, proxy: VersionProxy): Promise<void> {
+  await expectControlled(page);
+  const current = await (await page.request.get("/sw.js")).text();
+  proxy.replaceWorkerScript(`${current}\n// A newer build.`);
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.ready).update();
+  });
+
+  await expect(page.getByText("A new version is ready.")).toBeInViewport({ ratio: 1 });
+}
+
+async function update(page: Page): Promise<void> {
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Update" }).click(),
+  ]);
+}
 
 async function expectShellFromWorker(page: Page, path: string): Promise<void> {
   const response = await page.goto(path);

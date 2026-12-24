@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 // Whether any request has been answered `client_outdated`. It lives outside React because
-// `call` in api.ts, which has no component to report to, sets it.
+// `send` in api.ts, which has no component to report to, sets it.
 let outdated = false;
 const listeners = new Set<() => void>();
 

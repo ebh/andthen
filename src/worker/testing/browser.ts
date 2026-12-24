@@ -70,6 +70,7 @@ export interface Browser {
   backgroundWork: Promise<unknown>[];
 }
 
+/** The app with a clock the test moves, story IDs that count up, and stand-ins for the model and the push service. */
 export function createTestApp(
   clock: Clock,
   newStoryId?: () => string,
@@ -94,6 +95,7 @@ export function createTestApp(
   });
 }
 
+/** A browser with no cookie yet. Give it an `https:` origin to get the `__Host-` cookie. */
 export function createBrowser(app: TestApp, env: Env, origin = "http://localhost"): Browser {
   const cookies = new Map<string, string>();
   const background: Promise<unknown>[] = [];

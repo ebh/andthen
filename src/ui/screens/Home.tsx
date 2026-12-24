@@ -18,12 +18,9 @@ import {
 
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../../shared/validation";
 import { createStory } from "../../client/api/api";
-import {
-  NAME_FAILURE_MESSAGES,
-  describeFailure,
-  describeNameProblem,
-} from "../../client/logic/messages";
-import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { describeFailure } from "../../client/logic/messages";
+import { nameIsSettled } from "../../client/logic/userName";
+import { useNameEntry } from "../../client/hooks/useNameEntry";
 import { wordmarkPlace } from "../../client/logic/storyLayout";
 import { useHasWaited } from "../../client/hooks/useHasWaited";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -93,8 +90,10 @@ function HomePage({ onStarted }: { onStarted: () => void }) {
   // The native stack keeps this page mounted under a story, so coming back shows what it held
   // when the story opened. Each of these reloads what the story may have changed.
   const onReturn = (listener: () => void): (() => void) => onScreenReturn(navigation, listener);
-  const { load: userName, reload: reloadUserName } = useUserName(onReturn);
-  const [name, setName] = useState("");
+  const ownName = useUserName(onReturn);
+  const { load: userName, reload: reloadUserName } = ownName;
+  const { isSignedIn } = useAccountSession();
+  const name = useNameEntry(ownName, isSignedIn === true);
   const [opening, setOpening] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -120,20 +119,19 @@ function HomePage({ onStarted }: { onStarted: () => void }) {
   const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
 
   const start = (): void => {
-    const toSend = nameToSend(userName, name);
     const checkedOpening = validatePassage(opening);
-    if (!toSend.ok) {
-      setError(describeNameProblem(toSend.problem));
+    if (!checkedOpening.ok || submitting) {
       return;
     }
-    if (!checkedOpening.ok || submitting) {
+    const request = name.forRequest();
+    if (request === null) {
       return;
     }
 
     setSubmitting(true);
     setError(null);
     void (async () => {
-      const result = await createStory({ ...toSend.request, opening: checkedOpening.value });
+      const result = await createStory({ ...request, opening: checkedOpening.value });
       if (result.ok) {
         // The story page opens over this one. Left up, the keyboard would still be there, with this
         // page scrolled to the form, when the writer swipes back.
@@ -145,9 +143,8 @@ function HomePage({ onStarted }: { onStarted: () => void }) {
         return;
       }
       setSubmitting(false);
-      setError(describeFailure(result.failure, NAME_FAILURE_MESSAGES));
-      if (nameWasStale(result.failure)) {
-        reloadUserName();
+      if (!name.refused(result.failure)) {
+        setError(describeFailure(result.failure));
       }
     })();
   };
@@ -218,10 +215,10 @@ function HomePage({ onStarted }: { onStarted: () => void }) {
             >
               <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
               <NameField
-                load={userName}
-                reload={reloadUserName}
-                value={name}
-                onChange={setName}
+                entry={name}
+                onSubmit={start}
+                submitting={submitting}
+                signInHref="/sign-in"
                 hasWaited={hasWaited}
               />
               <YStack gap="2">
@@ -249,9 +246,11 @@ function HomePage({ onStarted }: { onStarted: () => void }) {
                   {submitting ? "Starting…" : "Start the story"}
                 </Button>
               </Form.Trigger>
-              <Paragraph role="alert" minH="6" color="error">
-                {error}
-              </Paragraph>
+              {error !== null && (
+                <Paragraph role="alert" color="error">
+                  {error}
+                </Paragraph>
+              )}
             </YStack>
           </Form>
         )}

@@ -52,6 +52,12 @@ afterEach(() => {
 
 const view = storyView({ participants: [ME, OTHER], holderId: OTHER, lastWriterId: ME });
 const NOT_PARTICIPANT = { error: "not_participant" };
+const STORY_TO_JOIN = {
+  error: "not_participant",
+  opening: "The bell rang <b>once</b>.",
+  openingAuthorId: "u2",
+  writerNames: ["Ada", "Ben"],
+};
 const REFUSED_SESSION = { error: "invalid_session_token" };
 const LEFT_STORY = {
   error: "left_story",
@@ -158,43 +164,55 @@ describe("Story", () => {
     renderPage(<Story />);
     const user = userEvent.setup();
 
-    // The user's name is still loading: no field, no prompt, and nothing to press.
+    // An older Worker says nothing of the story. The name is still loading: no field, and a press does
+    // nothing.
     expect(await screen.findByRole("heading", { name: "Join this story" })).toBeInTheDocument();
+    expect(screen.getByText(/^Someone shared this story with you\./)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading…");
-    expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Pick a name/)).not.toBeInTheDocument();
 
-    // No name yet: the field and the prompt show, and an empty name is refused without a request.
+    // No name yet: the page says what is missing, and a press on the button goes to it. A press from
+    // there says so again, and nothing is sent.
     me.finish(jsonResponse(200, { displayName: null }));
     const name = await screen.findByLabelText("Your name");
-    expect(screen.getByText(/Pick a name/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(screen.getByText("Add your name to join.")).toBeInTheDocument();
+    expect(name).toHaveAccessibleDescription(/^Others see it next to your passages\./);
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    expect(name).toHaveFocus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
     expect(api.sent("join")).toEqual([]);
 
-    // Held in flight: the button says so, the last error is gone and the name goes out trimmed.
+    // Held in flight: the button says so, the last error is gone, a second press sends nothing and the
+    // name goes out trimmed.
     await user.type(name, "  Sam ");
-    await user.click(screen.getByRole("button", { name: "Join" }));
-    expect(await screen.findByRole("button", { name: "Joining…" })).toBeDisabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/^$/);
+    expect(screen.queryByText("Add your name to join.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    const joiningButton = await screen.findByRole("button", { name: "Joining…" });
+    expect(joiningButton).toHaveAttribute("aria-busy", "true");
+    await user.click(joiningButton);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.sent("join")).toEqual([
       { url: "/api/stories/abc12/participants", body: JSON.stringify({ displayName: "Sam" }) },
     ]);
 
-    // The name is taken: the message suggests signing in, and the writer can try another.
-    joining.finish(jsonResponse(409, { error: "name_taken" }));
-    expect(await screen.findByText(/sign in/)).toHaveTextContent("Someone already uses that name.");
+    // The name is taken: the message beside the field has the sign-in, and the writer can try another.
     expect(screen.getByText("Already writing in this story?")).toBeInTheDocument();
+    joining.finish(jsonResponse(409, { error: "name_taken" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^That name is taken\./);
+    expect(name).toHaveFocus();
+    expect(name).toHaveValue("  Sam ");
+    expect(screen.queryByText("Already writing in this story?")).not.toBeInTheDocument();
     const signIn = screen.getByRole("link", { name: "Sign in" });
     expect(signIn).toHaveAttribute("href", "/sign-in?from=story");
     await user.click(signIn);
     expect(storyAfterSignIn.read()).toBe("abc12");
-    expect(screen.getByRole("button", { name: "Join" })).toBeEnabled();
-    expect(screen.getByLabelText("Your name")).toHaveValue("  Sam ");
     expect(api.sent("me")).toHaveLength(1);
 
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    // Return in the field joins too.
+    await user.type(name, "my{Enter}");
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Join this story" })).not.toBeInTheDocument();
@@ -217,26 +235,27 @@ describe("Story", () => {
       jsonResponse(200, { displayName: null }),
     );
     api.queue("join", jsonResponse(400, { error: "invalid_display_name" }));
-    api.queue("join", jsonResponse(409, { error: "story_full" }));
+    api.queue(
+      "join",
+      jsonResponse(500, { error: "internal_error" }),
+      jsonResponse(409, { error: "story_full" }),
+    );
     renderPage(<Story />);
     const user = userEvent.setup();
 
     // The name can't be checked: the writer is offered a retry and the join is held back.
     expect(await screen.findByText("Couldn’t check your name.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    expect(api.sent("join")).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     // Someone signed in is not asked to sign in.
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
 
     // A known name needs no field, and goes out as no name.
-    const join = await screen.findByRole("button", { name: "Join" });
-    await vi.waitFor(() => {
-      expect(join).toBeEnabled();
-    });
+    expect(await screen.findByText(/^You’ll join as/)).toHaveTextContent("You’ll join as Ana.");
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Pick a name/)).not.toBeInTheDocument();
-    await user.click(join);
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
 
     // The server calls that name invalid, so the form has lost it elsewhere and asks again.
     const name = await screen.findByLabelText("Your name");
@@ -244,13 +263,57 @@ describe("Story", () => {
     expect(api.sent("join")[0]?.body).toBe("{}");
     expect(api.sent("me")).toHaveLength(3);
 
-    // A full story stays full: the message says so and the button is held for good.
+    // Anything else that goes wrong shows by the button, and the join can be tried again.
     await user.type(name, "Sam");
-    await user.click(screen.getByRole("button", { name: "Join" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn’t work.");
 
-    expect(await screen.findByText("This story is full (50 writers).")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Join" })).toBeDisabled();
+    // A full story stays full: the page says so, and offers a new one in place of the join.
+    await user.click(screen.getByRole("button", { name: "Join the story" }));
+
+    expect(await screen.findByRole("heading", { name: "This story is full" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/^It has 50 writers/);
+    expect(screen.queryByRole("button", { name: "Join the story" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
     expect(api.sent("join")[1]?.body).toBe(JSON.stringify({ displayName: "Sam" }));
+  });
+
+  // Pins what someone may see before they join: the opening, as plain text, and who is writing. A
+  // blocked author's words stay hidden here too, and the page waits to know whose those are.
+  it("shows someone the opening and the writers of the story they were invited to", async () => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(403, STORY_TO_JOIN));
+    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
+    const { rerender } = renderPage(<Story />, fakeBlocks({ vouchesFor: () => false }));
+    await vi.waitFor(() => {
+      expect(api.urls("story")).toHaveLength(1);
+    });
+    await act(async () => Promise.resolve());
+    expect(screen.queryByRole("heading", { name: "Join this story" })).not.toBeInTheDocument();
+
+    rerender(inTheme(<Story />, fakeBlocks()));
+    expect(screen.getByRole("heading", { name: "Join this story" })).toBeInTheDocument();
+    expect(screen.getByText("The bell rang <b>once</b>.")).toBeInTheDocument();
+    expect(screen.getByText(/^Ada and Ben are writing this story\./)).toBeInTheDocument();
+
+    rerender(inTheme(<Story />, fakeBlocks({ blocked: [{ id: "b1", blockedUserId: "u2" }] })));
+    expect(screen.queryByText("The bell rang <b>once</b>.")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: hiddenLabels.opening("blocked") })).toBeInTheDocument();
+  });
+
+  it("offers a new story in place of one that is full already", async () => {
+    const api = stubApi();
+    const writerNames = Array.from({ length: 50 }, (_, index) => `W${index.toString()}`);
+    api.queue("story", jsonResponse(403, { ...STORY_TO_JOIN, writerNames }));
+    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
+    renderPage(<Story />);
+
+    expect(await screen.findByRole("heading", { name: "This story is full" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a story" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Join the story" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   // Pins that a page opens on its spinner, not on a story whose every other passage is hidden, and
@@ -462,20 +525,29 @@ describe("Story, for a writer whose session has ended", () => {
 
   // Pins that the forms in the story's place lead there too. Their own message has nothing to press.
   it.each([
-    { form: "rejoin", first: LEFT_STORY, route: "rejoin", button: "Rejoin as Ana" },
-    { form: "join", first: NOT_PARTICIPANT, route: "join", button: "Join" },
+    {
+      form: "rejoin",
+      first: LEFT_STORY,
+      route: "rejoin",
+      button: "Rejoin as Ana",
+      once: /^Any passages/,
+    },
+    {
+      form: "join",
+      first: NOT_PARTICIPANT,
+      route: "join",
+      button: "Join the story",
+      once: /^You’ll join as/,
+    },
   ] as const)("asks for a sign-in when the server refuses a $form", async (asked) => {
     const api = stubApi();
     api.queue("story", jsonResponse(403, asked.first), jsonResponse(401, REFUSED_SESSION));
     api.queue("me", jsonResponse(200, { displayName: "Ana" }));
     api.queue(asked.route, jsonResponse(401, REFUSED_SESSION));
     renderPage(<Story />);
-    const button = await screen.findByRole("button", { name: asked.button });
-    await vi.waitFor(() => {
-      expect(button).toBeEnabled();
-    });
+    expect(await screen.findByText(asked.once)).toBeInTheDocument();
 
-    await userEvent.setup().click(button);
+    await userEvent.setup().click(screen.getByRole("button", { name: asked.button }));
 
     expect(
       await screen.findByRole("heading", { name: "You’ve been signed out" }),

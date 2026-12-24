@@ -85,7 +85,7 @@ export async function startStory(page: Page, name: string, opening: string): Pro
 export async function joinStory(page: Page, inviteLink: string, name: string): Promise<void> {
   await page.goto(inviteLink);
   await fillNameIfAsked(page, name, page.getByRole("heading", { name: "Join this story" }));
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Join the story" }).click();
 
   await expect(storyText(page)).toBeVisible();
 }

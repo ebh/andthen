@@ -37,6 +37,9 @@ export const notReadyButton = {
   opacity: 1,
 } as const;
 
+/** Looks not ready and can still be pressed, for an action whose press goes to what is missing. */
+export const notYetButton = { ...notReadyButton, disabled: false } as const;
+
 export const textButton = {
   ...button,
   variant: "quiet",

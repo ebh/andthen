@@ -98,7 +98,7 @@ A request is identified in one of three ways, tried in this order. The first tha
 
 - **Send a request as anonymous while someone is signed in.** The answer would be another user's: an empty list of blocks would show a blocked author's text, and a push subscription would be dropped. The client waits for Clerk for up to `SIGN_IN_STATE_WAIT_MS`, and then sends requests as anonymous only if nobody is known to be signed in.
 - **Load the list of blocks after a sign-in before the merge has succeeded.** Until then the account lacks the blocks made on this device.
-- **Show the join form because a session ended.** Joining would make the writer a second participant. A reload forgets that the session ended, so there the form does show, with its own link to sign in.
+- **Show the join page because a session ended.** Joining would make the writer a second participant. A reload forgets that the session ended, so there the page does show, with its own link to sign in.
 - **Sign out before turning notifications off, or send either push request before Clerk has loaded.** A `DELETE` sent as anonymous answers 204 and removes nothing, so a store app goes on getting the account's pushes. A `PUT` sent as anonymous drops the row, or moves it to the device user. The web app waits only `SIGN_IN_STATE_WAIT_MS` and then sends its `PUT` as anonymous ([#546](https://github.com/ebh/andthen/issues/546)).
 - **Put a story's ID in the sign-in page's address.** Clerk sees that address, and anyone with the ID can join the story.
 - **Cache a session token.** It lasts about a minute, so each request and each reconnect asks Clerk for one.

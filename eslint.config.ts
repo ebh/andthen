@@ -45,7 +45,7 @@ export default defineConfig(
       "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
     },
   },
-  // The store apps' Hermes has no Array.prototype.toSorted; see docs/constraints.md. The Worker runs on V8.
+  // The store apps' Hermes has no Array.prototype.toSorted and no Intl.ListFormat; see docs/constraints.md. The Worker runs on V8.
   // TODO(#360): a systematic answer to built-ins Hermes lacks may replace this rule.
   {
     files: ["src/{app,client,shared,ui}/**/*.{ts,tsx}", "src/entry*.ts"],
@@ -57,6 +57,10 @@ export default defineConfig(
           selector: "CallExpression[callee.property.name='toSorted']",
           message:
             "Hermes has no Array.prototype.toSorted. Sort a copy with [...items].sort() and disable unicorn/no-array-sort on that line.",
+        },
+        {
+          selector: "MemberExpression[object.name='Intl'][property.name='ListFormat']",
+          message: "Hermes has no Intl.ListFormat. Join the words yourself.",
         },
       ],
     },

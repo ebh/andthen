@@ -96,6 +96,8 @@ describe("Home", () => {
 
     // No name: asked for before any request goes out.
     await user.click(start);
+    expect(name).toHaveFocus();
+    await user.type(name, "{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
     expect(api.sent("create")).toEqual([]);
 
@@ -106,7 +108,7 @@ describe("Home", () => {
     const starting = await screen.findByRole("button", { name: "Starting…" });
     expect(starting).toHaveAttribute("aria-busy", "true");
     expect(starting).toBeEnabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/^$/);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.type(name, "{Enter}");
     expect(api.sent("create")).toHaveLength(1);
     expect(api.sent("create")[0]?.body).toBe(
@@ -150,7 +152,6 @@ describe("Home", () => {
     await waitFor(() => {
       expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     });
-    expect(screen.getByRole("alert")).toHaveTextContent("Check your name and try again.");
     expect(api.sent("me")).toHaveLength(2);
     await waitFor(() => {
       expect(start).toBeEnabled();

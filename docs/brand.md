@@ -53,16 +53,16 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 
 ### Do and don't
 
-| Do                                                     | Don't                                                     | Why                                          |
-| ------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------- |
-| Couldn’t sign out. Try again.                          | Something went wrong. Please try again.                   | Say what failed; no "please".                |
-| Couldn’t reach the sign-in service. Try again.         | We couldn’t reach the sign-in service.                    | The app doesn’t speak as "we".               |
-| It’s Ada’s turn                                        | Ada holds the pen                                         | "Turn" is the domain word; no metaphors.     |
-| Rejoin as Ada                                          | Rejoin with your previous name                            | Name people.                                 |
-| Link copied.                                           | Link copied! 🎉                                           | No exclamation marks or emoji.               |
-| Start the story                                        | Submit                                                    | Buttons say what will happen.                |
-| Suggesting…                                            | Thinking…                                                 | Suggestions aren’t a person.                 |
-| Pick a name. Others will see it next to your passages. | Choose a display name that will be visible to other users | Plain words, short sentences, talk to "you". |
+| Do                                             | Don't                                            | Why                                          |
+| ---------------------------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| Couldn’t sign out. Try again.                  | Something went wrong. Please try again.          | Say what failed; no "please".                |
+| Couldn’t reach the sign-in service. Try again. | We couldn’t reach the sign-in service.           | The app doesn’t speak as "we".               |
+| It’s Ada’s turn                                | Ada holds the pen                                | "Turn" is the domain word; no metaphors.     |
+| Rejoin as Ada                                  | Rejoin with your previous name                   | Name people.                                 |
+| Link copied.                                   | Link copied! 🎉                                  | No exclamation marks or emoji.               |
+| Start the story                                | Submit                                           | Buttons say what will happen.                |
+| Suggesting…                                    | Thinking…                                        | Suggestions aren’t a person.                 |
+| Others see it next to your passages.           | Your display name will be visible to other users | Plain words, short sentences, talk to "you". |
 
 ### Notifications
 

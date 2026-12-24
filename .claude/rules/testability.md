@@ -21,7 +21,7 @@ A component or hook renders and wires. Branching on data, deriving state, choosi
 - A new component gets no test file of its own by default. The component that renders it checks its wiring; `component-tests.md` says when a component keeps its own file.
 - A pure function takes its inputs as arguments. A clock, `fetch` or a browser API is passed in, not read from the global.
 - A function a test needs is exported. A file-local rule that cannot be reached is a rule that is tested through the slowest layer.
-- Two components that share a rule share the function. `JoinForm` and `Rejoin` classifying a join result is one rule.
+- Two components that share a rule share the function. `JoinStory` and `useRejoin` classifying a join result is one rule.
 
 Copy these existing pairs: `live.ts` with `storyLive.ts`, `myStories.ts` with `useMyStories.ts`, `turnAlerts.ts` with its hook, `appUpdate.ts` with its hook.
 

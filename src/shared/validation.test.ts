@@ -7,6 +7,7 @@ import {
   MAX_DISPLAY_NAME_LENGTH,
   MAX_PARTICIPANTS,
   MAX_PASSAGE_LENGTH,
+  displayNameLength,
   normaliseStoryId,
   passageLength,
   TURN_WINDOW_MS,
@@ -83,6 +84,12 @@ describe("passageLength", () => {
     expect(passageLength("")).toBe(0);
     expect(passageLength("  ab  ")).toBe(2);
     expect(passageLength(`a${FAMILY}b`)).toBe(3);
+  });
+});
+
+describe("displayNameLength", () => {
+  it("counts trimmed graphemes, as the check on a name does", () => {
+    expect(displayNameLength(` a${FAMILY} `)).toBe(2);
   });
 });
 

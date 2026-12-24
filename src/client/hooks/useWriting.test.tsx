@@ -1,9 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PassageView, StoryView } from "../../shared/api";
 import { announcement } from "../platform/platformAnnounce";
 import { drafts } from "../services/drafts";
+import { STORY_WAIT_LIMIT_MS } from "../services/requestLimit";
 import { setSessionSource } from "../services/sessionToken";
 import { ME, OTHER, THIRD, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
 import { useWriting } from "./useWriting";
@@ -452,6 +453,135 @@ describe("useWriting", () => {
     expect(writing()).toMatchObject({ draft: "", composing: false });
   });
 
+  describe("when the server takes too long to answer a send", () => {
+    const NOT_ANSWERED = /hasn’t answered yet.*won’t be added twice/;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("stops waiting, keeps the words and looks whether the story has them", async () => {
+      const { writing, refetch, show } = await sendAndWait();
+
+      expect(writing()).toMatchObject({ sending: false, draft: "The gate creaked", ready: true });
+      expect(writing().error).toMatch(NOT_ANSWERED);
+      expect(refetch).toHaveBeenCalledOnce();
+
+      show({ ...myTurn });
+      expect(writing().error).toMatch(NOT_ANSWERED);
+      show(withPassage(theirTurn, {}));
+      expect(writing()).toMatchObject({ draft: "", composing: false, error: null });
+    });
+
+    it("takes an answer that comes after the limit", async () => {
+      const { writing, answer, refetch, show } = await sendAndWait();
+
+      await answer(0, jsonResponse(201, { passageId: "c2" }));
+
+      expect(refetch).toHaveBeenCalledTimes(2);
+      expect(drafts.read(ME).text).toBe("");
+      // The writer may have read past it by now, and an older mark would take the newer one's place.
+      expect(reach).not.toHaveBeenCalled();
+      show(withPassage(theirTurn, {}));
+      expect(writing()).toMatchObject({ draft: "", composing: false, error: null });
+    });
+
+    // Pins that words the writer has changed are not taken for the ones the server has.
+    it.each([
+      { after: "", resend: false },
+      { after: " and after a second send that is refused", resend: true },
+    ])("keeps words changed since the send when it is answered late$after", async ({ resend }) => {
+      const { writing, answer, show } = await sendAndWait();
+      act(() => {
+        writing().edit("The gate creaked twice");
+      });
+      if (resend) {
+        act(() => {
+          writing().send();
+        });
+        await answer(1, jsonResponse(409, { error: "stale_turn" }));
+      }
+
+      await answer(0, jsonResponse(201, { passageId: "c2" }));
+      show(withPassage(theirTurn, {}));
+
+      expect(writing()).toMatchObject({ draft: "The gate creaked twice", composing: true });
+      expect(drafts.read(ME).text).toBe("The gate creaked twice");
+    });
+
+    // Pins that the line does not go on saying the server hasn't answered once it has.
+    it.each([
+      { refusal: "a server error", status: 500, error: "internal_error", loads: 1 },
+      { refusal: "a refused session", status: 401, error: "invalid_session_token", loads: 2 },
+    ])("says what $refusal means when it comes late", async ({ status, error, loads }) => {
+      const { writing, answer, refetch } = await sendAndWait();
+
+      await answer(0, jsonResponse(status, { error }));
+
+      expect(writing().draft).toBe("The gate creaked");
+      expect(writing().error).not.toBeNull();
+      expect(writing().error).not.toMatch(NOT_ANSWERED);
+      expect(refetch).toHaveBeenCalledTimes(loads);
+    });
+
+    it("keeps saying the server hasn't answered when the connection drops", async () => {
+      const { writing, drop } = await sendAndWait();
+
+      await drop(0);
+
+      expect(writing().error).toMatch(NOT_ANSWERED);
+    });
+
+    it("shows no late refusal once the words have changed", async () => {
+      const { writing, answer } = await sendAndWait();
+      act(() => {
+        writing().edit("The gate creaked twice");
+      });
+
+      await answer(0, jsonResponse(500, { error: "internal_error" }));
+
+      expect(writing().error).toBeNull();
+    });
+
+    // Pins that a second try cannot add the passage twice: it names the turn the first one named, so the
+    // server refuses whichever comes second, and the story then shows the one that is there.
+    it.each([
+      { order: "first", answered: ["added", "refused"] },
+      { order: "last", answered: ["refused", "added"] },
+    ] as const)(
+      "adds the words once when the first send is answered $order",
+      async ({ answered }) => {
+        const { writing, answer, sent, show } = await sendAndWait();
+        const answers = {
+          added: () => answer(0, jsonResponse(201, { passageId: "c2" })),
+          refused: () => answer(1, jsonResponse(409, { error: "stale_turn" })),
+        };
+        act(() => {
+          writing().send();
+        });
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        expect(sent).toHaveLength(2);
+        expect(sent[1]).toBe(sent[0]);
+
+        await answers[answered[0]]();
+        await answers[answered[1]]();
+        show(withPassage(theirTurn, {}));
+
+        expect(writing()).toMatchObject({
+          draft: "",
+          composing: false,
+          sending: false,
+          error: null,
+          turnLost: null,
+        });
+        expect(drafts.read(ME).text).toBe("");
+      },
+    );
+  });
+
   it("forgets the words when the writer leaves", () => {
     const { writing } = setUp(myTurn);
     act(() => {
@@ -490,4 +620,39 @@ function setUp(view: StoryView, now = Date.now()) {
       rerender();
     },
   };
+}
+
+/** Sends "The gate creaked" and waits past the limit, with each send's reply held. */
+async function sendAndWait() {
+  const replies = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+  const sent: unknown[] = [];
+  vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
+    sent.push(init?.body);
+
+    return replies[sent.length - 1]?.promise;
+  });
+  const page = setUp(myTurn);
+  act(() => {
+    page.writing().edit("The gate creaked");
+  });
+  act(() => {
+    page.writing().send();
+  });
+  await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS - 1));
+  expect(page.writing().sending).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+
+  const answer = (send: number, response: Response) =>
+    act(async () => {
+      replies[send]?.resolve(response);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+  const drop = (send: number) =>
+    act(async () => {
+      replies[send]?.reject(new TypeError("offline"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+  return { ...page, sent, answer, drop };
 }

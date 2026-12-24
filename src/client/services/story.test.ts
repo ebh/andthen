@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
 import { drafts } from "./drafts";
+import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { setSessionSource, type SessionSource } from "./sessionToken";
 import { otherAuthorsIn, createStory, nextLoad, type StoryLoad } from "./story";
 import { startStoryLive } from "./storyLive";
@@ -83,6 +84,20 @@ describe("createStory", () => {
     await vi.waitFor(() => {
       expect(story.getSnapshot()).toEqual({ type: "loaded", view, refreshFailed: false });
     });
+  });
+
+  // Pins that a server which takes the request and never answers does not leave the page opening for ever.
+  it("gives up on a load that is not answered in time", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    const { story } = openPage();
+
+    await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS - 1);
+    expect(story.getSnapshot()).toEqual({ type: "loading" });
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(story.getSnapshot()).toEqual({ type: "failed", failure: { type: "network" } });
+    vi.useRealTimers();
   });
 
   it("drops the reply of a request that a newer one has overtaken", async () => {

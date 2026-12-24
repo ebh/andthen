@@ -51,6 +51,15 @@ describe("isStoryOutOfDate", () => {
 });
 
 describe("sendOutcome", () => {
+  it("does not say a passage wasn't added when the server has yet to answer", () => {
+    expect(sendOutcome({ ok: false, failure: { type: "network" } }, true)).toEqual({
+      type: "failed",
+      refetch: true,
+      notice:
+        "The server hasn’t answered yet. Your text is kept. You can send it again, and it won’t be added twice.",
+    });
+  });
+
   it("treats an ok result as sent", () => {
     expect(sendOutcome({ ok: true, value: {} })).toEqual({ type: "sent" });
   });

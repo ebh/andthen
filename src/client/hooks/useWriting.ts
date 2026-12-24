@@ -9,11 +9,13 @@ import {
   turnLostLine,
   undoSuggestion,
   type DraftState,
+  type SendOutcome,
 } from "../logic/storyBoard";
 import { isMyTurn } from "../logic/storyRules";
 import { announce } from "../platform/platformAnnounce";
 import { drafts, EMPTY_DRAFT, wasAdded } from "../services/drafts";
 import { lastReadPassage } from "../services/lastReadPassage";
+import { STORY_WAIT_LIMIT_MS, resultWithin } from "../services/requestLimit";
 import { currentSession } from "../services/sessionToken";
 import type { StoryView } from "../../shared/api";
 import { useStore } from "./useStore";
@@ -163,30 +165,52 @@ export function useWriting({ storyId, view, refreshFailed, refetch, now }: Writi
       sentAfter: lastPassageId,
       replacedDraft,
     });
+    const added = (): void => {
+      drafts.clearIfStill(view.me, draft);
+      refetch();
+    };
     void (async () => {
-      const result = await createPassage(storyId, {
+      const request = createPassage(storyId, {
         text: draft,
         turnVersion: view.turn.version,
         startsParagraph,
       });
-      const outcome = sendOutcome(result);
+      const limit = { passed: false };
+      const result = await resultWithin(STORY_WAIT_LIMIT_MS, request, () => {
+        limit.passed = true;
+      });
+      const outcome = sendOutcome(result, limit.passed);
+      const failure = sendErrorFor(outcome, view.turn.version);
       if (result.ok) {
-        drafts.clearIfStill(view.me, draft);
         // The next person on the device has not read this far.
         if (currentSession() === session) {
           lastReadPassage.reach(storyId, result.value.passageId);
         }
         setSentPassageId(result.value.passageId);
-        refetch();
+        added();
       }
       if (outcome.type === "failed") {
         setSending(false);
-        setError({
-          notice: outcome.notice,
-          turnVersion: outcome.refetch ? null : view.turn.version,
-        });
+        setError(failure);
         if (outcome.refetch) {
           refetch();
+        }
+      }
+      if (limit.passed) {
+        const late = await request;
+        // The writer may have changed the words since. The field empties only if it still holds these,
+        // and the reader may have read past the passage.
+        if (late.ok) {
+          added();
+        } else if (late.failure.type !== "network") {
+          const refusal = sendOutcome(late);
+          // An edit or another send has cleared the line that this one takes the place of.
+          setError((shown) =>
+            shown === failure ? sendErrorFor(refusal, view.turn.version) : shown,
+          );
+          if (refusal.type === "failed" && refusal.refetch) {
+            refetch();
+          }
         }
       }
     })();
@@ -237,4 +261,10 @@ export function useWriting({ storyId, view, refreshFailed, refetch, now }: Writi
       setStartsParagraph(false);
     },
   };
+}
+
+function sendErrorFor(outcome: SendOutcome, turnVersion: number): SendError | null {
+  return outcome.type === "sent"
+    ? null
+    : { notice: outcome.notice, turnVersion: outcome.refetch ? null : turnVersion };
 }

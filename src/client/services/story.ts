@@ -3,6 +3,7 @@ import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
 import { drafts } from "./drafts";
+import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { storyAfterSignIn } from "./storyAfterSignIn";
@@ -109,7 +110,7 @@ export function createStory(
       // The request waits for this too, so what it goes out as is known.
       await sessionIsLoaded();
       const askedAs = currentSession();
-      const result = await fetchStory(storyId);
+      const result = await resultWithin(STORY_WAIT_LIMIT_MS, fetchStory(storyId));
       if (!isLatest()) {
         return;
       }

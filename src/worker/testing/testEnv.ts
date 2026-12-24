@@ -18,6 +18,10 @@ export interface TestEnv {
 const ROOT_DIR = path.join(import.meta.dirname, "../../..");
 const MIGRATIONS_DIR = path.join(ROOT_DIR, "migrations");
 
+// getPlatformProxy warns on every start that it can't run StoryRoom, which these tests expect (see
+// `createTestEnv`). Wrangler has no switch for one warning, so only its errors are shown.
+process.env["WRANGLER_LOG"] ??= "error";
+
 /**
  * Starts Miniflare from `wrangler.jsonc` (top-level, local dev env) with an in-memory D1 that
  * has every migration in `migrations/` applied, or only those before `migrateBefore`. Call

@@ -7,6 +7,7 @@ import { addParticipant, isHeldByAnotherUser, rejoinStory } from "../db/storyRep
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
 import { leaveAsParticipant } from "../stories/leave";
+import { rejoinRefusalBeforeWrite } from "../stories/rejoinRefusal";
 import { notifyRoom } from "../http/live";
 import { requireOrCreateMe, resolveMe } from "../http/me";
 import {
@@ -89,16 +90,14 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const storyId = parseStoryId(c.req.param("storyId"));
     await parseJsonBody(c, emptyRequestSchema);
     const loaded = await requireStory(c, storyId);
-    const me = await findParticipant(c, deps, loaded);
-    if (me === undefined) {
-      throw new ApiError("not_participant");
+    const check = rejoinRefusalBeforeWrite({
+      participant: await findParticipant(c, deps, loaded),
+      activeWriterCount: loaded.activeParticipants.length,
+    });
+    if (check.refusal !== null) {
+      throw new ApiError(check.refusal);
     }
-    if (me.leftAt === null) {
-      throw new ApiError("already_joined");
-    }
-    if (loaded.activeParticipants.length >= MAX_PARTICIPANTS) {
-      throw new ApiError("story_full");
-    }
+    const me = check.participant;
 
     const now = deps.now();
     const next = onRejoin(

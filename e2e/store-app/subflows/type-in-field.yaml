@@ -1,0 +1,36 @@
+# Types TEXT into the one-line field named LABEL, and leaves the keyboard up.
+# On the slow CI runner the text can be lost when the keyboard is late, or land out of order (#556).
+# So it is checked, and typed again up to three times while it is wrong.
+# The field's accessible name is its visible label, so both carry the name, and the field is second.
+appId: page.andthen.app
+---
+- tapOn:
+    text: ${LABEL}
+    index: 1
+- inputText: ${TEXT}
+- extendedWaitUntil:
+    visible: ${TEXT}
+    timeout: 5000
+    optional: true
+- repeat:
+    while:
+      notVisible: ${TEXT}
+    times: 3
+    commands:
+      # Erasing removes what is before the cursor, so the tap is at the right-hand end of the field.
+      # Text wider than the field scrolls and can leave a tail after the cursor. The tail fits, so a
+      # second pass clears it.
+      - repeat:
+          times: 2
+          commands:
+            - tapOn:
+                text: ${LABEL}
+                index: 1
+                point: 95%,50%
+            - eraseText: 100
+      - inputText: ${TEXT}
+      - extendedWaitUntil:
+          visible: ${TEXT}
+          timeout: 5000
+          optional: true
+- assertVisible: ${TEXT}

@@ -24,6 +24,9 @@ appId: page.andthen.app
     when:
       visible: "Your name"
     commands:
-      - tapOn: "Your name"
-      - inputText: ${output.phoneName}
+      - runFlow:
+          file: type-in-field.yaml
+          env:
+            LABEL: Your name
+            TEXT: ${output.phoneName}
 - tapOn: "Join"

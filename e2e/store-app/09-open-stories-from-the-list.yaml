@@ -29,14 +29,11 @@ appId: page.andthen.app
 - assertVisible: ".*The piano was warm to the touch ${output.stamp}\\..*"
 
 - tapOn: "Your stories"
+# The story page's back button is also called "Your stories", so the page has to go before the
+# search for the list's heading.
 - extendedWaitUntil:
     notVisible: "Share invite link"
     timeout: 10000
-# The story page's back button is also called "Your stories", so this wait follows the one for the
-# story page to go. The list is removed until its reload finishes, and its heading returns with it.
-- extendedWaitUntil:
-    visible: "Your stories"
-    timeout: 30000
 - runFlow:
     file: subflows/scroll-to-story.yaml
     env:

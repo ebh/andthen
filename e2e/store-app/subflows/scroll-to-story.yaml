@@ -1,6 +1,12 @@
-# Scrolls "Your stories" to a story's row. Needs OPENING. The list must be on screen already.
+# Scrolls "Your stories" to a story's row. Needs OPENING. The home page must be open.
 appId: page.andthen.app
 ---
+# The home page comes back at the place it was left, which can be past the row, so the search starts
+# from the top of the list.
+- scrollUntilVisible:
+    element: "Your stories"
+    direction: UP
+    timeout: 30000
 # A row shows its status above its opening, and the accessibility tree may report them as one text
 # element or two, so the opening is matched with anything before it.
 # The list shows 20 stories a page and older stories can sort before this one, so "Show more" is

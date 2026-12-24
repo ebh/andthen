@@ -17,7 +17,7 @@ import { TURN_WINDOW_MS, MAX_PARTICIPANTS } from "../../shared/validation";
 import { userIdOf, insertUser } from "../testing/users";
 import { newStoryState } from "../../shared/turnOrder";
 import { addParticipant, loadStory } from "../db/storyRepo";
-import { gateLoads } from "../testing/gatedDb";
+import { beforeWrite, gateLoads } from "../testing/gatedDb";
 
 describe("leaving and rejoining a story", () => {
   let testEnv: TestEnv;
@@ -571,6 +571,25 @@ describe("joining a story", () => {
 
       expect(response.status).toBe(400);
       expect(await readError(response)).toBe("invalid_display_name");
+    });
+
+    // The rival takes the name after the route has found it free, so only the write can refuse it.
+    it("answers 409 name_taken when the name is taken between the check and the write", async () => {
+      const { ana, storyId } = await twoPersonStory();
+      const name = nameInTest("Dee");
+      const env = {
+        DB: beforeWrite(testEnv.env.DB, () => insertUser(testEnv.env.DB, `rival-${storyId}`, name)),
+      };
+
+      const response = await newBrowser().post(
+        `/api/stories/${storyId}/participants`,
+        { displayName: name },
+        { env },
+      );
+
+      expect(response.status).toBe(409);
+      expect(await readError(response)).toBe("name_taken");
+      expect((await readStory(ana, storyId)).participants).toHaveLength(2);
     });
   });
 

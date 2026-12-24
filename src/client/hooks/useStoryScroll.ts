@@ -50,6 +50,8 @@ export interface StoryScroll {
   linesPlaced: () => void;
   caretLineAt: (bottom: number) => void;
   followCaret: (afterMs: number) => void;
+  /** A key was pressed, which may scroll the page: the last letter typed no longer decides its place. */
+  keyPressed: () => void;
   /** The writer has left the field. A draft whose end shows keeps showing it, and no other moves. */
   leaveCaret: () => void;
   goToPassage: (passageId: string, animated: boolean) => void;
@@ -97,6 +99,10 @@ const TEXT_SETTLES_MS = 2000;
 // The keyboard and the writing bar come within this long of the focus that brings them.
 const SETTLES_AFTER_FOCUS_MS = 1000;
 
+// A browser on a Mac scrolls to the end for the End key and leaves the caret behind. A letter typed at
+// once brings the page back, and the scroll still under way then takes it off again.
+const BROWSER_SCROLL_MS = 300;
+
 export function useStoryScroll(facts: StoryScrollFacts): StoryScroll {
   const { layout, places, topRoom, fieldFocused } = facts;
   const still = useStore(reduceMotion);
@@ -107,6 +113,7 @@ export function useStoryScroll(facts: StoryScrollFacts): StoryScroll {
   const [endInView, setEndInView] = useState(false);
   const [shownHeight, setShownHeight] = useState(0);
   const [opened, setOpened] = useState(facts.opening.type === "start");
+  const lookAgain = useRef<ReturnType<typeof setTimeout>>(undefined);
   const nodes = useRef<Nodes>({
     body: null,
     mark: null,
@@ -513,8 +520,22 @@ export function useStoryScroll(facts: StoryScrollFacts): StoryScroll {
         // The field has just taken focus, which the newest facts may not say yet.
         showCaret({ ...newestFacts.current, fieldFocused: true });
       }, afterMs);
+      clearTimeout(lookAgain.current);
+      if (isWeb && fieldFocused) {
+        scroller.letGo();
+        lookAgain.current = setTimeout(() => {
+          if (!scroller.isInHand()) {
+            caretFollowed.current = true;
+            showCaret({ ...newestFacts.current, fieldFocused: true });
+          }
+        }, afterMs + BROWSER_SCROLL_MS);
+      }
+    },
+    keyPressed: () => {
+      clearTimeout(lookAgain.current);
     },
     leaveCaret: () => {
+      clearTimeout(lookAgain.current);
       const unfocused = { ...facts, fieldFocused: false };
       caretFollowed.current = caretTarget(unfocused, { scrolledTo: scroller.headingTo() }) === null;
     },

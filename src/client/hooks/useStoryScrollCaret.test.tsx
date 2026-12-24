@@ -75,6 +75,23 @@ describe("tapping a line of a draft taller than the space above the keyboard", (
   });
 });
 
+// Pins that a store app does not come back a second time. Only a browser scrolls away by itself after
+// a letter; here it would undo a scroll the page was asked for since.
+it("goes back to a letter just typed only once", () => {
+  const page = setUp({ fieldHeight: TALL, y: restingAt(TALL) });
+  page.tap(5, false);
+  act(() => {
+    page.hook().followCaret(0);
+    vi.advanceTimersByTime(0);
+    page.hook().scroller.scrollTo(0, true);
+  });
+  page.arrive();
+
+  page.settle();
+
+  expect(page.y()).toBe(0);
+});
+
 describe("tapping a line that is already clear", () => {
   it("does not bring up the rest of a draft that would fit above the keyboard", () => {
     const page = setUp({ fieldHeight: SHORT, y: FIELD_TOP - 250 });

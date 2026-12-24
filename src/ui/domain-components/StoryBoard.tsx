@@ -508,6 +508,7 @@ export function StoryBoard({
       return;
     }
 
+    scroll.keyPressed();
     if (event.key === "Tab") {
       scroll.showBar();
     } else if (event.key === "Escape") {

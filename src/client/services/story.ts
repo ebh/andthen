@@ -129,6 +129,13 @@ export function createStory(
     ask(latest.start());
   }
 
+  // It asks again every few seconds, so it must not overtake or pile up on a server slower than that.
+  function turnEnded(): void {
+    if (newest === null) {
+      ask(latest.join());
+    }
+  }
+
   function tryAgain(): void {
     const load = story.getSnapshot();
     if (load.type === "failed" && load.retrying !== true) {
@@ -214,7 +221,7 @@ export function createStory(
     if (load.type !== "loaded") {
       stopLive();
     } else if (live === null) {
-      live = startStoryLive(storyId, load.view.turn.endsAt, refetch);
+      live = startStoryLive(storyId, load.view.turn.endsAt, { refetch, turnEnded });
     } else {
       live.setTurnEnd(load.view.turn.endsAt);
     }

@@ -53,11 +53,12 @@ async function settle(): Promise<void> {
 
 async function live(endsAt: number | null = null) {
   const refetch = vi.fn<() => void>();
-  const storyLive = startStoryLive("abc12", endsAt, refetch);
+  const turnEnded = vi.fn<() => void>();
+  const storyLive = startStoryLive("abc12", endsAt, { refetch, turnEnded });
 
   await settle();
 
-  return { refetch, ...storyLive };
+  return { refetch, turnEnded, ...storyLive };
 }
 
 describe("startStoryLive socket", () => {
@@ -134,60 +135,60 @@ describe("startStoryLive socket", () => {
 });
 
 describe("startStoryLive turn end", () => {
-  it("refetches shortly after the turn ends, since no message announces a timeout", async () => {
-    const { refetch } = await live(1_000_000 + 60_000);
+  it("says so shortly after the turn ends, since no message announces a timeout", async () => {
+    const { turnEnded } = await live(1_000_000 + 60_000);
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(refetch).not.toHaveBeenCalled();
+    expect(turnEnded).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(refetch).toHaveBeenCalledOnce();
+    expect(turnEnded).toHaveBeenCalledOnce();
   });
 
   it("schedules nothing for a story that waits for a joiner", async () => {
-    const { refetch } = await live(null);
+    const { turnEnded } = await live(null);
 
     await vi.advanceTimersByTimeAsync(24 * 3_600_000);
 
-    expect(refetch).not.toHaveBeenCalled();
+    expect(turnEnded).not.toHaveBeenCalled();
   });
 
   it("drops the pending timer when the turn moves on, and times the new turn", async () => {
-    const { setTurnEnd, refetch } = await live(1_000_000 + 60_000);
+    const { setTurnEnd, turnEnded } = await live(1_000_000 + 60_000);
 
     setTurnEnd(1_000_000 + 120_000);
     await settle();
     await vi.advanceTimersByTimeAsync(61_000);
-    expect(refetch).not.toHaveBeenCalled();
+    expect(turnEnded).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(refetch).toHaveBeenCalledOnce();
+    expect(turnEnded).toHaveBeenCalledOnce();
   });
 
   // Pins that a refetch which finds the same turn leaves the timer's own retry running: starting
   // it afresh each time would refetch every second for as long as the client's clock runs ahead.
   it("keeps its retry pace while the turn's end stays the same", async () => {
-    const { setTurnEnd, refetch } = await live(1_000_000 + 60_000);
-    refetch.mockImplementation(() => {
+    const { setTurnEnd, turnEnded } = await live(1_000_000 + 60_000);
+    turnEnded.mockImplementation(() => {
       setTurnEnd(1_000_000 + 60_000);
     });
 
     await vi.advanceTimersByTimeAsync(61_000);
-    expect(refetch).toHaveBeenCalledOnce();
+    expect(turnEnded).toHaveBeenCalledOnce();
 
     await vi.advanceTimersByTimeAsync(4_999);
-    expect(refetch).toHaveBeenCalledOnce();
+    expect(turnEnded).toHaveBeenCalledOnce();
 
     await vi.advanceTimersByTimeAsync(1);
-    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(turnEnded).toHaveBeenCalledTimes(2);
   });
 
   it("drops the pending timer when stopped", async () => {
-    const { stop, refetch } = await live(1_000_000 + 60_000);
+    const { stop, turnEnded } = await live(1_000_000 + 60_000);
 
     stop();
     await vi.advanceTimersByTimeAsync(120_000);
 
-    expect(refetch).not.toHaveBeenCalled();
+    expect(turnEnded).not.toHaveBeenCalled();
   });
 });

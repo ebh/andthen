@@ -159,6 +159,29 @@ describe("createStory", () => {
       expect(fetchMock).toHaveBeenCalledTimes(calls);
     });
 
+    // Pins that the turn's timer, which goes on until the turn has changed, lets the story load.
+    it("sends one load at a time when a turn has ended, and shows its answer", async () => {
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, view))
+        .mockImplementation(() => afterMs(6000, () => jsonResponse(200, viewOthersWrote)));
+      vi.stubGlobal("fetch", fetchMock);
+      const { story } = openPage();
+      await vi.advanceTimersByTimeAsync(0);
+      const listener = vi.mocked(startStoryLive).mock.lastCall?.[2];
+
+      listener?.turnEnded();
+      await vi.advanceTimersByTimeAsync(5000);
+      listener?.turnEnded();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(story.getSnapshot()).toMatchObject({ view: viewOthersWrote });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      listener?.turnEnded();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
     it("drops the answer once a later try has been answered", async () => {
       const fetchMock = vi
         .fn<typeof fetch>()
@@ -486,7 +509,7 @@ describe("createStory", () => {
       expect(startStoryLive).toHaveBeenCalledExactlyOnceWith(
         "abc12",
         view.turn.endsAt,
-        story.refetch,
+        expect.objectContaining({ refetch: story.refetch }),
       );
     });
 

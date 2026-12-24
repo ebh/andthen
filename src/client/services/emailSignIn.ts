@@ -16,11 +16,15 @@ export interface EmailSignInFailure {
   isInputWrong: boolean;
 }
 
-export type SignInStart = { type: "code_sent" } | { type: "no_account" } | EmailSignInFailure;
+export type SignInStart =
+  | { type: "code_sent" }
+  | { type: "no_account" }
+  | { type: "needs_password" }
+  | EmailSignInFailure;
 
 export type SignUpStart = { type: "code_sent" } | EmailSignInFailure;
 
-export type CodeResult = { type: "signed_in" } | EmailSignInFailure;
+export type SignInResult = { type: "signed_in" } | EmailSignInFailure;
 
 /** Clerk's future API returns a failure as a value; it does not throw. */
 export interface ClerkFailure {
@@ -36,6 +40,9 @@ type ClerkCall = Promise<{ error: ClerkFailure | null }>;
 
 export interface SignInAttempt {
   create: (params: { identifier: string }) => ClerkCall;
+  /** The ways Clerk lets the address given to `create` sign in. */
+  readonly supportedFirstFactors: readonly { strategy: string }[];
+  password: (params: { password: string }) => ClerkCall;
   emailCode: {
     sendCode: () => ClerkCall;
     verifyCode: (params: { code: string }) => ClerkCall;
@@ -61,12 +68,25 @@ export async function startSignIn(signIn: SignInAttempt, email: string): Promise
     return failed(created.error, SIGN_IN_FALLBACK);
   }
 
+  if (isPasswordOnly(signIn)) {
+    return { type: "needs_password" };
+  }
+
   const sent = await signIn.emailCode.sendCode();
   if (sent.error !== null) {
     return failed(sent.error, SIGN_IN_FALLBACK);
   }
 
   return { type: "code_sent" };
+}
+
+// Clerk's "App review account" setting makes an account password-only, so a store reviewer needs no
+// inbox. Other accounts offer a password too, but always beside a code. Clerk reports success when
+// asked to email a password-only account a code, and sends none, so this is checked first.
+function isPasswordOnly(signIn: SignInAttempt): boolean {
+  const strategies = new Set(signIn.supportedFirstFactors.map((factor) => factor.strategy));
+
+  return strategies.has("password") && !strategies.has("email_code");
 }
 
 export async function startSignUp(
@@ -91,7 +111,19 @@ export async function startSignUp(
   return { type: "code_sent" };
 }
 
-export async function finishSignIn(signIn: SignInAttempt, code: string): Promise<CodeResult> {
+export async function signInWithPassword(
+  signIn: SignInAttempt,
+  password: string,
+): Promise<SignInResult> {
+  const checked = await signIn.password({ password });
+  if (checked.error !== null) {
+    return failed(checked.error, SIGN_IN_FALLBACK);
+  }
+
+  return activate(signIn, SIGN_IN_FALLBACK);
+}
+
+export async function finishSignIn(signIn: SignInAttempt, code: string): Promise<SignInResult> {
   const verified = await signIn.emailCode.verifyCode({ code });
   if (verified.error !== null) {
     return failed(verified.error, SIGN_IN_FALLBACK);
@@ -100,7 +132,7 @@ export async function finishSignIn(signIn: SignInAttempt, code: string): Promise
   return activate(signIn, SIGN_IN_FALLBACK);
 }
 
-export async function finishSignUp(signUp: SignUpAttempt, code: string): Promise<CodeResult> {
+export async function finishSignUp(signUp: SignUpAttempt, code: string): Promise<SignInResult> {
   const verified = await signUp.verifications.verifyEmailCode({ code });
   if (verified.error !== null) {
     return failed(verified.error, SIGN_UP_FALLBACK);
@@ -113,7 +145,7 @@ export async function finishSignUp(signUp: SignUpAttempt, code: string): Promise
 async function activate(
   attempt: { finalize: () => ClerkCall },
   fallback: string,
-): Promise<CodeResult> {
+): Promise<SignInResult> {
   const finalized = await attempt.finalize();
   if (finalized.error === null || hasCode(finalized.error, "session_exists")) {
     return { type: "signed_in" };
@@ -155,7 +187,10 @@ function hasCode(error: ClerkFailure, code: string): boolean {
 
 export type CodeFlow = "sign-in" | "sign-up";
 
-export type EmailStep = { type: "email" } | { type: "password" } | { type: "code"; flow: CodeFlow };
+export type EmailStep =
+  | { type: "email" }
+  | { type: "password"; flow: CodeFlow }
+  | { type: "code"; flow: CodeFlow };
 
 export interface EmailFields {
   email: string;
@@ -173,6 +208,12 @@ export interface StepOutcome {
   step: EmailStep;
   error: EmailSignInFailure | null;
 }
+
+const STEP_AFTER_EMAIL = {
+  no_account: { type: "password", flow: "sign-up" },
+  needs_password: { type: "password", flow: "sign-in" },
+  code_sent: { type: "code", flow: "sign-in" },
+} as const;
 
 /** Makes the Clerk call that `step` asks for and says which step follows and what to tell the reader. */
 export async function submitStep(
@@ -193,11 +234,17 @@ export async function submitStep(
       return { step, error: started };
     }
 
-    return {
-      step:
-        started.type === "no_account" ? { type: "password" } : { type: "code", flow: "sign-in" },
-      error: null,
-    };
+    return { step: STEP_AFTER_EMAIL[started.type], error: null };
+  }
+
+  if (step.type === "password" && step.flow === "sign-in") {
+    if (fields.password === "") {
+      return { step, error: wrongInput("Enter your password.") };
+    }
+
+    const finished = await signInWithPassword(clerk.signIn, fields.password);
+
+    return { step, error: finished.type === "failed" ? finished : null };
   }
 
   if (step.type === "password") {

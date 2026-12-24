@@ -13,12 +13,15 @@ export interface FakeClerk {
   getToken: (options?: { skipCache?: boolean }) => Promise<string | null>;
   signOut: (callback?: () => void) => Promise<void>;
   /** What `useSignIn().signIn` hands the email form; every call succeeds until a test says not. */
-  signInAttempt: SignInAttempt;
+  signInAttempt: SignInAttempt & { supportedFirstFactors: readonly { strategy: string }[] };
   /** What `useSignUp().signUp` hands the email form. */
   signUpAttempt: SignUpAttempt;
   /** The ids of the client's current attempts, which `useClerk().client` reports. */
   attemptIds: { signIn: string | undefined; signUp: string | undefined };
 }
+
+/** What Clerk offers an account made in the app. */
+const EMAIL_ACCOUNT_FACTORS = [{ strategy: "password" }, { strategy: "email_code" }];
 
 const ok = () => Promise.resolve({ error: null });
 
@@ -33,6 +36,8 @@ export const clerk: FakeClerk = {
   signOut: vi.fn<FakeClerk["signOut"]>(() => Promise.resolve()),
   signInAttempt: {
     create: vi.fn<SignInAttempt["create"]>(ok),
+    supportedFirstFactors: EMAIL_ACCOUNT_FACTORS,
+    password: vi.fn<SignInAttempt["password"]>(ok),
     emailCode: {
       sendCode: vi.fn<SignInAttempt["emailCode"]["sendCode"]>(ok),
       verifyCode: vi.fn<SignInAttempt["emailCode"]["verifyCode"]>(ok),
@@ -65,10 +70,12 @@ export function resetClerk(): void {
   clerk.userId = null;
   clerk.email = null;
   clerk.attemptIds = { signIn: undefined, signUp: undefined };
+  clerk.signInAttempt.supportedFirstFactors = EMAIL_ACCOUNT_FACTORS;
   vi.mocked(clerk.getToken).mockReset().mockResolvedValue(null);
   vi.mocked(clerk.signOut).mockReset().mockResolvedValue(undefined);
   for (const call of [
     clerk.signInAttempt.create,
+    clerk.signInAttempt.password,
     clerk.signInAttempt.emailCode.sendCode,
     clerk.signInAttempt.emailCode.verifyCode,
     clerk.signInAttempt.finalize,

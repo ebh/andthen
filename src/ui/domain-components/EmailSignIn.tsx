@@ -38,13 +38,35 @@ interface EmailSignInProps {
   onBusy: (busy: boolean) => void;
 }
 
+/** What the password step says and asks the phone to fill in: a new password, or the account's own. */
+const PASSWORD_STEPS = {
+  "sign-up": {
+    title: "Create your account",
+    text: "Choose a password for",
+    hint: `At least ${MIN_PASSWORD_LENGTH.toString()} characters.`,
+    button: "Continue",
+    working: "Checking…",
+    autoComplete: "new-password",
+  },
+  "sign-in": {
+    title: "Enter your password",
+    text: "Sign in as",
+    button: "Sign in",
+    working: "Signing in…",
+    autoComplete: "current-password",
+  },
+} as const;
+
 const UNREACHABLE: EmailSignInFailure = {
   type: "failed",
   message: "Couldn’t reach the sign-in service. Try again.",
   isInputWrong: false,
 };
 
-/** The store apps' email sign-in: an address, a password if the address is new, then an emailed code. */
+/**
+ * The store apps' email sign-in: an address, a password if the address is new, then an emailed code.
+ * An account that Clerk lets in by password alone is asked for that instead of a code.
+ */
 export function EmailSignIn({ step, onStep, disabled, busy, onBusy }: EmailSignInProps) {
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
@@ -130,21 +152,19 @@ export function EmailSignIn({ step, onStep, disabled, busy, onBusy }: EmailSignI
   }
 
   if (step.type === "password") {
+    const { autoComplete, title, text, ...form } = PASSWORD_STEPS[step.flow];
+
     return (
       <YStack gap="6">
-        <StepHeading
-          title="Create your account"
-          text="Choose a password for"
-          email={email.trim()}
-        />
-        <StepForm
-          {...shared}
-          hint={`At least ${MIN_PASSWORD_LENGTH.toString()} characters.`}
-          button="Continue"
-          working="Checking…"
-        >
+        <StepHeading title={title} text={text} email={email.trim()} />
+        <StepForm {...shared} {...form}>
           {(field) => (
-            <PasswordBox field={field} value={password} onChange={typeInto(setPassword)} />
+            <PasswordBox
+              field={field}
+              autoComplete={autoComplete}
+              value={password}
+              onChange={typeInto(setPassword)}
+            />
           )}
         </StepForm>
         <Button {...textButton} accessible self="flex-start" disabled={busy} onPress={changeEmail}>
@@ -343,11 +363,12 @@ function FieldBox({
 
 interface PasswordBoxProps {
   field: StepField;
+  autoComplete: "new-password" | "current-password";
   value: string;
   onChange: (password: string) => void;
 }
 
-function PasswordBox({ field, value, onChange }: PasswordBoxProps) {
+function PasswordBox({ field, autoComplete, value, onChange }: PasswordBoxProps) {
   const [isShown, setIsShown] = useState(false);
   const id = useId();
 
@@ -363,7 +384,7 @@ function PasswordBox({ field, value, onChange }: PasswordBoxProps) {
           flex={1}
           pr="20"
           aria-label="Password"
-          autoComplete="new-password"
+          autoComplete={autoComplete}
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}

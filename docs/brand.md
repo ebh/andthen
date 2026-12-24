@@ -23,7 +23,7 @@ The app has two forms of its name. Each has a fixed job.
 
 - **`andthen.page` is the web address, the service and its operator.** Use it in three places:
   - a link, or an email address such as `support@andthen.page`
-  - the legal documents, where it names the service and the party running it throughout: "andthen.page ("we", "us")", "to use andthen.page"
+  - the legal documents, where it names the service and the party running it throughout: "andthen.page ("we", "us")", "to use andthen.page". The terms of service and the privacy policy also give the app's name once, at the start, so that a reader who came from a store knows it is the right text
   - the project's name in repository docs for contributors, such as the `README.md` and `CLAUDE.md` titles, and in any text about the legal documents, such as a rule file or a glossary entry
 - **On the app's screens, in the store listings and in page titles, the name takes one of its two forms above**, never `andthen.page`.
 - **`andthen` is a technical identifier**: the Expo slug, the URL scheme, the package name and the repository. It never appears on screen. The bundle ID is `page.andthen.app`.

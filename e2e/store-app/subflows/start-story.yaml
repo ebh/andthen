@@ -25,8 +25,11 @@ appId: page.andthen.app
     when:
       visible: "Your name"
     commands:
-      - tapOn: "Your name"
-      - inputText: ${output.phoneName}
+      - runFlow:
+          file: type-in-field.yaml
+          env:
+            LABEL: Your name
+            TEXT: ${output.phoneName}
 # The field's accessible name is its visible label, so it is found by that name.
 - runFlow:
     file: type-passage.yaml

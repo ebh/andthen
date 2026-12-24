@@ -16,13 +16,14 @@ env:
     visible: "Sign in"
     timeout: 30000
 - tapOn: "Sign in"
-# Each field's accessible name is its visible label, so the label and the field both carry the name.
-# A tap on the visible label focuses the field.
 - extendedWaitUntil:
     visible: "Email"
     timeout: 10000
-- tapOn: "Email"
-- inputText: ${SIGN_IN_EMAIL}
+- runFlow:
+    file: subflows/type-in-field.yaml
+    env:
+      LABEL: Email
+      TEXT: ${SIGN_IN_EMAIL}
 # The keyboard stays up: the page keeps the button above it, and hideKeyboard on iOS can send the
 # form before this tap.
 - tapOn: "Continue with email"

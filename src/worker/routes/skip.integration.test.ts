@@ -59,13 +59,16 @@ describe("POST /api/stories/:storyId/skip", () => {
       .first();
 
   describe("skipping", () => {
-    it("answers 403 not_participant to a non-participant", async () => {
+    it("answers 403 not_participant to a non-participant and 404 not_found for an unknown story", async () => {
       const { storyId } = await twoPersonStory();
 
-      const response = await newBrowser().post(`/api/stories/${storyId}/skip`, { turnVersion: 1 });
+      const stranger = await newBrowser().post(`/api/stories/${storyId}/skip`, { turnVersion: 1 });
+      const unknown = await newBrowser().post("/api/stories/zzzzz/skip", { turnVersion: 1 });
 
-      expect(response.status).toBe(403);
-      expect(await readError(response)).toBe("not_participant");
+      expect(stranger.status).toBe(403);
+      expect(await readError(stranger)).toBe("not_participant");
+      expect(unknown.status).toBe(404);
+      expect(await readError(unknown)).toBe("not_found");
     });
 
     it("answers 403 cannot_skip_self to the holder", async () => {

@@ -45,11 +45,10 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
-      # Maestro needs Java 17 or later.
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
+      # Maestro needs Java 17 or later. The runner has it, so nothing is downloaded that could be
+      # unavailable.
+      - name: Use the runner's Java 17
+        run: echo "JAVA_HOME=${JAVA_HOME_17_arm64:?}" >> "$GITHUB_ENV"
 
       - run: pnpm install --frozen-lockfile
 

@@ -32,8 +32,9 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     // `prepare` gives each run a fresh local D1 and a fresh export; the Worker then serves it. Remote
-    // bindings stay off, so the `AI` binding needs no Cloudflare credentials.
-    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${port.toString()} --persist-to ${E2E_STATE_DIR}`,
+    // bindings stay off, so the `AI` binding needs no Cloudflare credentials. Inspector port 0 lets the
+    // system pick one, so runs in two worktrees don't race for the default.
+    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${port.toString()} --inspector-port 0 --persist-to ${E2E_STATE_DIR}`,
     // Relative to this file: run from the repo root, where `wrangler.jsonc`, `.wrangler` and `dist` live.
     cwd: "../..",
     url: `${baseURL}/api/health`,

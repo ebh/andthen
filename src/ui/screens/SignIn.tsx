@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { useColorScheme } from "react-native";
 import { H2, Paragraph, useMedia, useTheme, YStack } from "tamagui";
 
+import { useAfterSignIn } from "../../client/hooks/useAfterSignIn";
 import { providerButtonColours } from "../../client/logic/providerButtonColours";
 import { themeNameFor } from "../../client/logic/themeName";
 import {
@@ -23,6 +24,7 @@ export function SignIn() {
   const { md: isWide } = useMedia();
   const step = useSyncExternalStore(followClerkFormStep, currentClerkFormStep);
   const appearance = useClerkAppearance();
+  const { clerkReturnPath } = useAfterSignIn();
 
   return (
     <SignInPage
@@ -32,8 +34,8 @@ export function SignIn() {
           <ClerkSignIn
             routing="hash"
             withSignUp
-            fallbackRedirectUrl="/sign-in"
-            signUpFallbackRedirectUrl="/sign-in"
+            fallbackRedirectUrl={clerkReturnPath}
+            signUpFallbackRedirectUrl={clerkReturnPath}
             appearance={appearance}
           />
           {!isWide && step === "start" && (

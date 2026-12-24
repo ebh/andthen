@@ -6,8 +6,9 @@ import { z } from "zod";
 import { addDeviceUserToAccount } from "../../client/services/account";
 import type { StartAppleFlow } from "../../client/services/appleSignIn";
 import type { StartSSOFlow } from "../../client/services/googleSignIn";
+import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
-import { dismissTo, routerStub } from "../testing/routerStub";
+import { dismissTo, params, routerStub } from "../testing/routerStub";
 import { SignIn } from "./SignIn";
 import { SignIn as NativeSignIn } from "./SignIn.native";
 import { renderPage } from "../testing/testRender";
@@ -58,7 +59,7 @@ const style = z.record(z.string(), z.unknown()).refine((css) => Object.keys(css)
 const clerkProps = z.strictObject({
   routing: z.literal("hash"),
   withSignUp: z.literal(true),
-  // Back to this page, which adds the device's stories before it opens the home page.
+  // Back to this page, which adds the device's stories before it opens the next one.
   fallbackRedirectUrl: z.literal("/sign-in"),
   signUpFallbackRedirectUrl: z.literal("/sign-in"),
   appearance: z.strictObject({
@@ -97,6 +98,7 @@ function goTo(hash: string): void {
 beforeEach(() => {
   resetClerk();
   dismissTo.mockClear();
+  delete params["from"];
   clerkSignIn.mockClear();
   startSSOFlow.mockReset();
   setViewport(375, 800);
@@ -191,6 +193,26 @@ describe("SignIn", () => {
     await act(() => vi.advanceTimersByTimeAsync(8000));
     expect(screen.getByText(/taking longer than usual/)).toBeInTheDocument();
     vi.useRealTimers();
+  });
+
+  // Pins the way back for a reader sent here from a story, from Clerk's own redirect too: a sign-in
+  // with Google leaves the page and opens it again.
+  it("goes back to the story that asked for the sign-in", async () => {
+    params["from"] = "story";
+    storyAfterSignIn.keep("abc12");
+    renderPage(<SignIn />);
+    expect(clerkSignIn.mock.lastCall?.[0]).toMatchObject({
+      fallbackRedirectUrl: "/sign-in?from=story",
+      signUpFallbackRedirectUrl: "/sign-in?from=story",
+    });
+
+    act(() => {
+      setSignedIn(true);
+    });
+
+    await waitFor(() => {
+      expect(dismissTo).toHaveBeenCalledExactlyOnceWith("/abc12");
+    });
   });
 });
 
@@ -483,6 +505,27 @@ describe("Apple on the store apps' sign-in", () => {
 
     await waitFor(() => {
       expect(setActive).toHaveBeenCalledWith({ session: "sess_1" });
+    });
+  });
+
+  // Pins the way back for a reader sent here from a story: Apple signs in without leaving the page,
+  // so nothing but the page's own address says where to go.
+  it("goes back to the story that asked for the sign-in", async () => {
+    params["from"] = "story";
+    storyAfterSignIn.keep("abc12");
+    startAppleFlow.mockResolvedValueOnce({
+      createdSessionId: "sess_1",
+      setActive: () => {
+        setSignedIn(true);
+        return Promise.resolve();
+      },
+    });
+    renderPage(<NativeSignIn />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Continue with Apple" }));
+
+    await waitFor(() => {
+      expect(dismissTo).toHaveBeenCalledExactlyOnceWith("/abc12");
     });
   });
 });

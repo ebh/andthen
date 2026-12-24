@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { routerStub } from "../testing/routerStub";
@@ -22,5 +23,21 @@ describe("RouteLink", () => {
     renderPage(<NativeRouteLink href="/sign-in">Sign in</NativeRouteLink>);
 
     expect(screen.getByRole("link", { name: "Sign in" })).not.toHaveAttribute("href");
+  });
+
+  it.each([
+    { platform: "web", Link: RouteLink },
+    { platform: "store app", Link: NativeRouteLink },
+  ])("tells the $platform page when it is pressed", async ({ Link }) => {
+    const pressed = vi.fn<() => void>();
+    renderPage(
+      <Link href="/sign-in" onPress={pressed}>
+        Sign in
+      </Link>,
+    );
+
+    await userEvent.setup().click(screen.getByRole("link", { name: "Sign in" }));
+
+    expect(pressed).toHaveBeenCalledOnce();
   });
 });

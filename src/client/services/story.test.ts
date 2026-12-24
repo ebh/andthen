@@ -14,6 +14,12 @@ const live = vi.hoisted(() => ({
 // Opens a real WebSocket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
 vi.mock("./storyLive", () => ({ startStoryLive: vi.fn<typeof startStoryLive>(() => live) }));
 
+const SIGNED_IN: SessionSource = {
+  isLoaded: true,
+  isSignedIn: true,
+  getToken: () => Promise.resolve("jwt"),
+};
+
 /** The pages a test opened. One left open would hear the next test's session end. */
 const openPages = new Set<() => void>();
 
@@ -22,6 +28,7 @@ afterEach(() => {
     close();
   }
   openPages.clear();
+  setSessionSource(null);
   vi.mocked(startStoryLive).mockClear();
   live.setTurnEnd.mockClear();
   live.stop.mockClear();
@@ -225,13 +232,10 @@ describe("createStory", () => {
   });
 
   // Pins that a sign-out in another tab takes the account's story off the page at once: the list of
-  // blocks then belongs to someone who has blocked nobody, so a blocked author's text would show.
-  it("drops the story when the session ends, and loads it as whoever is left", async () => {
-    const signedIn: SessionSource = {
-      isLoaded: true,
-      isSignedIn: true,
-      getToken: () => Promise.resolve("jwt"),
-    };
+  // blocks then belongs to someone who has blocked nobody, so a blocked author's text would show. The
+  // writer is told they are signed out: the join form would make them a second person in the story.
+  it("drops the story when the session ends, and says so to a writer nobody knows now", async () => {
+    const signedIn = SIGNED_IN;
     setSessionSource(signedIn);
     const fetchMock = vi
       .fn<typeof fetch>()
@@ -247,13 +251,171 @@ describe("createStory", () => {
     expect(story.getSnapshot()).toEqual({ type: "loading" });
     expect(live.stop).toHaveBeenCalledOnce();
     await vi.waitFor(() => {
-      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+      expect(story.getSnapshot()).toEqual({ type: "signed_out", participantId: ME });
     });
 
     close();
     setSessionSource(signedIn);
     setSessionSource(null);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  // Pins the way back in: the iOS app keeps this page under the sign-in page, so it must load the story
+  // by itself once someone has signed in.
+  it.each([
+    { was: "signed out", first: jsonResponse(401, { error: "invalid_session_token" }) },
+    { was: "not joined", first: jsonResponse(403, { error: "not_participant" }) },
+  ])("loads the story again when someone signs in to a page that is $was", async ({ first }) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValueOnce(first).mockResolvedValue(jsonResponse(200, view)),
+    );
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(["signed_out", "not_joined"]).toContain(story.getSnapshot().type);
+    });
+
+    setSessionSource(SIGNED_IN);
+
+    expect(story.getSnapshot()).toEqual({ type: "loading" });
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+  });
+
+  // Pins that a slow Clerk does not ask a writer who is in the story to join it: the first request goes
+  // out for nobody, and its answer comes after their session has appeared.
+  it("asks again when the session appears while the first load is on its way", async () => {
+    const first = Promise.withResolvers<Response>();
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue(jsonResponse(200, view));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    const shown: string[] = [];
+    openPages.add(
+      story.subscribe(() => {
+        shown.push(story.getSnapshot().type);
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    setSessionSource(SIGNED_IN);
+    first.resolve(jsonResponse(403, { error: "not_participant" }));
+
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    expect(shown).not.toContain("not_joined");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("fetches once when Clerk loads before the first request goes out", async () => {
+    setSessionSource(null);
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, view));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+
+    setSessionSource(SIGNED_IN);
+
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a story that is open alone when someone signs in", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, view));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+
+    setSessionSource(SIGNED_IN);
+
+    expect(story.getSnapshot().type).toBe("loaded");
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  // Pins that a failed load in between does not turn the writer into a new person, and that signing in
+  // does: an account that is not in the story may join it.
+  it("remembers that the session ended until someone signs in again", async () => {
+    setSessionSource(SIGNED_IN);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, view))
+        .mockRejectedValueOnce(new TypeError("offline"))
+        .mockImplementation(() => Promise.resolve(jsonResponse(403, { error: "not_participant" }))),
+    );
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    setSessionSource({ ...SIGNED_IN, isSignedIn: false });
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("failed");
+    });
+
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toEqual({ type: "signed_out", participantId: ME });
+    });
+
+    setSessionSource(SIGNED_IN);
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+    });
+  });
+
+  it("still asks someone who had not joined to join after their session ends", async () => {
+    setSessionSource(SIGNED_IN);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => Promise.resolve(jsonResponse(403, { error: "not_participant" })));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+    });
+
+    setSessionSource({ ...SIGNED_IN, isSignedIn: false });
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+    });
+  });
+
+  // Pins that ending a refused session, which the sign-in button does, leaves the page as it is.
+  it("stays signed out when a session the server refused then ends", async () => {
+    setSessionSource(SIGNED_IN);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, view))
+      .mockImplementation(() =>
+        Promise.resolve(jsonResponse(401, { error: "invalid_session_token" })),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const { story } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toEqual({ type: "signed_out", participantId: ME });
+    });
+    const calls = fetchMock.mock.calls.length;
+
+    setSessionSource({ ...SIGNED_IN, isSignedIn: false });
+
+    expect(story.getSnapshot()).toEqual({ type: "signed_out", participantId: ME });
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
   });
 
   // Pins that a blocked author's passage can't show on the word of a list of blocks that
@@ -379,6 +541,36 @@ describe("nextLoad", () => {
       loading,
       failed({ type: "rejected", status: 403, code: "not_participant" }),
       { type: "not_joined" },
+    ],
+    [
+      "a session the server refuses, on a first load",
+      loading,
+      failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
+      { type: "signed_out", participantId: null },
+    ],
+    [
+      "a session the server refuses, on a reload of a loaded story",
+      loaded,
+      failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
+      { type: "signed_out", participantId: ME },
+    ],
+    [
+      "a session the server refuses, for a writer who had left",
+      { ...left, type: "left" },
+      failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
+      { type: "signed_out", participantId: "aaaaa" },
+    ],
+    [
+      "a session the server refuses, for a writer an older Worker did not name",
+      { ...leftToOlderWorker, type: "left" },
+      failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
+      { type: "signed_out", participantId: null },
+    ],
+    [
+      "a session the server refuses, on a page that says so already",
+      { type: "signed_out", participantId: ME },
+      failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
+      { type: "signed_out", participantId: ME },
     ],
     [
       "a story that doesn't exist",

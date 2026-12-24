@@ -50,6 +50,16 @@ describe("AccountSessionProvider", () => {
     expect(await getSessionToken()).toBe("tok-1");
   });
 
+  // Pins that ending a session leaves the page where it is: given no callback, Clerk opens the home
+  // page, over the sign-in page a signed-out reader has just asked for.
+  it("ends the session without letting Clerk open another page", async () => {
+    const { result } = renderHook(() => useAccountSession(), { wrapper: AccountSessionProvider });
+
+    await result.current.end();
+
+    expect(clerk.signOut).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
   it("refuses to guess outside the provider", () => {
     expect(() => renderHook(() => useAccountSession())).toThrow("AccountSessionProvider");
   });

@@ -6,6 +6,8 @@ import type { Store } from "../services/store";
 export interface AccountSessionValue extends SessionState {
   /** The session itself, for a service that follows it. */
   session: Store<SessionState>;
+  /** Ends the session. Clears no draft, unlike the "Sign out" button. */
+  end: () => Promise<void>;
 }
 
 export const AccountSessionContext = createContext<AccountSessionValue | null>(null);

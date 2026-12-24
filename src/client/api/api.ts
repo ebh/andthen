@@ -195,8 +195,12 @@ async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<
   }
 
   const fresh = await getSessionToken({ fresh: true });
+  if (fresh !== null) {
+    return send(path, init, schema, fresh);
+  }
 
-  return fresh === null ? result : send(path, init, schema, fresh);
+  // Someone is still signed in, so the token had only expired and Clerk is out of reach.
+  return currentSession() === null ? result : { ok: false, failure: { type: "network" } };
 }
 
 function isRejectedSessionToken(result: ApiResult<unknown>): boolean {

@@ -1,6 +1,7 @@
 import type { SuggestionsResponse } from "../../shared/api";
 import type { ApiResult } from "../api/api";
 import { describeFailure } from "./messages";
+import { isStoryOutOfDate } from "./storyBoard";
 
 export type SuggestionsState =
   | { type: "idle" }
@@ -8,20 +9,20 @@ export type SuggestionsState =
   | { type: "shown"; suggestions: readonly string[] }
   | { type: "failed"; message: string };
 
-/** What to show for a finished request, and whether it showed the reader's turn is gone. */
+/** What to show for a finished request, and whether the page's picture of the story is out of date. */
 export function suggestionsOutcome(result: ApiResult<SuggestionsResponse>): {
   state: SuggestionsState;
-  turnLost: boolean;
+  refetch: boolean;
 } {
   if (result.ok) {
-    return { state: { type: "shown", suggestions: result.value.suggestions }, turnLost: false };
+    return { state: { type: "shown", suggestions: result.value.suggestions }, refetch: false };
   }
 
   const { failure } = result;
 
   return {
     state: { type: "failed", message: describeFailure(failure, FAILURE_MESSAGES) },
-    turnLost: failure.type === "rejected" && failure.code === "not_your_turn",
+    refetch: isStoryOutOfDate(failure),
   };
 }
 

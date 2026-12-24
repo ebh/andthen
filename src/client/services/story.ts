@@ -3,8 +3,9 @@ import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
 import { drafts } from "./drafts";
-import { onSessionEnd } from "./sessionToken";
+import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
+import { storyAfterSignIn } from "./storyAfterSignIn";
 import { startStoryLive, type StoryLive } from "./storyLive";
 
 export type StoryLoad =
@@ -12,6 +13,8 @@ export type StoryLoad =
   | { type: "loaded"; view: StoryView; refreshFailed: boolean }
   // The story exists but this browser hasn't joined it.
   | { type: "not_joined" }
+  // The reader's session ended, or the server refuses it, so who they are in the story is not known.
+  | SignedOut
   | { type: "not_found" }
   // This browser was in the story and left it.
   | {
@@ -24,6 +27,12 @@ export type StoryLoad =
       openingIsMine: boolean;
     }
   | { type: "failed"; failure: ApiFailure };
+
+/** `participantId` is who the reader was in the story, or null if this page never showed it. */
+export interface SignedOut {
+  type: "signed_out";
+  participantId: string | null;
+}
 
 const LOADING: StoryLoad = { type: "loading" };
 
@@ -48,6 +57,8 @@ export function createStory(
   const latest = createLatestRequest();
   let live: StoryLive | null = null;
   let open = false;
+  // Set once a session has ended under this page, so an unknown reader is not taken for a new one.
+  let ended: SignedOut | null = null;
   let authorsShown = whenAuthorsChange(authorsSeen);
 
   const stopLive = (): void => {
@@ -60,13 +71,28 @@ export function createStory(
     authorsShown = whenAuthorsChange(authorsSeen);
     refetch();
     const stopSessionEnd = onSessionEnd(() => {
-      show(LOADING);
-      refetch();
+      const load = story.getSnapshot();
+      if (load.type !== "signed_out") {
+        ended = load.type === "not_joined" ? null : signedOutOf(load);
+        reopen();
+      }
+    });
+    const stopSessionStart = onSessionChange(() => {
+      if (currentSession() === null) {
+        return;
+      }
+
+      ended = null;
+      // A first load that has yet to be answered asks again by itself, in `refetch`.
+      if (!["loading", "loaded"].includes(story.getSnapshot().type)) {
+        reopen();
+      }
     });
 
     return () => {
       open = false;
       stopSessionEnd();
+      stopSessionStart();
       latest.cancel();
       stopLive();
     };
@@ -80,11 +106,28 @@ export function createStory(
 
     const isLatest = latest.start();
     void (async () => {
+      // The request waits for this too, so what it goes out as is known.
+      await sessionIsLoaded();
+      const askedAs = currentSession();
       const result = await fetchStory(storyId);
-      if (isLatest()) {
-        show(nextLoad(story.getSnapshot(), result));
+      if (!isLatest()) {
+        return;
       }
+
+      const previous = story.getSnapshot();
+      // Clerk was slow, so the answer is for nobody in particular and someone has signed in since.
+      if (previous.type === "loading" && currentSession() !== askedAs) {
+        refetch();
+        return;
+      }
+
+      show(nextLoad(previous, result, ended));
     })();
+  }
+
+  function reopen(): void {
+    show(LOADING);
+    refetch();
   }
 
   function show(load: StoryLoad): void {
@@ -95,6 +138,9 @@ export function createStory(
     }
     if (load.type === "left" && load.participantId !== undefined) {
       drafts.clear(load.participantId);
+    }
+    if (load.type === "loaded") {
+      storyAfterSignIn.clear(storyId);
     }
     story.update(() => load);
 
@@ -124,14 +170,37 @@ export function otherAuthorsIn(load: StoryLoad): string[] {
     : [];
 }
 
-export function nextLoad(previous: StoryLoad, result: ApiResult<StoryView>): StoryLoad {
+function signedOutOf(load: StoryLoad): SignedOut {
+  if (load.type === "signed_out") {
+    return load;
+  }
+  if (load.type === "loaded") {
+    return { type: "signed_out", participantId: load.view.me };
+  }
+
+  return {
+    type: "signed_out",
+    participantId: load.type === "left" ? (load.participantId ?? null) : null,
+  };
+}
+
+/** `ended` is set when the reader's session has ended while the page was open. */
+export function nextLoad(
+  previous: StoryLoad,
+  result: ApiResult<StoryView>,
+  ended: SignedOut | null = null,
+): StoryLoad {
   if (result.ok) {
     return { type: "loaded", view: result.value, refreshFailed: false };
   }
 
   const { failure } = result;
   if (failure.type === "rejected" && failure.code === "not_participant") {
-    return { type: "not_joined" };
+    return ended ?? { type: "not_joined" };
+  }
+  // The request went out again with a fresh token and was refused again, or the session has ended.
+  if (failure.type === "rejected" && failure.code === "invalid_session_token") {
+    return ended ?? signedOutOf(previous);
   }
   if (failure.type === "rejected" && failure.code === "not_found") {
     return { type: "not_found" };

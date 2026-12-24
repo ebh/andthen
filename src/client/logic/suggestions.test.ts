@@ -9,7 +9,7 @@ describe("suggestionsOutcome", () => {
 
     expect(suggestionsOutcome({ ok: true, value: { suggestions } })).toEqual({
       state: { type: "shown", suggestions },
-      turnLost: false,
+      refetch: false,
     });
   });
 
@@ -32,12 +32,18 @@ describe("suggestionsOutcome", () => {
       "It’s no longer your turn.",
       true,
     ],
+    [
+      "a refused session",
+      { type: "rejected", status: 401, code: "invalid_session_token" },
+      "Couldn’t check that you’re signed in",
+      true,
+    ],
     ["a network failure", { type: "network" }, "Can’t reach the server", false],
-  ])("fails with a message for %s", (_name, failure, text, turnLost) => {
+  ])("fails with a message for %s", (_name, failure, text, refetch) => {
     const outcome = suggestionsOutcome({ ok: false, failure });
 
     expect(outcome.state.type).toBe("failed");
     expect(outcome.state.type === "failed" && outcome.state.message).toContain(text);
-    expect(outcome.turnLost).toBe(turnLost);
+    expect(outcome.refetch).toBe(refetch);
   });
 });

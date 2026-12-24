@@ -6,7 +6,7 @@ import { tamaguiConfig } from "../../../tamagui.config";
 import { blockIdFor, type Block } from "../../client/logic/blocks";
 import { AccountSessionContext } from "../../client/hooks/useAccountSession";
 import { BlocksContext, type BlocksValue } from "../../client/hooks/useBlocks";
-import { accountSession } from "./clerkStub";
+import { accountSession, clerk } from "./clerkStub";
 
 /**
  * Renders a page inside the app's Tamagui provider and `light` theme, as the root layout does,
@@ -29,7 +29,10 @@ export function inTheme(page: ReactElement, blocks: BlocksValue = fakeBlocks()):
 
 function FakeAccountSession({ children }: { children: ReactNode }) {
   const state = useSyncExternalStore(accountSession.subscribe, accountSession.getSnapshot);
-  const value = useMemo(() => ({ ...state, session: accountSession }), [state]);
+  const value = useMemo(
+    () => ({ ...state, session: accountSession, end: () => clerk.signOut() }),
+    [state],
+  );
 
   return <AccountSessionContext.Provider value={value}>{children}</AccountSessionContext.Provider>;
 }

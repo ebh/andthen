@@ -11,7 +11,7 @@ export function describeFailure(failure: ApiFailure, byCode: MessagesByCode = {}
     return "Can’t reach the server. Check your connection and try again.";
   }
   if (failure.type === "rejected") {
-    return byCode[failure.code] ?? GENERIC_MESSAGE;
+    return byCode[failure.code] ?? MESSAGES[failure.code] ?? GENERIC_MESSAGE;
   }
   if (failure.type === "client_outdated") {
     return "This version of the app is out of date. Reload the page to update.";
@@ -35,6 +35,10 @@ export const NAME_FAILURE_MESSAGES: MessagesByCode = {
   // of date (see `nameWasStale`), and the form has just reloaded it.
   invalid_display_name: "Check your name and try again.",
   bad_request: "Check your name and try again.",
+};
+
+const MESSAGES: MessagesByCode = {
+  invalid_session_token: "Couldn’t check that you’re signed in. Try again.",
 };
 
 const GENERIC_MESSAGE = "That didn’t work. Try again.";

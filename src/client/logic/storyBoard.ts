@@ -81,8 +81,14 @@ export function turnLostLine(endedAt: number | null, now: number): string {
 }
 
 // Each of these means the page's picture of the story is out of date. `not_participant` sends
-// the refetch to a 403, which swaps the page for the join form.
-const REFETCH_CODES = new Set(["stale_turn", "not_your_turn", "not_participant"]);
+// the refetch to a 403, which swaps the page for the join form, and `invalid_session_token` to a 401,
+// which asks the reader to sign in.
+const REFETCH_CODES = new Set([
+  "stale_turn",
+  "not_your_turn",
+  "not_participant",
+  "invalid_session_token",
+]);
 
 // `left_story` is the same, with the refetch swapping the page for the rejoin screen.
 export function isStoryOutOfDate(failure: ApiFailure): boolean {

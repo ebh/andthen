@@ -17,6 +17,7 @@ import { NotFound } from "./NotFound";
 import { LeftStory } from "../domain-components/LeftStory";
 import { OpeningStory } from "../domain-components/OpeningStory";
 import { Rejoin } from "../domain-components/Rejoin";
+import { SignedOutStory } from "../domain-components/SignedOutStory";
 import { StoryBoard } from "../domain-components/StoryBoard";
 import { StoryFrame, topRoomFor } from "../domain-components/StoryFrame";
 import { StoryRail } from "../domain-components/StoryRail";
@@ -86,6 +87,14 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
       <SimplePage>
         <PlainHeader />
         <JoinForm storyId={storyId} onJoined={refetch} />
+      </SimplePage>
+    );
+  }
+  if (load.type === "signed_out") {
+    return (
+      <SimplePage>
+        <PlainHeader />
+        <SignedOutStory storyId={storyId} participantId={load.participantId} />
       </SimplePage>
     );
   }

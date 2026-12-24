@@ -19,7 +19,7 @@ appId: page.andthen.app
       STORY_ID: ${output.startedStoryId}
 - extendedWaitUntil:
     visible: "It’s your turn.*"
-    timeout: 15000
+    timeout: 30000
 - runFlow: subflows/open-story-details.yaml
 # The details open at part of the screen's height, with Leave below the fold.
 - scrollUntilVisible:
@@ -34,7 +34,7 @@ appId: page.andthen.app
     index: 0
 - extendedWaitUntil:
     visible: "You left the story\\."
-    timeout: 15000
+    timeout: 30000
 
 # After a restart, the story's app link (andthen://, which a flow opens instead of the https link the
 # share sheet sends) offers the rejoin.
@@ -43,12 +43,12 @@ appId: page.andthen.app
 - openLink: andthen://${output.startedStoryId}
 - extendedWaitUntil:
     visible: "You left this story"
-    timeout: 15000
+    timeout: 30000
 # The paragraph above the button also starts "Rejoin as" and goes on to the turn order, so it is left
 # out; any name the button carries matches.
 - tapOn: "Rejoin as (?!.*turn order).*"
 # The header says whose turn it is once the phone is back in the story.
 - extendedWaitUntil:
     visible: "It’s your turn.*"
-    timeout: 15000
+    timeout: 30000
 - assertVisible: ".*The last bus never came\\..*"

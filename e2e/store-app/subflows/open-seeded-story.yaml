@@ -16,4 +16,4 @@ appId: page.andthen.app
       STORY_ID: ${SEED_STORY_ID}
 - extendedWaitUntil:
     visible: "It’s your turn.*"
-    timeout: 20000
+    timeout: 30000

@@ -13,6 +13,10 @@ appId: page.andthen.app
 - extendedWaitUntil:
     notVisible: "Share invite link"
     timeout: 10000
+# The list is removed until its reload finishes, and its heading returns with it.
+- extendedWaitUntil:
+    visible: "Your stories"
+    timeout: 30000
 # The home page stays mounted under the story, so it must come back reloaded, with no stuck button.
 # How far down the page the new row and the button are depends on how many stories the phone has.
 - runFlow:

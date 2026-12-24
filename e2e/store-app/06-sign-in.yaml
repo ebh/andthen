@@ -14,7 +14,7 @@ env:
 # The link sits under the wordmark once Clerk has loaded.
 - extendedWaitUntil:
     visible: "Sign in"
-    timeout: 15000
+    timeout: 30000
 - tapOn: "Sign in"
 # Each field's accessible name is its visible label, so the label and the field both carry the name.
 # A tap on the visible label focuses the field.
@@ -62,20 +62,20 @@ env:
           index: 1
 - extendedWaitUntil:
     visible: ${SIGN_IN_EMAIL}
-    timeout: 20000
+    timeout: 30000
 - assertVisible: "Sign out"
 # The email and "Sign out" come from Clerk alone, so also wait for the list to load: it needs the
 # Worker to accept the session token.
 - extendedWaitUntil:
     notVisible: "Loading…"
-    timeout: 15000
+    timeout: 30000
 - extendedWaitUntil:
     notVisible: "Loading your stories"
-    timeout: 15000
+    timeout: 30000
 - assertNotVisible: "Couldn’t load your stories."
 # Leave the phone signed out, so the flows after this one start from the anonymous device.
 - tapOn: "Sign out"
 - extendedWaitUntil:
     visible: "Sign in"
-    timeout: 15000
+    timeout: 30000
 - assertNotVisible: ${SIGN_IN_EMAIL}

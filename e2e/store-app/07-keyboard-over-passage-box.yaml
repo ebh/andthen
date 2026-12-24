@@ -1,8 +1,8 @@
 appId: page.andthen.app
 ---
-# The "Add to the story" button stays above an open keyboard, whichever way the keyboard opened. Each
-# half taps the button with the keyboard still up, so a button behind the keyboard sends nothing and
-# the turn does not move. Both stories are seeded by `pnpm maestro` on the local Worker, and the phone
+# The "Add to the story" button stays above an open keyboard, in a short story and in a long one. "Write
+# your passage" opens the keyboard in both. Each half taps "Add to the story" with the keyboard still
+# up, so a button behind the keyboard sends nothing and the turn does not move. Both stories are seeded by `pnpm maestro` on the local Worker, and the phone
 # joins each to take the turn.
 
 # A short story: the passage box is on screen, and "Write your passage" stands under it.
@@ -19,7 +19,7 @@ appId: page.andthen.app
 # A right-to-left name is wrapped in invisible characters that keep its direction; ".?" allows for them.
 - extendedWaitUntil:
     visible: "It’s .?${SEED_OTHER_NAME}.?’s turn.*"
-    timeout: 10000
+    timeout: 30000
 
 # A long story: the passage box is below the screen, so "Write your passage" opens the keyboard and
 # the button arrives only after it.

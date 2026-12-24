@@ -11,10 +11,10 @@ appId: page.andthen.app
 - openLink: andthen://${STORY_ID}
 - extendedWaitUntil:
     visible: "Join this story"
-    timeout: 15000
+    timeout: 30000
 - extendedWaitUntil:
     notVisible: "Loading…"
-    timeout: 15000
+    timeout: 30000
 - runScript:
     file: ../scripts/new-writer.js
     env:

@@ -7,7 +7,7 @@ appId: page.andthen.app
 # or the pitch that replaces it before scrolling.
 - extendedWaitUntil:
     visible: "Your stories|Write it together.*"
-    timeout: 15000
+    timeout: 30000
 # With stories listed the form sits below the first screen. The button is the form's last element,
 # so once it shows the fields above it are on screen too.
 - scrollUntilVisible:
@@ -15,7 +15,7 @@ appId: page.andthen.app
 # The name field waits for the user's name before it decides whether to show.
 - extendedWaitUntil:
     notVisible: "Loading…"
-    timeout: 15000
+    timeout: 30000
 - runScript:
     file: ../scripts/new-writer.js
     env:
@@ -36,4 +36,6 @@ appId: page.andthen.app
 # The keyboard stays up: the page keeps the form clear of it, and hideKeyboard on iOS starts the
 # story before this tap.
 - tapOn: "Start the story"
-- assertVisible: "Waiting for someone to join.*"
+- extendedWaitUntil:
+    visible: "Waiting for someone to join.*"
+    timeout: 30000

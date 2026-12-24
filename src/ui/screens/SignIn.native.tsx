@@ -1,3 +1,4 @@
+// The variant for Clerk's "future" API, which the email form uses too.
 import { useSSO } from "@clerk/expo/experimental";
 import { useState } from "react";
 import { Anchor, H2, Paragraph, Separator, XStack, YStack } from "tamagui";

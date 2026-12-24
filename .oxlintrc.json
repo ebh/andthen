@@ -159,6 +159,29 @@
             "name": "fetch",
             "message": "The app calls the server only through src/client/api, which parses every answer."
           }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "The app calls the server only through src/client/api, which parses every answer."
+          },
+          {
+            "object": "window",
+            "property": "fetch",
+            "message": "The app calls the server only through src/client/api, which parses every answer."
+          },
+          {
+            "object": "self",
+            "property": "fetch",
+            "message": "The app calls the server only through src/client/api, which parses every answer."
+          },
+          {
+            "object": "global",
+            "property": "fetch",
+            "message": "The app calls the server only through src/client/api, which parses every answer."
+          }
         ]
       }
     },
@@ -170,7 +193,7 @@
         "**/*.test.ts",
         "**/*.test.tsx"
       ],
-      "rules": { "no-restricted-globals": "off" }
+      "rules": { "no-restricted-globals": "off", "no-restricted-properties": "off" }
     }
   ],
   "rules": {

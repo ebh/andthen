@@ -24,6 +24,7 @@ import {
   STORY_COLUMN,
   columnWidth,
   type StoryLayout,
+  topRoomFor,
 } from "../../client/logic/storyLayout";
 import { useFontScale } from "../../client/hooks/useFontScale";
 import { isolated } from "../../client/logic/turnSummary";
@@ -65,7 +66,7 @@ import { SkipDialog } from "./SkipDialog";
 import type { StoryActions } from "./StoryDetails";
 import { StoryDock } from "./StoryDock";
 import { StoryEnd } from "./StoryEnd";
-import { StoryFrame, topRoomFor } from "./StoryFrame";
+import { StoryFrame } from "./StoryFrame";
 import { StoryPanels } from "./StoryPanels";
 import { StoryRail } from "./StoryRail";
 import { StoryText } from "./StoryText";

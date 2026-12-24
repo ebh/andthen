@@ -9,7 +9,7 @@ import { focusOrAnnounce } from "../../client/platform/platformFocus";
 import { drafts } from "../../client/services/drafts";
 import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
 import { pageTitleStyle } from "../shell/textStyles";
-import { YourStoriesLink } from "./YourStoriesLink";
+import { YourStoriesLink } from "../shell/YourStoriesLink";
 
 const SIGNED_OUT = "You’ve been signed out";
 

@@ -4,7 +4,7 @@ import { Button, Paragraph, YStack } from "tamagui";
 import { z } from "zod";
 
 import { describeFailure } from "../../client/logic/messages";
-import { STORY_COLUMN } from "../../client/logic/storyLayout";
+import { STORY_COLUMN, topRoomFor } from "../../client/logic/storyLayout";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useStory } from "../../client/hooks/useStory";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -18,7 +18,7 @@ import { OpeningStory } from "../domain-components/OpeningStory";
 import { Rejoin } from "../domain-components/Rejoin";
 import { SignedOutStory } from "../domain-components/SignedOutStory";
 import { StoryBoard } from "../domain-components/StoryBoard";
-import { StoryFrame, topRoomFor } from "../domain-components/StoryFrame";
+import { StoryFrame } from "../domain-components/StoryFrame";
 import { StoryRail } from "../domain-components/StoryRail";
 import { primaryButton } from "../shell/buttonStyles";
 import { usePageBarRoom } from "../shell/PageBar";

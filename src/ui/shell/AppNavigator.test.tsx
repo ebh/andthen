@@ -6,7 +6,7 @@ import { AppNavigator } from "./AppNavigator";
 import { AppNavigator as NativeAppNavigator } from "./AppNavigator.native";
 import { renderPage } from "../testing/testRender";
 import { Wordmark as NativeWordmark } from "./Wordmark.native";
-import { YourStoriesLink as NativeYourStoriesLink } from "../domain-components/YourStoriesLink.native";
+import { YourStoriesLink as NativeYourStoriesLink } from "./YourStoriesLink.native";
 
 interface StandInScreenProps {
   name: string;

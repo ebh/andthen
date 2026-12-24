@@ -4,7 +4,7 @@ import { useRejoin } from "../../client/hooks/useRejoin";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { Opening } from "./Opening";
 import { pageTitleStyle } from "../shell/textStyles";
-import { YourStoriesLink } from "./YourStoriesLink";
+import { YourStoriesLink } from "../shell/YourStoriesLink";
 
 interface RejoinProps {
   storyId: string;

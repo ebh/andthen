@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { storyLayout, wordmarkPlace } from "./storyLayout";
+import { storyLayout, wordmarkPlace, pageSides, topRoomFor } from "./storyLayout";
 
 const at = (width: number, height: number, isWeb: boolean, textScale = 1) =>
   storyLayout({ width, height, isWeb, textScale });
@@ -61,5 +61,21 @@ describe("wordmarkPlace", () => {
     ["in the bar of a phone browser", 375, 667, { left: 20, top: 8 }],
   ])("is %s", (_name, width, height, place) => {
     expect(wordmarkPlace(at(width, height, true))).toEqual(place);
+  });
+});
+
+describe("the room around a page's text", () => {
+  // The rail stands at the left of a desk, further in on a window wider than the page.
+  it.each([
+    ["a desktop", 1440, { left: 312, right: 40 }],
+    ["a wide desktop", 1728, { left: 456, right: 184 }],
+    ["a narrow window", 900, { left: 20, right: 20 }],
+  ])("clears the rail on %s", (_name, width, sides) => {
+    expect(pageSides(at(width, 900, true))).toEqual(sides);
+  });
+
+  it("clears the bar, and on a desk, which has none, leaves a set height", () => {
+    expect(topRoomFor(at(375, 667, true), 64)).toBe(64);
+    expect(topRoomFor(at(1440, 900, true), 64)).toBe(40);
   });
 });

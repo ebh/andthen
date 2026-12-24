@@ -72,7 +72,7 @@ The iOS and Android apps are built with EAS. With an Expo account (`pnpm eas log
 
 ## Known limits
 
-Short story IDs are guessable, the preview Worker is public, and the real Workers AI call has not been run end to end. These and the other accepted risks are listed in [docs/deployment.md](docs/deployment.md#accepted-risks), and what was only proven locally under [Proven only locally](docs/deployment.md#proven-only-locally).
+Short story IDs are guessable, the preview Worker is public, and the real Workers AI call has not been run end to end. What else has not been checked on Cloudflare is in [#562](https://github.com/ebh/andthen/issues/562). [docs/deployment.md](docs/deployment.md#accepted-risks) lists the accepted risks.
 
 ## Contact
 

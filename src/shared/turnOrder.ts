@@ -9,7 +9,7 @@
  * - Turns expire lazily. Each whole TURN_WINDOW_MS that passes moves the turn on one place.
  *
  * `turnVersion` identifies one holder for one window over one turn order. It goes up by exactly one
- * for each contribution, skip, expired window, join and leave. A join or leave must bump it even
+ * for each contribution, skip, expired window, join, rejoin and leave. A join or leave must bump it even
  * when the turn stays put: an action that loaded the old turn order would otherwise pass the
  * storage guard and hand the turn to the wrong person.
  *

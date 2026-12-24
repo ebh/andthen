@@ -30,7 +30,7 @@ What every route must look like: the usual REST conventions, plus the choices th
 - **A write that returns nothing answers 204.** Clients refetch the story; the live socket says when.
 - **A `POST` that creates no stored record but costs something or can't be repeated returns 200 with its data**, as suggestions do.
 - **Each failure gets the status that matches its cause**: 400 for a bad request, 401 for a session token that is missing where required or rejected, 403 for not allowed, 404 for not found, 409 for a clash with the current state.
-- **A 401 carries `WWW-Authenticate`.** `Bearer` when the request sent no credentials, `Bearer error="invalid_token"` when it sent a token that was rejected (`docs/api.md`, "Identity").
+- **A 401 carries `WWW-Authenticate`.** `Bearer` when the request sent no credentials, `Bearer error="invalid_token"` when it sent a token that was rejected (`src/worker/http/http.ts`).
 - **Every write runs behind the guards in `src/worker/app.ts`**, and behind the turn version check when it changes a story's turn. `docs/api.md` ("Guards", "Writes and races") says how.
 
 ## Shapes

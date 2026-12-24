@@ -221,7 +221,8 @@ const TURN_END_MARGIN_MS = 1000;
 const TURN_END_RETRY_MS = 5000;
 
 /**
- * Calls `refetch` once the turn ends, since no message arrives when a turn simply times out.
+ * Calls `refetch` once the turn ends, in case the message the story's room sends for a turn that
+ * timed out is late or lost.
  * A null `endsAt` (a waiting story) schedules nothing.
  *
  * The client clock may run ahead of the server's, so the refetch can come back with the same

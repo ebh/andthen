@@ -10,7 +10,7 @@ import { notifyTurnHolder } from "../push/turnPush";
 export interface LeaveDeps {
   /** The clock, in epoch milliseconds. */
   now: () => number;
-  /** The sender for this request's bindings; throws when the VAPID keys are missing or invalid. */
+  /** The sender for this request's bindings. */
   pushSender: (env: Env) => PushSender;
 }
 

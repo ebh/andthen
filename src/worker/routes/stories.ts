@@ -32,7 +32,7 @@ export interface StoryDeps extends MeDeps {
   newStoryId: () => string;
   /** The provider for this request's bindings; throws when the AI config is invalid. */
   suggestionProvider: (env: Env) => SuggestionProvider;
-  /** The sender for this request's bindings; throws when the VAPID keys are missing or invalid. */
+  /** The sender for this request's bindings. */
   pushSender: (env: Env) => PushSender;
 }
 

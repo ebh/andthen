@@ -1,8 +1,8 @@
 /**
- * All SQL. D1 has no interactive transactions, so each write is one `db.batch()` (atomic) whose
- * statements all test the same condition: the story is still at the `turn_version` the caller
- * loaded. Participants and passages only change together with that version, so a write that
- * loses a race changes nothing and reports `false`; the route answers 409 `stale_turn`.
+ * The SQL for stories, participants and passages. D1 has no interactive transactions, so a write that
+ * touches the turn is one statement or one `db.batch()`, both atomic, and takes effect only while the
+ * story is still at the `turn_version` the caller loaded. A write that loses a race changes nothing
+ * and reports it, and the route answers 409.
  * A participant's last read passage is not turn state: `saveLastReadPassage` leaves the version
  * alone, and only ever moves the passage forward.
  * docs/turn-persistence.md says why the guard uses the loaded version.

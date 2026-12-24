@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { push, routerStub } from "../testing/routerStub";
@@ -35,4 +35,25 @@ describe("RouteRowLink", () => {
 
     expect(push).toHaveBeenCalledExactlyOnceWith("/abc12");
   });
+
+  // Pins that a pressed row shows it, and stops once the finger lifts. `Link asChild` drops a
+  // `style` that is a function, so the usual way to draw a `Pressable`'s press shows nothing.
+  it("lights the row while it is pressed", async () => {
+    renderPage(<NativeRouteRowLink href="/abc12">Row text</NativeRouteRowLink>);
+    const row = screen.getByRole("link", { name: "Row text" });
+    const atRest = colour();
+
+    fireEvent.mouseDown(row);
+    await waitFor(() => {
+      expect(colour()).not.toBe(atRest);
+    });
+    fireEvent.mouseUp(row);
+    await waitFor(() => {
+      expect(colour()).toBe(atRest);
+    });
+  });
 });
+
+function colour(): string {
+  return getComputedStyle(screen.getByText("Row text")).backgroundColor;
+}

@@ -68,6 +68,27 @@ test("a reload keeps the story and the writer's place in it", async ({ names, br
   await expectTurn(ana, MY_TURN);
 });
 
+// Pins that a paragraph takes its direction from its passages, which only a browser works out. With a
+// direction set on each passage, the paragraph ran left to right and put them in the wrong order.
+test("a paragraph written in Hebrew runs from the right", async ({ names, browser }) => {
+  const ana = await newWriter(browser);
+  const ben = await newWriter(browser);
+  const first = "הדלת נפתחה!";
+  const second = "מישהו נכנס.";
+
+  const inviteLink = await startStory(ana, names.ana, first);
+  await joinStory(ben, inviteLink, names.ben);
+  await addPassage(ben, second);
+
+  const paragraph = storyText(ben).getByRole("paragraph").filter({ hasText: second });
+  await expect(paragraph).toHaveCSS("direction", "rtl");
+  const [firstBox, secondBox] = await Promise.all([
+    paragraph.getByText(first).boundingBox(),
+    paragraph.getByText(second).boundingBox(),
+  ]);
+  expect(firstBox?.x).toBeGreaterThan(secondBox?.x ?? Infinity);
+});
+
 test("with three writers, someone else can skip the writer whose turn it is", async ({
   names,
   browser,

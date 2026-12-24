@@ -24,7 +24,7 @@ import { createFade } from "../../client/services/fade";
 import { reduceMotion } from "../../client/services/reduceMotion";
 import type { PassageView } from "../../shared/api";
 import { ObscuredPassage, storeAppLabel } from "../ui-components/custom/ObscuredPassage";
-import { AuthorMargin, type PointedAt } from "./AuthorMargin";
+import { AuthorMargin } from "./AuthorMargin";
 
 export interface StoryTextProps {
   passages: readonly PassageView[];
@@ -50,8 +50,8 @@ export interface StoryTextProps {
 interface RowProps extends StoryTextProps {
   row: StoryRow;
   first: boolean;
-  pointedAt: PointedAt | null;
-  onPointAt: (pointedAt: PointedAt | null) => void;
+  pointedAt: readonly string[];
+  onPointAt: (passageIds: readonly string[]) => void;
 }
 
 interface PassageProps extends RowProps {
@@ -70,7 +70,7 @@ export function StoryText(props: StoryTextProps) {
   const { passages, firstNewPassageId, wide, places } = props;
   const rows = useMemo(() => storyRows(passages, firstNewPassageId), [passages, firstNewPassageId]);
   const { bodyRef } = places;
-  const [pointedAt, setPointedAt] = useState<PointedAt | null>(null);
+  const [pointedAt, setPointedAt] = useState<readonly string[]>([]);
 
   return (
     <XStack ref={bodyRef} role="region" aria-label="The story so far" w="100%" gap={MARGIN_GAP}>
@@ -171,17 +171,17 @@ function Passage(props: PassageProps) {
 }
 
 // A browser otherwise rounds only the ends of a text that runs over several lines.
-const ROUNDS_EACH_LINE = isWeb ? { style: { boxDecorationBreak: "clone" } as const } : {};
+const ROUNDS_EACH_LINE = { boxDecorationBreak: "clone" } as const;
+// A passage can run the other way from the paragraph it continues. A `dir` of its own would hide its
+// words from the paragraph, which would then run left to right whatever they are.
+const TAKES_ITS_OWN_DIRECTION = { unicodeBidi: "plaintext" } as const;
 
 function PassageText(props: PassageProps) {
-  const { shown, row, wide, lit, pickedPassageId, onPick, pointedAt, onPointAt } = props;
+  const { shown, wide, lit, pickedPassageId, onPick, pointedAt, onPointAt } = props;
   const { passage } = shown;
   const highlight = useTheme().highlight.val;
   const picked = pickedPassageId === passage.id;
-  const isPointedAt =
-    pointedAt?.rowId === row.id &&
-    pointedAt.authorId === passage.authorId &&
-    (pointedAt.passageId === null || pointedAt.passageId === passage.id);
+  const isPointedAt = pointedAt.includes(passage.id);
 
   return (
     <Text
@@ -190,7 +190,7 @@ function PassageText(props: PassageProps) {
       cursor="pointer"
       outlineStyle="none"
       rounded={3}
-      {...ROUNDS_EACH_LINE}
+      {...(isWeb && { style: { ...ROUNDS_EACH_LINE, ...TAKES_ITS_OWN_DIRECTION } })}
       bg={litColour(highlight, picked ? 1 : isPointedAt ? 0.5 : 0)}
       onPress={(event) => {
         event.stopPropagation();
@@ -206,10 +206,10 @@ function PassageText(props: PassageProps) {
         }),
         ...(wide && {
           onMouseEnter: () => {
-            onPointAt({ rowId: row.id, authorId: passage.authorId, passageId: passage.id });
+            onPointAt([passage.id]);
           },
           onMouseLeave: () => {
-            onPointAt(null);
+            onPointAt([]);
           },
         }),
       })}
@@ -230,7 +230,11 @@ function LitText({ children }: { children: string }) {
   const highlight = useTheme().highlight.val;
 
   return (
-    <Text bg={litColour(highlight, strength)} rounded={3} {...ROUNDS_EACH_LINE}>
+    <Text
+      bg={litColour(highlight, strength)}
+      rounded={3}
+      {...(isWeb && { style: ROUNDS_EACH_LINE })}
+    >
       {children}
     </Text>
   );

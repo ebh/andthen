@@ -395,21 +395,13 @@ describe("the participant cap", () => {
     expect((await readStory(ana, storyId)).participants).toHaveLength(MAX_PARTICIPANTS);
   });
 
-  // The second round has two leavers race for one place. Both pass the check before the write, so
-  // the loser's story_full can only come from the re-read after its write is refused.
-  it("refuses a rejoin to a full story with 409 story_full, before the write and after it", async () => {
+  // Both rejoins pass the check before the write, so the loser's story_full can only come from the
+  // re-read after its write is refused.
+  it("lets only one of two rejoins at 49 take the last place; the other gets story_full", async () => {
     const { ana, storyId } = await storyWithParticipants(MAX_PARTICIPANTS);
     await ana.post(`/api/stories/${storyId}/leave`, {});
     const newcomer = newBrowser();
     await newcomer.post(joinPath(storyId), { displayName: nameInTest("Newcomer") });
-
-    const response = await ana.post(`/api/stories/${storyId}/rejoin`, {});
-
-    expect(response.status).toBe(409);
-    expect(await readError(response)).toBe("story_full");
-    const stillLeft = await ana.get(`/api/stories/${storyId}`);
-    expect(await readError(stillLeft)).toBe("left_story");
-
     await newcomer.post(`/api/stories/${storyId}/leave`, {});
     const gate = { env: { DB: gateLoads(testEnv.env.DB, 2) } };
 

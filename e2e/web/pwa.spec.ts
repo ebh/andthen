@@ -44,6 +44,24 @@ test("legal pages are served as static pages, not the app shell", async ({ page 
   await expect(page.getByText("Version 1 · Effective")).toBeVisible();
 });
 
+for (const address of ["/support", "/support?from=store"]) {
+  test(`${address} is served as the static support page, not the app shell`, async ({ page }) => {
+    await page.goto("/");
+    await expectControlled(page);
+
+    const response = await page.goto(address);
+
+    expect(response?.fromServiceWorker()).toBe(false);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Support for And then" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
+      "href",
+      "mailto:support@andthen.page",
+    );
+  });
+}
+
 test("the API is never answered from the cache", async ({ page, context }) => {
   await page.goto("/");
   await expectControlled(page);

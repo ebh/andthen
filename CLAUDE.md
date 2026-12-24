@@ -11,6 +11,7 @@ A group writes a story in turns. One Cloudflare Worker (Hono) serves `/api/*`, s
 - **Verification is first-class.** A refactor that makes it easier for agents and CI to verify a change and catch a regression is in scope, even when it changes no behaviour.
 - **After changing bindings in `wrangler.jsonc`, run `pnpm cf-typegen`** and commit `worker-configuration.d.ts`. CI fails if it is stale.
 - **A new D1 change is a new file in `migrations/`.** Never edit an applied migration.
+- **Most changes add nothing to `docs/`.** Before adding a sentence to a doc, a rules file or this file, check that code, a test, a lint rule, an issue or another doc doesn't already say it. Delete or correct any sentence your change makes false. Progress, test runs and history go in the pull request description. Read `.claude/rules/docs.md` before planning or making a doc change.
 - **A plan for a change to what is stored, sent or shown, or to who can see it, checks every legal document against `.claude/rules/legal-impact.md`.** Each document the change makes false gets a new version as a step in the plan, and the plan names the sentence that breaks. A document left alone gets a line saying why.
 - **D1 tables are described by Zod in `src/worker/db/tableSchemas.ts`, and every database type is inferred from it.** Read `.claude/rules/database.md` before touching `src/worker/db/` or `migrations/`, and `.claude/rules/migrations.md` before writing a migration.
 

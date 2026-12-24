@@ -24,7 +24,7 @@ export function NotFound({ missing = "page" }: { missing?: keyof typeof WORDS })
       <H2 {...pageTitleStyle}>{title}</H2>
       <Paragraph {...bodyTextStyle}>{help}</Paragraph>
       <YStack items="flex-start">
-        <RouteLink href="/" {...linkStyle}>
+        <RouteLink href="/new-story" {...linkStyle}>
           Start a story
         </RouteLink>
       </YStack>

@@ -94,7 +94,7 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
             </Paragraph>
           )}
           {full ? (
-            <RouteButtonLink href="/">Start a story</RouteButtonLink>
+            <RouteButtonLink href="/new-story">Start a story</RouteButtonLink>
           ) : (
             <>
               {docked && name.step === "ask" && name.typed.trim() === "" && error === null && (

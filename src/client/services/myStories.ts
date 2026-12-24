@@ -10,6 +10,7 @@ import { createKeptValue, dropKeptValues, onKeptValuesDropped } from "./keptValu
 import { createLoadRetry, mayPass } from "./loadRetry";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { createStore, type Store } from "./store";
+import { onStoryStarted } from "./storyStart";
 
 export interface LoadedStories {
   type: "loaded";
@@ -82,6 +83,8 @@ export function createMyStories({ authorsSeen, onReturn }: MyStoriesEnvironment)
     // Joining an account can add stories from its other devices, and a story that covered the page
     // may have changed whose turn it is.
     const stopAdded = onDeviceUserAdded(refresh);
+    // A story can start after its writer has come back here, which is before it is in the list.
+    const stopStarted = onStoryStarted(refresh);
     const stopReturn = onReturn(() => {
       if (store.getSnapshot().load.type === "failed") {
         reload();
@@ -102,6 +105,7 @@ export function createMyStories({ authorsSeen, onReturn }: MyStoriesEnvironment)
       latest.cancel();
       retry.cancel();
       stopAdded();
+      stopStarted();
       stopReturn();
       stopSessionEnd();
       stopDropped();

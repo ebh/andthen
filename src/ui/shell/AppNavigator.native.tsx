@@ -34,6 +34,10 @@ export function AppNavigator() {
         dangerouslySingular={ONE_STORY_PAGE}
         options={{ title: "", headerBackTitle: "Your stories" }}
       />
+      <Stack.Screen
+        name="new-story"
+        options={{ title: "New story", headerBackTitle: "Your stories" }}
+      />
       <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
       <Stack.Screen name="+not-found" options={{ title: "", headerBackTitle: "Your stories" }} />
     </Stack>

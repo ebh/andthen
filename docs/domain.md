@@ -9,7 +9,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Opening:** the first passage of a story, written by its creator when they start it.
 - **Paragraph start:** whether a passage opens a new paragraph or continues the last one. The opening always starts one.
 - **Last read passage:** the furthest passage a participant has reached in a story. It only moves forward, until the participant leaves, which clears it. It follows the participant across their devices and is never shown to anyone else.
-- **Draft:** the text a turn holder has typed but not added to the story. It stays on their device until they add it as a passage.
+- **Draft:** the text a turn holder has typed but not added to the story, or an opening whose story has not been started. It stays on their device until it is in a story.
 - **Contribution:** what a user adds to a story. Today every contribution is a passage. Edits, comments and votes will be contributions too (see "Reserved").
 - **Author:** the user who wrote a passage. For who shares in a story's copyright, see Passage author.
 - **Contributor:** a user who has made at least one contribution of any kind. The last contributor is the participant whose user made the most recent contribution; the turn passes over them.

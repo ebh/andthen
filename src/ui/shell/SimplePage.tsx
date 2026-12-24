@@ -39,6 +39,8 @@ interface SimplePageProps {
   actionHasEdge?: boolean;
   /** Comes after the action where that follows the text. */
   below?: ReactNode;
+  /** Called for a press on the empty page under everything on it. */
+  onPressEmpty?: () => void;
   /** Stands in for the whole app, so there is nowhere to go from it. */
   alone?: boolean;
 }
@@ -53,6 +55,7 @@ export function SimplePage({
   action,
   actionHasEdge = false,
   below,
+  onPressEmpty,
   alone = false,
 }: SimplePageProps) {
   const layout = useStoryLayout();
@@ -125,6 +128,7 @@ export function SimplePage({
                 {below}
               </YStack>
             </YStack>
+            {onPressEmpty !== undefined && <YStack grow={1} onPress={onPressEmpty} />}
           </YStack>
         </PageScroll>
         {docked && (

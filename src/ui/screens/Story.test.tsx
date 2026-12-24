@@ -137,7 +137,10 @@ describe("Story", () => {
     expect(await screen.findByText(/There’s no story at this address/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
     expect(screen.getByRole("heading", { level: 2, name: "No story here" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute(
+      "href",
+      "/new-story",
+    );
     expect(screen.getByRole("link", { name: "And then…" })).toHaveAttribute("href", "/");
 
     params["storyId"] = "nowhere";
@@ -145,7 +148,10 @@ describe("Story", () => {
 
     expect(screen.getByRole("heading", { name: "Nothing here" })).toBeInTheDocument();
     expect(screen.queryByText(/There’s no story at this address/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute(
+      "href",
+      "/new-story",
+    );
     expect(api.urls("story")).toEqual(["/api/stories/abc12"]);
   });
 
@@ -276,7 +282,10 @@ describe("Story", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/^It has 50 writers/);
     expect(screen.queryByRole("button", { name: "Join the story" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute(
+      "href",
+      "/new-story",
+    );
     expect(api.sent("join")[1]?.body).toBe(JSON.stringify({ displayName: "Sam" }));
   });
 
@@ -440,7 +449,10 @@ describe("Story", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Rejoin as Ana" })).not.toBeInTheDocument();
     expect(screen.queryByText(/If you rejoin/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute(
+      "href",
+      "/new-story",
+    );
   });
 });
 

@@ -61,6 +61,10 @@ describe("app navigation", () => {
       headerLargeTitleEnabled: true,
     });
     expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
+    expect(screens.get("new-story")).toMatchObject({
+      title: "New story",
+      headerBackTitle: "Your stories",
+    });
     expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
     expect(screens.get("+not-found")).toMatchObject({
       title: "",

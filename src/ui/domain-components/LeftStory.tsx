@@ -49,7 +49,7 @@ export function LeftStory({
             </Paragraph>
           )}
           {full ? (
-            <RouteButtonLink href="/">Start a story</RouteButtonLink>
+            <RouteButtonLink href="/new-story">Start a story</RouteButtonLink>
           ) : (
             <Button {...primaryButton} aria-busy={rejoining} onPress={rejoin}>
               {rejoining ? "Rejoining…" : `Rejoin as ${isolated(displayName)}`}

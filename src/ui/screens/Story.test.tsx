@@ -42,6 +42,7 @@ vi.mock("../../client/services/storyLive", () => ({
 
 beforeEach(() => {
   resetClerk();
+  window.localStorage.clear();
   window.sessionStorage.clear();
   params["storyId"] = "abc12";
 });
@@ -379,7 +380,6 @@ describe("Story", () => {
 describe("Story, for a writer whose session has ended", () => {
   beforeEach(() => {
     push.mockClear();
-    drafts.clearAll();
   });
 
   // Pins that a writer in the middle of a passage learns what happened, that their words are safe, and

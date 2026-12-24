@@ -103,7 +103,7 @@ export function StoryBoard({
   const headlineNow = headline(view, holder === null ? null : isolated(holder.displayName));
 
   const toast = useToast();
-  const writing = useWriting({ storyId, view, refreshFailed, refetch, now });
+  const writing = useWriting({ storyId, view, refetch, now });
   const suggestions = useSuggestions(storyId, myTurn, {
     onTurnLost: refetch,
     onAnswer: (answer) => {

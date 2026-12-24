@@ -2,7 +2,9 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PassageView, StoryView } from "../../shared/api";
+import type { AddedPassage } from "../logic/withPassageAdded";
 import { announcement } from "../platform/platformAnnounce";
+import { onPassageAdded } from "../services/addedPassages";
 import { drafts } from "../services/drafts";
 import { STORY_WAIT_LIMIT_MS } from "../services/requestLimit";
 import { setSessionSource } from "../services/sessionToken";
@@ -344,30 +346,44 @@ describe("useWriting", () => {
     expect(reach).not.toHaveBeenCalled();
   });
 
-  // Pins that a story that cannot be reloaded does not leave the field stuck on "sending".
-  it("clears the words once sent when the story cannot be reloaded", async () => {
+  // Pins that the story's page hears of the passage before it loads again, so that a load which fails
+  // cannot make the words look lost.
+  it("tells the page about the passage before it asks for the story again", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse(201, { passageId: "c2" })),
     );
-    const { writing, refreshFails } = setUp(myTurn);
+    const { writing, refetch } = setUp(myTurn);
+    const heard: AddedPassage[] = [];
+    const stop = onPassageAdded((added) => {
+      expect(refetch).not.toHaveBeenCalled();
+      heard.push(added);
+    });
     act(() => {
       writing().edit("The gate creaked");
-      writing().setFocused(true);
     });
+    act(() => {
+      writing().setStartsParagraph(true);
+    });
+
     act(() => {
       writing().send();
     });
 
     await waitFor(() => {
-      expect(reach).toHaveBeenCalled();
+      expect(refetch).toHaveBeenCalledOnce();
     });
-
-    refreshFails();
-
-    await waitFor(() => {
-      expect(writing()).toMatchObject({ draft: "", sending: false, focused: false });
-    });
+    stop();
+    expect(heard).toEqual([
+      {
+        storyId: "abc12",
+        participantId: ME,
+        turnVersion: myTurn.turn.version,
+        passageId: "c2",
+        text: "The gate creaked",
+        startsParagraph: true,
+      },
+    ]);
   });
 
   it.each([
@@ -602,9 +618,9 @@ describe("useWriting", () => {
 
 function setUp(view: StoryView, now = Date.now()) {
   const refetch = vi.fn<() => void>();
-  let props = { view, refreshFailed: false };
+  let shown = view;
   const { result, rerender, unmount } = renderHook(() =>
-    useWriting({ storyId: "abc12", refetch, now, ...props }),
+    useWriting({ storyId: "abc12", refetch, now, view: shown }),
   );
 
   return {
@@ -612,11 +628,7 @@ function setUp(view: StoryView, now = Date.now()) {
     refetch,
     unmount,
     show: (next: StoryView) => {
-      props = { ...props, view: next };
-      rerender();
-    },
-    refreshFails: () => {
-      props = { ...props, refreshFailed: true };
+      shown = next;
       rerender();
     },
   };

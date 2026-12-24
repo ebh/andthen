@@ -2,6 +2,8 @@ import type { StoryView } from "../../shared/api";
 import { fetchStory, type ApiFailure, type ApiResult } from "../api/api";
 import { whenAuthorsChange } from "../logic/changedAuthors";
 import { createLatestRequest } from "../logic/latestRequest";
+import { withPassageAdded } from "../logic/withPassageAdded";
+import { onPassageAdded } from "./addedPassages";
 import { drafts } from "./drafts";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
@@ -90,8 +92,17 @@ export function createStory(
       }
     });
 
+    // The words the reader sent stay on the page even when the load that follows fails.
+    const stopAdded = onPassageAdded((added) => {
+      const load = story.getSnapshot();
+      if (load.type === "loaded" && added.storyId === storyId) {
+        show({ ...load, view: withPassageAdded(load.view, added, Date.now()) });
+      }
+    });
+
     return () => {
       open = false;
+      stopAdded();
       stopSessionEnd();
       stopSessionStart();
       latest.cancel();

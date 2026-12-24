@@ -13,6 +13,7 @@ import {
 } from "../logic/storyBoard";
 import { isMyTurn } from "../logic/storyRules";
 import { announce } from "../platform/platformAnnounce";
+import { tellPassageAdded } from "../services/addedPassages";
 import { drafts, EMPTY_DRAFT, wasAdded } from "../services/drafts";
 import { lastReadPassage } from "../services/lastReadPassage";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "../services/requestLimit";
@@ -53,12 +54,11 @@ interface SendError {
 interface WritingStory {
   storyId: string;
   view: StoryView;
-  refreshFailed: boolean;
   refetch: () => void;
   now: number;
 }
 
-export function useWriting({ storyId, view, refreshFailed, refetch, now }: WritingStory): Writing {
+export function useWriting({ storyId, view, refetch, now }: WritingStory): Writing {
   const myTurn = isMyTurn(view);
   const [kept] = useState(() => drafts.read(view.me));
   const [{ draft, replacedDraft }, setDraftState] = useState<DraftState>({
@@ -91,9 +91,7 @@ export function useWriting({ storyId, view, refreshFailed, refetch, now }: Writi
   if (myTurn && turnLost !== null) {
     setTurnLost(null);
   }
-  const sent =
-    sentPassageId !== null &&
-    (refreshFailed || view.passages.some(({ id }) => id === sentPassageId));
+  const sent = sentPassageId !== null && view.passages.some(({ id }) => id === sentPassageId);
   if (sent || (!sending && wasAdded({ text: draft, startsParagraph, sentAfter }, view, viewSeen))) {
     const stored = drafts.read(view.me);
     // Another tab may have saved other words since these were sent.
@@ -165,8 +163,16 @@ export function useWriting({ storyId, view, refreshFailed, refetch, now }: Writi
       sentAfter: lastPassageId,
       replacedDraft,
     });
-    const added = (): void => {
+    const added = (passageId: string): void => {
       drafts.clearIfStill(view.me, draft);
+      tellPassageAdded({
+        storyId,
+        participantId: view.me,
+        turnVersion: view.turn.version,
+        passageId,
+        text: draft,
+        startsParagraph,
+      });
       refetch();
     };
     void (async () => {
@@ -187,7 +193,7 @@ export function useWriting({ storyId, view, refreshFailed, refetch, now }: Writi
           lastReadPassage.reach(storyId, result.value.passageId);
         }
         setSentPassageId(result.value.passageId);
-        added();
+        added(result.value.passageId);
       }
       if (outcome.type === "failed") {
         setSending(false);
@@ -201,7 +207,7 @@ export function useWriting({ storyId, view, refreshFailed, refetch, now }: Writi
         // The writer may have changed the words since. The field empties only if it still holds these,
         // and the reader may have read past the passage.
         if (late.ok) {
-          added();
+          added(late.value.passageId);
         } else if (late.failure.type !== "network") {
           const refusal = sendOutcome(late);
           // An edit or another send has cleared the line that this one takes the place of.

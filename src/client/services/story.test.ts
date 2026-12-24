@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiFailure, ApiResult } from "../api/api";
 import { ME, OTHER, jsonResponse, storyView, userIdOf } from "../testing/testFixtures";
+import { tellPassageAdded } from "./addedPassages";
 import { drafts } from "./drafts";
 import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { setSessionSource, type SessionSource } from "./sessionToken";
@@ -50,6 +51,10 @@ function openPage() {
   openPages.add(close);
 
   return { story, authorsSeen, close };
+}
+
+function textsIn(load: StoryLoad): string[] {
+  return load.type === "loaded" ? load.view.passages.map(({ text }) => text) : [];
 }
 
 describe("createStory", () => {
@@ -127,6 +132,44 @@ describe("createStory", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(story.getSnapshot().type).toBe("loaded");
+  });
+
+  // Pins that a passage the server has accepted never leaves the page again: the load that follows may fail.
+  it("shows an added passage at once, and keeps it when the story can't be reloaded", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(200, viewOthersWrote))
+      .mockRejectedValue(new TypeError("offline"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { story, close } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    const added = {
+      storyId: "abc12",
+      participantId: ME,
+      turnVersion: viewOthersWrote.turn.version,
+      passageId: "c2",
+      text: "The gate creaked",
+      startsParagraph: false,
+    };
+
+    tellPassageAdded({ ...added, storyId: "def34" });
+    expect(textsIn(story.getSnapshot())).not.toContain("The gate creaked");
+    tellPassageAdded(added);
+    expect(textsIn(story.getSnapshot())).toContain("The gate creaked");
+    expect(story.getSnapshot()).toMatchObject({ view: { turn: { holderId: OTHER } } });
+
+    story.refetch();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot()).toMatchObject({ refreshFailed: true });
+    });
+    expect(textsIn(story.getSnapshot())).toContain("The gate creaked");
+
+    close();
+    const last = story.getSnapshot();
+    tellPassageAdded({ ...added, passageId: "c3", participantId: OTHER });
+    expect(story.getSnapshot()).toBe(last);
   });
 
   it("drops the reply that arrives after the page is gone", async () => {

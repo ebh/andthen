@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -474,7 +474,7 @@ describe("Story, for a writer whose session has ended", () => {
   });
 });
 
-type Route = "story" | "me" | "join" | "rejoin";
+type Route = "story" | "passage" | "me" | "join" | "rejoin";
 type Reply = Response | Promise<Response>;
 
 /**
@@ -493,6 +493,32 @@ describe("a draft whose passage was added while its reply was lost", () => {
 
     expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
     expect(drafts.read(ME).text).toBe("");
+  });
+});
+
+// Pins the whole of a send whose reload fails, as a writer sees it: their words move from the field into
+// the story and stay there, and the page does not offer them the turn again.
+describe("a passage that was added when the story can't be loaded again", () => {
+  it("is in the story, with the turn passed on", async () => {
+    const api = stubApi();
+    const myTurn = storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER });
+    api.queue("story", jsonResponse(200, myTurn), jsonResponse(500, { error: "internal_error" }));
+    api.queue("passage", jsonResponse(201, { passageId: "c2" }));
+    renderPage(<Story />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Write your passage" }));
+    await user.type(screen.getByLabelText("Your passage"), "The gate creaked");
+
+    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+
+    expect(await screen.findByText(/Couldn’t refresh the story\./)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "The story so far" })).getByText(
+        /The gate creaked/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your passage")).not.toBeInTheDocument();
+    expect(screen.queryByText("It’s your turn")).not.toBeInTheDocument();
   });
 });
 
@@ -575,7 +601,13 @@ describe("a draft in a story the reader has left", () => {
 });
 
 function stubApi() {
-  const queued: { [route in Route]: Reply[] } = { story: [], me: [], join: [], rejoin: [] };
+  const queued: { [route in Route]: Reply[] } = {
+    story: [],
+    passage: [],
+    me: [],
+    join: [],
+    rejoin: [],
+  };
   const sent: { route: Route; url: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     const route = routeOf(url);
@@ -599,6 +631,9 @@ function routeOf(url: string): Route {
   if (url === "/api/users/me") {
     return "me";
   }
+  if (url.endsWith("/passages")) {
+    return "passage";
+  }
   if (url.endsWith("/participants")) {
     return "join";
   }
@@ -607,7 +642,7 @@ function routeOf(url: string): Route {
 }
 
 function defaultReply(route: Route): Response {
-  if (route === "join" || route === "rejoin") {
+  if (route === "join" || route === "rejoin" || route === "passage") {
     throw new Error(`A ${route} nobody queued reached the server.`);
   }
 

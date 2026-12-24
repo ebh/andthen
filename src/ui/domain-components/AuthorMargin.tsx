@@ -10,20 +10,14 @@ import type { PassageView } from "../../shared/api";
 import { smallNoteStyle } from "../shell/textStyles";
 import type { StoryTextProps } from "./StoryText";
 
-export interface PointedAt {
-  rowId: string;
-  authorId: string;
-  passageId: string | null;
-}
-
 interface AuthorMarginProps extends StoryTextProps {
   rows: readonly StoryRow[];
-  pointedAt: PointedAt | null;
-  onPointAt: (pointedAt: PointedAt | null) => void;
+  /** The passages under the pointer: one from its text, or all that a name stands for. */
+  pointedAt: readonly string[];
+  onPointAt: (passageIds: readonly string[]) => void;
 }
 
 interface NameProps extends AuthorMarginProps {
-  rowId: string;
   name: MarginName;
   picked: PassageView | null;
   passageNumber: number;
@@ -113,7 +107,6 @@ export function AuthorMargin(props: AuthorMarginProps) {
               >
                 <Name
                   {...props}
-                  rowId={row.id}
                   name={name}
                   picked={picked ?? null}
                   passageNumber={passages.findIndex(({ id }) => id === passageId) + 1}
@@ -161,8 +154,7 @@ function withHeight(
 }
 
 function Name({
-  rowId,
-  name: { authorId, authorName },
+  name: { authorId, authorName, run },
   picked,
   passageNumber,
   isTabStop,
@@ -177,7 +169,7 @@ function Name({
   onBlockChange,
   now,
 }: NameProps) {
-  const isPointedAt = pointedAt?.rowId === rowId && pointedAt.authorId === authorId;
+  const isPointedAt = run.some((passageId) => pointedAt.includes(passageId));
   const standsOut = picked !== null || isPointedAt;
   const isMe = authorId === myUserId;
 
@@ -205,10 +197,10 @@ function Name({
             tabIndex: isTabStop ? 0 : -1,
             onKeyDown,
             onMouseEnter: () => {
-              onPointAt({ rowId, authorId, passageId: null });
+              onPointAt(run);
             },
             onMouseLeave: () => {
-              onPointAt(null);
+              onPointAt([]);
             },
           })}
         >

@@ -90,4 +90,10 @@ describe("PassageField", () => {
     expect(onBlur).toHaveBeenCalledOnce();
     expect(field).toHaveAttribute("placeholder", "And then…");
   });
+
+  // Pins that Hebrew is laid out from the right as it is typed. Otherwise its full stop or "!" is
+  // drawn at the wrong end of the line. A browser works out the direction; jsdom does not.
+  it("takes its direction from its text", () => {
+    expect(renderField({ value: "הדלת נפתחה!" })).toHaveAttribute("dir", "auto");
+  });
 });

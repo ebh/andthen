@@ -75,6 +75,8 @@ export function PassageField({
       {...(fieldRef === undefined ? {} : { ref: fieldRef })}
       id={id}
       size="xl"
+      // A store app's field already takes its direction from its text.
+      {...(isWeb && { dir: "auto" })}
       fontFamily="story"
       aria-label={label}
       aria-describedby={describedBy}

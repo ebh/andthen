@@ -18,6 +18,7 @@ import { reduceMotion } from "../../client/services/reduceMotion";
 import { EdgeFade } from "./EdgeFade";
 import { KeyboardFrame } from "./KeyboardFrame";
 import { PageBar, usePageBarRoom } from "./PageBar";
+import { PageDock } from "./PageDock";
 import { PageFieldsContext } from "./PageFieldsContext";
 import { PageRail } from "./PageRail";
 import { PageScroll } from "./PageScroll";
@@ -45,8 +46,6 @@ interface SimplePageProps {
   alone?: boolean;
 }
 
-const LEAST_FOOT = 10;
-
 /** A page with one thing to say or ask, laid out in the story page's column. */
 export function SimplePage({
   children,
@@ -60,7 +59,6 @@ export function SimplePage({
 }: SimplePageProps) {
   const layout = useStoryLayout();
   const { top, bottom } = useScreenInsets();
-  const keyboardUp = useStore(keyboardHeight) > 0;
   const still = useStore(reduceMotion);
   const desk = layout.kind === "desk";
   const phone = layout.kind === "phone";
@@ -71,7 +69,6 @@ export function SimplePage({
   const [scroller] = useState(createPageScroller);
   const [{ bodyRef, actionRef, fields, moved }] = useState(() => createFieldInView(scroller));
   const { left, right } = pageSides(layout);
-  const foot = keyboardUp ? LEAST_FOOT : Math.max(LEAST_FOOT, bottom);
 
   return (
     <PageFieldsContext value={fields}>
@@ -131,17 +128,7 @@ export function SimplePage({
             {onPressEmpty !== undefined && <YStack grow={1} onPress={onPressEmpty} />}
           </YStack>
         </PageScroll>
-        {docked && (
-          <YStack
-            bg="background"
-            {...(!actionHasEdge && { borderTopWidth: 1, borderColor: "soft", px: "4", pt: "2.5" })}
-            pb={foot}
-          >
-            <YStack w="100%" maxW={STORY_COLUMN} self="center" gap="2">
-              {action}
-            </YStack>
-          </YStack>
-        )}
+        {docked && <PageDock hasEdge={actionHasEdge}>{action}</PageDock>}
         {!docked && bottom > 0 && <EdgeFade edge="bottom" height={bottom + 6} />}
       </KeyboardFrame>
     </PageFieldsContext>

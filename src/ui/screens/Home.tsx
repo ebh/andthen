@@ -1,261 +1,228 @@
-import { useNavigation, useRouter } from "expo-router";
-import { useId, useRef, useState } from "react";
-import { Keyboard } from "react-native";
-import {
-  Button,
-  Form,
-  H2,
-  Label,
-  Paragraph,
-  Spinner,
-  type TamaguiElement,
-  Text,
-  isWeb,
-  useMedia,
-  XStack,
-  YStack,
-} from "tamagui";
+import { useNavigation } from "expo-router";
+import type { ReactNode } from "react";
+import { Button, H2, Paragraph, Spinner, Text, XStack, YStack, isWeb } from "tamagui";
 
-import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../../shared/validation";
-import { createStory } from "../../client/api/api";
-import { describeFailure } from "../../client/logic/messages";
-import { nameIsSettled } from "../../client/logic/userName";
-import { useNameEntry } from "../../client/hooks/useNameEntry";
-import { wordmarkPlace } from "../../client/logic/storyLayout";
-import { useHasWaited } from "../../client/hooks/useHasWaited";
-import { useStoryLayout } from "../../client/hooks/useStoryLayout";
+import { MAX_PASSAGE_LENGTH } from "../../shared/validation";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
+import { useHasWaited } from "../../client/hooks/useHasWaited";
 import { useMyStories } from "../../client/hooks/useMyStories";
-import { useUserName } from "../../client/hooks/useUserName";
+import { useStore } from "../../client/hooks/useStore";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
+import {
+  MARGIN_GAP,
+  MARGIN_WIDTH,
+  RAIL_TOP,
+  STORY_COLUMN,
+  pageSides,
+  topRoomFor,
+  wordmarkPlace,
+} from "../../client/logic/storyLayout";
 import { createKeptValue } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
 import { onScreenReturn } from "../../client/services/screenReturn";
-import { LengthLine } from "../domain-components/LengthLine";
-import { NameField } from "../domain-components/NameField";
-import { PassageField } from "../domain-components/PassageField";
-import { ContactLink } from "../shell/ContactLink";
+import { onStoryStarted, storiesStarted } from "../../client/services/storyStart";
+import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
 import { SignInStatus } from "../domain-components/SignInStatus";
-import { MyStories } from "../domain-components/MyStories";
+import { secondaryButton } from "../shell/buttonStyles";
+import { ContactLink } from "../shell/ContactLink";
+import { PageBar, usePageBarRoom } from "../shell/PageBar";
+import { PageDock } from "../shell/PageDock";
+import { PageRail } from "../shell/PageRail";
 import { PageScroll } from "../shell/PageScroll";
-import { useKeepAboveKeyboard } from "../shell/useKeepAboveKeyboard";
+import { RouteButtonLink } from "../shell/RouteButtonLink";
+import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
-import { landingHeadlineStyle, pageTitleStyle } from "../shell/textStyles";
 
-/** How far the list's heading starts below the top of the wordmark. */
-const LIST_BELOW_WORDMARK = 199;
+/** How wide the page for someone with no stories runs on a desk. */
+const LANDING_WIDTH = 960;
+
+const HOW_IT_WORKS = [
+  { name: "Start", rest: "with an opening passage" },
+  { name: "Invite", rest: "friends with a link" },
+  { name: "Take turns,", rest: `up to ${MAX_PASSAGE_LENGTH.toString()} characters each` },
+];
 
 /** How far down the page its reader was, for their way back from a story. */
 const keptPlace = createKeptValue<number>();
 
-/** `/`: pick a name, write the opening passage, get an invite link. */
+// The new story is at the top of the list, so that is where the way back from it goes.
+onStoryStarted(() => {
+  keptPlace.drop();
+});
+
+/** `/`: the reader's stories, or what the app is for someone who has none, and the way to start one. */
 export function Home() {
+  const layout = useStoryLayout();
+  const navigation = useNavigation();
   const { isSignedIn } = useAccountSession();
-  const hasStarted = useRef(false);
+  const started = useStore(storiesStarted);
+  const barRoom = usePageBarRoom(layout.kind !== "phone");
+  // The native stack keeps this page mounted under a story, which may have changed the list.
+  const {
+    load: stories,
+    reload,
+    loadMore,
+    moreStatus,
+    refresh,
+  } = useMyStories((listener) => onScreenReturn(navigation, listener));
+  const blocksKnown = useBlocksAnswered(
+    stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
+  );
+  const loading = stories.type === "loading" || (stories.type === "loaded" && !blocksKnown);
+  const isNew = !loading && stories.type === "loaded" && stories.stories.length === 0;
+  const desk = layout.kind === "desk";
+  const phone = layout.kind === "phone";
+  const { left, right } = pageSides(layout);
+
+  const start = (
+    <RouteButtonLink href="/new-story" look={isNew ? "filled" : "outlined"}>
+      Start a story
+    </RouteButtonLink>
+  );
+  const account = (inline: boolean): ReactNode => (
+    <SignInStatus onSignedOut={reload} hasStories={!isNew} inline={inline} />
+  );
 
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something
   // scrolls it, so the first tap lands on nothing. A new scroll view on each change of sign-in
-  // state starts the page at its true position, at the cost of a name or passage typed before
-  // signing in.
+  // state starts the page at its true position.
+  const scrollKey = `${isSignedIn === true ? "signed-in" : "signed-out"} ${started.toString()}`;
+
+  if (desk && (loading || isNew)) {
+    return (
+      <PageScroll key={scrollKey}>
+        <Landing left={wordmarkPlace(layout).left} account={isNew && account(true)}>
+          {loading ? (
+            <LoadingStories />
+          ) : (
+            <>
+              <Pitch />
+              {start}
+              <HowItWorks across />
+            </>
+          )}
+        </Landing>
+      </PageScroll>
+    );
+  }
+
   return (
-    <PageScroll
-      key={isSignedIn === true ? "signed-in" : "signed-out"}
-      startAt={keptPlace.get() ?? 0}
-      onScrollPosition={({ y }) => {
-        if (!hasStarted.current) {
+    <>
+      <PageScroll
+        key={scrollKey}
+        startAt={keptPlace.get() ?? 0}
+        onScrollPosition={({ y }) => {
           keptPlace.keep(y);
-        }
-      }}
-    >
-      <HomePage
-        onStarted={() => {
-          // The new story is at the top of the list, so that is where the way back goes.
-          hasStarted.current = true;
-          keptPlace.drop();
         }}
-      />
-    </PageScroll>
+      >
+        <YStack
+          bg="background"
+          grow={1}
+          pl={left}
+          pr={right}
+          pt={isWeb ? topRoomFor(layout, barRoom) : 0}
+          pb="7"
+        >
+          <YStack
+            w="100%"
+            self="center"
+            {...(!phone && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
+          >
+            <YStack
+              w="100%"
+              maxW={STORY_COLUMN}
+              self={desk ? "flex-start" : "center"}
+              pt={phone ? "4" : desk ? "0" : "6"}
+              gap="4"
+            >
+              {loading && <LoadingStories />}
+              {isNew && (
+                <>
+                  <Pitch />
+                  {!phone && <XStack>{start}</XStack>}
+                  <HowItWorks />
+                </>
+              )}
+              {!loading && !isNew && stories.type === "loaded" && (
+                <MyStories
+                  stories={stories.stories}
+                  hasMore={stories.nextCursor !== null}
+                  moreStatus={moreStatus}
+                  refresh={refresh}
+                  onShowMore={loadMore}
+                  action={layout.kind === "pad" && start}
+                />
+              )}
+              {stories.type === "failed" && (
+                <>
+                  <MyStoriesHeading>{layout.kind === "pad" && start}</MyStoriesHeading>
+                  <YStack role="alert" gap="3" items="flex-start">
+                    <Paragraph>Couldn’t load your stories.</Paragraph>
+                    <Button {...secondaryButton} onPress={reload}>
+                      Try again
+                    </Button>
+                  </YStack>
+                </>
+              )}
+              {!desk && !loading && (
+                <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
+                  {account(false)}
+                  <ContactLink />
+                </YStack>
+              )}
+            </YStack>
+          </YStack>
+        </YStack>
+      </PageScroll>
+      {desk && (
+        <PageRail offset={layout.sideRoom} fillsHeight alone>
+          <XStack shrink={0}>{start}</XStack>
+          <YStack mt="auto" gap="4" pb="6" shrink={0}>
+            {account(false)}
+            <ContactLink />
+          </YStack>
+        </PageRail>
+      )}
+      {isWeb && !desk && (
+        <PageBar hidden={false} wide={!phone} alone>
+          {null}
+        </PageBar>
+      )}
+      {phone && !loading && <PageDock>{start}</PageDock>}
+    </>
   );
 }
 
-/** The page's content. It sits under `PageScroll` so the form can scroll the page clear of the keyboard. */
-function HomePage({ onStarted }: { onStarted: () => void }) {
-  const router = useRouter();
-  const media = useMedia();
-  const place = wordmarkPlace(useStoryLayout());
-  const openingId = useId();
-  const lengthLabelId = useId();
-  const navigation = useNavigation();
-  // The native stack keeps this page mounted under a story, so coming back shows what it held
-  // when the story opened. Each of these reloads what the story may have changed.
-  const onReturn = (listener: () => void): (() => void) => onScreenReturn(navigation, listener);
-  const ownName = useUserName(onReturn);
-  const { load: userName, reload: reloadUserName } = ownName;
-  const { isSignedIn } = useAccountSession();
-  const name = useNameEntry(ownName, isSignedIn === true);
-  const [opening, setOpening] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const { load: stories, reload, loadMore, moreStatus, refresh } = useMyStories(onReturn);
-  const blocksKnown = useBlocksAnswered(
-    stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
-  );
-  const form = useRef<TamaguiElement>(null);
-  const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(form);
-  const hasStories = stories.type === "loaded" && stories.stories.length > 0;
-  const storiesLoading = stories.type === "loading" || (stories.type === "loaded" && !blocksKnown);
-  const answersIn = !storiesLoading && userName.type !== "loading";
-  // The answers decide how much goes above the opening's field, and it must not move under someone who
-  // has started to type. A form that may move is better than none, so it waits only so long. The store
-  // apps keep the form up, as their tests and gestures expect.
-  const hasWaited = useHasWaited();
-  const [formShown, setFormShown] = useState(!isWeb || answersIn);
-  if ((answersIn || hasWaited) && !formShown) {
-    setFormShown(true);
-  }
-  const length = passageLength(opening);
-  const tooLong = length > MAX_PASSAGE_LENGTH;
-  const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
+interface LandingProps {
+  left: number;
+  account: ReactNode;
+  children: ReactNode;
+}
 
-  const start = (): void => {
-    const checkedOpening = validatePassage(opening);
-    if (!checkedOpening.ok || submitting) {
-      return;
-    }
-    const request = name.forRequest();
-    if (request === null) {
-      return;
-    }
-
-    setSubmitting(true);
-    setError(null);
-    void (async () => {
-      const result = await createStory({ ...request, opening: checkedOpening.value });
-      if (result.ok) {
-        // The story page opens over this one. Left up, the keyboard would still be there, with this
-        // page scrolled to the form, when the writer swipes back.
-        Keyboard.dismiss();
-        onStarted();
-        router.push(`/${result.value.storyId}`);
-        setSubmitting(false);
-        setOpening("");
-        return;
-      }
-      setSubmitting(false);
-      if (!name.refused(result.failure)) {
-        setError(describeFailure(result.failure));
-      }
-    })();
-  };
-
-  // Signing out changes who the browser is, and so whether it has a name.
-  const reloadAfterSignOut = (): void => {
-    reload();
-    reloadUserName();
-  };
-
+/** A desk's page for someone with no stories, who has no use for a rail yet. */
+function Landing({ left, account, children }: LandingProps) {
   return (
-    <XStack bg="background" grow={1} flexDirection="column md:row">
+    <YStack bg="background" grow={1} pl={left} pr={left} pt={RAIL_TOP} pb="7">
+      <XStack items="center" justify="space-between">
+        <Wordmark isLink={false} />
+        {account}
+      </XStack>
       <YStack
-        flex="md:1.1"
-        {...(isWeb ? { pl: place.left, pr: "5 md:16", pt: place.top } : { px: "5", pt: "5 md:12" })}
-        pb="5 md:12"
-      >
-        <Wordmark />
-        <SignInStatus onSignedOut={reloadAfterSignOut} />
-        {storiesLoading && <LoadingStories />}
-        {stories.type === "loaded" &&
-          blocksKnown &&
-          (stories.stories.length === 0 ? (
-            <Pitch />
-          ) : (
-            <YStack mt="8 md:24">
-              <MyStories
-                stories={stories.stories}
-                hasMore={stories.nextCursor !== null}
-                moreStatus={moreStatus}
-                refresh={refresh}
-                onShowMore={loadMore}
-              />
-            </YStack>
-          ))}
-        {stories.type === "failed" && (
-          <YStack role="alert" mt="8" gap="3" items="flex-start">
-            <Paragraph>Couldn’t load your stories.</Paragraph>
-            <Button size="xl" variant="outlined" onPress={reload}>
-              Try again
-            </Button>
-          </YStack>
-        )}
-        <YStack mt="10 md:24">
-          <ContactLink />
-        </YStack>
-      </YStack>
-      <YStack
-        flex="md:1"
         grow={1}
-        theme="level2"
-        bg="background"
-        px="5 md:16"
-        {...(isWeb && media.md
-          ? // Level with the list beside it. Halfway down, it would move as the list came in.
-            { pt: place.top + LIST_BELOW_WORDMARK, pb: "16", justify: "flex-start" }
-          : { py: "10 md:16", justify: "center" })}
-        items="center"
+        w="100%"
+        maxW={LANDING_WIDTH}
+        self="center"
+        justify="center"
+        items="flex-start"
+        gap="6"
+        py="10"
       >
-        {formShown && (
-          <Form onSubmit={start} maxW="narrow" w="100%">
-            <YStack
-              ref={form}
-              gap="4"
-              onLayout={(event) => {
-                onTargetLayout(event, opening);
-              }}
-            >
-              <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
-              <NameField
-                entry={name}
-                onSubmit={start}
-                submitting={submitting}
-                signInHref="/sign-in"
-                hasWaited={hasWaited}
-              />
-              <YStack gap="2">
-                <Label htmlFor={openingId}>Opening passage</Label>
-                <PassageField
-                  id={openingId}
-                  label="Opening passage"
-                  value={opening}
-                  onChange={setOpening}
-                  describedBy={lengthLabelId}
-                  invalid={tooLong}
-                  {...keyboardClearance}
-                />
-              </YStack>
-              <LengthLine length={length} labelId={lengthLabelId} />
-              <Form.Trigger asChild>
-                <Button
-                  size="xl"
-                  theme="brand"
-                  disabled={!canSubmit}
-                  aria-busy={submitting}
-                  w="100% md:auto"
-                  self="flex-end"
-                >
-                  {submitting ? "Starting…" : "Start the story"}
-                </Button>
-              </Form.Trigger>
-              {error !== null && (
-                <Paragraph role="alert" color="error">
-                  {error}
-                </Paragraph>
-              )}
-            </YStack>
-          </Form>
-        )}
+        {children}
       </YStack>
-    </XStack>
+      <ContactLink inline />
+    </YStack>
   );
 }
 
@@ -266,8 +233,8 @@ function LoadingStories() {
     <YStack
       role="status"
       aria-label="Loading your stories"
-      mt="8 md:24"
-      items="flex-start"
+      py="12"
+      self="center"
       opacity={waited ? 1 : 0}
     >
       <Spinner color="primary" aria-label="Loading your stories" />
@@ -276,44 +243,42 @@ function LoadingStories() {
 }
 
 function Pitch() {
-  const media = useMedia();
-
   return (
-    <YStack mt="10 md:28">
-      <YStack gap="5" items="flex-start">
-        <H2 {...landingHeadlineStyle}>Write it together, one turn at a time.</H2>
-        <Paragraph
-          fontFamily="story"
-          fontSize="lg md:xl"
-          lineHeight="lg md:xl"
-          color="muted"
-          maxW="narrow"
-        >
-          One person starts a story. Everyone else adds a passage when it’s their turn.
-        </Paragraph>
-      </YStack>
-      {media.md && <HowItWorks />}
+    <YStack gap="4" items="flex-start">
+      <H2 {...landingHeadlineStyle} maxW={STORY_COLUMN}>
+        Write it together, one turn at a time.
+      </H2>
+      <Paragraph
+        fontFamily="story"
+        fontSize="lg md:xl"
+        lineHeight="lg md:xl"
+        color="muted"
+        maxW="narrow"
+      >
+        One person starts a story. Everyone else adds a passage when it’s their turn.
+      </Paragraph>
     </YStack>
   );
 }
 
-function HowItWorks() {
+function HowItWorks({ across = false }: { across?: boolean }) {
   return (
     <YStack
       role="list"
       aria-label="How it works"
-      mt="14"
-      borderTopWidth={1}
-      borderColor="border-color"
+      w="100%"
+      mt={across ? "9" : "3.5"}
+      {...(across && { flexDirection: "row", gap: "7" })}
     >
       {HOW_IT_WORKS.map((step, index) => (
         <XStack
           key={step.name}
           role="listitem"
-          gap="5"
-          py="3.5"
-          borderBottomWidth={1}
-          borderColor="border-color"
+          gap="3.5"
+          py="3"
+          borderTopWidth={1}
+          borderColor={across ? "border-color" : "soft"}
+          {...(across && { flex: 1 })}
         >
           <Paragraph w="4" color="primary" fontWeight="600">
             {index + 1}
@@ -329,9 +294,3 @@ function HowItWorks() {
     </YStack>
   );
 }
-
-const HOW_IT_WORKS = [
-  { name: "Start", rest: "with an opening passage" },
-  { name: "Invite", rest: "friends with a link" },
-  { name: "Take turns,", rest: `up to ${MAX_PASSAGE_LENGTH.toString()} characters each` },
-];

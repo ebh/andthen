@@ -500,7 +500,7 @@ test("turning the phone keeps the line being typed in view", async ({ names, bro
   await expectCaretLineAbove(ben, add);
 });
 
-test("the keyboard in a phone's browser does not cover the name field on the start and join pages", async ({
+test("the keyboard in a phone's browser covers neither the name field nor the button on the start and join pages", async ({
   names,
   browser,
 }) => {
@@ -509,25 +509,12 @@ test("the keyboard in a phone's browser does not cover the name field on the sta
   const ben = await newWriter(browser, PHONE);
   const keyboardTop = 300;
 
-  await ben.goto("/");
-  await expectNameAboveKeyboard(ben, keyboardTop);
+  await ben.goto("/new-story");
+  await ben.getByRole("textbox", { name: "Opening" }).fill("The boats sat in the road. ".repeat(9));
+  await ben.getByRole("button", { name: "Add your name" }).click();
+  await expectNameAboveKeyboard(ben, keyboardTop, "Start the story");
   await ben.goto(inviteLink);
-  await expectNameAboveKeyboard(ben, keyboardTop);
-});
-
-test("on the start page, going from the name to the opening with the keyboard open shows the button", async ({
-  browser,
-}) => {
-  const ana = await newWriter(browser, PHONE);
-  const keyboardTop = 340;
-  const start = ana.getByRole("button", { name: "Start the story" });
-
-  await ana.goto("/");
-  await expectNameAboveKeyboard(ana, keyboardTop);
-  expect(await bottomOf(start)).toBeGreaterThan(keyboardTop);
-  await ana.getByRole("textbox", { name: "Opening passage" }).focus();
-
-  await expect.poll(async () => bottomOf(start)).toBeLessThanOrEqual(keyboardTop);
+  await expectNameAboveKeyboard(ben, keyboardTop, "Join the story");
 });
 
 test("a writer whose turn is skipped while they type keeps their text and cannot add it", async ({
@@ -555,12 +542,18 @@ test("a writer whose turn is skipped while they type keeps their text and cannot
   await expect(ben.getByRole("button", { name: "Suggest" })).toHaveCount(0);
 });
 
-async function expectNameAboveKeyboard(page: Page, keyboardTop: number): Promise<void> {
+async function expectNameAboveKeyboard(
+  page: Page,
+  keyboardTop: number,
+  action: string,
+): Promise<void> {
   const name = page.getByRole("textbox", { name: "Your name" });
+  const button = page.getByRole("button", { name: action });
   await name.focus();
   await openKeyboard(page, keyboardTop);
 
-  await expect.poll(async () => bottomOf(name)).toBeLessThanOrEqual(keyboardTop);
+  await expect.poll(async () => bottomOf(button)).toBeLessThanOrEqual(keyboardTop);
+  await expect.poll(async () => bottomOf(name)).toBeLessThanOrEqual(await topOf(button));
   await expect(name).toBeInViewport({ ratio: 1 });
 }
 

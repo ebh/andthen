@@ -37,7 +37,7 @@ describe("PassageField", () => {
     );
     vi.stubGlobal("CSS", { supports });
 
-    const field = renderField({ value: FOUR_LINES, bare: true });
+    const field = renderField({ value: FOUR_LINES });
 
     expect(field).toHaveStyle({ minHeight: `${(2 * LINE_HEIGHT).toString()}px` });
     // jsdom knows no `field-sizing`, but keeps what React set.
@@ -53,26 +53,20 @@ describe("PassageField", () => {
     expect(Number.parseInt(getComputedStyle(field).minHeight, 10)).toBeGreaterThan(4 * LINE_HEIGHT);
   });
 
-  it("starts at three lines in a form", () => {
-    vi.stubGlobal("CSS", { supports: () => true });
-
-    expect(renderField()).toHaveStyle({ minHeight: `${(3 * LINE_HEIGHT).toString()}px` });
-  });
-
   // Pins the wiring that keeps the field above the keyboard: without focus and blur the page never
   // scrolls, without typing a writer who had scrolled away types out of sight, and without the caret it
   // drags a writer away from the line they are changing.
   it("reports focus, typing, blur and where the caret is", () => {
     const onFocus = vi.fn<() => void>();
     const onBlur = vi.fn<() => void>();
-    const onType = vi.fn<(text: string) => void>();
+    const onChange = vi.fn<(text: string) => void>();
     const onCaretMove = vi.fn<(position: number) => void>();
     const field = renderField({
       value: "She climbed it.",
       placeholder: "And then…",
       onFocus,
       onBlur,
-      onType,
+      onChange,
       onCaretMove,
     });
 
@@ -84,7 +78,7 @@ describe("PassageField", () => {
     expect(onCaretMove).toHaveBeenLastCalledWith(5);
 
     fireEvent.change(field, { target: { value: "She fell." } });
-    expect(onType).toHaveBeenCalledExactlyOnceWith("She fell.");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("She fell.");
 
     fireEvent.blur(field);
     expect(onBlur).toHaveBeenCalledOnce();

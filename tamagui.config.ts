@@ -223,8 +223,6 @@ const base = createV6Config({ themes, colorTokens });
  * and the named widths it carries (`2xl`) are not typed for `maxW`.
  */
 const contentWidths = {
-  /** The column of a simple page. */
-  simplePage: 672,
   /** A narrow column: a form, or a short line of intro text. */
   narrow: 448,
   /** One paragraph of story text: about 55 characters a line at the passage font size. */

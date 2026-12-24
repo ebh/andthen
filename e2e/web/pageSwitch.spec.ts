@@ -58,29 +58,22 @@ for (const { name, viewport } of [
   });
 }
 
-test("the home page's form comes up in the place it keeps", async ({ names, browser }) => {
+test("the wordmark holds still from a page with little on it to the home page", async ({
+  names,
+  browser,
+}) => {
   const storyId = await apiWriter().start(OPENING, names.ben);
   const page = await newWriter(browser, PHONE);
   await joinStory(page, `/${storyId}`, names.ana);
   await page.goto("/no/such-page");
   // The page is drawn after it loads, and its fonts are asked for only then.
-  await expect(page.getByRole("link", { name: "And then…" })).toBeVisible();
-  // The name answers before the list, so the form could come up without room for it. The wait is well
-  // inside the second for which the form holds back.
-  await page.route("**/api/stories", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, REPLY_DELAY_MS / 3));
-    await route.continue();
-  });
+  await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
+  await slowReplies(page);
   await watchFrames(page);
 
   await openHome(page);
-  await expect(page.getByLabel("Opening passage")).toBeVisible();
 
-  const frames = await framesSeen(page);
-  expect(placesOf(frames, "Start a story")).toEqual([]);
-  expect(placesOf(frames, "Opening passage")).toHaveLength(1);
-  // The page it came from is a narrow column, and keeps the wordmark where the others do.
-  expect(placesOf(frames, "And then…", ["gone"])).toHaveLength(1);
+  expect(placesOf(await framesSeen(page), "And then…", ["gone"])).toHaveLength(1);
 });
 
 test.describe("a reader part way down the home page", () => {
@@ -101,7 +94,7 @@ test.describe("a reader part way down the home page", () => {
     const noList = await page.addStyleTag({ content: "[role=region] { display: none }" });
 
     await page.goBack();
-    await expect(page.getByLabel("Opening passage")).toBeVisible();
+    await expect(page.getByText("Questions or feedback?")).toBeVisible();
     await noList.evaluate((style) => {
       style.parentNode?.removeChild(style);
     });
@@ -113,10 +106,9 @@ test.describe("a reader part way down the home page", () => {
 /** Opens a home page too long for its window, and scrolls it so that the story listed is at the top. */
 async function scrolledHome(browser: Browser, names: { ana: string; ben: string }) {
   const storyId = await apiWriter().start(OPENING, names.ben);
-  const page = await newWriter(browser, { width: PHONE.width, height: 500 });
+  const page = await newWriter(browser, { width: PHONE.width, height: 400 });
   await joinStory(page, `/${storyId}`, names.ana);
   await openHome(page);
-  await expect(page.getByLabel("Opening passage")).toBeVisible();
   const atTheTop = await storyInList(page).boundingBox();
   await storyInList(page).evaluate((link) => {
     link.scrollIntoView({ block: "start" });
@@ -146,7 +138,7 @@ test("the way back from a story lists it as the reader left it", async ({ names,
 });
 
 function storyInList(page: Page) {
-  return page.getByRole("region", { name: "Your stories" }).getByRole("link");
+  return page.getByRole("region", { name: "Your stories" }).getByRole("listitem").getByRole("link");
 }
 
 async function openStory(page: Page): Promise<void> {
@@ -181,7 +173,7 @@ async function watchFrames(page: Page): Promise<void> {
     const frames: unknown[] = [];
     const look = (): void => {
       frames.push(
-        [...document.querySelectorAll("a, p, h2, label")]
+        [...document.querySelectorAll("h1, h2, p, a:not(h1 a, :has(p))")]
           .filter((element) => element.checkVisibility({ opacityProperty: true }))
           .map((element) => {
             const { x, y } = element.getBoundingClientRect();
@@ -220,6 +212,6 @@ async function expectHeldStill(page: Page): Promise<void> {
   expect(placesOf(frames, "And then…", ["gone"])).toEqual([expect.stringMatching(/^\d/)]);
   expect(placesOf(frames, "Loading…")).toEqual([]);
   expect(placesOf(frames, "Opening the story…")).toEqual([]);
-  // The home page's form shows in some frames only, but never in two places.
-  expect(placesOf(frames, "Start a new story").length).toBeLessThanOrEqual(1);
+  // The way to start a story shows in some frames only, but never in two places.
+  expect(placesOf(frames, "Start a story").length).toBeLessThanOrEqual(1);
 }

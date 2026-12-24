@@ -1,21 +1,19 @@
 import { expect } from "@playwright/test";
 
-import { test } from "./writers.ts";
+import { test, writeOpening } from "./writers.ts";
 
-test("a writer starts a story, the Worker creates it, and the browser's back button returns to the start page", async ({
+test("a writer starts a story, the Worker creates it, and the browser's back button returns to their stories", async ({
   names,
   page,
 }) => {
   await page.goto("/");
-  await page.getByLabel("Your name").fill(names.ana);
-  await page
-    .getByLabel("Opening passage", { exact: true })
-    .fill("The lighthouse went dark at noon.");
+  await page.getByRole("link", { name: "Start a story" }).click();
+  await expect(page).toHaveURL("/new-story");
 
   const created = page.waitForResponse(
     (response) => response.url().endsWith("/api/stories") && response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Start the story" }).click();
+  await writeOpening(page, names.ana, "The lighthouse went dark at noon.");
 
   expect((await created).status()).toBe(201);
   await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);
@@ -24,5 +22,7 @@ test("a writer starts a story, the Worker creates it, and the browser's back but
   await page.goBack();
 
   await expect(page).toHaveURL("/");
-  await expect(page.getByLabel("Opening passage", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your stories" })).toContainText(
+    "The lighthouse went dark at noon.",
+  );
 });

@@ -17,29 +17,20 @@ interface NameFieldProps {
   /** Where a name that may be the user's own sends them, and what to do before it does. */
   signInHref: string;
   onSignIn?: () => void;
-  /** Whether the reader has already waited long enough to be told, for a form that came up late. */
-  hasWaited?: boolean;
 }
 
 /**
  * The name field, shown only while the user has no name. It waits for the answer rather than
  * showing the field and taking it away, and a user who has a name sees nothing here.
  */
-export function NameField({
-  entry,
-  onSubmit,
-  submitting,
-  signInHref,
-  onSignIn,
-  hasWaited = false,
-}: NameFieldProps) {
+export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }: NameFieldProps) {
   const nameId = useId();
   const hintId = useId();
   const page = useContext(PageFieldsContext);
   const block = useRef<unknown>(null);
 
   if (entry.step === "loading") {
-    return <LoadingName hasWaited={hasWaited} />;
+    return <LoadingName />;
   }
   if (entry.step === "failed") {
     return (
@@ -136,9 +127,8 @@ export function NameField({
  * In a browser the line takes no room until the wait is long enough to notice. It would push the
  * form down and let it back up a moment later, for everyone who has a name already.
  */
-function LoadingName({ hasWaited }: { hasWaited: boolean }) {
-  const waitedHere = useHasWaited();
-  const waited = hasWaited || waitedHere;
+function LoadingName() {
+  const waited = useHasWaited();
   const unseen = isWeb && !waited;
 
   return (

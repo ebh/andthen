@@ -21,10 +21,11 @@ export const sectionTitleStyle = {
   fontWeight: "600",
 } as const;
 
+// iOS cuts the tops off letters this large on a line no taller than the text.
 export const landingHeadlineStyle = {
   fontFamily: "story",
   fontSize: "4xl md:6xl",
-  lineHeight: "4xl md:6xl",
+  lineHeight: "4xl md:66px",
   fontWeight: "600",
 } as const;
 

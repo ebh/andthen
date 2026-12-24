@@ -17,11 +17,13 @@ export interface OwnNameStore extends Store<UserNameLoad> {
 }
 
 /**
- * The user's display name, loaded when the form that shows it mounts, again each time `onReturn`
- * says the reader came back, and after a device user is added to the account. The last two are in place.
+ * The user's display name, loaded when the form that shows it mounts, again each time
+ * `onMayHaveChanged` says so, and after a device user is added to the account. The last two are in place.
  * When the session ends it is loaded afresh, for whoever is left.
  */
-export function createOwnName(onReturn: (listener: () => void) => () => void): OwnNameStore {
+export function createOwnName(
+  onMayHaveChanged: (listener: () => void) => () => void,
+): OwnNameStore {
   const latest = createLatestRequest();
 
   const name = createStore(keptName.get() ?? LOADING, () => {
@@ -29,7 +31,7 @@ export function createOwnName(onReturn: (listener: () => void) => () => void): O
     // Joining an account can give the user the account's name. Refetched in place, so a form on
     // screen doesn't flash back to loading.
     const stopAdded = onDeviceUserAdded(fetchName);
-    const stopReturn = onReturn(() => {
+    const stopChanged = onMayHaveChanged(() => {
       name.update((load) => keptName.get() ?? (load.type === "failed" ? LOADING : load));
       fetchName();
     });
@@ -45,7 +47,7 @@ export function createOwnName(onReturn: (listener: () => void) => () => void): O
     return () => {
       latest.cancel();
       stopAdded();
-      stopReturn();
+      stopChanged();
       stopSessionEnd();
       stopDropped();
     };

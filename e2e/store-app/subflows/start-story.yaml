@@ -3,41 +3,39 @@ appId: page.andthen.app
 ---
 - launchApp:
     stopApp: true
-# The list of stories loads after the form is drawn and pushes it down, so wait for either the list
-# or the pitch that replaces it before scrolling.
+# The way to start a story comes up with the list of stories, or with the pitch that replaces it.
 - extendedWaitUntil:
-    visible: "Your stories|Write it together.*"
+    visible: "Start a story"
     timeout: 30000
-# With stories listed the form sits below the first screen. The button is the form's last element,
-# so once it shows the fields above it are on screen too.
-- scrollUntilVisible:
-    element: "Start the story"
-# The name field waits for the user's name before it decides whether to show.
+- tapOn: "Start a story"
 - extendedWaitUntil:
-    notVisible: "Loading…"
-    timeout: 30000
+    visible: "New story"
+    timeout: 10000
 - runScript:
     file: ../scripts/new-writer.js
     env:
       WHO: phone
       BASE: Phone
 - runFlow:
+    file: type-passage.yaml
+    env:
+      LABEL: "Opening.*"
+      TEXT: ${OPENING}
+# The page asks for a name once there is an opening. The keyboard stays up: the page keeps the button
+# above it.
+- runFlow:
     when:
-      visible: "Your name"
+      visible: "Add your name"
     commands:
+      - tapOn: "Add your name"
+      - extendedWaitUntil:
+          visible: "Your name"
+          timeout: 10000
       - runFlow:
           file: type-in-field.yaml
           env:
             LABEL: Your name
             TEXT: ${output.phoneName}
-# The field's accessible name is its visible label, so it is found by that name.
-- runFlow:
-    file: type-passage.yaml
-    env:
-      LABEL: Opening passage
-      TEXT: ${OPENING}
-# The keyboard stays up: the page keeps the form clear of it, and hideKeyboard on iOS starts the
-# story before this tap.
 - tapOn: "Start the story"
 - extendedWaitUntil:
     visible: "Waiting for someone to join.*"

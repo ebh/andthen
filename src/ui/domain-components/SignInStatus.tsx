@@ -1,22 +1,35 @@
 import { useAuth, useUser } from "@clerk/expo";
 import { useState } from "react";
-import { Button, Paragraph, XStack, YStack } from "tamagui";
+import { Button, Paragraph, YStack } from "tamagui";
 
 import { drafts } from "../../client/services/drafts";
 import { useTurnAlerts } from "../../client/services/turnAlerts";
+import { textButton } from "../shell/buttonStyles";
 import { RouteLink } from "../shell/RouteLink";
+import { linkStyle, noteStyle } from "../shell/textStyles";
 
 interface SignInStatusProps {
   /** Called after Clerk has signed out, so the page can reload what the account showed. */
   onSignedOut: () => void;
+  /** Whether stories are listed here, which an account would bring to other devices. */
+  hasStories: boolean;
+  /** Sets everything on one line, for a page's header. */
+  inline?: boolean;
 }
+
+const ON_ONE_LINE = {
+  flexDirection: "row",
+  flexWrap: "wrap",
+  items: "center",
+  columnGap: "3",
+} as const;
 
 /**
  * Where the home page offers sign-in, or shows who is signed in with a quiet way to sign out.
- * Until Clerk has loaded it can't tell the two apart, so it holds the signed-out height and shows
- * nothing, which keeps the page below from shifting when the answer arrives.
+ * Until Clerk has loaded it can't tell the two apart, so it holds the height and shows nothing,
+ * which keeps what is around it from shifting when the answer arrives.
  */
-export function SignInStatus({ onSignedOut }: SignInStatusProps) {
+export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignInStatusProps) {
   const { isLoaded, isSignedIn, signOut } = useAuth();
   const { user } = useUser();
   const { turnOff } = useTurnAlerts();
@@ -24,14 +37,18 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
   const [failed, setFailed] = useState(false);
 
   if (!isLoaded) {
-    return <YStack mt="4" minH="12" />;
+    return <YStack minH={48} />;
   }
 
   if (!isSignedIn) {
     return (
-      <YStack mt="4" gap="2" items="flex-start">
-        <Paragraph color="muted">Use your stories on all your devices</Paragraph>
-        <RouteLink href="/sign-in">Sign in</RouteLink>
+      <YStack minH={48} items="flex-start" {...(inline && ON_ONE_LINE)}>
+        <Paragraph {...noteStyle} color="muted">
+          {hasStories ? "Use your stories on all your devices" : "Already have stories?"}
+        </Paragraph>
+        <RouteLink href="/sign-in" {...linkStyle}>
+          Sign in
+        </RouteLink>
       </YStack>
     );
   }
@@ -58,16 +75,14 @@ export function SignInStatus({ onSignedOut }: SignInStatusProps) {
   };
 
   return (
-    <YStack mt="4" gap="2" items="flex-start">
-      <XStack items="center" flexWrap="wrap" columnGap="3">
-        <Paragraph color="muted">
-          {user?.primaryEmailAddress?.emailAddress ?? "Signed in"}
-        </Paragraph>
-        <Button size="xl" variant="quiet" px="0" disabled={signingOut} onPress={leave}>
-          {signingOut ? "Signing out…" : "Sign out"}
-        </Button>
-      </XStack>
-      <Paragraph role="alert" minH="6" color="error">
+    <YStack minH={48} items="flex-start" {...(inline && ON_ONE_LINE)}>
+      <Paragraph {...noteStyle} color="muted">
+        {user?.primaryEmailAddress?.emailAddress ?? "Signed in"}
+      </Paragraph>
+      <Button {...textButton} disabled={signingOut} onPress={leave}>
+        {signingOut ? "Signing out…" : "Sign out"}
+      </Button>
+      <Paragraph role="alert" {...noteStyle} color="error">
         {failed ? "Couldn’t sign out. Try again." : null}
       </Paragraph>
     </YStack>

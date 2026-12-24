@@ -29,13 +29,6 @@ export function nameStep(load: UserNameLoad): NameStep {
   return load.displayName === null ? "ask" : "known";
 }
 
-/** Whether a form may submit: it knows whether to ask for a name. */
-export function nameIsSettled(load: UserNameLoad): boolean {
-  const step = nameStep(load);
-
-  return step === "ask" || step === "known";
-}
-
 /**
  * What a create or join says when it is refused over the name, or null when the name is not why.
  *

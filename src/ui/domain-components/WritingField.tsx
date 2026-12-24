@@ -78,7 +78,6 @@ export function WritingField({
           fieldRef={fieldRef}
           describedBy={lengthLabelId}
           invalid={passageLength(value) > MAX_PASSAGE_LENGTH}
-          bare
           wide={wide}
           readOnly={readOnly}
           startsFocused={startsFocused}

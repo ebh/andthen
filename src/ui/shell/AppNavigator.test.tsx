@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AppNavigator } from "./AppNavigator";
 import { AppNavigator as NativeAppNavigator } from "./AppNavigator.native";
 import { renderPage } from "../testing/testRender";
+import { setViewport } from "../testing/testScreen";
 import { Wordmark as NativeWordmark } from "./Wordmark.native";
 import { YourStoriesLink as NativeYourStoriesLink } from "./YourStoriesLink.native";
 
@@ -53,7 +54,13 @@ describe("app navigation", () => {
   // Pins each route's header title and the story's back title: the native header replaces the
   // wordmark and "Your stories" link, so without these the iOS pages would have no name and no
   // way back.
-  it("titles every route's native header, with a large title on the home page", () => {
+  it("titles every route's native header, with a large title on a phone's home page", () => {
+    setViewport(820, 1180);
+    const tablet = renderPage(<NativeAppNavigator />);
+    expect(screens.get("index")).toMatchObject({ headerLargeTitleEnabled: false });
+    tablet.unmount();
+
+    setViewport(390, 844);
     renderPage(<NativeAppNavigator />);
 
     expect(screens.get("index")).toMatchObject({

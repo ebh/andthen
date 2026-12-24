@@ -1,6 +1,7 @@
 import { Stack } from "expo-router";
 import { useTheme } from "tamagui";
 
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { openNotifiedStory } from "../../client/platform/platformNotificationTap.native";
 
 /**
@@ -10,12 +11,14 @@ import { openNotifiedStory } from "../../client/platform/platformNotificationTap
 const ONE_STORY_PAGE = (name: string): string => name;
 
 /**
- * The iOS native stack: a header with a large title, the system back button and swipe back. Each
+ * The iOS native stack: a header, the system back button and swipe back. The home page's title is
+ * large on a phone. On a tablet iOS would set it at the screen's edge, away from the page's column. Each
  * route sets its own title. The story has none, so the header stays quiet above it, and neither has a
  * page whose own heading says what it is.
  */
 export function AppNavigator() {
   const theme = useTheme();
+  const { kind } = useStoryLayout();
 
   return (
     <Stack
@@ -28,7 +31,10 @@ export function AppNavigator() {
         contentStyle: { backgroundColor: theme.background.val },
       }}
     >
-      <Stack.Screen name="index" options={{ title: "And then…", headerLargeTitleEnabled: true }} />
+      <Stack.Screen
+        name="index"
+        options={{ title: "And then…", headerLargeTitleEnabled: kind === "phone" }}
+      />
       <Stack.Screen
         name="[storyId]"
         dangerouslySingular={ONE_STORY_PAGE}

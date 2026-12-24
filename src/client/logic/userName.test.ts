@@ -3,14 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PlainErrorCode } from "../../shared/api";
 import { MAX_DISPLAY_NAME_LENGTH } from "../../shared/validation";
 import type { ApiFailure } from "../api/api";
-import {
-  nameHint,
-  nameIsSettled,
-  nameRefusal,
-  nameStep,
-  nameToSend,
-  type UserNameLoad,
-} from "./userName";
+import { nameHint, nameRefusal, nameStep, nameToSend, type UserNameLoad } from "./userName";
 
 const loading: UserNameLoad = { type: "loading" };
 const failed: UserNameLoad = { type: "failed", failure: { type: "network" } };
@@ -25,17 +18,6 @@ describe("nameStep", () => {
     ["a user with a name", named, "known"],
   ] as const)("reads %s as %s", (_case, load, step) => {
     expect(nameStep(load)).toBe(step);
-  });
-});
-
-describe("nameIsSettled", () => {
-  it.each([
-    [loading, false],
-    [failed, false],
-    [unnamed, true],
-    [named, true],
-  ] as const)("is %j -> %s", (load, settled) => {
-    expect(nameIsSettled(load)).toBe(settled);
   });
 });
 

@@ -15,13 +15,9 @@ interface PassageFieldProps {
   /** The id of the length label. */
   describedBy: string;
   invalid: boolean;
-  /** A story's own passages are bare: no box, so the field reads as the end of the story. */
-  bare?: boolean;
   placeholder?: string;
   onFocus?: () => void;
   onBlur?: () => void;
-  /** Called with the new text after `onChange`, for a writer's own changes only. */
-  onType?: (text: string) => void;
   onCaretMove?: (selectionEnd: number) => void;
   /** Called for each key on the web, and in a store app for Backspace alone. */
   onKey?: (event: unknown) => void;
@@ -41,10 +37,15 @@ const GROWS_WITH_TEXT_PROPS = isWeb
 // keyboard. The page scrolls under a finger on this field, so the page may take the touch.
 const DRAG_SCROLLS_PAGE_PROPS = isWeb ? {} : { rejectResponderTermination: false };
 
+const MIN_LINES = 2;
+
 /** Too small to show, as layout rounds to whole pixels. */
 const REMEASURE_HEIGHT = 0.01;
 
-/** The one passage editor: the opening and every later passage share its typeface and wiring. */
+/**
+ * The one passage editor: the opening and every later passage share its typeface and wiring. It has no
+ * box, so what is written in it reads as part of the story.
+ */
 export function PassageField({
   id,
   label,
@@ -53,11 +54,9 @@ export function PassageField({
   fieldRef,
   describedBy,
   invalid,
-  bare = false,
   placeholder,
   onFocus,
   onBlur,
-  onType,
   onCaretMove,
   onKey,
   wide,
@@ -72,8 +71,7 @@ export function PassageField({
   // draft it replaces would be cut off. A second render with another height measures it again.
   const isMeasured = useDeferredValue(value) === value || isWeb;
   const { fontSize, lineHeight } = passageType(large);
-  const minLines = bare ? 2 : 3;
-  const lines = growsWithText() ? minLines : passageFieldLines(value, width, fontSize, minLines);
+  const lines = growsWithText() ? MIN_LINES : passageFieldLines(value, width, fontSize, MIN_LINES);
 
   return (
     <TextArea
@@ -89,10 +87,7 @@ export function PassageField({
       value={value}
       readOnly={readOnly}
       {...(startsFocused && (isWeb ? { autoFocus: true } : { autoFocusNative: true }))}
-      onChangeText={(text) => {
-        onChange(text);
-        onType?.(text);
-      }}
+      onChangeText={onChange}
       {...(placeholder === undefined ? {} : { placeholder, placeholderTextColor: "muted" })}
       {...(onFocus === undefined ? {} : { onFocus })}
       {...(onBlur === undefined ? {} : { onBlur })}
@@ -118,18 +113,14 @@ export function PassageField({
       onLayout={(event) => {
         setWidth(event.nativeEvent.layout.width);
       }}
-      {...(bare
-        ? {
-            borderWidth: 0,
-            outlineWidth: 0,
-            bg: "transparent",
-            p: "0",
-            color: "draft",
-            caretColor: "primary",
-            fontSize,
-            lineHeight: large ? "36px" : "32px",
-          }
-        : {})}
+      borderWidth={0}
+      outlineWidth={0}
+      bg="transparent"
+      p="0"
+      color="draft"
+      caretColor="primary"
+      fontSize={fontSize}
+      lineHeight={large ? "36px" : "32px"}
     />
   );
 }

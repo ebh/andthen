@@ -68,7 +68,7 @@ async function run(args: string[]): Promise<void> {
   const devices = isTestRun(args) ? runDevices(args, simulator) : [];
   if (isTestRun(args) && devices.length === 0) {
     console.warn(
-      "No simulator is named, so iOS's typing tip may cover a flow. Name one with `--device <id>`.",
+      "No simulator is named, so iOS's typing tip or its prompt for an app link may cover a flow. Name one with `--device <id>`.",
     );
   }
   for (const device of devices) {

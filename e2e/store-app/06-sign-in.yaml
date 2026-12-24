@@ -11,11 +11,6 @@ env:
 ---
 - launchApp:
     stopApp: true
-- runFlow:
-    when:
-      visible: "Open in “And then”?"
-    commands:
-      - tapOn: "Cancel"
 # The link sits under the wordmark once Clerk has loaded.
 - extendedWaitUntil:
     visible: "Sign in"

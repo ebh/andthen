@@ -1,5 +1,6 @@
 import { API_LEVEL } from "../../src/shared/apiLevel.ts";
 import { originOf, type DevPorts } from "./devPorts.ts";
+import { APP_ID } from "./iosCommands.ts";
 import type { SeededStory } from "./seedStory.ts";
 
 /** The origin of the Worker the app under test talks to, as `URL.origin` writes it. */
@@ -94,10 +95,13 @@ export function runDevices(args: string[], fallback: string | undefined): string
 const DEVICE_FLAG = /^--(device|udid)(=|$)/;
 
 /**
- * `simctl` arguments for two things that can cover the app at a moment no flow can predict:
+ * `simctl` arguments for three things that can cover the app at a moment no flow can predict:
  *
  * - iOS's "Speed up your typing" tip, which a new simulator can show at a first use of the
  *   keyboard. This marks it as already shown.
+ * - iOS's "Open in “And then”?" prompt, which a new simulator shows for its first andthen:// link.
+ *   On a slow machine it came 18 seconds after the link, and a later flow then answered it and was
+ *   sent to the wrong story. This records the answer, where iOS keeps it.
  * - React Native's "Downloading…" and "Refreshing…" banner in a development build. Its window fills
  *   the screen and takes every tap until the banner has gone. `IS_TESTING` puts React Native in its
  *   test mode, which leaves the banner out. That mode also skips animations, the text cursor and
@@ -114,6 +118,15 @@ export function clearScreenArgs(udid: string, isReleaseBuild: boolean): string[]
       "DidShowContinuousPathIntroduction",
       "-bool",
       "true",
+    ],
+    [
+      "spawn",
+      udid,
+      "defaults",
+      "write",
+      "com.apple.launchservices.schemeapproval",
+      "com.apple.CoreSimulator.CoreSimulatorBridge-->andthen",
+      APP_ID,
     ],
     isReleaseBuild
       ? endTestModeArgs(udid)

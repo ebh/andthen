@@ -41,11 +41,6 @@ appId: page.andthen.app
 - launchApp:
     stopApp: true
 - openLink: andthen://${output.startedStoryId}
-- runFlow:
-    when:
-      visible: "Open in “And then”?"
-    commands:
-      - tapOn: "Open"
 - extendedWaitUntil:
     visible: "You left this story"
     timeout: 15000

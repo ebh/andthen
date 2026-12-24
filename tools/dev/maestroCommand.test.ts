@@ -213,9 +213,10 @@ describe("runDevices", () => {
 
 // The names below are iOS's and React Native's own, so a typo would switch a setting off with no error.
 describe("clearing the screen for a run", () => {
-  it("marks the typing tip as shown and leaves the banner out", () => {
+  it("marks the typing tip as shown, accepts app links and leaves the banner out", () => {
     expect(clearScreenArgs("SIM-1", false).map((args) => args.join(" "))).toEqual([
       "spawn SIM-1 defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true",
+      "spawn SIM-1 defaults write com.apple.launchservices.schemeapproval com.apple.CoreSimulator.CoreSimulatorBridge-->andthen page.andthen.app",
       "spawn SIM-1 launchctl setenv IS_TESTING 1",
     ]);
   });
@@ -224,6 +225,7 @@ describe("clearing the screen for a run", () => {
   it("runs a release build out of test mode, as people have it", () => {
     expect(clearScreenArgs("SIM-1", true).map((args) => args.join(" "))).toEqual([
       "spawn SIM-1 defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true",
+      "spawn SIM-1 defaults write com.apple.launchservices.schemeapproval com.apple.CoreSimulator.CoreSimulatorBridge-->andthen page.andthen.app",
       "spawn SIM-1 launchctl unsetenv IS_TESTING",
     ]);
   });

@@ -122,7 +122,7 @@ To look at the web's production build yourself, run `pnpm build` with `pnpm dev`
 
 ## Manual checks
 
-Some behaviour only a person can check. [Smoke tests](deployment.md#smoke-tests) lists the steps after a deploy, and [Proven only locally](deployment.md#proven-only-locally) what no run has shown on a deployed environment or a real device.
+Some behaviour only a person can check. [Smoke tests](deployment.md#smoke-tests) lists the steps after a deploy. Unchecked behaviour is listed in [#562](https://github.com/ebh/andthen/issues/562) (the deployed Worker), [#90](https://github.com/ebh/andthen/issues/90) (web push), [#112](https://github.com/ebh/andthen/issues/112) (iPhone) and [#371](https://github.com/ebh/andthen/issues/371) (Android).
 
 ### Seeding a story
 

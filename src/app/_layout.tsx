@@ -12,7 +12,7 @@ import { tamaguiConfig } from "../../tamagui.config";
 import { clerkText } from "../client/logic/clerkText";
 import { themeNameFor } from "../client/logic/themeName";
 import { AccountSessionProvider } from "../client/hooks/AccountSessionProvider";
-import { APP_FONTS } from "../client/platform/platformFonts";
+import { APP_FONTS, WAITS_FOR_FONTS } from "../client/platform/platformFonts";
 import { BlocksProvider } from "../client/hooks/useBlocks";
 import type { DevDeviceTokenGate as DevDeviceTokenGateType } from "../ui/shell/DevDeviceTokenGate";
 import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";
@@ -36,9 +36,11 @@ const DevDeviceTokenGate: typeof DevDeviceTokenGateType | null = __DEV__
 
 export default function Layout() {
   const scheme = useColorScheme();
-  // Render at once and let the fonts swap in. Returning null until they load left the page white
-  // for the whole download.
-  useFonts(APP_FONTS);
+  const [fontsLoaded, fontsFailed] = useFonts(APP_FONTS);
+
+  if (WAITS_FOR_FONTS && !fontsLoaded && fontsFailed === null) {
+    return null;
+  }
 
   const app = (
     <AccountSessionProvider>

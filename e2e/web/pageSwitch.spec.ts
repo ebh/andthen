@@ -63,6 +63,8 @@ test("the home page's form comes up in the place it keeps", async ({ names, brow
   const page = await newWriter(browser, PHONE);
   await joinStory(page, `/${storyId}`, names.ana);
   await page.goto("/no/such-page");
+  // The page is drawn after it loads, and its fonts are asked for only then.
+  await expect(page.getByRole("link", { name: "And then…" })).toBeVisible();
   // The name answers before the list, so the form could come up without room for it. The wait is well
   // inside the second for which the form holds back.
   await page.route("**/api/stories", async (route) => {

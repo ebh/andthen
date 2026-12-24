@@ -287,6 +287,24 @@ describe("scrolling a phone", () => {
   });
 });
 
+// Pins that the page finds the line being typed by the whole word at the caret. A word that no longer
+// fits moves down whole, and the line with the caret was then taken for the one above.
+it("looks for the caret's line with the rest of its word", async () => {
+  await open(myTurn);
+  const user = userEvent.setup();
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Your passage" });
+  await user.type(field, "Well, all of us.");
+
+  await user.type(field, "abc", { initialSelectionStart: 6, initialSelectionEnd: 6 });
+
+  expect(field).toHaveValue("Well, abcall of us.");
+  // jsdom moves the caret without saying so.
+  act(() => {
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+  expect(screen.getByText(/\u200B$/u).textContent).toBe("Well, abcall\u200B");
+});
+
 describe("a desk writer's suggestions", () => {
   it("brings the suggestions under the field into view", async () => {
     setViewport(1440, 900);

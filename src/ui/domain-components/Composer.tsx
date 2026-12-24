@@ -11,6 +11,7 @@ import {
 } from "tamagui";
 
 import { caretInNewText } from "../../client/logic/caretInNewText";
+import { textToCaretWordEnd } from "../../client/logic/caretWord";
 import { draftKeyAction } from "../../client/logic/draftKeys";
 import { useStore } from "../../client/hooks/useStore";
 import { focusedCaret } from "../../client/platform/platformCaret";
@@ -154,7 +155,7 @@ export function Composer({
             lineHeight={wide ? "36px" : "32px"}
             whiteSpace="pre-wrap"
           >
-            {`${draft.slice(0, caret)}\u200B`}
+            {`${textToCaretWordEnd(draft, caret)}\u200B`}
           </Paragraph>
         </YStack>
       </YStack>

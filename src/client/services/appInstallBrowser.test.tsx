@@ -14,7 +14,10 @@ function stubDisplayMode(standalone: boolean): void {
   }));
 }
 
-/** Stands in for the browser's `BeforeInstallPromptEvent`, which jsdom lacks. */
+/**
+ * Stands in for the browser's `BeforeInstallPromptEvent`, which jsdom lacks. Headless Chromium never
+ * fires a real one either, so only a person can check the browser's own prompt.
+ */
 function installPromptEvent(userChoice: unknown = { outcome: "accepted" }) {
   const event = new Event("beforeinstallprompt", { cancelable: true });
   const prompt = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);

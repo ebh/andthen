@@ -35,11 +35,14 @@ import {
   focusById,
   focusByIdIfLost,
   focused,
+  focusHeadingIn,
   focusIfLost,
   focusInPlace,
+  focusStaysIn,
 } from "../../client/platform/platformFocus";
 import { keyboardHeight } from "../../client/platform/platformKeyboard";
 import { pieceId } from "../../client/logic/pieceId";
+import { createScrollKeys, passWheelOn } from "../../client/platform/platformScrollInput";
 import { createTextPlaces } from "../../client/platform/platformTextPlaces";
 import { invite } from "../../client/services/invite";
 import type { PassageView, StoryView } from "../../shared/api";
@@ -123,6 +126,7 @@ export function StoryBoard({
   // The author's menu takes focus from the field. The dock waits for it to close, or the menu would
   // move under the pointer that opened it, and letting go would choose "Block".
   const [menuOverField, setMenuOverField] = useState(false);
+  const [writingHasFocus, setWritingHasFocus] = useState(false);
   const [revealed, setRevealed] = useState<RevealedPassages>(new Map());
   const [working, setWorking] = useState<StoryActions["working"]>(null);
   const [dockHeight, setDockHeight] = useState(0);
@@ -134,13 +138,25 @@ export function StoryBoard({
   const whoWroteWhatButton = useRef<TamaguiElement>(null);
   const skipButton = useRef<TamaguiElement>(null);
   const leaveButton = useRef<TamaguiElement>(null);
+  const writingArea = useRef<TamaguiElement>(null);
+  const toolsInDock = useRef<TamaguiElement>(null);
+  const suggestionsInPage = useRef<TamaguiElement>(null);
   const end = useRef<TamaguiElement>(null);
   const page = useRef<TamaguiElement>(null);
   const inviter = useRef<unknown>(null);
   const lengthLabelId = useId();
 
   const inPage = toolsInPage(kind, keyboard > 0);
-  const idle = writing.idle && !suggesting && !menuOverField;
+  const [toolsWereInPage, setToolsWereInPage] = useState(inPage);
+  // A tool that leaves the page does not say that it lost focus.
+  if (toolsWereInPage !== inPage) {
+    // They are drawn again in the other place, and focus went with the old ones.
+    setToolsWereInPage(inPage);
+    setWritingHasFocus(false);
+  } else if (writingHasFocus && !writing.composing) {
+    setWritingHasFocus(false);
+  }
+  const idle = writing.idle && !suggesting && !menuOverField && !writingHasFocus;
   const picked = view.passages.find(({ id }) => id === pickedPassageId) ?? null;
   const inFront = useIsFocused();
   const unpick = (): void => {
@@ -169,14 +185,32 @@ export function StoryBoard({
     },
   });
   const { scroll, arrivals } = reading;
-  const { bodyRef, toolsRef, suggestionsRef } = scroll;
+  const { bodyRef, toolsRef, scroller } = scroll;
+  const [suggestionsRef] = useState(() => (node: TamaguiElement | null) => {
+    scroll.suggestionsRef(node);
+    suggestionsInPage.current = node;
+    if (node === null) {
+      // They also go with the turn, and take focus with them.
+      setTimeout(() => {
+        focusIfLost(() => railHeadline.current ?? turnBarButton.current);
+      });
+    }
+  });
+  const [pageRef] = useState(() => {
+    const listenForKeys = createScrollKeys(scroller);
+
+    return (node: TamaguiElement | null) => {
+      page.current = node;
+      listenForKeys(node);
+    };
+  });
 
   const dock = storyDock({
     layout: kind,
     keyboardUp: keyboard > 0,
     passagePicked: picked !== null,
     composing: writing.composing,
-    fieldFocused: writing.focused || menuOverField,
+    fieldFocused: writing.focused || menuOverField || writingHasFocus,
     idle,
     // Until then every field is below the screen, and room for its button would move the opening place.
     fieldBelowScreen: scroll.fieldBelowScreen && (scroll.opened || !wide),
@@ -193,6 +227,8 @@ export function StoryBoard({
       setWriterShown(null);
     }
   };
+
+  const listBesideStory = desk && layout.panel !== "over";
 
   const openPanel = (panel: Exclude<OpenPanel, "suggestions">): void => {
     if (!wide) {
@@ -220,6 +256,15 @@ export function StoryBoard({
     );
   };
 
+  // The tools would go before a Tab from an empty field could reach them.
+  const leaveWriting = (event: unknown): void => {
+    const stays = focusStaysIn(event, [writingArea.current, toolsInDock.current]);
+    // React may keep an update that changes nothing, and apply it over the reset while rendering.
+    if (stays !== writingHasFocus) {
+      setWritingHasFocus(stays);
+    }
+  };
+
   const write = (): void => {
     scroll.showBar();
     focusAtEnd(field.current);
@@ -238,6 +283,10 @@ export function StoryBoard({
     // The sheet must be there first, as a phone's screen reader hears nothing from the page behind it.
     updateThen(suggestions.ask, () => {
       announce("Suggesting…");
+      // A sheet takes focus by itself.
+      if (wide) {
+        focusHeadingIn(suggestionsInPage.current);
+      }
     });
     if (wide) {
       setTimeout(scroll.goToSuggestions, SETTLED_MS);
@@ -398,17 +447,16 @@ export function StoryBoard({
   };
 
   const jumpTo = ({ id }: PassageView): void => {
-    const stays = desk && layout.panel !== "over";
     updateThen(
       () => {
-        if (!stays) {
+        if (!listBesideStory) {
           cover.close();
         }
         setPickedPassageId(id);
       },
       () => {
         scroll.goToPassage(id, false);
-        if (!stays) {
+        if (!listBesideStory) {
           focusById(pieceId(id));
         }
       },
@@ -463,7 +511,9 @@ export function StoryBoard({
     if (event.key === "Tab") {
       scroll.showBar();
     } else if (event.key === "Escape") {
-      if (cover.panel !== null) {
+      if (suggesting && listBesideStory) {
+        closeSuggestions();
+      } else if (cover.panel !== null) {
         closePanel();
       } else if (suggesting) {
         closeSuggestions();
@@ -532,11 +582,16 @@ export function StoryBoard({
 
   return (
     <YStack
-      ref={page}
+      ref={pageRef}
       flex={1}
       position="relative"
       overflow="hidden"
-      {...(isWeb && { onKeyDown: pressKey })}
+      {...(isWeb && {
+        onKeyDown: pressKey,
+        onWheel: (event: unknown) => {
+          passWheelOn(event, scroller);
+        },
+      })}
     >
       <Behind inert={desk && layout.panel === "over" && cover.panel === "who"}>
         <StoryFrame
@@ -552,7 +607,7 @@ export function StoryBoard({
               buttonRef={turnBarButton}
               onPress={() => {
                 // iPadOS also counts a press here as a tap at the top, which scrolls to the start.
-                scroll.scroller.stay();
+                scroller.stay();
                 openPanel("details");
               }}
             />
@@ -571,7 +626,7 @@ export function StoryBoard({
               {...actions}
             />
           }
-          scroller={scroll.scroller}
+          scroller={scroller}
           onScrollPosition={(position) => {
             hideAgain(reading.moved(position));
           }}
@@ -617,6 +672,8 @@ export function StoryBoard({
               <Composer
                 writing={writing}
                 wide={wide}
+                areaRef={writingArea}
+                onAreaBlur={leaveWriting}
                 fieldRef={field}
                 placeRef={scroll.fieldRef}
                 caretRef={scroll.caretRef}
@@ -711,7 +768,11 @@ export function StoryBoard({
               />
             )
           }
-          writingTools={tools}
+          writingTools={
+            <YStack ref={toolsInDock} {...(isWeb && { onBlur: leaveWriting })}>
+              {tools}
+            </YStack>
+          }
           onWrite={write}
           onGoToArrived={reading.goToArrived}
           onHeight={setDockHeight}

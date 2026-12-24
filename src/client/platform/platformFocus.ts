@@ -51,6 +51,20 @@ export function focusIfLost(find: () => unknown): void {
   }
 }
 
+/** Whether focus, as it leaves an element, stays in one of `places`. */
+export function focusStaysIn(event: unknown, places: readonly unknown[]): boolean {
+  const goesTo =
+    event instanceof Object && "relatedTarget" in event && event.relatedTarget !== null
+      ? event.relatedTarget
+      : // Another window or tab took it: the page still has its place.
+        document.activeElement;
+
+  return (
+    goesTo instanceof Node &&
+    places.some((place) => place instanceof HTMLElement && place.contains(goesTo))
+  );
+}
+
 /** What has focus now, to give it back to once what it opens has gone. */
 export function focused(): unknown {
   return document.activeElement;

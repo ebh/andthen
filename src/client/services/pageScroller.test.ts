@@ -120,4 +120,81 @@ describe("createPageScroller", () => {
 
     expect(page.moved({ y: 1100 }).y).toBe(1100);
   });
+
+  it("moves for the reader from where it is, within the page, and leaves it in their hands", () => {
+    const { page, scrollTo } = scroller();
+    page.scrollTo(1000, true);
+    page.moved({ y: 400 });
+
+    page.moveBy(120, false);
+    page.moveBy(120, false);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 640, animated: false });
+    expect(page.isInHand()).toBe(true);
+    expect(page.isScrollingItself()).toBe(false);
+
+    page.moveBy(-5000, false);
+    expect(page.position().y).toBe(0);
+    page.moveBy(5000, true);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 2200, animated: true });
+    expect(page.position().y).toBe(0);
+  });
+
+  // A held Page Down asks again long before the page has finished the last one.
+  it("counts each quick press from where the last one is going", () => {
+    const { page, scrollTo } = scroller();
+
+    page.moveBy(600, true);
+    page.moved({ y: 90 });
+    page.moveBy(600, true);
+    page.moved({ y: 300 });
+    page.moveBy(600, true);
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 1800, animated: true });
+    expect(page.headingTo()).toBe(1800);
+    expect(page.isInHand()).toBe(true);
+    expect(page.isScrollingItself()).toBe(false);
+  });
+
+  it("counts a press from where the page was sending itself", () => {
+    const { page, scrollTo } = scroller();
+    page.scrollTo(1000, true);
+    page.moved({ y: 400 });
+
+    page.moveBy(600, true);
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 1600, animated: true });
+  });
+
+  it.each([
+    [
+      "the reader takes the page",
+      (page: PageScroller) => {
+        page.grabbed();
+      },
+    ],
+    [
+      "that has had time to end",
+      () => {
+        vi.advanceTimersByTime(900);
+      },
+    ],
+  ])("counts a press from where the page is once %s", (_what, act) => {
+    const { page, scrollTo } = scroller();
+    page.moveBy(600, true);
+    page.moved({ y: 90 });
+
+    act(page);
+    page.moveBy(600, true);
+
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 690, animated: true });
+  });
+
+  it("gives what it scrolls, until that has gone", () => {
+    const { page } = scroller();
+    expect(page.element()).not.toBeNull();
+
+    page.attach(null);
+
+    expect(page.element()).toBeNull();
+  });
 });

@@ -1,6 +1,14 @@
 import { useId, useState, type ReactNode, type Ref } from "react";
 import type { TextInputInstance } from "react-native";
-import { Label, Paragraph, VisuallyHidden, XStack, YStack, isWeb } from "tamagui";
+import {
+  Label,
+  Paragraph,
+  VisuallyHidden,
+  XStack,
+  YStack,
+  isWeb,
+  type TamaguiElement,
+} from "tamagui";
 
 import { caretInNewText } from "../../client/logic/caretInNewText";
 import { draftKeyAction } from "../../client/logic/draftKeys";
@@ -14,6 +22,9 @@ import { PassageField } from "./PassageField";
 interface ComposerProps {
   writing: Writing;
   wide: boolean;
+  areaRef: Ref<TamaguiElement>;
+  /** Hears focus leaving the field, or a tool that sits in the page. */
+  onAreaBlur: (event: unknown) => void;
   fieldRef: Ref<TextInputInstance>;
   placeRef: (node: unknown) => void;
   caretRef: (node: unknown) => void;
@@ -32,6 +43,8 @@ const PARAGRAPH_GAP = 32;
 export function Composer({
   writing,
   wide,
+  areaRef,
+  onAreaBlur,
   fieldRef,
   placeRef,
   caretRef,
@@ -90,7 +103,12 @@ export function Composer({
   };
 
   return (
-    <YStack w="100%" mt={startsParagraph ? PARAGRAPH_GAP : 0}>
+    <YStack
+      ref={areaRef}
+      w="100%"
+      mt={startsParagraph ? PARAGRAPH_GAP : 0}
+      {...(isWeb && { onBlur: onAreaBlur })}
+    >
       <VisuallyHidden aria-hidden>
         <Label htmlFor={fieldId}>Your passage</Label>
       </VisuallyHidden>

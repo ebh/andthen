@@ -66,6 +66,8 @@ export function PageScroll({
           scroller?.attach(node);
         }}
         flex={1}
+        // A click on the page then leaves focus on it, so it hears the keys that follow.
+        {...(isWeb && scroller !== undefined && { tabIndex: -1, outlineStyle: "none" })}
         contentContainerStyle={{ flexGrow: 1 }}
         contentInsetAdjustmentBehavior={ownsInsets ? "never" : "automatic"}
         automaticallyAdjustKeyboardInsets={isFocused && !ownsInsets}

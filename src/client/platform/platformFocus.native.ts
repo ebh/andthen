@@ -27,6 +27,10 @@ export function showInList(_target: unknown): void {}
 
 export function focusIfLost(_find: () => unknown): void {}
 
+export function focusStaysIn(_event: unknown, _places: readonly unknown[]): boolean {
+  return false;
+}
+
 export function focused(): unknown {
   return null;
 }

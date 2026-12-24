@@ -422,18 +422,46 @@ describe("StoryBoard on a desk", () => {
     const field = screen.getByLabelText("Your passage");
     expect(field).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Suggest" }));
+    const heading = screen.getByRole("heading", { name: "Suggestions" });
+    expect(heading).toHaveFocus();
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(heading).toHaveFocus();
     expect(await screen.findByRole("button", { name: "One." })).toBeInTheDocument();
     expect(announcement.getSnapshot()).toBe("3 suggestions");
 
-    await user.click(field);
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("heading", { name: "Suggestions" })).not.toBeInTheDocument();
+    expect(heading).not.toBeInTheDocument();
+    expect(field).toHaveFocus();
 
     await user.type(field, "Words");
     expect(screen.getByText("⌘↵")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "New paragraph" })).toBeInTheDocument();
+  });
+
+  // Pins that Escape closes one thing at a time, and the one the writer opened last.
+  it("closes suggestions before the list of passages beside them", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, { suggestions: ["One.", "Two.", "Three."] })),
+    );
+    const myTurn = storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER });
+    renderDesk({ ...myTurn, passages: view.passages });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Who wrote what" }));
+    await user.click(screen.getByRole("button", { name: "Write your passage" }));
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
+    await screen.findByRole("button", { name: "One." });
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("heading", { name: "Suggestions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Who wrote what" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Your passage")).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "Who wrote what" })).not.toBeInTheDocument();
   });
 
   it("keeps the rail's words to a waiting story when nobody else has joined", () => {

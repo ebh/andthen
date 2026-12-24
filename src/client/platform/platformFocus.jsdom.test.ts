@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { focusAtEnd } from "./platformFocus";
+import { focusAtEnd, focusStaysIn } from "./platformFocus";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -19,3 +19,40 @@ it("focuses a field after its last character, and says the caret moved", () => {
   expect(field.selectionStart).toBe(field.value.length);
   expect(heard).toHaveBeenCalled();
 });
+
+describe("focusStaysIn", () => {
+  it.each([
+    { title: "stays when it moves to something inside", to: "inside", stays: true },
+    { title: "leaves when it moves outside", to: "outside", stays: false },
+  ])("$title", ({ to, stays }) => {
+    const { place, buttons } = twoButtons();
+
+    expect(
+      focusStaysIn({ relatedTarget: to === "inside" ? buttons.inside : buttons.outside }, [
+        null,
+        place,
+      ]),
+    ).toBe(stays);
+  });
+
+  // A browser names nothing as next when its window loses focus, and gives focus back on return.
+  it.each([
+    { title: "stays while another window has it", focusKept: true },
+    { title: "leaves when nothing takes it", focusKept: false },
+  ])("$title", ({ focusKept }) => {
+    const { place, buttons } = twoButtons();
+    if (focusKept) {
+      buttons.inside.focus();
+    }
+
+    expect(focusStaysIn({ relatedTarget: null }, [place])).toBe(focusKept);
+  });
+});
+
+function twoButtons() {
+  const place = document.body.appendChild(document.createElement("div"));
+  const inside = place.appendChild(document.createElement("button"));
+  const outside = document.body.appendChild(document.createElement("button"));
+
+  return { place, buttons: { inside, outside } };
+}

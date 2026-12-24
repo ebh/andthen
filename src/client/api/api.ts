@@ -47,6 +47,13 @@ export type ApiFailure =
   // an error code (a proxy's HTML page, say).
   | { type: "unreadable"; status: number }
   | { type: "rejected"; status: number; code: PlainErrorCode }
+  // 403 `not_participant` from the story's page: this person has never joined it.
+  | {
+      type: "not_participant";
+      opening: string;
+      openingAuthorId: string;
+      writerNames: readonly string[];
+    }
   // An error body whose code this build doesn't know, from a newer Worker.
   | { type: "unknown_code"; status: number; code: string }
   // 426: the Worker no longer accepts this build's API level, so the app must be reloaded.
@@ -277,6 +284,15 @@ async function send<T>(
           openingAuthorId,
           openingIsMine,
         },
+      };
+    }
+
+    if ("writerNames" in data) {
+      const { opening, openingAuthorId, writerNames } = data;
+
+      return {
+        ok: false,
+        failure: { type: "not_participant", opening, openingAuthorId, writerNames },
       };
     }
 

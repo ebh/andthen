@@ -826,7 +826,7 @@ describe("createStory", () => {
 
     setSessionSource(SIGNED_IN);
     await vi.waitFor(() => {
-      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+      expect(story.getSnapshot()).toEqual({ type: "not_joined", story: null });
     });
   });
 
@@ -838,14 +838,14 @@ describe("createStory", () => {
     vi.stubGlobal("fetch", fetchMock);
     const { story } = openPage();
     await vi.waitFor(() => {
-      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+      expect(story.getSnapshot()).toEqual({ type: "not_joined", story: null });
     });
 
     setSessionSource({ ...SIGNED_IN, isSignedIn: false });
 
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(story.getSnapshot()).toEqual({ type: "not_joined" });
+      expect(story.getSnapshot()).toEqual({ type: "not_joined", story: null });
     });
   });
 
@@ -1001,6 +1001,15 @@ describe("otherAuthorsIn", () => {
     ],
     ["the opening's author of a story left behind", { ...left, openingAuthorId: "u1" }, ["u1"]],
     ["nobody when that author is unknown", { ...left, openingAuthorId: undefined }, []],
+    [
+      "the opening's author of a story not joined yet",
+      {
+        type: "not_joined",
+        story: { opening: "Once.", openingAuthorId: "u1", writerNames: ["Ana"] },
+      },
+      ["u1"],
+    ],
+    ["nobody when an older Worker says nothing of it", { type: "not_joined", story: null }, []],
     ["nobody before the story has loaded", { type: "loading" }, []],
   ])("names %s", (_name, load, expected) => {
     expect(otherAuthorsIn(load)).toEqual(expected);
@@ -1030,6 +1039,7 @@ describe("nextLoad", () => {
     openingAuthorId: undefined,
     openingIsMine: false,
   };
+  const openingAndWriters = { opening: "Once.", openingAuthorId: "u1", writerNames: ["Ana"] };
   const network: ApiFailure = { type: "network" };
 
   it.each<[string, StoryLoad, ApiResult<typeof view>, StoryLoad]>([
@@ -1044,7 +1054,13 @@ describe("nextLoad", () => {
       "a story this browser hasn't joined",
       loading,
       failed({ type: "rejected", status: 403, code: "not_participant" }),
-      { type: "not_joined" },
+      { type: "not_joined", story: null },
+    ],
+    [
+      "a story this browser hasn't joined, with what may be seen of it",
+      loading,
+      failed({ type: "not_participant", ...openingAndWriters }),
+      { type: "not_joined", story: openingAndWriters },
     ],
     [
       "a session the server refuses, on a first load",

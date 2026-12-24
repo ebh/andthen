@@ -512,8 +512,9 @@ describe("story access", () => {
       expect(response.status).toBe(404);
     });
 
-    it("answers 403 to a browser with no cookie, one that isn't in the story and a forged cookie, and shows them no story text", async () => {
-      const { storyId } = await twoPersonStory();
+    it("answers 403 to a browser with no cookie, one that isn't in the story and a forged cookie, and shows them only the opening and the writers", async () => {
+      const { ana, ben, storyId } = await twoPersonStory();
+      const { passages } = await readStory(ana, storyId);
       const stranger = newBrowser();
       const outsider = newBrowser();
       await createStory(outsider, nameInTest("Outsider"));
@@ -524,8 +525,12 @@ describe("story access", () => {
         const response = await browser.get(`/api/stories/${storyId}`);
 
         expect(response.status).toBe(403);
-        expect(await readError(response.clone())).toBe("not_participant");
-        expect(await response.text()).not.toContain("Once upon a time");
+        expect(await response.json()).toEqual({
+          error: "not_participant",
+          opening: "Once upon a time.",
+          openingAuthorId: passages[0]?.authorId,
+          writerNames: [ana.displayName, ben.displayName],
+        });
       }
     });
   });

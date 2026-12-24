@@ -341,6 +341,17 @@ describe("errorBodySchema", () => {
     expect(errorCodeSchema.options).toContain("left_story");
   });
 
+  it("carries the opening, its author and the writers with not_participant", () => {
+    const body = {
+      error: "not_participant",
+      opening: "Once.",
+      openingAuthorId: "u1",
+      writerNames: ["Ana", "Ben"],
+    };
+
+    expect(errorBodySchema.parse(body)).toEqual(body);
+  });
+
   it("accepts left_story from an older Worker that names no participant and no opening author", () => {
     const body = { error: "left_story", displayName: "Ana", opening: "Once." };
 

@@ -119,6 +119,16 @@ describe("error mapping", () => {
     });
   });
 
+  it("maps 403 not_participant to the opening and the writers", async () => {
+    const story = { opening: "Once.", openingAuthorId: "u1", writerNames: ["Ana", "Ben"] };
+    stubFetch(jsonResponse(403, { error: "not_participant", ...story }));
+
+    expect(await fetchStory("abc12")).toEqual({
+      ok: false,
+      failure: { type: "not_participant", ...story },
+    });
+  });
+
   it("maps 403 left_story from an older Worker to a failure with no participant and no opening author", async () => {
     stubFetch(
       jsonResponse(403, { error: "left_story", displayName: "Ana", opening: "Once upon a time." }),

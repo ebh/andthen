@@ -21,7 +21,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Participant:** someone who has joined a story. The same person in two stories is two participants. After a merge, a user can also hold a participant who has left a story the user is still in.
 - **Writer:** a participant who may write passages. Today every participant is a writer, so the role is not stored. A writer's user is the author of the passages they write.
 - **Display name:** the name shown beside a user's passages, in every story. A user chooses it once, when they start or join their first story. No two users share one, ignoring case.
-- **Invite link:** a story's URL, shared so others can join. Anyone with it can join. It is the same https link on the web and in the store apps.
+- **Invite link:** a story's URL, shared so others can join. Anyone with it sees the opening and the writers' names, and can join. It is the same https link on the web and in the store apps.
 - **Device token:** the random secret that identifies an anonymous user on one device. A browser carries it in the browser token cookie, and a store app sends it in a header. A user with an account has no device token.
 - **Browser token:** the cookie that carries the device token on the web. The code still says "browser token" in places where it means the device token (`hashBrowserToken`, `users.browser_token_hash`).
 - **Device user:** the user that this device's device token names. A device user is always anonymous, because attaching an account clears the user's device token.

@@ -1,6 +1,6 @@
-import type { StoryView, TurnView } from "../../shared/api";
+import type { NotParticipantErrorBody, StoryView, TurnView } from "../../shared/api";
 import { resolveTurn, turnEndsAt } from "../../shared/turnOrder";
-import type { LoadedStory } from "../db/typeSchemas";
+import type { LoadedStory, LoadedStoryWithPassages } from "../db/typeSchemas";
 import type { ParticipantRow, PassageRow } from "../db/rows";
 
 /**
@@ -23,6 +23,22 @@ export function buildStoryView(
     turn: buildTurnView(loaded, now),
     me: me.id,
     lastReadPassageId: me.lastReadPassageId,
+  };
+}
+
+/** What someone who has not joined the story sees of it. */
+export function openingAndWriters({
+  loaded,
+  passages: [opening],
+}: LoadedStoryWithPassages): Omit<NotParticipantErrorBody, "error"> {
+  if (opening === undefined) {
+    throw new Error(`Story ${loaded.story.id} has no passages`);
+  }
+
+  return {
+    opening: opening.text,
+    openingAuthorId: opening.authorId,
+    writerNames: loaded.activeParticipants.map(({ displayName }) => displayName),
   };
 }
 

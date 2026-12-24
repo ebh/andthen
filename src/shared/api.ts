@@ -316,7 +316,7 @@ export const errorCodeSchema = z.enum([
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
-/** Every code whose body is the code alone. */
+/** Every code whose body can be the code alone. */
 export const plainErrorCodeSchema = errorCodeSchema.exclude(["left_story"]);
 export type PlainErrorCode = z.infer<typeof plainErrorCodeSchema>;
 
@@ -336,8 +336,23 @@ export const leftStoryErrorBodySchema = z.object({
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;
 
+/**
+ * Sent with 403 `not_participant` to someone who opens the story's page and has never joined it: what
+ * the page shows them before they join. The names are of the writers who have not left, in turn order.
+ * The other routes send the code alone, and so does an older Worker.
+ */
+export const notParticipantErrorBodySchema = z.object({
+  error: z.literal("not_participant"),
+  opening: z.string(),
+  openingAuthorId: idSchema,
+  writerNames: z.array(z.string()),
+});
+export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;
+
 export const errorBodySchema = z.union([
   leftStoryErrorBodySchema,
+  // Before the plain code, which also fits this body and would drop what it carries.
+  notParticipantErrorBodySchema,
   z.object({ error: plainErrorCodeSchema }),
 ]);
 export type ErrorBody = z.infer<typeof errorBodySchema>;

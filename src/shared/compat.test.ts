@@ -97,14 +97,15 @@ describe("level 3 responses", () => {
 });
 
 describe("level 3 errors", () => {
-  it("has one fixture per code, except left_story, recorded with and without openingAuthorId", () => {
+  it("has one fixture per code, and a second for left_story and not_participant, whose bodies vary", () => {
     const codes = errorFixtures.map((body) => errorBodySchema.parse(body).error);
 
     expect(codes.filter((code) => code === "left_story")).toHaveLength(2);
-    expect(new Set(codes).size).toBe(codes.length - 1);
+    expect(codes.filter((code) => code === "not_participant")).toHaveLength(2);
+    expect(new Set(codes).size).toBe(codes.length - 2);
   });
 
-  it("includes client_outdated and left_story with its extra fields", () => {
+  it("includes client_outdated, and left_story and not_participant with their extra fields", () => {
     const bodies = errorFixtures.map((body) => errorBodySchema.parse(body));
 
     expect(bodies).toContainEqual({ error: "client_outdated" });
@@ -118,6 +119,12 @@ describe("level 3 errors", () => {
       displayName: "Ana",
       opening: "Once upon a time.",
       openingAuthorId: "u1",
+    });
+    expect(bodies).toContainEqual({
+      error: "not_participant",
+      opening: "Once upon a time.",
+      openingAuthorId: "u1",
+      writerNames: ["Ana", "Ben"],
     });
   });
 

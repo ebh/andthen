@@ -19,8 +19,8 @@ import { startStoryLive, type StoryLive } from "./storyLive";
 export type StoryLoad =
   | { type: "loading" }
   | { type: "loaded"; view: StoryView; refreshFailed: boolean }
-  // The story exists but this browser hasn't joined it.
-  | { type: "not_joined" }
+  // The story exists but this browser hasn't joined it. An older Worker says nothing about it.
+  | { type: "not_joined"; story: OpeningAndWriters | null }
   // The reader's session ended, or the server refuses it, so who they are in the story is not known.
   | SignedOut
   | { type: "not_found" }
@@ -37,6 +37,14 @@ export type StoryLoad =
   // `unanswered` when the wait for the server ran out. It may still answer, and the story then opens.
   // `retrying` once the reader has asked for another try.
   | { type: "failed"; failure: ApiFailure; unanswered?: true; retrying?: true };
+
+/** What the server tells someone about a story they have not joined. */
+export interface OpeningAndWriters {
+  opening: string;
+  openingAuthorId: string;
+  /** The writers who have not left, in turn order. */
+  writerNames: readonly string[];
+}
 
 /** `participantId` is who the reader was in the story, or null if this page never showed it. */
 export interface SignedOut {
@@ -289,6 +297,10 @@ export function otherAuthorsIn(load: StoryLoad): string[] {
     return passages.map(({ authorId }) => authorId).filter((authorId) => authorId !== myUserId);
   }
 
+  if (load.type === "not_joined") {
+    return load.story === null ? [] : [load.story.openingAuthorId];
+  }
+
   return load.type === "left" && load.openingAuthorId !== undefined && !load.openingIsMine
     ? [load.openingAuthorId]
     : [];
@@ -320,7 +332,12 @@ export function nextLoad(
 
   const { failure } = result;
   if (failure.type === "rejected" && failure.code === "not_participant") {
-    return ended ?? { type: "not_joined" };
+    return ended ?? { type: "not_joined", story: null };
+  }
+  if (failure.type === "not_participant") {
+    const { opening, openingAuthorId, writerNames } = failure;
+
+    return ended ?? { type: "not_joined", story: { opening, openingAuthorId, writerNames } };
   }
   if (isRefusedSession(failure)) {
     return ended ?? signedOutOf(previous);

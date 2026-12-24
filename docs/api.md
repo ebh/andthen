@@ -36,7 +36,7 @@ The `Location` of a participant, a passage, a block or a legal document acceptan
 
 ## Errors
 
-An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. `left_story` alone carries more: what the page needs to offer the way back without a second request. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
+An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Two carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `not_participant` from any other route is the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
 
 A write to a story is checked in this order, and the first failure answers:
 
@@ -119,7 +119,7 @@ The client sends its API level as `X-Api-Level` on every request. A level below 
 
 ## Blocking
 
-The server hides nothing. It lists the caller's blocks, and the client matches each `blockedUserId` against the author's user ID on a passage, a story summary and the `left_story` body. The list is not paged, because the client needs all of it.
+The server hides nothing. It lists the caller's blocks, and the client matches each `blockedUserId` against the author's user ID on a passage, a story summary and the `left_story` and `not_participant` bodies. The list is not paged, because the client needs all of it.
 
 - **The one exception is a push.** It quotes the story's opening on a lock screen, where nobody can choose to reveal it, so the quote is left out when the reader blocks the author.
 - **A merge can give a blocked author a new user ID,** and nothing tells the readers who blocked them. So the client fetches its list again whenever a page is about to show an author it has not seen, and shows "…" for that author until the list arrives (`src/client/services/blockList.ts`).

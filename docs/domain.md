@@ -11,9 +11,13 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Last read passage:** the furthest passage a participant has reached in a story. It only moves forward, until the participant leaves, which clears it. It follows the participant across their devices and is never shown to anyone else.
 - **Draft:** the text a turn holder has typed but not added to the story, or an opening whose story has not been started. It stays on their device until it is in a story.
 - **Contribution:** what a user adds to a story. Today every contribution is a passage. Edits, comments and votes will be contributions too (see "Reserved").
+- **Removed passage:** a passage nobody can read now, because we removed it or its author deleted their data. Its place in the story stays, and a short note stands in for the text. Not the same as an obscured passage, which only the reader who blocked its author sees that way.
 - **Author:** the user who wrote a passage. For who shares in a story's copyright, see Passage author.
 - **Contributor:** a user who has made at least one contribution of any kind. The last contributor is the participant whose user made the most recent contribution; the turn passes over them.
 - **Suggestion:** an AI-written passage offered to the turn holder. It only fills the text box; the participant decides what to send.
+- **Suggestion consent:** a user's yes to sending story text to the AI. Only a yes is kept.
+- **Content filter:** the check on text before it is saved or shown. It covers passages, openings, display names and suggestions.
+- **Report:** a participant telling us that a passage or a suggestion breaks the rules. The author is not told.
 
 ## People
 
@@ -32,6 +36,8 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Merge:** folding the device user into the account user. What the device user holds moves to the account user, and the device user is deleted. The account user keeps its display name and takes the device user's only when it has none. When both are writers in one story, the device user's participant leaves it first; joining the two participants into one is [#48](https://github.com/ebh/andthen/issues/48).
 - **Block:** one user chooses to hide another user's passages, in every story. They are hidden only from the user who blocks. It points from user to user, never at a participant. The blocked user is not told, and can still write and hold turns.
 - **Obscured:** how a passage or an opening shows when its author is blocked: a short label stands in for the text. Pressing a passage shows its text without unblocking the author. While the list of blocks can't be loaded, everyone else's text is obscured too. `src/client/platform/platformHiddenLabels.ts` and `src/client/logic/blockMessages.ts` have the labels.
+- **Suspended user:** a user we have stopped from writing. They are out of every story, and can't start, join, rejoin, write or ask for suggestions until the suspension is lifted. They can still delete their data.
+- **Deleted user:** what remains of a user after deletion, with no name or text. It keeps the places of their passages and turns in shared stories.
 - **`me`:** the reserved user ID in a path that means the user making the request.
 - **Session token:** the short-lived proof that a request comes from a signed-in account.
 - **My stories:** the stories a user is in and has not left, on every device that user is signed in on.

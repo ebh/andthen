@@ -30,7 +30,7 @@ paths:
 
 ## Native controls
 
-- `Host` is wired in `Composer.tsx`, which passes `seedColor={theme.primary.val}`. `src/ui` does not read `brandSeed` yet. Both schemes share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label.
+- Both schemes share the one `brand` ramp. `brandSeed` in `tamagui.config.ts` picks a step of it per scheme for `Host`'s `seedColor`, with a label colour, because one tint is both text on the page and a fill under a label. No `Host` in `src/ui` needs a seed today, so only the contrast test reads `brandSeed`.
 
 | Scheme | Fill                | As text on the page | Label on the fill                 |
 | ------ | ------------------- | ------------------- | --------------------------------- |

@@ -23,7 +23,6 @@ vi.mock("expo-router", async () => (await import("../testing/routerStub")).route
 // A browser has no header of its own, so the real one draws nothing to find.
 vi.mock("../shell/PlainHeader", () => ({ PlainHeader: () => <span>Way back</span> }));
 
-// A loaded story opens a live socket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
 // A story that failed to load is loaded again by itself, which would race with the presses here.
 // story.test.ts covers it.
 vi.mock("../../client/platform/platformRetryChance", () => ({
@@ -31,6 +30,12 @@ vi.mock("../../client/platform/platformRetryChance", () => ({
   onRetryChance: () => () => undefined,
 }));
 
+// A page saves how far its reader got two seconds later, which could be in the middle of another test.
+vi.mock("../../client/services/lastReadPassage", () => ({
+  lastReadPassage: { reach: () => undefined },
+}));
+
+// A loaded story opens a live socket; its logic is covered in live.test.ts and storyLive.jsdom.test.ts.
 vi.mock("../../client/services/storyLive", () => ({
   startStoryLive: () => ({ setTurnEnd: () => undefined, stop: () => undefined }),
 }));
@@ -664,7 +669,14 @@ function routeOf(url: string): Route {
     return "join";
   }
 
-  return url.endsWith("/rejoin") ? "rejoin" : "story";
+  if (url.endsWith("/rejoin")) {
+    return "rejoin";
+  }
+  if (/^\/api\/stories\/[^/]+$/.test(url)) {
+    return "story";
+  }
+
+  throw new Error(`No reply is stubbed for ${url}.`);
 }
 
 function defaultReply(route: Route): Response {

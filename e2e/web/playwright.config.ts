@@ -1,10 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { E2E_PORT, E2E_STATE_DIR } from "./server.ts";
+import { claimE2ePort } from "../../tools/dev/e2ePort.ts";
+import { E2E_STATE_DIR } from "./server.ts";
 
 // The app must be reached as `localhost`: only there is the cookie sent without `Secure`
 // (WebKit drops `__Host-` over HTTP), and every browser context gets its own cookie jar.
-const baseURL = `http://localhost:${E2E_PORT.toString()}`;
+const port = await claimE2ePort(process.env);
+const baseURL = `http://localhost:${port.toString()}`;
 const inCi = process.env["CI"] !== undefined;
 
 export default defineConfig({
@@ -31,7 +33,7 @@ export default defineConfig({
   webServer: {
     // `prepare` gives each run a fresh local D1 and a fresh export; the Worker then serves it. Remote
     // bindings stay off, so the `AI` binding needs no Cloudflare credentials.
-    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${E2E_PORT.toString()} --persist-to ${E2E_STATE_DIR}`,
+    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${port.toString()} --persist-to ${E2E_STATE_DIR}`,
     // Relative to this file: run from the repo root, where `wrangler.jsonc`, `.wrangler` and `dist` live.
     cwd: "../..",
     url: `${baseURL}/api/health`,

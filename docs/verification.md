@@ -41,7 +41,7 @@ The floor is per file, because a component can be tested through the one that re
 
 ## Web end to end tests
 
-Run `pnpm e2e:install` once to download Chromium. Each `pnpm e2e` run builds the app, makes a new local database and serves the build on port 4173, so it never touches the data of `pnpm dev`. On a failure, open `playwright-report/index.html` or `test-results/`. CI uploads both when the job fails.
+Run `pnpm e2e:install` once to download Chromium. Each `pnpm e2e` run builds the app, makes a new local database and serves the build on a free port, so it never touches the data of `pnpm dev`. Run it once at a time in one worktree: two runs there share the database and `dist/`. On a failure, open `playwright-report/index.html` or `test-results/`. CI uploads both when the job fails.
 
 ## Mutation tests
 

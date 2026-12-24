@@ -12,7 +12,7 @@ import {
 } from "tamagui";
 
 import { describeTimeLeft } from "../../client/logic/format";
-import { RAIL_WIDTH } from "../../client/logic/storyLayout";
+import { RAIL_EDGE, RAIL_TOP, RAIL_WIDTH } from "../../client/logic/storyLayout";
 import { canSkipTurn, headline, isMyTurn, turnHolder } from "../../client/logic/storyRules";
 import {
   departedWriters,
@@ -62,9 +62,9 @@ const ROOM_FOR_ACTIONS_AND_WRITERS = 660;
 const ROOM_WITH_TOUCH_TARGETS = 740;
 const DEPARTED_HEADING = 44;
 const RAIL_PADDING = {
-  paddingTop: 30,
+  paddingTop: RAIL_TOP,
   paddingRight: 20,
-  paddingLeft: 36,
+  paddingLeft: RAIL_EDGE,
   gap: 18,
 } as const;
 

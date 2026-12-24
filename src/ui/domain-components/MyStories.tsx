@@ -1,7 +1,11 @@
 import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
 import { describeStatus } from "../../client/logic/format";
-import { otherOpeningAuthors, type MoreStoriesStatus } from "../../client/services/myStories";
+import {
+  otherOpeningAuthors,
+  type MoreStoriesStatus,
+  type RefreshStatus,
+} from "../../client/services/myStories";
 import { useNow } from "../../client/hooks/useNow";
 import type { StorySummary } from "../../shared/api";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
@@ -15,18 +19,22 @@ interface MyStoriesProps {
   /** Whether the list goes on past `stories`. */
   hasMore: boolean;
   moreStatus: MoreStoriesStatus;
+  refresh: RefreshStatus;
   onShowMore: () => void;
 }
 
 const CLOCK_TICK_MS = 10_000;
 
 /** The stories this browser is in, each a link to its page, with whose turn it is. */
-export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStoriesProps) {
+export function MyStories({ stories, hasMore, moreStatus, refresh, onShowMore }: MyStoriesProps) {
   const now = useNow(CLOCK_TICK_MS);
 
   return (
     <YStack role="region" aria-label="Your stories" gap="6 md:10">
-      <H2 {...pageTitleStyle}>Your stories</H2>
+      <XStack flexWrap="wrap" items="center" justify="space-between">
+        <H2 {...pageTitleStyle}>Your stories</H2>
+        <RefreshLine refresh={refresh} />
+      </XStack>
       <BlocksLoadFailure hidesText={otherOpeningAuthors(stories).length > 0} />
       <YStack role="list" borderTopWidth={1} borderColor="border-color">
         {stories.map((story) => (
@@ -83,3 +91,18 @@ export function MyStories({ stories, hasMore, moreStatus, onShowMore }: MyStorie
     </YStack>
   );
 }
+
+/**
+ * Says that the list may be an old one. Its two short lines fit beside the heading, within its height,
+ * so nothing moves as they come and go.
+ */
+function RefreshLine({ refresh }: { refresh: RefreshStatus }) {
+  return (
+    <YStack role="status" items="flex-end" ml="auto">
+      {refresh !== "ok" && <Paragraph {...REFRESH_STYLE}>Couldn’t refresh.</Paragraph>}
+      {refresh === "retrying" && <Paragraph {...REFRESH_STYLE}>Trying again…</Paragraph>}
+    </YStack>
+  );
+}
+
+const REFRESH_STYLE = { color: "muted", fontSize: 12, lineHeight: "16px" } as const;

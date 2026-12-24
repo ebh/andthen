@@ -20,10 +20,14 @@ interface Screen {
 }
 
 export const RAIL_WIDTH = 272;
+export const RAIL_EDGE = 36;
+export const RAIL_TOP = 30;
+export const PAGE_EDGE = 20;
 export const STORY_COLUMN = 600;
 export const MARGIN_GAP = 32;
 export const MARGIN_WIDTH = 144;
 
+const WORDMARK_TOP_IN_BAR = 8;
 const PAD_MIN_WIDTH = 768;
 // A phone on its side is as wide as a small tablet, but nowhere near as tall.
 const PAD_MIN_HEIGHT = 500;
@@ -45,6 +49,16 @@ export function storyLayout({ isWeb, width, height, textScale }: Screen): StoryL
     narrowPhone: !isWeb && Math.min(width, height) <= NARROW_PHONE_MAX_WIDTH,
     barRoom: barRoom(width),
   };
+}
+
+/**
+ * Where the wordmark stands in a browser: at the top of the rail, or in the bar of a page with none.
+ * The home page puts its own there too, so it holds still as a reader goes between a story and home.
+ */
+export function wordmarkPlace({ kind, sideRoom }: StoryLayout): { left: number; top: number } {
+  return kind === "desk"
+    ? { left: sideRoom + RAIL_EDGE, top: RAIL_TOP }
+    : { left: PAGE_EDGE, top: WORDMARK_TOP_IN_BAR };
 }
 
 function barRoom(width: number): StoryLayout["barRoom"] {

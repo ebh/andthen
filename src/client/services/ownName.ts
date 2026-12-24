@@ -1,10 +1,15 @@
-import { fetchMe } from "../api/api";
+import { fetchMe, isRefusedSession } from "../api/api";
 import { createLatestRequest } from "../logic/latestRequest";
 import type { UserNameLoad } from "../logic/userName";
 import { onDeviceUserAdded } from "./account";
+import { createKeptValue, dropKeptValues, onKeptValuesDropped } from "./keptValue";
+import { onSessionEnd } from "./sessionToken";
 import { createStore, type Store } from "./store";
 
 const LOADING: UserNameLoad = { type: "loading" };
+
+/** The name as it was last loaded, for the next form that asks for it. */
+export const keptName = createKeptValue<UserNameLoad>();
 
 export interface OwnNameStore extends Store<UserNameLoad> {
   /** Goes back to loading and fetches the name again. */
@@ -13,22 +18,36 @@ export interface OwnNameStore extends Store<UserNameLoad> {
 
 /**
  * The user's display name, loaded when the form that shows it mounts, again each time `onReturn`
- * says the reader came back, and in place after a device user is added to the account.
+ * says the reader came back, and after a device user is added to the account. The last two are in place.
+ * When the session ends it is loaded afresh, for whoever is left.
  */
 export function createOwnName(onReturn: (listener: () => void) => () => void): OwnNameStore {
   const latest = createLatestRequest();
 
-  const name = createStore(LOADING, () => {
+  const name = createStore(keptName.get() ?? LOADING, () => {
     fetchName();
     // Joining an account can give the user the account's name. Refetched in place, so a form on
     // screen doesn't flash back to loading.
     const stopAdded = onDeviceUserAdded(fetchName);
-    const stopReturn = onReturn(reload);
+    const stopReturn = onReturn(() => {
+      name.update((load) => keptName.get() ?? (load.type === "failed" ? LOADING : load));
+      fetchName();
+    });
+    const stopSessionEnd = onSessionEnd(reload);
+    const stopDropped = onKeptValuesDropped(() => {
+      latest.cancel();
+      // No name is on screen, and one just refused would only be refused again.
+      if (name.getSnapshot().type !== "failed") {
+        reload();
+      }
+    });
 
     return () => {
       latest.cancel();
       stopAdded();
       stopReturn();
+      stopSessionEnd();
+      stopDropped();
     };
   });
 
@@ -38,12 +57,25 @@ export function createOwnName(onReturn: (listener: () => void) => () => void): O
     void (async () => {
       const result = await fetchMe();
       // A reply that a newer request has overtaken is dropped.
-      if (isLatest()) {
-        name.update(() =>
-          result.ok
-            ? { type: "loaded", displayName: result.value.displayName }
-            : { type: "failed", failure: result.failure },
-        );
+      if (!isLatest()) {
+        return;
+      }
+
+      if (result.ok) {
+        const load: UserNameLoad = { type: "loaded", displayName: result.value.displayName };
+        keptName.keep(load);
+        name.update(() => load);
+        return;
+      }
+
+      const { failure } = result;
+      const isRefused = isRefusedSession(failure);
+      // A name that can't be fetched again is still the name, unless its account is signed out.
+      name.update((shown) =>
+        shown.type === "loaded" && !isRefused ? shown : { type: "failed", failure },
+      );
+      if (isRefused) {
+        dropKeptValues();
       }
     })();
   }

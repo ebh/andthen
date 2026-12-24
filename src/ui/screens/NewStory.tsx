@@ -24,10 +24,14 @@ import {
   describeNameProblem,
 } from "../../client/logic/messages";
 import { nameIsSettled, nameToSend, nameWasStale } from "../../client/logic/userName";
+import { wordmarkPlace } from "../../client/logic/storyLayout";
+import { useHasWaited } from "../../client/hooks/useHasWaited";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useUserName } from "../../client/hooks/useUserName";
+import { createKeptValue } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
 import { onScreenReturn } from "../../client/services/screenReturn";
 import { LengthLine } from "../domain-components/LengthLine";
@@ -41,9 +45,16 @@ import { useKeepAboveKeyboard } from "../shell/useKeepAboveKeyboard";
 import { Wordmark } from "../shell/Wordmark";
 import { landingHeadlineStyle, pageTitleStyle } from "../shell/textStyles";
 
+/** How far the list's heading starts below the top of the wordmark. */
+const LIST_BELOW_WORDMARK = 199;
+
+/** How far down the page its reader was, for their way back from a story. */
+const keptPlace = createKeptValue<number>();
+
 /** `/`: pick a name, write the opening passage, get an invite link. */
 export function NewStory() {
   const { isSignedIn } = useAccountSession();
+  const hasStarted = useRef(false);
 
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something
@@ -51,15 +62,31 @@ export function NewStory() {
   // state starts the page at its true position, at the cost of a name or passage typed before
   // signing in.
   return (
-    <PageScroll key={isSignedIn === true ? "signed-in" : "signed-out"}>
-      <NewStoryPage />
+    <PageScroll
+      key={isSignedIn === true ? "signed-in" : "signed-out"}
+      startAt={keptPlace.get() ?? 0}
+      onScrollPosition={({ y }) => {
+        if (!hasStarted.current) {
+          keptPlace.keep(y);
+        }
+      }}
+    >
+      <NewStoryPage
+        onStarted={() => {
+          // The new story is at the top of the list, so that is where the way back goes.
+          hasStarted.current = true;
+          keptPlace.drop();
+        }}
+      />
     </PageScroll>
   );
 }
 
 /** The page's content. It sits under `PageScroll` so the form can scroll the page clear of the keyboard. */
-function NewStoryPage() {
+function NewStoryPage({ onStarted }: { onStarted: () => void }) {
   const router = useRouter();
+  const media = useMedia();
+  const place = wordmarkPlace(useStoryLayout());
   const openingId = useId();
   const lengthLabelId = useId();
   const navigation = useNavigation();
@@ -71,7 +98,7 @@ function NewStoryPage() {
   const [opening, setOpening] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const { load: stories, reload, loadMore, moreStatus } = useMyStories(onReturn);
+  const { load: stories, reload, loadMore, moreStatus, refresh } = useMyStories(onReturn);
   const blocksKnown = useBlocksAnswered(
     stories.type === "loaded" ? otherOpeningAuthors(stories.stories) : null,
   );
@@ -79,6 +106,15 @@ function NewStoryPage() {
   const { onTargetLayout, ...keyboardClearance } = useKeepAboveKeyboard(form);
   const hasStories = stories.type === "loaded" && stories.stories.length > 0;
   const storiesLoading = stories.type === "loading" || (stories.type === "loaded" && !blocksKnown);
+  const answersIn = !storiesLoading && userName.type !== "loading";
+  // The answers decide how much goes above the opening's field, and it must not move under someone who
+  // has started to type. A form that may move is better than none, so it waits only so long. The store
+  // apps keep the form up, as their tests and gestures expect.
+  const hasWaited = useHasWaited();
+  const [formShown, setFormShown] = useState(!isWeb || answersIn);
+  if ((answersIn || hasWaited) && !formShown) {
+    setFormShown(true);
+  }
   const length = passageLength(opening);
   const tooLong = length > MAX_PASSAGE_LENGTH;
   const canSubmit = validatePassage(opening).ok && nameIsSettled(userName);
@@ -102,6 +138,7 @@ function NewStoryPage() {
         // The story page opens over this one. Left up, the keyboard would still be there, with this
         // page scrolled to the form, when the writer swipes back.
         Keyboard.dismiss();
+        onStarted();
         router.push(`/${result.value.storyId}`);
         setSubmitting(false);
         setOpening("");
@@ -123,14 +160,14 @@ function NewStoryPage() {
 
   return (
     <XStack bg="background" grow={1} flexDirection="column md:row">
-      <YStack flex="md:1.1" px={isWeb ? "5 md:16" : "5"} py="5 md:12">
+      <YStack
+        flex="md:1.1"
+        {...(isWeb ? { pl: place.left, pr: "5 md:16", pt: place.top } : { px: "5", pt: "5 md:12" })}
+        pb="5 md:12"
+      >
         <Wordmark />
         <SignInStatus onSignedOut={reloadAfterSignOut} />
-        {storiesLoading && (
-          <YStack role="status" aria-label="Loading your stories" mt="8 md:24" items="flex-start">
-            <Spinner color="primary" aria-label="Loading your stories" />
-          </YStack>
-        )}
+        {storiesLoading && <LoadingStories />}
         {stories.type === "loaded" &&
           blocksKnown &&
           (stories.stories.length === 0 ? (
@@ -141,6 +178,7 @@ function NewStoryPage() {
                 stories={stories.stories}
                 hasMore={stories.nextCursor !== null}
                 moreStatus={moreStatus}
+                refresh={refresh}
                 onShowMore={loadMore}
               />
             </YStack>
@@ -163,52 +201,78 @@ function NewStoryPage() {
         theme="level2"
         bg="background"
         px="5 md:16"
-        py="10 md:16"
+        {...(isWeb && media.md
+          ? // Level with the list beside it. Halfway down, it would move as the list came in.
+            { pt: place.top + LIST_BELOW_WORDMARK, pb: "16", justify: "flex-start" }
+          : { py: "10 md:16", justify: "center" })}
         items="center"
-        justify="center"
       >
-        <Form onSubmit={start} maxW="narrow" w="100%">
-          <YStack
-            ref={form}
-            gap="4"
-            onLayout={(event) => {
-              onTargetLayout(event, opening);
-            }}
-          >
-            <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
-            <NameField load={userName} reload={reloadUserName} value={name} onChange={setName} />
-            <YStack gap="2">
-              <Label htmlFor={openingId}>Opening passage</Label>
-              <PassageField
-                id={openingId}
-                label="Opening passage"
-                value={opening}
-                onChange={setOpening}
-                describedBy={lengthLabelId}
-                invalid={tooLong}
-                {...keyboardClearance}
+        {formShown && (
+          <Form onSubmit={start} maxW="narrow" w="100%">
+            <YStack
+              ref={form}
+              gap="4"
+              onLayout={(event) => {
+                onTargetLayout(event, opening);
+              }}
+            >
+              <H2 {...pageTitleStyle}>{hasStories ? "Start a new story" : "Start a story"}</H2>
+              <NameField
+                load={userName}
+                reload={reloadUserName}
+                value={name}
+                onChange={setName}
+                hasWaited={hasWaited}
               />
+              <YStack gap="2">
+                <Label htmlFor={openingId}>Opening passage</Label>
+                <PassageField
+                  id={openingId}
+                  label="Opening passage"
+                  value={opening}
+                  onChange={setOpening}
+                  describedBy={lengthLabelId}
+                  invalid={tooLong}
+                  {...keyboardClearance}
+                />
+              </YStack>
+              <LengthLine length={length} labelId={lengthLabelId} />
+              <Form.Trigger asChild>
+                <Button
+                  size="xl"
+                  theme="brand"
+                  disabled={!canSubmit}
+                  aria-busy={submitting}
+                  w="100% md:auto"
+                  self="flex-end"
+                >
+                  {submitting ? "Starting…" : "Start the story"}
+                </Button>
+              </Form.Trigger>
+              <Paragraph role="alert" minH="6" color="error">
+                {error}
+              </Paragraph>
             </YStack>
-            <LengthLine length={length} labelId={lengthLabelId} />
-            <Form.Trigger asChild>
-              <Button
-                size="xl"
-                theme="brand"
-                disabled={!canSubmit}
-                aria-busy={submitting}
-                w="100% md:auto"
-                self="flex-end"
-              >
-                {submitting ? "Starting…" : "Start the story"}
-              </Button>
-            </Form.Trigger>
-            <Paragraph role="alert" minH="6" color="error">
-              {error}
-            </Paragraph>
-          </YStack>
-        </Form>
+          </Form>
+        )}
       </YStack>
     </XStack>
+  );
+}
+
+function LoadingStories() {
+  const waited = useHasWaited();
+
+  return (
+    <YStack
+      role="status"
+      aria-label="Loading your stories"
+      mt="8 md:24"
+      items="flex-start"
+      opacity={waited ? 1 : 0}
+    >
+      <Spinner color="primary" aria-label="Loading your stories" />
+    </YStack>
   );
 }
 

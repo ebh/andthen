@@ -72,7 +72,7 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
   }
 
   if (load.type === "not_found") {
-    return <NotFound message="That story doesn’t exist. Check the link and try again." />;
+    return <NotFound missing="story" />;
   }
   if (load.type === "not_joined") {
     return (

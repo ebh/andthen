@@ -8,13 +8,13 @@ import { UpdateReady } from "./UpdateReady";
 
 const appUpdate = vi.hoisted(() => ({
   updateReady: false,
-  applyUpdate: vi.fn<() => Promise<void>>(),
+  applyUpdate: vi.fn<() => Promise<void>>().mockResolvedValue(),
 }));
 vi.mock("../../client/platform/platformAppUpdate", () => ({ useAppUpdate: () => appUpdate }));
 
 afterEach(() => {
   appUpdate.updateReady = false;
-  appUpdate.applyUpdate.mockReset();
+  appUpdate.applyUpdate.mockReset().mockResolvedValue();
   setClientOutdated(false);
 });
 
@@ -38,9 +38,12 @@ describe("UpdateReady", () => {
     expect(status).toHaveTextContent("A new version is ready.");
     expect(status).toContainElement(screen.getByRole("button", { name: "Update" }));
 
+    // Refused: the bar stays for another press. An unhandled rejection would fail this test.
+    appUpdate.applyUpdate.mockRejectedValueOnce(new Error("refused"));
     await user.click(screen.getByRole("button", { name: "Update" }));
 
     expect(appUpdate.applyUpdate).toHaveBeenCalledTimes(1);
+    expect(status).toHaveTextContent("A new version is ready.");
 
     act(() => {
       setClientOutdated(true);

@@ -35,7 +35,8 @@ export function UpdateReady() {
             variant="outlined"
             size="xl"
             onPress={() => {
-              void applyUpdate();
+              // A refused restart leaves the bar up, so the person can press again.
+              applyUpdate().catch(() => undefined);
             }}
           >
             Update

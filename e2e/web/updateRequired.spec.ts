@@ -12,7 +12,7 @@ test("a Worker that refuses the app's API level replaces the page with an update
 
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { level: 2, name: "Update to continue" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Update to carry on" })).toBeVisible();
 
   await page.evaluate(() => caches.open("stale"));
 
@@ -21,7 +21,7 @@ test("a Worker that refuses the app's API level replaces the page with an update
     page.getByRole("button", { name: "Update now" }).click(),
   ]);
 
-  await expect(page.getByRole("heading", { level: 2, name: "Update to continue" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Update to carry on" })).toBeVisible();
   // With no service worker to hand over to, "Update now" also clears what the page cached.
   expect(await page.evaluate(() => caches.keys())).toStrictEqual([]);
 });

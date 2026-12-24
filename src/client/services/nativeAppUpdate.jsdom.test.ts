@@ -168,13 +168,13 @@ describe("createNativeAppUpdate, update already downloaded or reload refused", (
     expect(notified).not.toHaveBeenCalled();
   });
 
-  // Pins that a refused restart does not reject into the button's handler, and that the notice
-  // stays so the person can tap again.
-  it("swallows a refused reload and keeps the update waiting", async () => {
+  // Pins that a refused restart is told to whoever asked for it, so that the update screen can say so
+  // at once, and that the notice stays so the person can tap again.
+  it("rejects when the reload is refused and keeps the update waiting", async () => {
     const { appUpdate, environment } = setUp({ reloadFails: true });
     await appUpdate.start();
 
-    await expect(appUpdate.apply()).resolves.toBeUndefined();
+    await expect(appUpdate.apply()).rejects.toBeInstanceOf(Error);
 
     expect(environment.reload).toHaveBeenCalledTimes(1);
     expect(appUpdate.getSnapshot()).toBe(true);

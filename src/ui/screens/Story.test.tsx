@@ -128,18 +128,18 @@ describe("Story", () => {
     api.queue("story", jsonResponse(404, { error: "not_found" }));
     const { rerender } = renderPage(<Story />);
 
-    expect(await screen.findByText(/That story doesn’t exist/)).toBeInTheDocument();
+    expect(await screen.findByText(/There’s no story at this address/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.getByRole("heading", { level: 2, name: "Not found" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a new story" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("heading", { level: 2, name: "No story here" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "And then…" })).toHaveAttribute("href", "/");
 
     params["storyId"] = "nowhere";
     rerender(inTheme(<Story />));
 
-    expect(screen.getByText("There’s nothing at this address.")).toBeInTheDocument();
-    expect(screen.queryByText(/That story doesn’t exist/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start a new story" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("heading", { name: "Nothing here" })).toBeInTheDocument();
+    expect(screen.queryByText(/There’s no story at this address/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute("href", "/");
     expect(api.urls("story")).toEqual(["/api/stories/abc12"]);
   });
 
@@ -555,12 +555,17 @@ describe("a passage that was added when the story can't be loaded again", () => 
 // it was lost, or the writer left on another device. Rejoining would bring the words back.
 describe("a page shown where the story was", () => {
   it.each([
-    { page: "an address that is no story ID", storyId: "nowhere", reply: null, says: "Not found" },
+    {
+      page: "an address that is no story ID",
+      storyId: "nowhere",
+      reply: null,
+      says: "Nothing here",
+    },
     {
       page: "a missing story",
       storyId: "abc12",
       reply: jsonResponse(404, { error: "not_found" }),
-      says: "Not found",
+      says: "No story here",
     },
     {
       page: "a story to join",

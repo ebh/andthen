@@ -11,8 +11,8 @@ const ONE_STORY_PAGE = (name: string): string => name;
 
 /**
  * The iOS native stack: a header with a large title, the system back button and swipe back. Each
- * route sets its own title; the story has none, so the story is the page and the header stays
- * quiet above it.
+ * route sets its own title. The story has none, so the header stays quiet above it, and neither has a
+ * page whose own heading says what it is.
  */
 export function AppNavigator() {
   const theme = useTheme();
@@ -35,7 +35,7 @@ export function AppNavigator() {
         options={{ title: "", headerBackTitle: "Your stories" }}
       />
       <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
-      <Stack.Screen name="+not-found" options={{ title: "Not found" }} />
+      <Stack.Screen name="+not-found" options={{ title: "", headerBackTitle: "Your stories" }} />
     </Stack>
   );
 }

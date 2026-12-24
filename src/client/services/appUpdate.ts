@@ -14,7 +14,8 @@ export interface AppUpdate {
    * Switches to the newer version and restarts. On the web, with none waiting or one that does not
    * take over in time, it clears the service worker and its caches and reloads, so the page comes
    * fresh from the network. When another tab has switched already, a reload is enough. In a store app,
-   * with none downloaded, it does nothing.
+   * with none downloaded, it does nothing. Rejects when a store app refuses to restart: the update
+   * then still applies at its next cold start.
    */
   apply: () => Promise<void>;
   subscribe: (listener: () => void) => () => void;

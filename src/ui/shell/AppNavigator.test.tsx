@@ -62,7 +62,10 @@ describe("app navigation", () => {
     });
     expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
     expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
-    expect(screens.get("+not-found")).toMatchObject({ title: "Not found" });
+    expect(screens.get("+not-found")).toMatchObject({
+      title: "",
+      headerBackTitle: "Your stories",
+    });
   });
 
   // Pins that opening one story from another, by a link or a notification, does not stack pages. The

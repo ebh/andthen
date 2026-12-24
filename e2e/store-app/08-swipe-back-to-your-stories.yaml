@@ -9,11 +9,15 @@ appId: page.andthen.app
 - swipe:
     start: 1%, 50%
     end: 80%, 50%
+# "Share invite link" is on the story page and not in the list, so it tells the two apart.
 - extendedWaitUntil:
-    visible: "Start a new story|Start a story"
+    notVisible: "Share invite link"
     timeout: 10000
-# Other stories in the list wait for someone too, so the story page is told apart by its own text.
-- assertNotVisible: "Nobody else has joined yet.*"
 # The home page stays mounted under the story, so it must come back reloaded, with no stuck button.
-- assertNotVisible: "Starting…"
-- assertVisible: "Your stories"
+# How far down the page the new row and the button are depends on how many stories the phone has.
+- runFlow:
+    file: subflows/scroll-to-story.yaml
+    env:
+      OPENING: The lamp went out one page early ${output.stamp}.
+- scrollUntilVisible:
+    element: "Start the story"

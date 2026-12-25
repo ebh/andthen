@@ -1,17 +1,13 @@
 import { REPORT_REASON_LABELS } from "../../shared/reports";
 import type { ReportDetailsRow } from "../db/rows";
 import { isRecordId } from "../ids";
+import { quoted } from "./quoted";
 
 /** A plain-text email about one report. */
 export interface ReportEmail {
   subject: string;
   text: string;
 }
-
-/** Short enough that a mail app is unlikely to wrap a quoted line into one with no `>` before it. */
-const QUOTE_WIDTH = 40;
-
-const LINE_BREAK = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/u;
 
 /**
  * The email for a report. The reported text comes last, quoted, so that nothing typed in it can
@@ -48,20 +44,4 @@ export function reportEmail(report: ReportDetailsRow, environment: string): Repo
       ...quoted(report.text),
     ].join("\n"),
   };
-}
-
-// A line that fits, else up to its last space that does, else a word cut to the width.
-const QUOTE_PIECE = new RegExp(
-  `.{1,${QUOTE_WIDTH.toString()}}$|.{0,${(QUOTE_WIDTH - 1).toString()}} |.{${QUOTE_WIDTH.toString()}}`,
-  "gu",
-);
-
-// Control and direction-changing characters are dropped, and runs of space become one, so padding
-// can't push words onto a line of their own.
-function quoted(text: string): string[] {
-  return text.split(LINE_BREAK).flatMap((line) => {
-    const clean = line.replaceAll(/\s+/gu, " ").replaceAll(/[\p{Cc}\p{Bidi_Control}]/gu, "");
-
-    return (clean.match(QUOTE_PIECE) ?? [""]).map((piece) => `> ${piece}`);
-  });
 }

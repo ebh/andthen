@@ -29,3 +29,6 @@ AI_PROVIDER=fake
 # Reports. Where `pnpm dev` pretends to send a report: it logs the email and sends nothing. Without
 # it the Worker logs that the email was not sent.
 # REPORT_INBOX=owner@example.com
+# The secret `pnpm moderate --env local` sends, at least 32 characters; make one with
+# `openssl rand -hex 32`. Without it the Worker refuses every moderation request.
+# MODERATION_SECRET=

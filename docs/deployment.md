@@ -81,6 +81,36 @@ Each environment has its own VAPID key pair, so a leak in preview cannot send as
 
 The iOS app's notifications go through Expo's push service, which signs with an APNs key held on EAS. Nothing in the repo or the Worker holds it. To make or replace it, run `pnpm eas credentials --platform ios` and open its Push Notifications menu. Android needs credentials of its own ([#275](https://github.com/ebh/andthen/issues/275)).
 
+## Moderation
+
+A report is stored, then emailed to the owner, who acts on it with `pnpm moderate`.
+
+### The secrets
+
+Each of `preview` and `production` has two, and they differ between the two:
+
+- `MODERATION_SECRET` lets `pnpm moderate` in. Make one with `openssl rand -hex 32`; under `MODERATION_SECRET_MIN_LENGTH` characters refuses everyone. Keep it in a password manager, then paste it at the prompt: `pnpm wrangler secret put MODERATION_SECRET --env production` (or `preview`).
+- `REPORT_INBOX` is where report emails go: `pnpm wrangler secret put REPORT_INBOX --env production`.
+
+To set up the email, once:
+
+1. Turn on Email Routing for `andthen.page`, so that mail can be sent from `reports@andthen.page`.
+2. In the dashboard, open Compute, Email Service, Email Routing, Destination Addresses, add the inbox and confirm it from the email that arrives. The Free plan sends only to a confirmed address.
+3. Set the two secrets.
+4. Under the domain's Email Service settings, turn off "Enable email preview", so that Cloudflare keeps no copy of a report's text.
+
+- **Without `REPORT_INBOX`, or with an address that isn't confirmed,** reports are still stored and the logs say "Report email not sent" with a code. `pnpm moderate` lists them.
+- **Without `MODERATION_SECRET`,** every moderation request answers 401.
+- **A sent email can still be filtered as spam.** Run `reports` now and then.
+
+### The commands
+
+`pnpm moderate --env <environment> <command> [id]`, with that environment's secret in `MODERATION_SECRET`. Running it with no arguments lists the commands.
+
+- **`local`** finds the running `pnpm dev` in this folder. Give it a secret in `.dev.vars` (`.dev.vars.example`), where `pnpm dev` also logs each report email.
+- **`preview`** also needs `MODERATION_PREVIEW_ORIGIN`, the preview Worker's `https` address on `workers.dev`.
+- **`production`** asks for a typed `yes` before it changes anything.
+
 ## Clerk accounts
 
 Two Clerk instances serve the three setups: the development instance serves local and preview, and the production instance serves `app.andthen.page`. A fresh clone needs no Clerk setup, and its sign-ups land in the project's development instance. The Worker and the apps use no Clerk secret key; only the dev tools take one, the development instance's (`.dev.vars.example`).

@@ -64,7 +64,7 @@ may contain anything.
     expect(text).toContain("remove");
   });
 
-  it.each(["\n", "\r\n", "\r", "\v", "\f", "\u0085", "\u2028", "\u2029"])(
+  it.each(["\n", "\r\n", "\r", "\f", "\u0085", "\u2028", "\u2029"])(
     "quotes what follows the line break %j",
     (lineBreak) => {
       expect(quotedLines(`one${lineBreak}two`)).toEqual(["> one", "> two"]);
@@ -76,7 +76,7 @@ may contain anything.
   });
 
   it("drops control and direction characters and collapses space", () => {
-    expect(quotedLines("a\u0007b\u202Ec\u2066d   \t  e\u00A0\u00A0f")).toEqual(["> abcd e f"]);
+    expect(quotedLines("a\u0007b\u202Ec\u2066d   \t\v  e\u00A0\u00A0f")).toEqual(["> abcd e f"]);
   });
 
   it("starts every line it wraps with the quote mark, padding or not", () => {

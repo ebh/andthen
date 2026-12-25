@@ -38,12 +38,13 @@ export function createTextPlaces(): TextPlaces {
       changed.observe(body, { childList: true, subtree: true, characterData: true });
     }
     // A font that swaps in can move a line break without changing any height.
-    document.fonts.addEventListener("loadingdone", measure);
+    const { fonts } = document;
+    fonts.addEventListener("loadingdone", measure);
 
     return () => {
       resized.disconnect();
       changed.disconnect();
-      document.fonts.removeEventListener("loadingdone", measure);
+      fonts.removeEventListener("loadingdone", measure);
     };
   });
 

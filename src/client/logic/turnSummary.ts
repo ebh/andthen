@@ -68,8 +68,9 @@ export function turnWriters(view: StoryView): TurnWriter[] {
 export function departedWriters(view: StoryView): DepartedWriter[] {
   const present = new Set(view.participants.map(({ userId }) => userId));
   const departed = new Map<string, DepartedWriter>();
-  for (const { authorId, authorName } of view.passages) {
-    if (!present.has(authorId)) {
+  // Someone who deleted their data is not someone who left: nothing of theirs is here to know them by.
+  for (const { authorId, authorName, authorDeleted } of view.passages) {
+    if (!present.has(authorId) && authorDeleted !== true) {
       departed.set(authorId, {
         userId: authorId,
         displayName: authorName,

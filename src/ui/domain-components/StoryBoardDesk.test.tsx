@@ -306,6 +306,31 @@ describe("StoryBoard on a desk", () => {
     expect(screen.queryByRole("region", { name: "Who wrote what" })).not.toBeInTheDocument();
   });
 
+  // Someone who deleted their data is nobody to block: their name is free for anyone to take.
+  it("offers no block on an author who deleted their data", async () => {
+    setViewport(INSTEAD, 900);
+    const deleted = { authorName: "Deleted user", authorDeleted: true, removed: true, text: "" };
+    renderDesk({
+      ...view,
+      passages: view.passages.map((passage) =>
+        passage.id === "c1" ? { ...passage, ...deleted } : passage,
+      ),
+    });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Deleted user, passage 1" }));
+    expect(screen.queryByRole("button", { name: "Block" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Who wrote what" }));
+    const panel = screen.getByRole("region", { name: "Who wrote what" });
+    await user.click(within(panel).getByRole("button", { name: /This passage was removed\./ }));
+    expect(within(panel).queryByRole("button", { name: /^Block/ })).not.toBeInTheDocument();
+
+    const writers = within(panel).getByRole("group", { name: "Writers" });
+    await user.click(within(writers).getByRole("button", { name: "Deleted user" }));
+    expect(within(panel).queryByRole("button", { name: /^Block/ })).not.toBeInTheDocument();
+  });
+
   // Pins that the panel never shows blocked words, only that a passage is there.
   it("keeps blocked and unanswered passages out of the list", async () => {
     renderDesk(view, {

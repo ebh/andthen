@@ -110,10 +110,11 @@ export function myUserId(view: Pick<StoryView, "me" | "participants">): string {
 export function blockOffer(author: {
   authorId: string;
   authorName: string;
+  authorDeleted?: boolean | undefined;
   myUserId: string;
   blockId: string | null;
 }): BlockOffer {
-  if (!canBlock(author.myUserId, author.authorId)) {
+  if (author.authorDeleted === true || !canBlock(author.myUserId, author.authorId)) {
     return { type: "none" };
   }
   if (author.blockId !== null) {

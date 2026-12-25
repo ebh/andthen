@@ -231,7 +231,7 @@ function Name({
             {isMe && "You wrote this\n"}
             {describePassageTime(picked.createdAt, now)}
           </Paragraph>
-          {!isMe && (
+          {!isMe && picked.authorDeleted !== true && (
             <Button
               {...bareButton}
               minH={isWeb ? "32px touchable:44px" : 44}

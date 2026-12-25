@@ -17,7 +17,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                        |
 | `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                   |
 | `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".         |
-| `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, s, s]}`        | Turn holder. The body is ignored. See "Suggestions".                                                           |
+| `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder. The body is ignored. See "Suggestions".                                                           |
 | `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                               |
 | `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing.                                     |
 | `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                   |
@@ -157,6 +157,7 @@ A create, a join and a passage pass their text to the content filter before anyt
 
 - **The limit is `SUGGESTION_LIMIT` per participant, so per story,** in any rolling hour. A person with a new cookie who joins again gets a fresh limit, and nobody deletes old `suggestion_requests` rows.
 - **A request takes its place before the model is called** and gives it back only when the call threw. Output that can't be used and a timeout may have been billed, so they keep it.
+- **Each suggestion passes the content filter,** so one to three are sent. When it refuses them all, the answer is `ai_unavailable` and the place stays taken.
 - **The story is untrusted input.** It goes to the model inside tags it can't forge (`src/worker/suggestions/prompt.ts`).
 
 ## Live updates

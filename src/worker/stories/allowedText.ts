@@ -20,3 +20,15 @@ export async function requireAllowedText(
     throw new TextNotAllowedError(REQUEST_FIELDS[type]);
   }
 }
+
+/** The suggestions the content filter allows, in the order given. */
+export async function allowedSuggestions(
+  filter: ContentFilter,
+  suggestions: readonly string[],
+): Promise<string[]> {
+  const verdicts = await Promise.all(
+    suggestions.map((text) => filter({ type: "suggestion", text })),
+  );
+
+  return suggestions.filter((_text, index) => verdicts[index] === "allowed");
+}

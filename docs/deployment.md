@@ -214,7 +214,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] Window A starts a story, agreeing to the terms of service when asked. The URL becomes `/<5 characters>`, the opening shows, and the browser has the `__Host-andthen_bt` cookie. After a reload, A is still a writer in the story.
 - [ ] Window B opens the invite link, sees only the opening, the writers' names and a way to join, joins (agreeing to the terms of service), and gets the turn. Window A shows the join without a reload.
 - [ ] B writes a passage. A shows it without a reload, and the turn moves to A.
-- [ ] A asks for suggestions: three real ones appear, picking one fills the passage box, and nothing is sent. A fourth request in an hour shows the rate-limit message.
+- [ ] A asks for suggestions: up to three real ones appear, picking one fills the passage box, and nothing is sent. A fourth request in an hour shows the rate-limit message.
 - [ ] A third window joins and skips the turn holder.
 - [ ] With "Notify me when it’s my turn" on in one window, another passes it the turn, and the push arrives.
 - [ ] `/legal/privacy-policy` and `/legal/privacy-policy/v1` load while signed out.

@@ -6,7 +6,7 @@ import { expect, test as base } from "@playwright/test";
 import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel.ts";
 import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
 import { storySteps, type StorySteps } from "../../testkit/storySteps.ts";
-import { E2E_PORT } from "./server.ts";
+import { e2ePort } from "../../tools/dev/e2ePort.ts";
 
 interface Viewport {
   width: number;
@@ -55,7 +55,7 @@ export function apiWriter(): StorySteps {
   const deviceToken = randomBytes(32).toString("hex");
 
   return storySteps({
-    origin: `http://localhost:${E2E_PORT.toString()}`,
+    origin: `http://localhost:${e2ePort(process.env).toString()}`,
     send: async (request) =>
       fetch(request.url, {
         method: request.method,

@@ -5,7 +5,7 @@ import type { Db } from "./storyRepo";
 import type { NewAccountUser, NewAnonymousUser } from "./typeSchemas";
 
 const USER_COLUMNS = `id, display_name AS displayName, display_name_key AS displayNameKey,
-  suspended_at AS suspendedAt`;
+  suspended_at AS suspendedAt, suggestion_consent_at AS suggestionConsentAt`;
 
 /** The user whose browser has this token hash, or null when it names none. */
 export async function findUserByBrowserTokenHash(
@@ -141,6 +141,21 @@ export async function storiesWithBothActive(
 }
 
 /**
+ * Keeps the time the user first agreed to send story text to the AI. False when there is no such
+ * user.
+ */
+export async function saveSuggestionConsent(db: Db, userId: string, now: number): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE users SET suggestion_consent_at = COALESCE(suggestion_consent_at, ?) WHERE id = ?",
+    )
+    .bind(now, userId)
+    .run();
+
+  return result.meta.changes === 1;
+}
+
+/**
  * Hands everything `from` has to `intoUserId` and deletes `from`, in one batch. The two users must
  * not both be active in one story: a user has one active participant per story, and the batch fails
  * whole if that would break. The display name of `intoUserId` stays; it takes the name of `from`
@@ -211,6 +226,14 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(`DELETE FROM blocks WHERE (user_id = ? OR blocked_user_id = ?) AND ${asRead}`)
       .bind(from.id, from.id, ...readValues),
+    // The earlier of the two times, or the one there is: the aggregate MIN passes over NULL.
+    db
+      .prepare(
+        `UPDATE users SET suggestion_consent_at = (
+           SELECT MIN(suggestion_consent_at) FROM users AS merged WHERE merged.id IN (?, ?))
+         WHERE id = ? AND ${asRead}`,
+      )
+      .bind(from.id, intoUserId, intoUserId, ...readValues),
     db
       .prepare(`UPDATE legal_document_acceptances SET user_id = ? WHERE user_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),

@@ -8,6 +8,7 @@ import { loadStoryWithPassages, type Db } from "../db/storyRepo";
 import { ApiError } from "../http/http";
 import { newId } from "../ids";
 import { allowedSuggestions } from "../stories/allowedText";
+import { requireSuggestionConsent } from "../stories/suggestionConsent";
 import { requireNotSuspended } from "../stories/suspension";
 import { parseStoryId, requireParticipant } from "../stories/storyRequest";
 import { storyTextWithParagraphBreaks } from "../suggestions/prompt";
@@ -32,6 +33,8 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     if (resolveTurn(found.loaded.state, now).state.currentPosition !== me.position) {
       throw new ApiError("not_your_turn");
     }
+
+    await requireSuggestionConsent(c, deps);
 
     // Nothing to continue from when every passage was removed.
     const story = storyTextWithParagraphBreaks(found.passages);

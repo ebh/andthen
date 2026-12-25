@@ -23,6 +23,7 @@ import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
 import { leaveEveryStory } from "../stories/suspend";
 import {
   findDeviceUser,
+  requireMe,
   requireOrCreateMe,
   requireSession,
   resolveMe,
@@ -74,6 +75,18 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
     c.header("Location", `/api/users/me/legal-document-acceptances/${legalDocumentAcceptanceId}`);
 
     return c.json(response, 201);
+  });
+
+  // Only a yes is kept, so there is nothing to send and a repeat changes nothing.
+  routes.put("/api/users/me/suggestion-consent", async (c) => {
+    await parseJsonBody(c, emptyRequestSchema);
+    const me = await requireMe(c, deps);
+    // A merge can delete the device user after it was read.
+    if (!(await userRepo.saveSuggestionConsent(c.env.DB, me.id, deps.now()))) {
+      throw new ApiError("not_found");
+    }
+
+    return c.body(null, 204);
   });
 
   // The client calls this after sign-in and again on every load while signed in, so an

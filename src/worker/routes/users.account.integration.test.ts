@@ -28,6 +28,7 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  giveSuggestionConsent,
 } from "../testing/browser";
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { deletePushSubscription, putPushSubscription } from "../testing/pushSubscriptions";
@@ -426,6 +427,30 @@ describe("PUT /api/users/me/account", () => {
       expect((await participantRows(phoneStory)).map((row) => row.userId)).toEqual([
         accountUser?.id,
       ]);
+    });
+
+    // Pins that a yes follows the account: given on one device, a device that signs in later asks
+    // for suggestions without being asked again.
+    it("lets a second device ask for suggestions after a yes given on the first", async () => {
+      setUp();
+      const phone = anonymous();
+      const storyId = await createStory(phone, nameInTest("Una"), "Opening.");
+      await giveSuggestionConsent(phone);
+      phone.sessionToken = await signSessionToken("user_consented", ORIGIN);
+      expect((await phone.put(PATH, {})).status).toBe(204);
+      const laptop = await account("user_consented");
+      const ben = anonymous();
+      await joinStory(ben, storyId, nameInTest("Ben"));
+      const { turn } = await readStory(ben, storyId);
+      await ben.post(`/api/stories/${storyId}/passages`, {
+        text: "Ben's.",
+        turnVersion: turn.version,
+        startsParagraph: false,
+      });
+
+      const response = await laptop.post(`/api/stories/${storyId}/suggestions`, {});
+
+      expect(response.status).toBe(200);
     });
 
     it("is safe to repeat", async () => {

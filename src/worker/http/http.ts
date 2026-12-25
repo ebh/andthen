@@ -107,6 +107,7 @@ const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   already_joined: 409,
   left_story: 403,
   cannot_block_self: 400,
+  suggestion_consent_missing: 403,
   user_suspended: 403,
   client_outdated: 426,
   invalid_session_token: 401,

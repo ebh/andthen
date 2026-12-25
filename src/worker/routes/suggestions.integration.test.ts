@@ -20,6 +20,7 @@ import {
   nameInTest,
   REFUSED_WORD,
   fakeContentFilter,
+  giveSuggestionConsent,
 } from "../testing/browser";
 import { createFakePushSender } from "../testing/fakePushSender";
 import { gateLoads } from "../testing/gatedDb";
@@ -107,6 +108,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
     const [ana, ben] = [newBrowser(), newBrowser()];
     const storyId = await createStory(ana, nameInTest("Ana"), "Opening line.");
     const benId = await joinStory(ben, storyId, nameInTest("Ben"));
+    await Promise.all([giveSuggestionConsent(ana), giveSuggestionConsent(ben)]);
 
     return { storyId, ana, ben, benId };
   }
@@ -178,6 +180,49 @@ describe("POST /api/stories/:storyId/suggestions", () => {
     });
   });
 
+  describe("suggestion consent", () => {
+    // Pins that no story text leaves for the model, and no quota is used, before the yes. Nothing
+    // else stands between a new writer's press and the provider.
+    it("refuses a turn holder who has not agreed, then answers them once they have", async () => {
+      clock.now = T0;
+      const [ana, ben] = [newBrowser(), newBrowser()];
+      const storyId = await createStory(ana, nameInTest("Ana"), "Opening line.");
+      const benId = await joinStory(ben, storyId, nameInTest("Ben"));
+
+      const refused = await ask(ben, storyId);
+      const notTheirTurn = await ask(ana, storyId);
+
+      expect(refused.status).toBe(403);
+      expect(await readError(refused)).toBe("suggestion_consent_missing");
+      expect(await readError(notTheirTurn)).toBe("not_your_turn");
+      expect(await requestCount(benId)).toBe(0);
+      expect(seen).toEqual([]);
+
+      await giveSuggestionConsent(ben);
+      clock.now = T0 + MINUTE;
+      await giveSuggestionConsent(ben);
+
+      expect(await consentOf(testEnv.env.DB, benId)).toEqual([{ at: T0 }]);
+      expect((await ask(ben, storyId)).status).toBe(200);
+      expect(seen).toEqual(["Opening line."]);
+    });
+
+    it("keeps nothing for a browser with no user, or for a body with fields", async () => {
+      const stranger = newBrowser();
+      const { ben, benId } = await twoPersonStory();
+      const before = await consentOf(testEnv.env.DB, benId);
+
+      const noUser = await stranger.put("/api/users/me/suggestion-consent", {});
+      const fields = await ben.put("/api/users/me/suggestion-consent", { consent: true });
+
+      expect(noUser.status).toBe(404);
+      expect(await readError(noUser)).toBe("not_found");
+      expect(stranger.cookies.size).toBe(0);
+      expect(fields.status).toBe(400);
+      expect(await consentOf(testEnv.env.DB, benId)).toEqual(before);
+    });
+  });
+
   describe("who may ask", () => {
     it("refuses a participant who does not hold the turn, following the resolved turn", async () => {
       const { storyId, ana, ben } = await twoPersonStory();
@@ -191,6 +236,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       // Ben's turn runs out and passes to Cat, the next in turn order (Ana wrote last).
       const cat = newBrowser();
       await joinStory(cat, storyId, nameInTest("Cat"));
+      await giveSuggestionConsent(cat);
       clock.now = T0 + 24 * HOUR;
       const staleHolder = await ask(ben, storyId);
       const newHolder = await ask(cat, storyId);
@@ -428,6 +474,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       const [ana, ben] = [createBrowser(configured, env), createBrowser(configured, env)];
       const storyId = await createStory(ana);
       await joinStory(ben, storyId, nameInTest("Ben"));
+      await giveSuggestionConsent(ben);
 
       return { ben, storyId, env };
     }
@@ -445,6 +492,18 @@ describe("POST /api/stories/:storyId/suggestions", () => {
     });
   });
 });
+
+async function consentOf(db: D1Database, participantId: string): Promise<unknown> {
+  const result = await db
+    .prepare(
+      `SELECT u.suggestion_consent_at AS at FROM users u
+       JOIN participants p ON p.user_id = u.id WHERE p.id = ?`,
+    )
+    .bind(participantId)
+    .all();
+
+  return result.results;
+}
 
 async function totalRequests(db: D1Database): Promise<number> {
   const result = await db.prepare("SELECT COUNT(*) AS n FROM suggestion_requests").all();

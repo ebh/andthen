@@ -10,17 +10,16 @@ import {
   isCurrentPerUserLegalDocument,
   missingLegalDocumentAcceptances,
 } from "../../shared/legalDocuments";
-import { MERGE_ATTEMPTS, MERGE_LEAVE_ATTEMPTS } from "../config";
+import { MERGE_ATTEMPTS } from "../config";
 import {
   loadPerUserLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
 } from "../db/legalDocumentAcceptanceRepo";
-import { loadStory } from "../db/storyRepo";
 import * as userRepo from "../db/userRepo";
 import type { UserRow } from "../db/rows";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
-import { leaveAsParticipant, type LeaveDeps } from "../stories/leave";
+import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
 import {
   findDeviceUser,
   requireOrCreateMe,
@@ -153,35 +152,9 @@ async function mergeDeviceUserInto(
   const shared = await userRepo.storiesWithBothActive(c.env.DB, deviceUser.id, accountUser.id);
   await Promise.all(
     shared.map((storyId) =>
-      leaveStoryAsUser(c, deps, storyId, deviceUser.id, accountUser.id, MERGE_LEAVE_ATTEMPTS),
+      leaveStoryAsUser(c, deps, { storyId, userId: deviceUser.id, intoUserId: accountUser.id }),
     ),
   );
 
   return userRepo.mergeUserInto(c.env.DB, deviceUser, accountUser.id);
-}
-
-// Reloads the story before each attempt, because a refused leave means another write moved the
-// turn. Gives up with `stale_turn` so the client calls again.
-async function leaveStoryAsUser(
-  c: AppContext,
-  deps: UserDeps,
-  storyId: string,
-  userId: string,
-  intoUserId: string,
-  attemptsLeft: number,
-): Promise<void> {
-  if (attemptsLeft === 0) {
-    throw new ApiError("stale_turn");
-  }
-
-  const loaded = await loadStory(c.env.DB, storyId);
-  const participant = loaded?.activeParticipants.find((p) => p.userId === userId);
-  if (loaded === null || participant === undefined) {
-    return;
-  }
-
-  const heir = loaded.activeParticipants.find((p) => p.userId === intoUserId);
-  if (!(await leaveAsParticipant(c, deps, loaded, participant, heir?.id))) {
-    await leaveStoryAsUser(c, deps, storyId, userId, intoUserId, attemptsLeft - 1);
-  }
 }

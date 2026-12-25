@@ -1,8 +1,9 @@
 import { onLeave } from "../../shared/turnOrder";
+import { LEAVE_ATTEMPTS } from "../config";
 import type { ParticipantRow } from "../db/rows";
-import { leaveStory } from "../db/storyRepo";
+import { loadStory, leaveStory } from "../db/storyRepo";
 import type { LoadedStory } from "../db/typeSchemas";
-import type { AppContext } from "../http/http";
+import { ApiError, type AppContext } from "../http/http";
 import { notifyRoom } from "../http/live";
 import type { PushSender } from "../push/push";
 import { notifyTurnHolder } from "../push/turnPush";
@@ -53,4 +54,38 @@ export async function leaveAsParticipant(
   });
 
   return true;
+}
+
+export interface UserLeave {
+  storyId: string;
+  userId: string;
+  /** The user the leaver is being merged into, whose participant takes the last read passage. */
+  intoUserId?: string;
+}
+
+/**
+ * Takes a user out of a story they are in, and does nothing when they aren't. Reloads the story
+ * before each attempt, because a refused leave means another write moved the turn, and gives up
+ * with `stale_turn` so that the client calls again.
+ */
+export async function leaveStoryAsUser(
+  c: AppContext,
+  deps: LeaveDeps,
+  leave: UserLeave,
+  attemptsLeft = LEAVE_ATTEMPTS,
+): Promise<void> {
+  if (attemptsLeft === 0) {
+    throw new ApiError("stale_turn");
+  }
+
+  const loaded = await loadStory(c.env.DB, leave.storyId);
+  const participant = loaded?.activeParticipants.find((p) => p.userId === leave.userId);
+  if (loaded === null || participant === undefined) {
+    return;
+  }
+
+  const heir = loaded.activeParticipants.find((p) => p.userId === leave.intoUserId);
+  if (!(await leaveAsParticipant(c, deps, loaded, participant, heir?.id))) {
+    await leaveStoryAsUser(c, deps, leave, attemptsLeft - 1);
+  }
 }

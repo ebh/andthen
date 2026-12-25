@@ -78,7 +78,7 @@ Two answers tell a stranger something, and both are accepted. An unknown story i
 
 ## Identity
 
-A request is identified in one of three ways, tried in this order. The first that is present decides alone, so a bad credential never falls through to the next. `PUT /api/users/me/account` is the one route that reads two: the session token for the account, and the device token for the user this device had while signed out (the device user).
+A request is identified in one of three ways, tried in this order. The first that is present decides alone, so a bad credential never falls through to the next. `PUT /api/users/me/account` and `DELETE /api/users/me` read two: the session token for the account, and the device token for the user this device had while signed out (the device user).
 
 1. **A session token,** as `Authorization: Bearer <token>`. A signed-in client sends it on every call. A token that is rejected is 401, never an anonymous request, so a signed-in request can't quietly act as another user.
 2. **A device token in `X-Device-Token`,** from a store app. The phone makes it, so the first request already carries one. The cookie is ignored, because a native HTTP client may keep a cookie store of its own, and no `Set-Cookie` is sent.
@@ -109,7 +109,8 @@ A request is identified in one of three ways, tried in this order. The first tha
 `DELETE /api/users/me` erases what we hold of whoever asks: the session token's user and, beside a session token, the device user too. It needs no body.
 
 - **Every story is left first,** as a suspension takes someone out, and one batch then empties each user. The batch writes nothing while the user is still a writer somewhere. The user row stays, with no name or sign-in, so that the turn order and the passages' places still hold.
-- **It answers 409 `stale_turn`** when stories are left to leave, one keeps moving or a merge took a user it was erasing. The same call again carries on, and the client repeats it.
+- **It answers 409 `stale_turn`** when stories are left to leave or one keeps moving. The same call again carries on, and the client repeats it.
+- **It answers 404 `not_found`** when no session token came and the device token names nobody. A merge may have moved what the device held to an account, so the client doesn't say that it is deleted. A lost answer followed by a repeat looks the same.
 - **A signed-in deletion also deletes the Clerk user,** after our data. It is named by the session, never by our row, so a repeat still reaches it. A failure there is 500 `internal_error`, and the call again tries it again. Without `CLERK_SECRET_KEY` the request is refused before anything changes.
 - **A deleted account stays deleted while its token still verifies.** A one-way hash of the Clerk user ID is kept, and `PUT /api/users/me/account` and any route that would make a user for it answer 401 `invalid_session_token`.
 - **A deleted user writes nothing.** The guarded writes test the mark in SQL, so a request that read the user before the deletion saves nothing.

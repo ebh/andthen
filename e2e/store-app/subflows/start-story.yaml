@@ -16,6 +16,16 @@ appId: page.andthen.app
     env:
       WHO: phone
       BASE: Phone
+# The phone keeps an opening that was not started, such as one from a flow that failed here.
+- runFlow:
+    when:
+      notVisible: ".*Write the opening….*"
+    commands:
+      - tapOn: "Opening.*"
+      - eraseText: 280
+- extendedWaitUntil:
+    visible: ".*Write the opening….*"
+    timeout: 10000
 - runFlow:
     file: type-passage.yaml
     env:

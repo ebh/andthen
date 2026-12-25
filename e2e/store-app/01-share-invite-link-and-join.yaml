@@ -27,7 +27,10 @@ appId: page.andthen.app
       OPENING: The lighthouse keeper heard a knock at the door.
 - assertVisible: ".*The lighthouse keeper heard a knock at the door\\."
 - tapOn: "Share invite link"
-- assertVisible: "Copy"
+# iOS opens the sheet blank and fills it from a process of its own, which can take long on a CI runner.
+- extendedWaitUntil:
+    visible: "Copy"
+    timeout: 60000
 # The sheet previews the link it shares. Seen on the iOS 26.3 simulator: an http link from a
 # development build previews as its host only.
 - assertVisible: "https://.*|localhost"

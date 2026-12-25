@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 import { UNNOTICED_WAIT_MS } from "../../client/hooks/useHasWaited";
+import { passageType } from "../../client/logic/passageFieldHeight";
+import type * as FieldInView from "../../client/services/fieldInView";
 import { keptName } from "../../client/services/ownName";
 import { drafts } from "../../client/services/drafts";
 import { announcement } from "../../client/platform/platformAnnounce";
@@ -18,6 +20,26 @@ import { NewStory } from "./NewStory";
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 
+const device = vi.hoisted(() => ({ fontScale: 1 }));
+vi.mock("../../client/hooks/useFontScale", () => ({ useFontScale: () => device.fontScale }));
+
+const fieldPlaces = vi.hoisted((): (() => FieldInView.FieldPlace)[] => []);
+vi.mock("../../client/services/fieldInView", async (importOriginal) => {
+  const actual = await importOriginal<typeof FieldInView>();
+
+  return {
+    createFieldInView: (...args: Parameters<typeof actual.createFieldInView>) => {
+      const inView = actual.createFieldInView(...args);
+      const focused: FieldInView.PageFields["focused"] = (place) => {
+        fieldPlaces.push(place);
+        inView.fields.focused(place);
+      };
+
+      return { ...inView, fields: { ...inView.fields, focused } };
+    },
+  };
+});
+
 vi.setConfig({ testTimeout: 15_000 });
 
 const NEXT = /you get a link to share so others can join/;
@@ -28,6 +50,8 @@ beforeEach(() => {
   keptName.drop();
   drafts.clearAll();
   setViewport(390, 844);
+  device.fontScale = 1;
+  fieldPlaces.length = 0;
 });
 
 afterEach(() => {
@@ -263,6 +287,17 @@ describe("NewStory", () => {
     expect(lengthBar.compareDocumentPosition(screen.getByText(/You agree to the/))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  // Pins that the page keeps room for a line as tall as the device draws it, not the unscaled one.
+  it("measures the opening's line at the device's text size", () => {
+    device.fontScale = 3;
+    stubApi();
+    renderPage(<NewStory />);
+
+    fireEvent.focus(screen.getByRole("textbox", { name: "Opening" }));
+
+    expect(fieldPlaces.at(-1)?.().caret?.lineHeight).toBe(passageType(false).lineHeight * 3);
   });
 
   it("lets a writer with a name start from the keyboard on a desk, and stops at the limit", async () => {

@@ -10,6 +10,7 @@ import { useNameEntry, type NameEntry } from "../../client/hooks/useNameEntry";
 import { useOpeningDraft } from "../../client/hooks/useOpeningDraft";
 import { useStore } from "../../client/hooks/useStore";
 import { useTermsOfService } from "../../client/hooks/useTermsOfService";
+import { useFontScale } from "../../client/hooks/useFontScale";
 import { useLatestCall } from "../../client/hooks/useLatestCall";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useUserName } from "../../client/hooks/useUserName";
@@ -321,6 +322,7 @@ function OpeningField({
   const textToCaret = useRef<unknown>(null);
   const said = useRef<unknown>(null);
   const refusalId = useId();
+  const textScale = useFontScale();
   const wide = kind !== "phone";
 
   return (
@@ -347,7 +349,10 @@ function OpeningField({
           page.focused(() => ({
             field: place.current,
             under: said.current,
-            caret: { text: textToCaret.current, lineHeight: passageType(wide).lineHeight },
+            caret: {
+              text: textToCaret.current,
+              lineHeight: passageType(wide).lineHeight * textScale,
+            },
           }));
         }}
         onBlur={page.blurred}

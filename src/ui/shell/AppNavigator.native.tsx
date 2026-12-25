@@ -10,6 +10,9 @@ import { openNotifiedStory } from "../../client/platform/platformNotificationTap
  */
 const ONE_STORY_PAGE = (name: string): string => name;
 
+/** The wordmark's font, by the name `platformFonts.native.ts` registers. */
+const BRAND_FONT = { fontFamily: "SourceSerif4_600SemiBold" } as const;
+
 /**
  * The iOS native stack: a header, the system back button and swipe back. The home page's title is
  * large on a phone. On a tablet iOS would set it at the screen's edge, away from the page's column. Each
@@ -19,6 +22,7 @@ const ONE_STORY_PAGE = (name: string): string => name;
 export function AppNavigator() {
   const theme = useTheme();
   const { kind } = useStoryLayout();
+  const title = { color: theme.color.val };
 
   return (
     <Stack
@@ -26,14 +30,19 @@ export function AppNavigator() {
       // No `headerStyle.backgroundColor`: on iOS 26 a set header colour hides the large title.
       screenOptions={{
         headerTintColor: theme.primary.val,
-        headerTitleStyle: { color: theme.color.val },
+        headerTitleStyle: title,
         headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.background.val },
       }}
     >
       <Stack.Screen
         name="index"
-        options={{ title: "And then…", headerLargeTitleEnabled: kind === "phone" }}
+        options={{
+          title: "And then…",
+          headerLargeTitleEnabled: kind === "phone",
+          headerTitleStyle: { ...title, ...BRAND_FONT },
+          headerLargeTitleStyle: { ...title, ...BRAND_FONT },
+        }}
       />
       <Stack.Screen
         name="[storyId]"

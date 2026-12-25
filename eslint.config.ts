@@ -43,6 +43,8 @@ const noSerif = [
   },
 ];
 const SERIF_FILES = [
+  // The home page's title, which stands in for the wordmark.
+  "src/ui/shell/AppNavigator.native.tsx",
   "src/ui/shell/textStyles.ts",
   "src/ui/shell/Wordmark.tsx",
   "src/ui/screens/Home.tsx",

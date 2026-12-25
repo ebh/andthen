@@ -66,6 +66,8 @@ describe("app navigation", () => {
     expect(screens.get("index")).toMatchObject({
       title: "And then…",
       headerLargeTitleEnabled: true,
+      headerTitleStyle: { fontFamily: "SourceSerif4_600SemiBold" },
+      headerLargeTitleStyle: { fontFamily: "SourceSerif4_600SemiBold" },
     });
     expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
     expect(screens.get("new-story")).toMatchObject({

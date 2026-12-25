@@ -8,6 +8,7 @@ import type { RevealedPassages } from "../../client/logic/blocks";
 import type { OpenPanel } from "../../client/logic/pageCover";
 import { ANSWERED_LATE, leaveOutcome, skipOutcome } from "../../client/logic/storyBoard";
 import { storyDock, toolsInPage } from "../../client/logic/storyDock";
+import { suggestionsAnnouncement } from "../../client/logic/suggestions";
 import {
   headline,
   isMyTurn,
@@ -121,7 +122,7 @@ export function StoryBoard({
     onTurnLost: refetch,
     onAnswer: (answer) => {
       if (answer.type === "shown") {
-        announce(`${answer.suggestions.length.toString()} suggestions`);
+        announce(suggestionsAnnouncement(answer.suggestions.length));
       }
       if (wide) {
         setTimeout(scroll.goToSuggestions, SETTLED_MS);

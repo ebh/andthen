@@ -195,8 +195,9 @@ export const myStoriesResponseSchema = z.object({
 });
 export type MyStoriesResponse = z.infer<typeof myStoriesResponseSchema>;
 
+/** One to three suggestions: a client shows however many arrive. */
 export const suggestionsResponseSchema = z.object({
-  suggestions: z.tuple([z.string(), z.string(), z.string()]),
+  suggestions: z.array(z.string()).min(1).max(3),
 });
 export type SuggestionsResponse = z.infer<typeof suggestionsResponseSchema>;
 

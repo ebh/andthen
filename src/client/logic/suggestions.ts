@@ -9,6 +9,11 @@ export type SuggestionsState =
   | { type: "shown"; suggestions: readonly string[] }
   | { type: "failed"; message: string };
 
+/** What a screen reader hears when suggestions arrive. */
+export function suggestionsAnnouncement(count: number): string {
+  return count === 1 ? "1 suggestion" : `${count.toString()} suggestions`;
+}
+
 /** What to show for a finished request, and whether the page's picture of the story is out of date. */
 export function suggestionsOutcome(result: ApiResult<SuggestionsResponse>): {
   state: SuggestionsState;

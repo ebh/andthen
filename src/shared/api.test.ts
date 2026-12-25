@@ -228,13 +228,11 @@ describe("meResponseSchema", () => {
 });
 
 describe("suggestionsResponseSchema", () => {
-  it("accepts exactly three suggestions", () => {
-    expect(suggestionsResponseSchema.safeParse({ suggestions: ["a", "b", "c"] }).success).toBe(
-      true,
-    );
+  it.each([[["a"]], [["a", "b"]], [["a", "b", "c"]]])("accepts %j", (suggestions) => {
+    expect(suggestionsResponseSchema.safeParse({ suggestions }).success).toBe(true);
   });
 
-  it.each([[["a", "b"]], [["a", "b", "c", "d"]], [["a", "b", 3]]])("rejects %j", (suggestions) => {
+  it.each([[[]], [["a", "b", "c", "d"]], [["a", "b", 3]]])("rejects %j", (suggestions) => {
     expect(suggestionsResponseSchema.safeParse({ suggestions }).success).toBe(false);
   });
 });

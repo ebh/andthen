@@ -40,7 +40,7 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 - **One even voice everywhere.** A key moment, such as your turn or a passage arriving, gets the fewest words, not warmer ones. Motion and haptics carry the feeling.
 - **No exclamation marks, emoji or jokes.** A joke wears thin by the tenth read; the moments are the delight.
 - **Errors say what failed, then what to do.** No blame, no "Oops", no "please", and never the word "error".
-- **A button starts with a verb and says what will happen**: "Start the story", "Copy link", "Leave story". Never "OK", "Submit" or "Yes".
+- **A button starts with a verb and says what will happen**: "Agree and start", "Copy link", "Leave story". Never "OK", "Submit" or "Yes".
 - **Name what a feature does, not how it is built, and never make a tool sound like a person.** Say "AI" where honesty needs it: the store listing and the privacy policy.
 
 ### Mechanics
@@ -60,7 +60,7 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 | It’s Ada’s turn                                | Ada holds the pen                                | "Turn" is the domain word; no metaphors.     |
 | Rejoin as Ada                                  | Rejoin with your previous name                   | Name people.                                 |
 | Link copied.                                   | Link copied! 🎉                                  | No exclamation marks or emoji.               |
-| Start the story                                | Submit                                           | Buttons say what will happen.                |
+| Agree and start                                | Submit                                           | Buttons say what will happen.                |
 | Suggesting…                                    | Thinking…                                        | Suggestions aren’t a person.                 |
 | Others see it next to your passages.           | Your display name will be visible to other users | Plain words, short sentences, talk to "you". |
 

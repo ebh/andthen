@@ -20,13 +20,46 @@ appId: page.andthen.app
     env:
       WHO: phone
       BASE: Phone
+# Set for a writer with no name yet, who has never agreed to the terms of service.
+- evalScript: ${output.newWriter = false}
 - runFlow:
     when:
       visible: "Your name"
     commands:
+      - evalScript: ${output.newWriter = true}
       - runFlow:
           file: type-in-field.yaml
           env:
             LABEL: Your name
             TEXT: ${output.phoneName}
-- tapOn: "Join the story"
+- tapOn: "Agree and join"
+# A new writer must be asked. With TERMS_BACK set they first turn back from the terms page, which
+# keeps them on the join page.
+- runFlow:
+    when:
+      true: ${output.newWriter}
+    commands:
+      - extendedWaitUntil:
+          visible: "Agree and continue"
+          timeout: 30000
+      - runFlow:
+          when:
+            true: ${typeof TERMS_BACK !== 'undefined'}
+          commands:
+            # The header has a "Back" too.
+            - tapOn:
+                text: "Back"
+                below: "Agree and continue"
+            - extendedWaitUntil:
+                visible: "Agree and join"
+                timeout: 10000
+            - tapOn: "Agree and join"
+# A writer with a name may have to agree again, to a newer version.
+- extendedWaitUntil:
+    visible: "Agree and continue|.*Story details"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Agree and continue"
+    commands:
+      - tapOn: "Agree and continue"

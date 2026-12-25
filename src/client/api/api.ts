@@ -75,6 +75,8 @@ export type ApiFailure =
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
       openingRemoved?: boolean | undefined;
+      /** Whether the writer may not rejoin because they are suspended. */
+      suspended?: boolean | undefined;
       /** Whether rejoining needs the copyright terms accepted for this story. */
       needsCopyrightTerms: boolean;
     };
@@ -317,6 +319,7 @@ async function send<T>(
           openingAuthorId,
           openingIsMine,
           openingRemoved: data.openingRemoved,
+          suspended: data.suspended,
           needsCopyrightTerms,
         },
       };

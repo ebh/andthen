@@ -556,6 +556,31 @@ describe("createStory", () => {
     clear.mockRestore();
   });
 
+  // Pins that a suspension, which the writer did not choose, keeps what they had written.
+  it("keeps the draft of a reader a suspension took out", async () => {
+    const clear = vi.spyOn(drafts, "clear");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValueOnce(
+        jsonResponse(403, {
+          error: "left_story",
+          participantId: ME,
+          displayName: "Me",
+          opening: "Once upon a time.",
+          openingAuthorId: userIdOf(ME),
+          suspended: true,
+        }),
+      ),
+    );
+    const { story } = openPage();
+
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("left");
+    });
+    expect(clear).not.toHaveBeenCalled();
+    clear.mockRestore();
+  });
+
   // Pins when the socket runs: only a participant may listen, so it opens once the story has
   // loaded, follows each new turn, and closes as soon as the page no longer shows the story.
   it("keeps the live connection open only while the story is loaded", async () => {

@@ -8,7 +8,7 @@ import { primaryButton, secondaryButton } from "../shell/buttonStyles";
 import { PageFieldsContext } from "../shell/PageFieldsContext";
 import { RouteLink } from "../shell/RouteLink";
 import { bodyTextStyle, linkStyle, noteStyle } from "../shell/textStyles";
-import { RefusalText } from "./RefusalText";
+import { TextWithLinks } from "../shell/TextWithLinks";
 
 interface NameFieldProps {
   entry: NameEntry;
@@ -109,7 +109,7 @@ export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }:
           </Paragraph>
         ) : (
           <Paragraph key="problem" id={hintId} role="alert" {...noteStyle} color="error">
-            <RefusalText>{problem.message}</RefusalText>
+            <TextWithLinks>{problem.message}</TextWithLinks>
           </Paragraph>
         )}
         {problem?.offersSignIn === true && (

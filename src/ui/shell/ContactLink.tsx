@@ -1,9 +1,7 @@
 import { Anchor, Paragraph, YStack } from "tamagui";
 
+import { CONTACT_EMAIL } from "../../client/logic/support";
 import { noteStyle } from "./textStyles";
-
-/** The one place the published contact address is written; the privacy policy and store listings quote it. */
-export const CONTACT_EMAIL = "support@andthen.page";
 
 /** Published contact details: shown without signing in, and opens a new message in the mail app. */
 export function ContactLink({ inline = false }: { inline?: boolean }) {

@@ -9,7 +9,7 @@ import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { StoryView } from "../../shared/api";
 import { Chevron } from "../shell/Chevron";
-import { CONTACT_EMAIL } from "../shell/ContactLink";
+import { CONTACT_EMAIL } from "../../client/logic/support";
 import { InstallButton } from "../shell/InstallButton";
 import { InfoRow, PressRow, RowGroup } from "../shell/RowGroup";
 import { writeToSupport } from "../shell/contact";

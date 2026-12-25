@@ -125,6 +125,19 @@ describe("storyStart", () => {
     expect(storyStart.getSnapshot()).toEqual({ sending: false, failure: null, earlier: null });
   });
 
+  // Pins that nothing typed brings back a button that can't work.
+  it("keeps a suspension however much is changed", async () => {
+    const { storyStart, answer } = storyStartWith();
+    const failure = { type: "rejected", status: 403, code: "user_suspended" } as const;
+    const refused = storyStart.send(request, null);
+    answer({ ok: false, failure });
+    await refused;
+
+    storyStart.forgetOutcome("opening");
+    storyStart.forgetOutcome("displayName");
+    expect(storyStart.getSnapshot().failure).toEqual(failure);
+  });
+
   // Pins that a refused text stays refused while the other one is typed.
   it.each([
     ["opening", "displayName"],

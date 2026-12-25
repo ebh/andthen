@@ -97,6 +97,8 @@ const REFETCH_CODES = new Set([
   "not_your_turn",
   "not_participant",
   "invalid_session_token",
+  // The suspension takes them out of the story, and the refetch shows that.
+  "user_suspended",
 ]);
 
 // `left_story` is the same, with the refetch swapping the page for the rejoin screen.

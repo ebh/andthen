@@ -1,9 +1,9 @@
 import { Button, Paragraph, YStack } from "tamagui";
 
 import type { Writing } from "../../client/hooks/useWriting";
+import { TextWithLinks } from "../shell/TextWithLinks";
 import { textButton, keepsFieldFocus } from "../shell/buttonStyles";
 import { noteStyle } from "../shell/textStyles";
-import { RefusalText } from "./RefusalText";
 
 interface WritingNotesProps {
   writing: Writing;
@@ -43,7 +43,7 @@ export function WritingNote({ writing, refusalId, inBar, underField }: WritingNo
       color="error"
       pb={10}
     >
-      <RefusalText>{error}</RefusalText>
+      <TextWithLinks>{error}</TextWithLinks>
     </Paragraph>
   );
 }

@@ -2,7 +2,7 @@ import type { CreateStoryRequest } from "../../shared/api";
 import { createStory, type ApiFailure, type ApiResult } from "../api/api";
 import { openingDraft, type OpeningDraft } from "./openingDraft";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
-import { refusedTextField } from "../logic/messages";
+import { isSuspensionRefusal, refusedTextField } from "../logic/messages";
 import type { EarlierStart } from "../logic/newStory";
 import { createStore, type Store } from "./store";
 
@@ -29,8 +29,8 @@ export interface StoryStart extends Store<StoryStartState> {
     tellsItself?: (failure: ApiFailure) => boolean,
   ) => Promise<ApiResult<string> | null>;
   /**
-   * For when the writer changes `changed`. A story that may have started is still remembered, and a
-   * text the content filter refused stays refused until that text changes.
+   * For when the writer changes `changed`. A story that may have started is still remembered, a
+   * suspension still stands, and a text the content filter refused stays refused until it changes.
    */
   forgetOutcome: (changed: "opening" | "displayName") => void;
 }
@@ -65,7 +65,8 @@ export function createStoryStart(
   function forgetOutcome(changed: "opening" | "displayName"): void {
     const { failure, earlier } = store.getSnapshot();
     const refused = refusedTextField(failure);
-    const kept = refused !== undefined && refused !== changed ? failure : null;
+    const stands = isSuspensionRefusal(failure) || (refused !== undefined && refused !== changed);
+    const kept = stands ? failure : null;
     if (failure !== kept || earlier === "started") {
       store.update((state) => ({ ...state, failure: kept, earlier: unansweredIn(state) }));
     }

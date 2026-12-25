@@ -62,6 +62,27 @@ for (const address of ["/support", "/support?from=store"]) {
   });
 }
 
+// The app stores link here from outside the app, so it must load for someone who has the app open.
+for (const address of ["/delete-account", "/delete-account?x=1"]) {
+  test(`${address} is served as the static page on deleting an account, not the app shell`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expectControlled(page);
+
+    const response = await page.goto(address);
+
+    expect(response?.fromServiceWorker()).toBe(false);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Delete your And then account or data" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
+      "href",
+      "mailto:support@andthen.page",
+    );
+  });
+}
+
 test("the API is never answered from the cache", async ({ page, context }) => {
   await page.goto("/");
   await expectControlled(page);

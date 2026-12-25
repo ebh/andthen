@@ -29,12 +29,13 @@ const serwist = new Serwist({
     // The app is a single-page export, so any page address is served by the cached shell, except the API.
     navigateFallback: "/index.html",
     // Legal pages are static files, not app routes. The prefix ends in a slash, so `/legal` alone (a
-    // valid story ID) still gets the shell. The support page (`public/support.html`) is static too. Each
-    // pattern is matched against the path and the query together, so `/support?x=1` needs the `?`.
+    // valid story ID) still gets the shell. The pages in `public/` for support and for deleting an
+    // account are static too. Each pattern is matched against the path and the query together, so
+    // `/support?x=1` needs the `?`.
     navigateFallbackDenylist: [
       /^\/api(\/|$)/,
       new RegExp(`^${LEGAL_PAGE_PREFIX}`),
-      /^\/support([/?]|$)/,
+      /^\/(support|delete-account)([/?]|$)/,
     ],
   },
 });

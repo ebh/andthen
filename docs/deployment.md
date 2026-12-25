@@ -37,7 +37,7 @@ Raising it in `src/shared/apiLevel.ts` locks out every client below it: the next
 
 - **Never add a `_headers` rule that caches `/sw.js`.** Browsers would keep an old build. Cloudflare's default, `max-age=0, must-revalidate`, is what it needs.
 - **A missing file answers 200 with `index.html`,** because of the single-page fallback, so a broken deploy looks healthy. A build step that writes a file the app needs must fail when the file is missing, as `buildServiceWorker.ts` and `buildLegalPages.ts` do.
-- **The legal pages and the support page (`/support`) are static files,** not app routes, and need the network. `/support` is the support URL for the app store listings. `pnpm dev` does not serve the legal pages. The bare path `/legal` is a valid story ID.
+- **The legal pages, the support page (`/support`) and the page on deleting an account (`/delete-account`) are static files,** not app routes, and need the network. `/support` is the support URL for the app store listings. `/delete-account` says how to delete an account without first signing in to the app. `pnpm dev` does not serve the legal pages. The bare path `/legal` is a valid story ID.
 
 ## First-time Cloudflare setup
 
@@ -248,7 +248,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] A third window joins and skips the turn holder.
 - [ ] With "Notify me when it’s my turn" on in one window, another passes it the turn, and the push arrives.
 - [ ] `/legal/privacy-policy` and `/legal/privacy-policy/v1` load while signed out.
-- [ ] `/support` loads while signed out and shows `support@andthen.page`. If the file were missing, the app would answer there with a 200.
+- [ ] `/support` and `/delete-account` load while signed out and show `support@andthen.page`. If a file were missing, the app would answer there with a 200.
 - [ ] Sign in from the home page. The stories started before are still listed, and a second browser signed in to the same account lists them too. Sign out, and the list is empty.
 - [ ] Leave a window idle for a few minutes, then have the other write. The idle one still updates.
 - [ ] The Workers logs show no `internal_error`, "Turn push failed" or `Push to … answered` line.

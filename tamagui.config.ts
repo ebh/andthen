@@ -122,10 +122,14 @@ type Theme = Record<
   string
 >;
 
-/** The keys Tamagui has no role for, per scheme. */
+/**
+ * The keys Tamagui has no role for, per scheme, and its placeholder colour, which must look emptier
+ * than `muted`: each is close to the faintest that keeps 4.5:1 on the page.
+ */
 const ownKeys = {
   light: {
     muted: "rgba(30, 27, 22, 0.7)",
+    "placeholder-color": "#706c65",
     highlight: "rgba(31, 92, 77, 0.2)",
     soft: "rgba(30, 27, 22, 0.1)",
     group: "#f3ede0",
@@ -137,6 +141,7 @@ const ownKeys = {
   },
   dark: {
     muted: "rgba(236, 230, 214, 0.7)",
+    "placeholder-color": "#86847b",
     highlight: "rgba(127, 196, 168, 0.2)",
     soft: "rgba(236, 230, 214, 0.12)",
     group: "#191d1b",

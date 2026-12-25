@@ -173,7 +173,8 @@ async function watchFrames(page: Page): Promise<void> {
     const frames: unknown[] = [];
     const look = (): void => {
       frames.push(
-        [...document.querySelectorAll("h1, h2, p, a:not(h1 a, :has(p))")]
+        // The composer's placeholder has the same words as the wordmark, and is hidden this way.
+        [...document.querySelectorAll("h1, h2, p:not([aria-hidden=true]), a:not(h1 a, :has(p))")]
           .filter((element) => element.checkVisibility({ opacityProperty: true }))
           .map((element) => {
             const { x, y } = element.getBoundingClientRect();

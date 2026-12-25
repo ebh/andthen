@@ -15,6 +15,7 @@ interface PassageFieldProps {
   /** The id of the length label. */
   describedBy: string;
   invalid: boolean;
+  /** Told to screen readers only. The caller draws it. */
   placeholder?: string;
   onFocus?: () => void;
   onBlur?: () => void;
@@ -36,6 +37,14 @@ const GROWS_WITH_TEXT_PROPS = isWeb
 // React Native's field keeps a touch that turns into a scroll, takes its end for a tap, and opens the
 // keyboard. The page scrolls under a finger on this field, so the page may take the touch.
 const DRAG_SCROLLS_PAGE_PROPS = isWeb ? {} : { rejectResponderTermination: false };
+
+// Both platforms draw a placeholder in the field's own font, which would make it look like the story.
+// The store apps' field has no other way to tell a screen reader about it, so there it is drawn unseen.
+function unseenPlaceholder(placeholder: string) {
+  return isWeb
+    ? { "aria-placeholder": placeholder }
+    : ({ placeholder, placeholderTextColor: "rgba(0, 0, 0, 0)" } as const);
+}
 
 const MIN_LINES = 2;
 
@@ -88,7 +97,7 @@ export function PassageField({
       readOnly={readOnly}
       {...(startsFocused && (isWeb ? { autoFocus: true } : { autoFocusNative: true }))}
       onChangeText={onChange}
-      {...(placeholder === undefined ? {} : { placeholder, placeholderTextColor: "muted" })}
+      {...(placeholder === undefined ? {} : unseenPlaceholder(placeholder))}
       {...(onFocus === undefined ? {} : { onFocus })}
       {...(onBlur === undefined ? {} : { onBlur })}
       onSelectionChange={(event) => {

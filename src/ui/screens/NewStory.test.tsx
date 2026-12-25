@@ -52,9 +52,11 @@ describe("NewStory", () => {
     expect(opening).not.toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Start the story" }));
     expect(opening).toHaveFocus();
+    expect(screen.getByText("Write the opening…")).toBeInTheDocument();
 
     // Written: the page asks who they are, and takes them there.
     await user.type(opening, "It began. ");
+    expect(screen.queryByText("Write the opening…")).not.toBeInTheDocument();
     expect(screen.queryByText(NEXT)).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Add your name" }));
     const name = screen.getByRole("textbox", { name: "Your name" });

@@ -5,7 +5,7 @@ import { Label, Paragraph, VisuallyHidden, YStack } from "tamagui";
 import { useStore } from "../../client/hooks/useStore";
 import { caretInNewText } from "../../client/logic/caretInNewText";
 import { textToCaretWordEnd } from "../../client/logic/caretWord";
-import { passageType } from "../../client/logic/passageFieldHeight";
+import { passageType, placeholderFontSize } from "../../client/logic/passageFieldHeight";
 import { focusedCaret } from "../../client/platform/platformCaret";
 import { MAX_PASSAGE_LENGTH, passageLength } from "../../shared/validation";
 import { PassageField } from "./PassageField";
@@ -94,6 +94,24 @@ export function WritingField({
             }
           }}
         />
+        {value === "" && (
+          <Paragraph
+            aria-hidden
+            position="absolute"
+            t={0}
+            l={0}
+            r={0}
+            pointerEvents="none"
+            // Copying the story must not take these words with it.
+            select="none"
+            fontFamily="body"
+            fontSize={placeholderFontSize(wide)}
+            lineHeight={`${lineHeight.toString()}px`}
+            color="placeholder-color"
+          >
+            {placeholder}
+          </Paragraph>
+        )}
         {/* No platform says where a caret is drawn, so the text up to it is laid out again to find its line. */}
         <YStack
           ref={caretRef}

@@ -10,7 +10,12 @@ type ThemeName = keyof typeof tamaguiConfig.themes;
 function themeColours(name: ThemeName) {
   const theme = tamaguiConfig.themes[name];
 
-  return { background: theme.background.val, color: theme.color.val, primary: theme.primary.val };
+  return {
+    background: theme.background.val,
+    color: theme.color.val,
+    primary: theme.primary.val,
+    placeholder: theme["placeholder-color"].val,
+  };
 }
 
 describe("theme contrast", () => {
@@ -55,6 +60,12 @@ describe("theme contrast", () => {
     const { background, color } = themeColours(name);
 
     expect(contrastRatio(color, background)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  it.each(["light", "dark"] as const)("the %s placeholder reaches AA on the page", (scheme) => {
+    const { background, placeholder } = themeColours(scheme);
+
+    expect(contrastRatio(placeholder, background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   it.each(["light", "dark", "light_level2", "dark_level2"] as const)(

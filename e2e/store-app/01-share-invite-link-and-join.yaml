@@ -17,8 +17,11 @@ appId: page.andthen.app
     file: subflows/join-by-app-link.yaml
     env:
       STORY_ID: ${output.startedStoryId}
-# The join shows as the phone holding the turn.
-- assertVisible: "It’s your turn.*"
+# The join shows as the phone holding the turn. This flow runs first, and on a CI runner that has just
+# started, the join alone has taken 24 seconds.
+- extendedWaitUntil:
+    visible: "It’s your turn.*"
+    timeout: 60000
 - assertVisible: ".*A map arrived with no sender\\."
 
 - runFlow:

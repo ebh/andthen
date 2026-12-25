@@ -7,19 +7,20 @@ import type { NewPushSubscription } from "./typeSchemas";
 /**
  * Stores a subscription for a user. A stored endpoint is taken over: its keys and owner are
  * replaced, because a push service hands the same endpoint to a browser that subscribes again.
- * `created_at` keeps its first value.
+ * `created_at` keeps its first value. Nothing is written for a deleted user.
  */
 export async function savePushSubscription(db: Db, input: NewPushSubscription): Promise<void> {
   await db
     .prepare(
       `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at)
-       VALUES (?, ?, ?, ?, ?)
+       SELECT ?, ?, ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)
        ON CONFLICT (endpoint) DO UPDATE SET
          user_id = excluded.user_id,
          p256dh = excluded.p256dh,
          auth = excluded.auth`,
     )
-    .bind(input.endpoint, input.userId, input.p256dh, input.auth, input.createdAt)
+    .bind(input.endpoint, input.userId, input.p256dh, input.auth, input.createdAt, input.userId)
     .run();
 }
 

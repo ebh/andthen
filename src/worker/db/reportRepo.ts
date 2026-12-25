@@ -36,9 +36,9 @@ export async function findReportablePassage(
 
 /**
  * Reports a passage. When the user has already reported it, nothing is written and the first
- * report's ID is returned. Null when the passage is no longer there to report: the insert tests
- * that itself, so no report can stay open on a passage removed meanwhile. The insert and the read
- * run in one batch, so a merge can't land between them.
+ * report's ID is returned. Null when the passage is no longer there to report or the reporter is
+ * deleted: the insert tests both itself, so no report can stay open on a passage removed meanwhile.
+ * The insert and the read run in one batch, so a merge can't land between them.
  */
 export async function createReport(db: Db, input: NewReport): Promise<CreatedReport | null> {
   const [inserted, selected] = await db.batch([
@@ -47,6 +47,7 @@ export async function createReport(db: Db, input: NewReport): Promise<CreatedRep
         `INSERT INTO reports (id, reporter_id, story_id, passage_id, reason, status, created_at)
          SELECT ?, ?, story_id, id, ?, 'open', ? FROM passages
          WHERE id = ? AND story_id = ? AND removed_at IS NULL
+           AND EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)
          ON CONFLICT DO NOTHING`,
       )
       .bind(
@@ -56,6 +57,7 @@ export async function createReport(db: Db, input: NewReport): Promise<CreatedRep
         input.createdAt,
         input.passageId,
         input.storyId,
+        input.reporterId,
       ),
     db
       .prepare("SELECT id FROM reports WHERE reporter_id = ? AND passage_id = ?")
@@ -68,7 +70,7 @@ export async function createReport(db: Db, input: NewReport): Promise<CreatedRep
 
 /**
  * Reports a suggestion. False when the user has `limit` reports of suggestions from this story in
- * the window, and nothing is written then. The count and the insert are one statement, so
+ * the window or is deleted, and nothing is written then. The count and the insert are one statement, so
  * concurrent reports can't both see room for one more.
  */
 export async function createSuggestionReport(db: Db, input: NewSuggestionReport): Promise<boolean> {
@@ -80,7 +82,8 @@ export async function createSuggestionReport(db: Db, input: NewSuggestionReport)
        SELECT ?, ?, ?, ?, ?, 'open', ?
        WHERE (SELECT COUNT(*) FROM reports
               WHERE reporter_id = ? AND story_id = ? AND suggestion_text IS NOT NULL
-                AND created_at > ?) < ?`,
+                AND created_at > ?) < ?
+         AND EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)`,
     )
     .bind(
       id,
@@ -93,6 +96,7 @@ export async function createSuggestionReport(db: Db, input: NewSuggestionReport)
       storyId,
       createdAt - windowMs,
       limit,
+      reporterId,
     )
     .run();
 

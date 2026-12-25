@@ -69,7 +69,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const now = deps.now();
     const creator = { id: newId(), position: 0, userId: user.id };
 
-    const storyId = await createUnderFreeId(c.env.DB, deps.newStoryId, STORY_ID_ATTEMPTS, (id) => ({
+    const newStory = (id: string): CreateStoryInput => ({
       storyId: id,
       now,
       state: newStoryState(),
@@ -77,7 +77,14 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       displayName,
       opening: { id: newId(), text: opening.value },
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(user.id, id, now),
-    }));
+    });
+    const storyId = await createUnderFreeId(c.env.DB, deps.newStoryId, STORY_ID_ATTEMPTS, newStory);
+    if (storyId === null) {
+      // The creator was suspended, or deleted their data, since they were read. A deleted user has
+      // no legal document acceptance left.
+      await requireNotSuspended(c, deps);
+      throw new ApiError("legal_document_acceptance_missing");
+    }
     const response: CreateStoryResponse = { storyId };
 
     c.header("Location", `/api/stories/${storyId}`);
@@ -130,7 +137,7 @@ async function createUnderFreeId(
   newStoryId: () => string,
   attemptsLeft: number,
   input: (storyId: string) => CreateStoryInput,
-): Promise<string> {
+): Promise<string | null> {
   if (attemptsLeft === 0) {
     throw new Error("No free story ID");
   }
@@ -143,8 +150,8 @@ async function createUnderFreeId(
   if (result === "name_taken") {
     throw new ApiError("name_taken");
   }
-  if (result === "suspended") {
-    throw new ApiError("user_suspended");
+  if (result === "refused") {
+    return null;
   }
 
   return createUnderFreeId(db, newStoryId, attemptsLeft - 1, input);

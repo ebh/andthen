@@ -118,6 +118,7 @@ describe("openingAndWriters", () => {
     startsParagraph: true,
     createdAt: 0,
     removed: undefined,
+    authorDeleted: undefined,
   };
 
   // Pins what a stranger may see: nothing past the opening, and nobody who has left.

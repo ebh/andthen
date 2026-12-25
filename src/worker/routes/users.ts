@@ -11,12 +11,14 @@ import {
   missingLegalDocumentAcceptances,
 } from "../../shared/legalDocuments";
 import { MERGE_ATTEMPTS } from "../config";
+import { isDeletedClerkUser } from "../db/deletionRepo";
 import {
   loadPerUserLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
 } from "../db/legalDocumentAcceptanceRepo";
 import * as userRepo from "../db/userRepo";
 import type { UserRow } from "../db/rows";
+import { hashClerkUserId } from "../http/cookies";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
 import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
@@ -62,7 +64,7 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
 
     const me = await requireOrCreateMe(c, deps);
     const legalDocumentAcceptanceId = newId();
-    await saveLegalDocumentAcceptance(c.env.DB, {
+    const saved = await saveLegalDocumentAcceptance(c.env.DB, {
       id: legalDocumentAcceptanceId,
       userId: me.id,
       legalDocumentId,
@@ -70,6 +72,10 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
       storyId: null,
       acceptedAt: deps.now(),
     });
+    // They deleted their data after they were read.
+    if (!saved) {
+      throw new ApiError("not_found");
+    }
     const response: CreateLegalDocumentAcceptanceResponse = { legalDocumentAcceptanceId };
 
     c.header("Location", `/api/users/me/legal-document-acceptances/${legalDocumentAcceptanceId}`);
@@ -114,6 +120,9 @@ async function addDeviceUser(
   if (attemptsLeft === 0) {
     throw new ApiError("stale_turn");
   }
+  if (await isDeletedClerkUser(c.env.DB, await hashClerkUserId(clerkUserId))) {
+    throw new ApiError("invalid_session_token");
+  }
 
   const deviceUser = await findDeviceUser(c);
   if (deviceUser === null) {
@@ -140,14 +149,20 @@ async function attachAccount(
   // The account may be claimed between the lookup and the update; the update then writes nothing.
   if (
     accountUser === null &&
-    (await userRepo.attachAccount(c.env.DB, deviceUser.id, clerkUserId))
+    (await userRepo.attachAccount(
+      c.env.DB,
+      deviceUser.id,
+      clerkUserId,
+      await hashClerkUserId(clerkUserId),
+    ))
   ) {
     return true;
   }
 
   const holder = accountUser ?? (await userRepo.findUserByClerkUserId(c.env.DB, clerkUserId));
+  // Either user was deleted after it was read. The next attempt reads them again.
   if (holder === null) {
-    throw new Error("Account user missing after its claim was refused");
+    return false;
   }
 
   return mergeDeviceUserInto(c, deps, deviceUser, holder);

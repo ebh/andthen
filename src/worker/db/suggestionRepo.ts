@@ -4,7 +4,7 @@ import type { SuggestionReservation } from "./typeSchemas";
 /**
  * Counts the participant's requests in the window and records this one, as a single statement,
  * so concurrent requests can't both see room for one more. False when the participant is at the
- * limit; nothing is written then.
+ * limit or has left, as someone deleting their data has; nothing is written then.
  */
 export async function reserveSuggestion(
   db: Db,
@@ -17,9 +17,10 @@ export async function reserveSuggestion(
       `INSERT INTO suggestion_requests (id, participant_id, created_at)
        SELECT ?, ?, ?
        WHERE (SELECT COUNT(*) FROM suggestion_requests
-              WHERE participant_id = ? AND created_at > ?) < ?`,
+              WHERE participant_id = ? AND created_at > ?) < ?
+         AND EXISTS (SELECT 1 FROM participants WHERE id = ? AND left_at IS NULL)`,
     )
-    .bind(id, participantId, now, participantId, now - windowMs, limit)
+    .bind(id, participantId, now, participantId, now - windowMs, limit, participantId)
     .run();
 
   return result.meta.changes === 1;

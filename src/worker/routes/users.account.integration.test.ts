@@ -391,6 +391,7 @@ describe("PUT /api/users/me/account", () => {
       await createAccountUser(testEnv.env.DB, {
         id: "merge-terms-account",
         clerkUserId: "user_merge_terms",
+        clerkUserIdHash: "hash-of-user_merge_terms",
         createdAt: T0,
       });
       const phone = anonymous();

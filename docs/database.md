@@ -178,7 +178,7 @@ CREATE TABLE deleted_clerk_users (
 
 ## legal_document_acceptances
 
-One row per legal document acceptance: a user's recorded yes to one version of one legal document. Append-only, so a new version means a new row and old rows stay as the record of what each user agreed to. user_id changes only when two users merge.
+One row per legal document acceptance: a user's recorded yes to one version of one legal document. Never updated, so a new version means a new row and old rows stay as the record of what each user agreed to, until they delete their data. user_id changes only when two users merge.
 
 ### Columns
 
@@ -258,7 +258,7 @@ CREATE TABLE participants (
 
 ## passages
 
-Every passage of a story. The app never edits or deletes the text; a removed passage keeps it, and readers are not sent it. author_id changes only when two users merge.
+Every passage of a story. The app never edits the text. A removed passage keeps it, and readers are not sent it; deleting your data empties the text of your passages and marks them removed. author_id changes only when two users merge.
 
 ### Columns
 
@@ -338,7 +338,7 @@ CREATE TABLE "push_subscriptions" (
 
 ## reports
 
-One row per report of something that breaks the rules: at most one per user and passage, while each report of a suggestion is a row of its own. reporter_id changes only when two users merge.
+One row per report of something that breaks the rules: at most one per user and passage, while each report of a suggestion is a row of its own. Deleting your data deletes your reports and the reports of your passages. reporter_id changes only when two users merge.
 
 ### Columns
 

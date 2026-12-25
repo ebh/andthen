@@ -35,12 +35,16 @@ export function blockRoutes(deps: MeDeps): Hono<{ Bindings: Env }> {
       throw new ApiError("not_found");
     }
 
-    const { id: blockId, created } = await createBlock(c.env.DB, {
+    const block = await createBlock(c.env.DB, {
       id: newId(),
       userId: me.id,
       blockedUserId: body.blockedUserId,
       createdAt: deps.now(),
     });
+    if (block === null) {
+      throw new ApiError("not_found");
+    }
+    const { id: blockId, created } = block;
     const response: BlockUserResponse = { blockId };
 
     c.header("Location", `/api/users/me/blocks/${blockId}`);

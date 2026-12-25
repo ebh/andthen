@@ -7,13 +7,20 @@ import type { NewLegalDocumentAcceptance } from "./typeSchemas";
 const INSERT_COLUMNS = `INSERT INTO legal_document_acceptances
   (id, user_id, legal_document_id, version, story_id, accepted_at)`;
 
-/** Records one legal document acceptance. Rows are never updated or deleted. */
+/**
+ * Records one legal document acceptance. Rows are never updated, and go only when their user
+ * deletes their data. False, and nothing written, when there is no such user or they are deleted.
+ */
 export async function saveLegalDocumentAcceptance(
   db: Db,
   input: NewLegalDocumentAcceptance,
-): Promise<void> {
-  await db
-    .prepare(`${INSERT_COLUMNS} VALUES (?, ?, ?, ?, ?, ?)`)
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `${INSERT_COLUMNS}
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)`,
+    )
     .bind(
       input.id,
       input.userId,
@@ -21,8 +28,11 @@ export async function saveLegalDocumentAcceptance(
       input.version,
       input.storyId,
       input.acceptedAt,
+      input.userId,
     )
     .run();
+
+  return result.meta.changes === 1;
 }
 
 /**

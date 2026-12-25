@@ -8,17 +8,25 @@ import type { CreatedBlock, NewBlock } from "./typeSchemas";
  * Blocks `blockedUserId` for `userId`. When the pair is already blocked, nothing is written and
  * the existing block's ID is returned, so `input.id` is not stored.
  * The insert and the read run in one batch, so a delete or a merge can't land between them. The
- * caller's earlier check that both users exist is a separate step and can lose a race with a
- * merge (#175).
+ * insert tests both users itself. Null, and nothing written, when either is gone or deleted.
  */
-export async function createBlock(db: Db, input: NewBlock): Promise<CreatedBlock> {
+export async function createBlock(db: Db, input: NewBlock): Promise<CreatedBlock | null> {
   const [inserted, selected] = await db.batch([
     db
       .prepare(
-        `INSERT INTO blocks (id, user_id, blocked_user_id, created_at) VALUES (?, ?, ?, ?)
+        `INSERT INTO blocks (id, user_id, blocked_user_id, created_at)
+         SELECT ?, ?, ?, ?
+         WHERE (SELECT COUNT(*) FROM users WHERE id IN (?, ?) AND deleted_at IS NULL) = 2
          ON CONFLICT (user_id, blocked_user_id) DO NOTHING`,
       )
-      .bind(input.id, input.userId, input.blockedUserId, input.createdAt),
+      .bind(
+        input.id,
+        input.userId,
+        input.blockedUserId,
+        input.createdAt,
+        input.userId,
+        input.blockedUserId,
+      ),
     db
       .prepare(
         "SELECT id, blocked_user_id AS blockedUserId FROM blocks WHERE user_id = ? AND blocked_user_id = ?",
@@ -26,11 +34,8 @@ export async function createBlock(db: Db, input: NewBlock): Promise<CreatedBlock
       .bind(input.userId, input.blockedUserId),
   ]);
   const [row] = z.array(blockRowSchema).parse(selected?.results);
-  if (row === undefined) {
-    throw new Error("Block missing after its insert in the same batch");
-  }
 
-  return { id: row.id, created: inserted?.meta.changes === 1 };
+  return row === undefined ? null : { id: row.id, created: inserted?.meta.changes === 1 };
 }
 
 /** Removes the block if `userId` holds it. False when there is no such block or it is another user's. */

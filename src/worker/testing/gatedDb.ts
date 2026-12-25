@@ -27,3 +27,27 @@ export function gateLoads(db: D1Database, requests: number): Pick<D1Database, "p
     },
   };
 }
+
+/**
+ * Runs `action` between a request's load of the story and its write, so a test can change the
+ * database after the route's checks have passed. The first batch is the load and the second the
+ * write. Pass the result as `env` in `{ DB: beforeWrite(...) }`.
+ */
+export function beforeWrite(
+  db: D1Database,
+  action: () => Promise<unknown>,
+): Pick<D1Database, "prepare" | "batch"> {
+  let calls = 0;
+
+  return {
+    prepare: (query) => db.prepare(query),
+    batch: async <T>(statements: D1PreparedStatement[]) => {
+      calls += 1;
+      if (calls === 2) {
+        await action();
+      }
+
+      return db.batch<T>(statements);
+    },
+  };
+}

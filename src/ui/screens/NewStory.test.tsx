@@ -5,6 +5,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { UNNOTICED_WAIT_MS } from "../../client/hooks/useHasWaited";
 import { keptName } from "../../client/services/ownName";
 import { drafts } from "../../client/services/drafts";
+import { announcement } from "../../client/platform/platformAnnounce";
 import { openingDraft } from "../../client/services/openingDraft";
 import { STORY_WAIT_LIMIT_MS } from "../../client/services/requestLimit";
 import { jsonResponse } from "../../client/testing/testFixtures";
@@ -64,6 +65,11 @@ describe("NewStory", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
 
+    // Past the limit, a phone has room only for the short form of the count.
+    await user.click(opening);
+    await user.paste("x".repeat(280));
+    expect(screen.getByText(/^\d+ over$/)).toBeInTheDocument();
+
     // The opening taken out again: the page says what is missing, and a press goes there.
     await user.clear(opening);
     expect(screen.getByText("Write the opening first")).toBeInTheDocument();
@@ -77,6 +83,8 @@ describe("NewStory", () => {
     const refused = api.holdStory();
     await user.click(screen.getByRole("button", { name: "Start the story" }));
     const starting = screen.getByRole("button", { name: "Starting…" });
+    // A phone has no keys for the shortcut.
+    expect(screen.queryByText("⌘↵")).not.toBeInTheDocument();
     expect(starting).toHaveAttribute("aria-busy", "true");
     expect(opening).toHaveAttribute("readonly");
     await user.click(starting);
@@ -127,15 +135,23 @@ describe("NewStory", () => {
 
     await user.paste("x".repeat(282));
     expect(screen.getByText("2 characters over")).toBeInTheDocument();
+    expect(announcement.getSnapshot()).toBe("Over the limit by 2.");
+    expect(screen.queryByText("⌘↵")).not.toBeInTheDocument();
     expect(opening).toHaveAttribute("aria-invalid", "true");
     await user.keyboard("{Meta>}{Enter}{/Meta}");
     expect(await screen.findByText("Too long to start. 2 characters over.")).toBeInTheDocument();
     expect(api.sent).toEqual([]);
 
     await user.keyboard("{Backspace}{Backspace}");
+    expect(announcement.getSnapshot()).toBe("Back under the limit.");
+    expect(opening).toHaveAttribute("aria-invalid", "false");
     expect(await screen.findByText("⌘↵")).toBeInTheDocument();
     const accepted = api.holdStory();
     await user.keyboard("{Meta>}{Enter}{/Meta}");
+    // On its way: the shortcut goes, and what is typed now would not be in the story.
+    expect(screen.queryByText("⌘↵")).not.toBeInTheDocument();
+    fireEvent.change(opening, { target: { value: "Too late." } });
+    expect(opening).toHaveValue("x".repeat(280));
     accepted(jsonResponse(201, { storyId: "abc12" }));
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith("/abc12");
@@ -240,6 +256,7 @@ describe("NewStory", () => {
       expect(screen.queryByRole("textbox", { name: "Your name" })).not.toBeInTheDocument();
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn’t work. Try again.");
+    expect(screen.queryByText(/^Your story has started/)).not.toBeInTheDocument();
 
     const late = api.holdStory();
     vi.useFakeTimers();

@@ -17,6 +17,49 @@ const SCHEMA_FILES = [
   "src/worker/db/typeSchemas.ts",
 ];
 
+const noHermesGaps = [
+  {
+    selector: "CallExpression[callee.property.name='toSorted']",
+    message:
+      "Hermes has no Array.prototype.toSorted. Sort a copy with [...items].sort() and disable unicorn/no-array-sort on that line.",
+  },
+  {
+    selector: "MemberExpression[object.name='Intl'][property.name='ListFormat']",
+    message: "Hermes has no Intl.ListFormat. Join the words yourself.",
+  },
+];
+const SERIF_MESSAGE =
+  'The serif is for words in a story and for the brand; see .claude/rules/ui.md, "Type".';
+const noSerif = [
+  {
+    selector: "JSXAttribute[name.name='fontFamily'] Literal[value='story']",
+    message: SERIF_MESSAGE,
+  },
+  { selector: "Property[key.name='fontFamily'] Literal[value='story']", message: SERIF_MESSAGE },
+  { selector: "Literal[value=/SourceSerif4/]", message: SERIF_MESSAGE },
+  {
+    selector: "ImportSpecifier[imported.name=/^(wordmarkStyle|landingHeadlineStyle)$/]",
+    message: SERIF_MESSAGE,
+  },
+];
+const SERIF_FILES = [
+  "src/ui/shell/textStyles.ts",
+  "src/ui/shell/Wordmark.tsx",
+  "src/ui/screens/Home.tsx",
+  // The home page's opening line, again beside the sign-in form.
+  "src/ui/screens/SignIn.tsx",
+  "src/ui/domain-components/JoinStory.tsx",
+  "src/ui/domain-components/LeftStory.tsx",
+  "src/ui/domain-components/MyStories.tsx",
+  // The ¶ sign.
+  "src/ui/domain-components/NewParagraph.tsx",
+  "src/ui/domain-components/PassageField.tsx",
+  "src/ui/domain-components/StoryText.tsx",
+  "src/ui/domain-components/SuggestionList.tsx",
+  "src/ui/domain-components/WhoWroteWhat.tsx",
+  "src/ui/domain-components/WritingField.tsx",
+];
+
 // oxlint runs first and owns every rule it implements; the oxlint config goes last so ESLint
 // switches those rules off and runs only what oxlint lacks.
 export default defineConfig(
@@ -51,19 +94,14 @@ export default defineConfig(
     files: ["src/{app,client,shared,ui}/**/*.{ts,tsx}", "src/entry*.ts"],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "CallExpression[callee.property.name='toSorted']",
-          message:
-            "Hermes has no Array.prototype.toSorted. Sort a copy with [...items].sort() and disable unicorn/no-array-sort on that line.",
-        },
-        {
-          selector: "MemberExpression[object.name='Intl'][property.name='ListFormat']",
-          message: "Hermes has no Intl.ListFormat. Join the words yourself.",
-        },
-      ],
+      "no-restricted-syntax": ["error", ...noHermesGaps],
     },
+  },
+  // A later block replaces the rule's options, so this one repeats noHermesGaps.
+  {
+    files: ["src/ui/**/*.{ts,tsx}"],
+    ignores: [...SERIF_FILES, "**/*.test.{ts,tsx}"],
+    rules: { "no-restricted-syntax": ["error", ...noHermesGaps, ...noSerif] },
   },
   // oxlint has no no-restricted-syntax, so the database shape rules live here.
   {

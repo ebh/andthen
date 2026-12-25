@@ -75,9 +75,16 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 - On the web, each page has one level-1 heading, the wordmark. Each section that has a title gives it a level-2 heading. A title takes its font props from `src/ui/shell/textStyles.ts`.
 - Keep the root layout's import of `@tamagui/core/reset.css` before `tamagui.generated.css`. Without it the browser's default border shows on the `Switch`.
 
+### Type
+
+- The serif (`fontFamily="story"`) is for words in a story, or on their way into one, and for the brand: the wordmark and the home page's opening line.
+- Everything the app says uses the interface font (`body`), even inside the story, such as a field's placeholder. The story has no box around it, so its typeface is what tells it from the app.
+- ESLint fails the serif in a file that `eslint.config.ts` does not list. Add a file only when it shows words the first bullet names. The ¶ on the new paragraph button is the one symbol that takes the serif.
+
 ### Colour
 
 - Page code names theme keys that say a role: `background`, `color`, `border-color`, `muted`, `highlight`, `primary`, `error`. `design-system.md` lists the rest.
+- A placeholder takes `placeholder-color`, not `muted`. `muted` is for words to read, and a placeholder has to look like nothing is written yet.
 - It names themes by role too: `level2`, `brand`, `destructive`, `scrim`.
 - It never names a palette token such as `brand-600`, or a ramp key such as `color-4`.
 - The sign-in provider buttons are the exception, because each provider's branding rules fix their colours (`src/client/logic/providerButtonColours.ts`).

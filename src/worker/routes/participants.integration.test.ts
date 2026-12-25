@@ -16,7 +16,7 @@ import { leftStoryErrorBodySchema } from "../../shared/api";
 import { TURN_WINDOW_MS, MAX_PARTICIPANTS } from "../../shared/validation";
 import { userIdOf, insertUser } from "../testing/users";
 import { newStoryState } from "../../shared/turnOrder";
-import { addParticipant, loadStory } from "../db/storyRepo";
+import { addParticipant, loadStory, rejoinStory } from "../db/storyRepo";
 import { beforeWrite, gateLoads } from "../testing/gatedDb";
 
 describe("leaving and rejoining a story", () => {
@@ -395,21 +395,13 @@ describe("the participant cap", () => {
     expect((await readStory(ana, storyId)).participants).toHaveLength(MAX_PARTICIPANTS);
   });
 
-  // The second round has two leavers race for one place. Both pass the check before the write, so
-  // the loser's story_full can only come from the re-read after its write is refused.
-  it("refuses a rejoin to a full story with 409 story_full, before the write and after it", async () => {
+  // Both rejoins pass the check before the write, so the loser's story_full can only come from the
+  // re-read after its write is refused.
+  it("lets only one of two rejoins at 49 take the last place; the other gets story_full", async () => {
     const { ana, storyId } = await storyWithParticipants(MAX_PARTICIPANTS);
     await ana.post(`/api/stories/${storyId}/leave`, {});
     const newcomer = newBrowser();
     await newcomer.post(joinPath(storyId), { displayName: nameInTest("Newcomer") });
-
-    const response = await ana.post(`/api/stories/${storyId}/rejoin`, {});
-
-    expect(response.status).toBe(409);
-    expect(await readError(response)).toBe("story_full");
-    const stillLeft = await ana.get(`/api/stories/${storyId}`);
-    expect(await readError(stillLeft)).toBe("left_story");
-
     await newcomer.post(`/api/stories/${storyId}/leave`, {});
     const gate = { env: { DB: gateLoads(testEnv.env.DB, 2) } };
 
@@ -493,6 +485,33 @@ describe("the participant cap", () => {
       const after = await loadStory(testEnv.env.DB, storyId);
       expect(after?.participants).toHaveLength(MAX_PARTICIPANTS);
       expect(after?.state).toEqual(loaded.state);
+    });
+  });
+
+  describe("rejoinStory", () => {
+    // The route checks the count first, and the version here is current, so only the SQL count
+    // guard stands between this call and a 51st writer. Deleting it fails this test.
+    it("refuses a 51st writer and leaves the turn untouched", async () => {
+      const { storyId } = await storyWithParticipants(MAX_PARTICIPANTS + 1);
+      const leaverId = `${storyId}-${String(MAX_PARTICIPANTS)}`;
+      await testEnv.env.DB.prepare("UPDATE participants SET left_at = ? WHERE id = ?")
+        .bind(T0, leaverId)
+        .run();
+      const loaded = await loadStory(testEnv.env.DB, storyId);
+      if (loaded === null) {
+        throw new Error("story missing");
+      }
+
+      const saved = await rejoinStory(testEnv.env.DB, {
+        storyId,
+        loadedVersion: loaded.state.turnVersion,
+        next: { ...newStoryState(), turnVersion: loaded.state.turnVersion + 1 },
+        participantId: leaverId,
+        position: MAX_PARTICIPANTS + 1,
+      });
+
+      expect(saved).toBe(false);
+      expect(await loadStory(testEnv.env.DB, storyId)).toEqual(loaded);
     });
   });
 });

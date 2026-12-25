@@ -5,9 +5,15 @@ import { createReport, findReportablePassage } from "../db/reportRepo";
 import { ApiError, parseJsonBody } from "../http/http";
 import type { MeDeps } from "../http/me";
 import { newId } from "../ids";
+import { emailReport, type ReportMailer } from "../moderation/reportMailer";
 import { parseStoryId, requireParticipant, requireStory } from "../stories/storyRequest";
 
-export function reportRoutes(deps: MeDeps): Hono<{ Bindings: Env }> {
+export interface ReportDeps extends MeDeps {
+  /** Null when the environment can't send the email. */
+  reportMailer: (env: object) => ReportMailer | null;
+}
+
+export function reportRoutes(deps: ReportDeps): Hono<{ Bindings: Env }> {
   const routes = new Hono<{ Bindings: Env }>();
 
   // Asks for no acceptance of the terms and no check of suspension: anyone in a story can say that
@@ -35,6 +41,16 @@ export function reportRoutes(deps: MeDeps): Hono<{ Bindings: Env }> {
     });
     if (report === null) {
       throw new ApiError("not_found");
+    }
+
+    // After the report is saved, so that a failed or slow send changes nothing for the reporter.
+    if (report.created) {
+      c.executionCtx.waitUntil(
+        emailReport(c.env.DB, deps.reportMailer(c.env), {
+          reportId: report.id,
+          environment: c.env.ENVIRONMENT,
+        }),
+      );
     }
 
     const response: CreateReportResponse = { reportId: report.id };

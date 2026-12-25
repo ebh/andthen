@@ -30,3 +30,11 @@ export function newId(): string {
 function cryptoBytes(length: number): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(length));
 }
+
+// A UUID, or the 32 hex characters a migration's backfill made.
+const RECORD_ID = /^(?:[\da-f]{32}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/u;
+
+/** Whether the value has the shape of a user's, passage's or report's ID. */
+export function isRecordId(value: string): boolean {
+  return RECORD_ID.test(value);
+}

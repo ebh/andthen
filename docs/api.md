@@ -121,7 +121,7 @@ The client sends its API level as `X-Api-Level` on every request. A level below 
 
 ## Reports
 
-`{passageId, reason}` reports one passage for one of the reasons in `reportReasonSchema`. A user has one report per passage: a repeat answers with the first and keeps its reason. A missing acceptance of the terms never refuses it, and neither does a suspension.
+`{passageId, reason}` reports one passage for one of the reasons in `reportReasonSchema`. A user has one report per passage: a repeat answers with the first and keeps its reason, also once it is closed, and sends no email. A missing acceptance of the terms never refuses it, and neither does a suspension. A new report is emailed to the owner once it is saved; a failed email changes nothing in the answer.
 
 ## Blocking
 

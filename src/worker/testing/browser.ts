@@ -13,6 +13,8 @@ import { selectSessionVerifier } from "../http/sessionToken";
 import { fakeProvider } from "../suggestions/fake";
 import type { SuggestionProvider } from "../suggestions/provider";
 import { createFakePushSender } from "./fakePushSender";
+import type { ReportMailer } from "../moderation/reportMailer";
+import { createFakeReportMailer } from "./fakeReportMailer";
 
 export const T0 = 1_700_000_000_000;
 
@@ -90,6 +92,7 @@ export function createTestApp(
   minApiLevel?: number,
   pushSender: PushSender = createFakePushSender(),
   contentFilter: ContentFilter = fakeContentFilter,
+  reportMailer: ReportMailer | null = createFakeReportMailer(),
 ): TestApp {
   let counter = 0;
 
@@ -105,6 +108,7 @@ export function createTestApp(
     pushSender: () => pushSender,
     contentFilter: () => contentFilter,
     sessionVerifier: selectSessionVerifier,
+    reportMailer: () => reportMailer,
     minApiLevel,
   });
 }

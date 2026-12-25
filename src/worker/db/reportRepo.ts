@@ -1,6 +1,12 @@
 import { z } from "zod";
 
-import { reportedPassageRowSchema, reportIdRowSchema, type ReportedPassageRow } from "./rows";
+import {
+  reportDetailsRowSchema,
+  reportedPassageRowSchema,
+  reportIdRowSchema,
+  type ReportDetailsRow,
+  type ReportedPassageRow,
+} from "./rows";
 import type { Db } from "./storyRepo";
 import type { CreatedReport, NewReport } from "./typeSchemas";
 
@@ -52,4 +58,19 @@ export async function createReport(db: Db, input: NewReport): Promise<CreatedRep
   const [row] = z.array(reportIdRowSchema).parse(selected?.results);
 
   return row === undefined ? null : { id: row.id, created: inserted?.meta.changes === 1 };
+}
+
+// The one query that reads a passage's text whether or not it was removed.
+const OPEN_REPORTS = `SELECT r.id, r.reporter_id AS reporterId, r.story_id AS storyId, r.reason,
+    r.created_at AS createdAt, r.passage_id AS passageId, p.author_id AS authorId, p.text,
+    p.created_at AS passageCreatedAt
+  FROM reports r JOIN passages p ON p.id = r.passage_id
+  WHERE r.status = 'open'`;
+
+/** The report while it is open, with what it is about. */
+export async function findOpenReport(db: Db, reportId: string): Promise<ReportDetailsRow | null> {
+  const result = await db.prepare(`${OPEN_REPORTS} AND r.id = ?`).bind(reportId).all();
+  const [row] = z.array(reportDetailsRowSchema).parse(result.results);
+
+  return row ?? null;
 }

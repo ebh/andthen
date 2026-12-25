@@ -21,7 +21,8 @@ import { lastReadPassageRoutes } from "./routes/lastReadPassage";
 import { liveRoutes } from "./routes/live";
 import { participantRoutes } from "./routes/participants";
 import { passageRoutes } from "./routes/passages";
-import { reportRoutes } from "./routes/reports";
+import { reportRoutes, type ReportDeps } from "./routes/reports";
+import { selectReportMailer } from "./moderation/reportMailer";
 import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
 import { suggestionRoutes } from "./routes/suggestions";
@@ -29,10 +30,11 @@ import { userRoutes } from "./routes/users";
 import { selectSuggestionProvider } from "./suggestions/select";
 
 export function createApp(
-  deps: StoryDeps & {
-    /** The oldest client API level to serve; tests raise it to exercise `client_outdated`. */
-    minApiLevel?: number | undefined;
-  },
+  deps: StoryDeps &
+    ReportDeps & {
+      /** The oldest client API level to serve; tests raise it to exercise `client_outdated`. */
+      minApiLevel?: number | undefined;
+    },
 ): Hono<{ Bindings: Env }> {
   const app = new Hono<{ Bindings: Env }>();
 
@@ -78,4 +80,5 @@ export const app = createApp({
   contentFilter: () => wordListFilter,
   pushSender: selectPushSender,
   sessionVerifier: selectSessionVerifier,
+  reportMailer: selectReportMailer,
 });

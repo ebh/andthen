@@ -25,3 +25,7 @@ AI_PROVIDER=fake
 # sk_test_. Write it unquoted, with no spaces. Find it in the Clerk dashboard under API keys, with
 # the development instance selected.
 # CLERK_SECRET_KEY=
+
+# Reports. Where `pnpm dev` pretends to send a report: it logs the email and sends nothing. Without
+# it the Worker logs that the email was not sent.
+# REPORT_INBOX=owner@example.com

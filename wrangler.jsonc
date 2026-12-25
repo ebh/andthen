@@ -26,6 +26,9 @@
   // use the fake provider unless you start dev with `AI_REMOTE=1` after `wrangler login`. `remote` only
   // states what is already so; without it wrangler warns about usage charges on every local start.
   "ai": { "binding": "AI", "remote": true },
+  // Emails a report to the owner. The inbox is the `REPORT_INBOX` secret, so no address is here.
+  // Locally wrangler logs each email and sends nothing.
+  "send_email": [{ "name": "REPORT_EMAIL" }],
   // The dev VAPID key's private half is not committed. To receive real pushes locally, put your
   // own pair in `.dev.vars` (see `.dev.vars.example`). Preview and production set the private key
   // as a Worker secret.
@@ -34,6 +37,8 @@
   // session token needs it and nothing else. Local and preview use the dev instance's key and
   // production uses the production instance's key.
   "vars": {
+    // Which environment this is, named in the commands a report email gives.
+    "ENVIRONMENT": "local",
     "AI_PROVIDER": "fake",
     "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0tCAv+NMQD8ZIEQx1DQe\nltHZ2cHdI/9OIobyaZ5nr/+HhNzZQV21azV5C7MXMdWY1SnlkcSjkwT1NfKAg/9F\njAiYOlEWWwZ41vzBiD+hZ2jGR5UhMaf/glec9lG1ZAStqO+FJKuWmrNuWJ+ZE3/G\nwsfoA2F4i3vymbKYz3aqUPQnxNjoZz6Cm9AbP9C3qHvIggY047GWtwIeY9uOz1gQ\nhUQSZQAc+KOUmJGZh9SJgMQxjNzIRQ7lSRa/87Dj/QL4k5N/9uaenc1WB3THr9lx\n0YE43PZsG0/WVQ3ze6ky40hQvHp5cNYjCabKpoLyg91tENSqbGMOB7xyih6GKere\nIQIDAQAB\n-----END PUBLIC KEY-----",
     "VAPID_PUBLIC_KEY": "BMKmnIYvuMU7CeHx-XL6Va7VB5DfB67mrMFPeWw4cOPU8sbWdFyHtscVcF1B2k4Hh6fFZbUNpX9KH_ehknKvn1E",
@@ -54,8 +59,10 @@
         "bindings": [{ "name": "STORY_ROOM", "class_name": "StoryRoom" }],
       },
       "ai": { "binding": "AI" },
+      "send_email": [{ "name": "REPORT_EMAIL" }],
       // `vars` aren't inherited from the top level.
       "vars": {
+        "ENVIRONMENT": "preview",
         "AI_PROVIDER": "workers-ai",
         "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0tCAv+NMQD8ZIEQx1DQe\nltHZ2cHdI/9OIobyaZ5nr/+HhNzZQV21azV5C7MXMdWY1SnlkcSjkwT1NfKAg/9F\njAiYOlEWWwZ41vzBiD+hZ2jGR5UhMaf/glec9lG1ZAStqO+FJKuWmrNuWJ+ZE3/G\nwsfoA2F4i3vymbKYz3aqUPQnxNjoZz6Cm9AbP9C3qHvIggY047GWtwIeY9uOz1gQ\nhUQSZQAc+KOUmJGZh9SJgMQxjNzIRQ7lSRa/87Dj/QL4k5N/9uaenc1WB3THr9lx\n0YE43PZsG0/WVQ3ze6ky40hQvHp5cNYjCabKpoLyg91tENSqbGMOB7xyih6GKere\nIQIDAQAB\n-----END PUBLIC KEY-----",
         "VAPID_PUBLIC_KEY": "BNbNBYmgShK2QjU5i70V-xwUsQuBs989ekvSVXp2J7Dt2iO2GXV7v7vNgpqIxCNi76FgAR08R-Vl9EHH-1jbYBI",
@@ -77,8 +84,10 @@
         "bindings": [{ "name": "STORY_ROOM", "class_name": "StoryRoom" }],
       },
       "ai": { "binding": "AI" },
+      "send_email": [{ "name": "REPORT_EMAIL" }],
       // `vars` aren't inherited from the top level.
       "vars": {
+        "ENVIRONMENT": "production",
         "AI_PROVIDER": "workers-ai",
         "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqxL0K4sJTKAef3sxCu4j\nSodNmN/dKnuAxEaIDJnsB6VMBrrOeZwaua84mzAs9zKJmE7mIE3Dem2/BnDpNYE4\nyUOXQ02gGMTpMN38w8kBdGf+Nb8IiF8pAuDH9CyFwCJjEJXSHpkpJ5AO+vsCU1PA\nu4hq75H0G2VBZe3V3z/1QtxZ0pECOnz9ancNQ1k/naTZLckbYVlIRlU8E5EqruLx\nLw099rcC5Jsq18m5+fbHQtiw40LwhirsM3hNw96K4USCygSQ8jZ2bVYC+3S3q1dk\nkz6X9KCsUm5yIa2wNeCnpcnKZd1QscqWrz1o8XkwvdSeSJPjnd89vS9NxEc7pjF+\nWQIDAQAB\n-----END PUBLIC KEY-----",
         "VAPID_PUBLIC_KEY": "BNqSWSuX5Uv2Zq162Ea7DLp0MANwRW-XMzmbqsZI3ngfEBmeVKgWXnbYxFokQBJzDHXDeTaY8zDCn7hgJTto3o0",

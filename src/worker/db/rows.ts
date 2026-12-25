@@ -166,3 +166,14 @@ export const reportedPassageRowSchema = passagesTableSchema.pick({ authorId: tru
 export type ReportedPassageRow = z.infer<typeof reportedPassageRowSchema>;
 
 export const reportIdRowSchema = reportsTableSchema.pick({ id: true });
+
+/** A report with the passage it is about, raw text included: the owner reads what was reported. */
+export const reportDetailsRowSchema = reportsTableSchema
+  .pick({ id: true, reporterId: true, storyId: true, reason: true, createdAt: true })
+  .extend({
+    passageId: passagesTableSchema.shape.id,
+    authorId: passagesTableSchema.shape.authorId,
+    text: passagesTableSchema.shape.text,
+    passageCreatedAt: passagesTableSchema.shape.createdAt,
+  });
+export type ReportDetailsRow = z.infer<typeof reportDetailsRowSchema>;

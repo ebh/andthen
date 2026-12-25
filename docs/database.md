@@ -16,6 +16,10 @@ erDiagram
     TEXT blocked_user_id FK
     INTEGER created_at
   }
+  deleted_clerk_users {
+    TEXT clerk_user_id_hash PK
+    INTEGER deleted_on
+  }
   legal_document_acceptances {
     TEXT id PK
     TEXT user_id FK
@@ -87,6 +91,7 @@ erDiagram
     TEXT display_name_key UK
     INTEGER suspended_at
     INTEGER suggestion_consent_at
+    INTEGER deleted_at
   }
   blocks }o--|| users : "blocked_user_id"
   blocks }o--|| users : "user_id"
@@ -137,6 +142,35 @@ CREATE TABLE blocks (
   created_at INTEGER NOT NULL,
   UNIQUE (user_id, blocked_user_id),
   CHECK (user_id <> blocked_user_id)
+)
+```
+
+</details>
+
+## deleted_clerk_users
+
+One row per deleted account, so that a session token that still verifies makes no new user. It names no row of users.
+
+### Columns
+
+| Column               | Type    | Required | Default | Description                                                 |
+| -------------------- | ------- | -------- | ------- | ----------------------------------------------------------- |
+| `clerk_user_id_hash` | TEXT    | yes      |         | Hex SHA-256 hash of the Clerk user ID of a deleted account. |
+| `deleted_on`         | INTEGER | yes      |         | The start of the UTC day it was deleted, in epoch ms.       |
+
+### Indexes
+
+| Name                                     | Kind        | Columns            | Condition |
+| ---------------------------------------- | ----------- | ------------------ | --------- |
+| `sqlite_autoindex_deleted_clerk_users_1` | primary key | clerk_user_id_hash |           |
+
+<details>
+<summary>CREATE TABLE statement</summary>
+
+```sql
+CREATE TABLE deleted_clerk_users (
+  clerk_user_id_hash TEXT PRIMARY KEY,
+  deleted_on INTEGER NOT NULL
 )
 ```
 
@@ -463,16 +497,17 @@ One row per user, found by the hash of its device token or by its Clerk user ID.
 
 ### Columns
 
-| Column                  | Type    | Required | Default | Description                                                                                                                             |
-| ----------------------- | ------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                    | TEXT    | yes      |         | Opaque ID of the user.                                                                                                                  |
-| `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                        |
-| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                         |
-| `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                 |
-| `display_name`          | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                                      |
-| `display_name_key`      | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.                  |
-| `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                   |
-| `suggestion_consent_at` | INTEGER | no       |         | When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times. |
+| Column                  | Type    | Required | Default | Description                                                                                                                                          |
+| ----------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | TEXT    | yes      |         | Opaque ID of the user.                                                                                                                               |
+| `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                                     |
+| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                                      |
+| `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                              |
+| `display_name`          | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                                                   |
+| `display_name_key`      | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.                               |
+| `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                                |
+| `suggestion_consent_at` | INTEGER | no       |         | When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times.              |
+| `deleted_at`            | INTEGER | no       |         | When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story. |
 
 ### Indexes
 
@@ -491,9 +526,16 @@ CREATE TABLE users (
   id TEXT PRIMARY KEY,
   clerk_user_id TEXT UNIQUE,
   browser_token_hash TEXT UNIQUE,
-  created_at INTEGER NOT NULL, display_name TEXT, display_name_key TEXT
-  CHECK ((display_name IS NULL) = (display_name_key IS NULL)), suspended_at INTEGER, suggestion_consent_at INTEGER,
-  CHECK (clerk_user_id IS NOT NULL OR browser_token_hash IS NOT NULL)
+  created_at INTEGER NOT NULL,
+  display_name TEXT,
+  display_name_key TEXT
+    CHECK ((display_name IS NULL) = (display_name_key IS NULL)),
+  suspended_at INTEGER,
+  suggestion_consent_at INTEGER,
+  deleted_at INTEGER,
+  CHECK (
+    clerk_user_id IS NOT NULL OR browser_token_hash IS NOT NULL OR deleted_at IS NOT NULL
+  )
 )
 ```
 

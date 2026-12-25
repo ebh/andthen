@@ -118,6 +118,10 @@ export const usersTableSchema = z
       description:
         "When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times.",
     }),
+    deletedAt: countSchema.nullable().meta({
+      description:
+        "When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story.",
+    }),
   })
   .meta({
     description:
@@ -213,6 +217,20 @@ export const reportsTableSchema = z
       "One row per report of something that breaks the rules: at most one per user and passage, while each report of a suggestion is a row of its own. reporter_id changes only when two users merge.",
   });
 
+export const deletedClerkUsersTableSchema = z
+  .object({
+    clerkUserIdHash: z.string().meta({
+      description: "Hex SHA-256 hash of the Clerk user ID of a deleted account.",
+    }),
+    deletedOn: countSchema.meta({
+      description: "The start of the UTC day it was deleted, in epoch ms.",
+    }),
+  })
+  .meta({
+    description:
+      "One row per deleted account, so that a session token that still verifies makes no new user. It names no row of users.",
+  });
+
 /** Every table schema, under its SQL table name. */
 export const TABLE_SCHEMAS = {
   stories: storiesTableSchema,
@@ -225,4 +243,5 @@ export const TABLE_SCHEMAS = {
   legal_document_acceptances: legalDocumentAcceptancesTableSchema,
   blocks: blocksTableSchema,
   reports: reportsTableSchema,
+  deleted_clerk_users: deletedClerkUsersTableSchema,
 };

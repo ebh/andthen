@@ -8,6 +8,13 @@ import { notifyRoom } from "../http/live";
 import type { PushSender } from "../push/push";
 import { notifyTurnHolder } from "../push/turnPush";
 
+export interface LeaveOptions {
+  /** As in `leaveStory`. */
+  carryLastReadToId?: string | null | undefined;
+  /** Authors the push to the next writer must not quote. */
+  unquotedAuthorIds?: readonly string[] | undefined;
+}
+
 export interface LeaveDeps {
   /** The clock, in epoch milliseconds. */
   now: () => number;
@@ -19,14 +26,13 @@ export interface LeaveDeps {
  * Takes `participant` out of the story as `loaded` found it: marks them left, passes the turn on
  * as a leave does, then tells the story's open sockets and the new turn holder. False when the
  * story moved on since it was loaded; nothing is written then, so the caller can reload and retry.
- * `carryLastReadToId` is as in `leaveStory`.
  */
 export async function leaveAsParticipant(
   c: AppContext,
   deps: LeaveDeps,
   loaded: LoadedStory,
   participant: ParticipantRow,
-  carryLastReadToId: string | null = null,
+  { carryLastReadToId = null, unquotedAuthorIds }: LeaveOptions = {},
 ): Promise<boolean> {
   const storyId = loaded.story.id;
   const now = deps.now();
@@ -51,6 +57,7 @@ export async function leaveAsParticipant(
     saved: next,
     requesterUserId: participant.userId,
     now,
+    unquotedAuthorIds,
   });
 
   return true;
@@ -60,7 +67,8 @@ export interface UserLeave {
   storyId: string;
   userId: string;
   /** The user the leaver is being merged into, whose participant takes the last read passage. */
-  intoUserId?: string;
+  intoUserId?: string | undefined;
+  unquotedAuthorIds?: readonly string[] | undefined;
 }
 
 /**
@@ -85,7 +93,8 @@ export async function leaveStoryAsUser(
   }
 
   const heir = loaded.activeParticipants.find((p) => p.userId === leave.intoUserId);
-  if (!(await leaveAsParticipant(c, deps, loaded, participant, heir?.id))) {
+  const options = { carryLastReadToId: heir?.id, unquotedAuthorIds: leave.unquotedAuthorIds };
+  if (!(await leaveAsParticipant(c, deps, loaded, participant, options))) {
     await leaveStoryAsUser(c, deps, leave, attemptsLeft - 1);
   }
 }

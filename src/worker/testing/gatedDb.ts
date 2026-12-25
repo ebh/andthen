@@ -29,13 +29,15 @@ export function gateLoads(db: D1Database, requests: number): Pick<D1Database, "p
 }
 
 /**
- * Runs `action` between a request's load of the story and its write, so a test can change the
- * database after the route's checks have passed. The first batch is the load and the second the
- * write. Pass the result as `env` in `{ DB: beforeWrite(...) }`.
+ * Runs `action` once, between a request's load of the story and its write, so a test can change the
+ * database after the route's checks have passed. The first `loads` batches are loads and the next
+ * the write; a request that reads without a batch has none. Pass the result as `env` in
+ * `{ DB: beforeWrite(...) }`.
  */
 export function beforeWrite(
   db: D1Database,
   action: () => Promise<unknown>,
+  { loads = 1 }: { loads?: number } = {},
 ): Pick<D1Database, "prepare" | "batch"> {
   let calls = 0;
 
@@ -43,7 +45,7 @@ export function beforeWrite(
     prepare: (query) => db.prepare(query),
     batch: async <T>(statements: D1PreparedStatement[]) => {
       calls += 1;
-      if (calls === 2) {
+      if (calls === loads + 1) {
         await action();
       }
 

@@ -466,6 +466,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       contentFilter: () => fakeContentFilter,
       sessionVerifier: selectSessionVerifier,
       reportMailer: () => null,
+      clerkUserDeleter: () => null,
     });
 
     async function holder(vars: object): Promise<{ ben: Browser; storyId: string; env: Env }> {

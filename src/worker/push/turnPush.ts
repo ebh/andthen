@@ -21,6 +21,8 @@ export interface TurnChange {
   /** The requester is never pushed: they just acted and have the story open. */
   requesterUserId: string;
   now: number;
+  /** Authors whose words the notification must not quote. */
+  unquotedAuthorIds?: readonly string[] | undefined;
 }
 
 export interface HolderPush {
@@ -32,6 +34,7 @@ export interface HolderPush {
   origin: string;
   now: number;
   turnEndsAt: number;
+  unquotedAuthorIds?: readonly string[] | undefined;
 }
 
 /**
@@ -69,6 +72,7 @@ export function notifyTurnHolder(
       origin: new URL(c.req.url).origin,
       now: change.now,
       turnEndsAt: endsAt,
+      unquotedAuthorIds: change.unquotedAuthorIds,
     }),
   );
 }
@@ -126,8 +130,10 @@ export function turnPassedToSomeoneOtherThanRequester(
 export async function pushToHolder(
   db: Db,
   buildSender: () => PushSender,
-  { storyId, activeParticipants, holderPosition, origin, now, turnEndsAt: endsAt }: HolderPush,
+  push: HolderPush,
 ): Promise<void> {
+  const { storyId, activeParticipants, holderPosition, origin, now, turnEndsAt: endsAt } = push;
+
   try {
     const holder = activeParticipants.find((p) => p.position === holderPosition);
     if (holder === undefined) {
@@ -145,7 +151,7 @@ export async function pushToHolder(
     const sender = buildSender();
     const message = turnNotification({
       storyId,
-      opening: await quotableOpening(db, storyId, holder.userId),
+      opening: await quotableOpening(db, storyId, holder.userId, push.unquotedAuthorIds),
       origin,
       now,
       turnEndsAt: endsAt,
@@ -160,15 +166,18 @@ export async function pushToHolder(
 }
 
 // A notification shows on the lock screen, where the holder can't choose to reveal anything, so it
-// must not quote an author the holder has blocked. A removed opening has nothing to quote.
+// must not quote an author the holder has blocked, or one the write says not to. A removed opening
+// has nothing to quote.
 async function quotableOpening(
   db: Db,
   storyId: string,
   holderUserId: string,
+  unquotedAuthorIds: readonly string[] = [],
 ): Promise<string | null> {
   const opening = await loadOpening(db, storyId);
+  const unquotable = opening.removed || unquotedAuthorIds.includes(opening.authorId);
 
-  if (opening.removed || (await blocksUser(db, holderUserId, opening.authorId))) {
+  if (unquotable || (await blocksUser(db, holderUserId, opening.authorId))) {
     return null;
   }
 

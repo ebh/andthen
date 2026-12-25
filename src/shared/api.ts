@@ -157,6 +157,8 @@ export type CreateLegalDocumentAcceptanceResponse = z.infer<
 export const meResponseSchema = z.object({
   displayName: z.string().nullable(),
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
+  /** There is something of the user's to delete. An older Worker omits it. */
+  holdsData: z.boolean().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

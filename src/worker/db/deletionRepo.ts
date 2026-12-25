@@ -81,6 +81,20 @@ export async function isDeletedClerkUser(db: Db, clerkUserIdHash: string): Promi
   return result.results.length > 0;
 }
 
+/**
+ * Whether a deletion has emptied every one of these users. A merge instead drops a user's row, or
+ * hands it to an account.
+ */
+export async function areErased(db: Db, userIds: readonly string[]): Promise<boolean> {
+  const erased = await Promise.all(
+    userIds.map((userId) =>
+      db.prepare("SELECT 1 FROM users WHERE id = ? AND deleted_at IS NOT NULL").bind(userId).all(),
+    ),
+  );
+
+  return erased.every(({ results }) => results.length > 0);
+}
+
 /** The stories that show something of the user: a place in the turn order or a passage. */
 export async function storiesShowingUser(db: Db, userId: string): Promise<ChangedStoryRow[]> {
   const result = await db

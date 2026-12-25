@@ -72,6 +72,19 @@ export function browserTokenCookie(token: string, requestUrl: string): string {
   });
 }
 
+/** Takes the device token cookie back from a browser. A store app keeps none. */
+export function expireBrowserToken(c: AppContext): void {
+  const { name, secure } = cookieSettings(c.req.url);
+  const cookie = generateCookie(name, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 0,
+  });
+  c.header("Set-Cookie", cookie, { append: true });
+}
+
 /** Only the hash is stored, so a leaked database can't be used to act as a participant. */
 export function hashBrowserToken(token: string): Promise<string> {
   return sha256Hex(token);

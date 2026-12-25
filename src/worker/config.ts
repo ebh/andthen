@@ -21,10 +21,16 @@ export const LEAVE_ATTEMPTS = 3;
 export const MERGE_ATTEMPTS = 2;
 
 /**
- * Stories one request takes a suspended user out of. Each can send a push to every device of the
- * next writer, and a request on the Free plan makes at most 50 external calls.
+ * Stories one request takes users out of, for a suspension or a deletion. At two devices for each
+ * next writer, their pushes use 40 of a Free plan request's 50 external calls and leave 10 for Clerk.
  */
 export const SUSPENSION_LEAVES_PER_REQUEST = 20;
+
+/**
+ * Times a deletion reads the requester's users and empties them, when another request changes them
+ * meanwhile.
+ */
+export const DELETION_ATTEMPTS = 3;
 
 /** Suggestion requests one participant may make in any rolling SUGGESTION_WINDOW_MS. */
 export const SUGGESTION_LIMIT = 3;

@@ -85,6 +85,11 @@ export function sessionIsLoaded(): Promise<boolean> {
   return clerkIsLoaded();
 }
 
+/** Whether a wait for Clerk has run out and it has not loaded since. */
+export function gaveUpOnSignInState(): boolean {
+  return gaveUpWaiting && source?.isLoaded !== true;
+}
+
 /** Calls `listener` once, when Clerk next finishes loading. The returned function cancels it. */
 export function onSessionLoaded(listener: () => void): () => void {
   const once = (): void => {

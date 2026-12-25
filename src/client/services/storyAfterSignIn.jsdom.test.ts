@@ -19,6 +19,14 @@ describe("storyAfterSignIn", () => {
     expect(storyAfterSignIn.read()).toBe("");
   });
 
+  it("forgets whichever story it holds, once the user's data is deleted", () => {
+    storyAfterSignIn.keep("abc12");
+
+    storyAfterSignIn.forget();
+
+    expect(storyAfterSignIn.read()).toBe("");
+  });
+
   // Pins that a browser which refuses storage still lets its reader sign in: they land on the home page.
   it("holds nothing in a browser that refuses storage", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {

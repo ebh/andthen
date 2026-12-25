@@ -2,7 +2,7 @@ import { runInNewContext } from "node:vm";
 
 import { afterEach, expect, it, vi } from "vitest";
 
-import { scriptOrReload } from "./staleTab";
+import { forgetReloadedPage, scriptOrReload } from "./staleTab";
 
 const PATH = "/_expo/static/js/web/[storyId]-0123.js";
 
@@ -54,4 +54,16 @@ it.each([
 it("reloads again for another script, which a later build has replaced", async () => {
   expect(await reloadsFrom(await scriptOrReload(PATH, gone))).toBe(1);
   expect(await reloadsFrom(await scriptOrReload("/_expo/other.js", gone))).toBe(1);
+});
+
+it("forgets the address it reloaded at, which can name a story", async () => {
+  await reloadsFrom(await scriptOrReload(PATH, gone));
+
+  forgetReloadedPage({
+    write: (key, value) => {
+      sessionStorage.setItem(key, value);
+    },
+  });
+
+  expect(sessionStorage.getItem("reloadedFor")).toBe("");
 });

@@ -16,6 +16,7 @@ import {
   onDeviceUserAddFailed,
   onDeviceUserAdded,
 } from "./account";
+import { onDataDeleted } from "./dataDeleted";
 import { resultWithin } from "./requestLimit";
 import { onSessionChange, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
@@ -72,6 +73,10 @@ export function createBlockList(): BlockList {
         onDeviceUserAdded(startReload),
         // Another user's blocks must not outlive their session.
         onSessionChange(() => {
+          dropList();
+          startReload();
+        }),
+        onDataDeleted(() => {
           dropList();
           startReload();
         }),

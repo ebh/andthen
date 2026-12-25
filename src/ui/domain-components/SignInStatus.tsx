@@ -2,6 +2,8 @@ import { useAuth, useUser } from "@clerk/expo";
 import { useState } from "react";
 import { Button, Paragraph, YStack } from "tamagui";
 
+import { useStore } from "../../client/hooks/useStore";
+import { dataDeletion } from "../../client/services/dataDeletion";
 import { drafts } from "../../client/services/drafts";
 import { useTurnAlerts } from "../../client/services/turnAlerts";
 import { textButton } from "../shell/buttonStyles";
@@ -35,6 +37,7 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
   const { turnOff } = useTurnAlerts();
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
+  const deleting = useStore(dataDeletion).type === "deleting";
 
   if (!isLoaded) {
     return <YStack minH={48} />;
@@ -66,6 +69,7 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
         await signOut();
         // Not when a session ends by itself: its writer still finds their words on their return.
         drafts.clearAll();
+        dataDeletion.finish();
         onSignedOut();
       } catch {
         setFailed(true);
@@ -79,7 +83,7 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
       <Paragraph {...noteStyle} color="muted">
         {user?.primaryEmailAddress?.emailAddress ?? "Signed in"}
       </Paragraph>
-      <Button {...textButton} disabled={signingOut} onPress={leave}>
+      <Button {...textButton} disabled={signingOut || deleting} onPress={leave}>
         {signingOut ? "Signing out…" : "Sign out"}
       </Button>
       <Paragraph role="alert" {...noteStyle} color="error">

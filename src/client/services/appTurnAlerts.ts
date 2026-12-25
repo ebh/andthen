@@ -216,10 +216,20 @@ export function createAppTurnAlerts(environment: AppTurnAlertsEnvironment): Turn
     }
   }
 
+  async function forget(): Promise<void> {
+    if (state.type === "unavailable") {
+      return;
+    }
+
+    await environment.forgetToken();
+    setReady({ on: false, busy: false });
+  }
+
   return {
     start,
     turnOn,
     turnOff,
+    forget,
     subscribe(listener) {
       listeners.add(listener);
 

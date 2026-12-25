@@ -4,12 +4,15 @@ import { deviceTokenSchema } from "../../shared/deviceToken";
 export interface DeviceTokenStore {
   get: () => Promise<string | null>;
   set: (token: string) => Promise<void>;
+  remove: () => Promise<void>;
 }
 
 /** The device token, with a way to swap it for a given one. */
 export type DeviceTokenSource = (() => Promise<string>) & {
   /** Stores `token` and makes it the one `source()` returns from now on. Throws on a malformed token. */
   replace: (token: string) => Promise<void>;
+  /** Drops the stored token, so that the next `source()` makes a new one. */
+  forget: () => Promise<void>;
 };
 
 /** What a store app needs to reach the Worker: its origin and its device token. */
@@ -45,7 +48,12 @@ export function createDeviceTokenSource(
     pending = Promise.resolve(valid);
   };
 
-  return Object.assign(source, { replace });
+  const forget = async (): Promise<void> => {
+    await store.remove();
+    pending = null;
+  };
+
+  return Object.assign(source, { replace, forget });
 }
 
 async function loadOrMake(

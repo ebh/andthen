@@ -543,4 +543,26 @@ describe("createAppTurnAlerts", () => {
       expect(unreadableToken.getSnapshot()).toEqual(READY_OFF);
     });
   });
+
+  it("forgets its token without telling the Worker, once the Worker holds nothing", async () => {
+    worker();
+    const { environment, saved } = phone({ saved: TOKEN, permission: "granted" });
+    const alerts = createAppTurnAlerts(environment);
+    await alerts.start();
+    api.removeStoreAppPushToken.mockClear();
+
+    await alerts.forget();
+
+    expect(saved.token).toBeUndefined();
+    expect(api.removeStoreAppPushToken).not.toHaveBeenCalled();
+    expect(alerts.getSnapshot()).toEqual(READY_OFF);
+  });
+
+  it("has nothing to forget where the app can't be pushed to", async () => {
+    const { environment, saved } = phone({ saved: TOKEN, available: false });
+
+    await createAppTurnAlerts(environment).forget();
+
+    expect(saved.token).toBe(TOKEN);
+  });
 });

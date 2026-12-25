@@ -36,7 +36,7 @@ The `Location` of a participant, a passage, a block or a legal document acceptan
 
 ## Errors
 
-An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Two carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, including the copyright terms still to accept, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `not_participant` from any other route is the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
+An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Three carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, including the copyright terms still to accept, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `text_not_allowed` from a create or a join has `field`, the text the content filter refused. From any other route, `not_participant` and `text_not_allowed` are the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
 
 A write to a story is checked in this order, and the first failure answers:
 
@@ -133,6 +133,10 @@ The server hides nothing. It lists the caller's blocks, and the client matches e
 ## Display names
 
 A user sends `displayName` with their first story or join, and never again. Sending one later is 400 `bad_request`, because a rename would rewrite the name on every old passage. `GET /api/users/me` says whether they have one.
+
+## Content filter
+
+A create, a join and a passage pass their text to the content filter before anything is written, after its length is checked. A refused request writes nothing.
 
 ## Legal document acceptances
 

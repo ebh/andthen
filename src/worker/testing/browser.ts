@@ -7,6 +7,7 @@ import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { createApp } from "../app";
+import type { ContentFilter } from "../contentFilter/contentFilter";
 import type { PushSender } from "../push/push";
 import { selectSessionVerifier } from "../http/sessionToken";
 import { fakeProvider } from "../suggestions/fake";
@@ -74,13 +75,21 @@ export interface Browser {
   backgroundWork: Promise<unknown>[];
 }
 
-/** The app with a clock the test moves, story IDs that count up, and stand-ins for the model and the push service. */
+/** A harmless word that the test app's content filter refuses. */
+export const REFUSED_WORD = "turnip";
+
+/** Stands in for the content filter, so that a route test needs no listed word. */
+export const fakeContentFilter: ContentFilter = ({ text }) =>
+  Promise.resolve(text.includes(REFUSED_WORD) ? "refused" : "allowed");
+
+/** The app with a clock the test moves, story IDs that count up, and stand-ins for the model, the content filter and the push service. */
 export function createTestApp(
   clock: Clock,
   newStoryId?: () => string,
   suggestionProvider: SuggestionProvider = fakeProvider,
   minApiLevel?: number,
   pushSender: PushSender = createFakePushSender(),
+  contentFilter: ContentFilter = fakeContentFilter,
 ): TestApp {
   let counter = 0;
 
@@ -94,6 +103,7 @@ export function createTestApp(
       }),
     suggestionProvider: () => suggestionProvider,
     pushSender: () => pushSender,
+    contentFilter: () => contentFilter,
     sessionVerifier: selectSessionVerifier,
     minApiLevel,
   });

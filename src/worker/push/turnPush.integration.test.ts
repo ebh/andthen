@@ -17,6 +17,7 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  fakeContentFilter,
 } from "../testing/browser";
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { putPushSubscription } from "../testing/pushSubscriptions";
@@ -350,6 +351,7 @@ describe("pushing the turn", () => {
         newStoryId: () => "nok02",
         suggestionProvider: () => fakeProvider,
         pushSender: throwingSender,
+        contentFilter: () => fakeContentFilter,
         sessionVerifier: selectSessionVerifier,
       });
       const { ana, ben, cy, storyId } = await unsubscribedWriters(broken);

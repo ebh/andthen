@@ -11,6 +11,7 @@ import { joinRefusalBeforeWrite, MAX_PARTICIPANTS } from "../../shared/validatio
 import { addParticipant, isHeldByAnotherUser, rejoinStory } from "../db/storyRepo";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
+import { requireAllowedText } from "../stories/allowedText";
 import { leaveAsParticipant } from "../stories/leave";
 import { rejoinRefusalBeforeWrite } from "../stories/rejoinRefusal";
 import { notifyRoom } from "../http/live";
@@ -41,6 +42,10 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const me = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
     const displayName = chooseDisplayNameFor(me, body.displayName);
+    if (displayName !== null) {
+      const filter = deps.contentFilter(c.env);
+      await requireAllowedText(filter, "display_name", displayName.displayName);
+    }
 
     const now = deps.now();
     const refusal = joinRefusalBeforeWrite({

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { suggestionsResponseSchema } from "../../shared/api";
 import { createApp } from "../app";
+import { wordListFilter } from "../contentFilter/wordListFilter";
 import { SUGGESTION_LIMIT, SUGGESTION_WINDOW_MS } from "../config";
 import { selectSessionVerifier } from "../http/sessionToken";
 import type { SuggestionProvider, SuggestionResult } from "../suggestions/provider";
@@ -395,6 +396,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       },
       suggestionProvider: selectSuggestionProvider,
       pushSender: () => createFakePushSender(),
+      contentFilter: () => wordListFilter,
       sessionVerifier: selectSessionVerifier,
     });
 

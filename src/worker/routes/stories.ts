@@ -9,6 +9,7 @@ import {
 import { newStoryState } from "../../shared/turnOrder";
 import { validatePassage } from "../../shared/validation";
 import { STORY_ID_ATTEMPTS } from "../config";
+import type { ContentFilter } from "../contentFilter/contentFilter";
 import {
   createStory,
   isHeldByAnotherUser,
@@ -19,6 +20,7 @@ import {
 import type { CreateStoryInput, NewDisplayName } from "../db/typeSchemas";
 import { ApiError, NotParticipantError, parseJsonBody, parseQuery } from "../http/http";
 import { newId } from "../ids";
+import { requireAllowedText } from "../stories/allowedText";
 import { decodeStoryCursor } from "../stories/storyCursor";
 import { resolveMe, type MeDeps } from "../http/me";
 import type { PushSender } from "../push/push";
@@ -37,6 +39,8 @@ export interface StoryDeps extends MeDeps {
   newStoryId: () => string;
   /** The provider for this request's bindings; throws when the AI config is invalid. */
   suggestionProvider: (env: Env) => SuggestionProvider;
+  /** The content filter for this request's bindings. */
+  contentFilter: (env: Env) => ContentFilter;
   /** The sender for this request's bindings. */
   pushSender: (env: Env) => PushSender;
 }
@@ -52,6 +56,11 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const opening = validatePassage(body.opening);
     if (!opening.ok) {
       throw new ApiError("invalid_passage");
+    }
+    const filter = deps.contentFilter(c.env);
+    await requireAllowedText(filter, "opening", opening.value);
+    if (displayName !== null) {
+      await requireAllowedText(filter, "display_name", displayName.displayName);
     }
     await requireFreeDisplayName(c.env.DB, displayName, user.id);
 

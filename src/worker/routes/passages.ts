@@ -7,6 +7,7 @@ import { appendPassage } from "../db/storyRepo";
 import { ApiError, parseJsonBody } from "../http/http";
 import { newId } from "../ids";
 import { notifyRoom } from "../http/live";
+import { requireAllowedText } from "../stories/allowedText";
 import { requireTermsOfServiceLegalDocumentAcceptanceOf } from "../stories/legalDocumentAcceptance";
 import { parseStoryId, requireParticipant, requireStory } from "../stories/storyRequest";
 import { notifyTurnHolder } from "../push/turnPush";
@@ -25,6 +26,7 @@ export function passageRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     if (!passage.ok) {
       throw new ApiError("invalid_passage");
     }
+    await requireAllowedText(deps.contentFilter(c.env), "passage", passage.value);
 
     const now = deps.now();
     const result = afterContribution(loaded.state, now, {

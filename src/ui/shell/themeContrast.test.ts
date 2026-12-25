@@ -15,6 +15,7 @@ function themeColours(name: ThemeName) {
     color: theme.color.val,
     primary: theme.primary.val,
     placeholder: theme["placeholder-color"].val,
+    draft: theme.draft.val,
   };
 }
 
@@ -61,6 +62,17 @@ describe("theme contrast", () => {
 
     expect(contrastRatio(color, background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
+
+  // A draft in nearly the story's colour looks as if it were already in the story.
+  it.each(["light", "dark"] as const)(
+    "a %s draft reads on the page and apart from the story",
+    (scheme) => {
+      const { background, color, draft } = themeColours(scheme);
+
+      expect(contrastRatio(draft, background)).toBeGreaterThanOrEqual(AA_TEXT);
+      expect(contrastRatio(draft, color)).toBeGreaterThanOrEqual(1.5);
+    },
+  );
 
   it.each(["light", "dark"] as const)("the %s placeholder reaches AA on the page", (scheme) => {
     const { background, placeholder } = themeColours(scheme);

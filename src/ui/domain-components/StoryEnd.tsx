@@ -72,6 +72,9 @@ function RefreshFailure({ onRefresh }: { onRefresh: () => void }) {
 
 const TRYING_MS = 1000;
 
+/** Keeps the offer mounted when somebody joins, so its confirmation is not lost. */
+const OFFER_KEY = "notify-offer";
+
 function Turn({ view, composing, justAdded, onInvite }: StoryEndProps) {
   const line = turnLine(view);
   if (view.turn.holderId === null) {
@@ -84,6 +87,7 @@ function Turn({ view, composing, justAdded, onInvite }: StoryEndProps) {
         <Button {...primaryButton} onPress={onInvite}>
           {shareLinkLabel}
         </Button>
+        <NotifyOffer key={OFFER_KEY} />
       </YStack>
     );
   }
@@ -100,7 +104,7 @@ function Turn({ view, composing, justAdded, onInvite }: StoryEndProps) {
         </Text>{" "}
         {line.mine}
       </Paragraph>
-      <NotifyOffer />
+      <NotifyOffer key={OFFER_KEY} />
     </YStack>
   );
 }
@@ -119,6 +123,11 @@ function NotifyOffer() {
         You’ll be told when it’s your turn.
       </Paragraph>
     ) : null;
+  }
+  // Busy without a press here is the check at load, which may find that they are on already, or
+  // the switch in the story's details, which shows its own progress.
+  if (busy && !asked) {
+    return null;
   }
 
   return (

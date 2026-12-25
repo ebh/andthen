@@ -23,10 +23,12 @@ vi.mock("../../client/services/turnAlerts", async (importOriginal) => ({
 }));
 
 afterEach(() => {
+  vi.clearAllMocks();
   vi.useRealTimers();
 });
 
 const theirs = storyView({ participants: [ME, OTHER, THIRD], holderId: THIRD, lastWriterId: ME });
+const alone = storyView({ participants: [ME], holderId: null, lastWriterId: ME });
 const off: TurnAlertsState = { type: "ready", on: false, busy: false, failed: false };
 const OFFER = "Notify me when it’s my turn";
 
@@ -110,5 +112,43 @@ describe("the end of a story where it is someone else's turn", () => {
     renderPage(board(false, undefined, four));
 
     expect(screen.getByText(/turns away/)).toHaveTextContent("Yours is 3 turns away.");
+  });
+});
+
+describe("the end of a story nobody else has joined", () => {
+  // Pins that a writer waiting alone gets the offer, after the invite. Without it, the person most
+  // likely to close the app is never asked. The check at load shows nothing, because it may find
+  // notifications on, and the confirmation survives the first person joining.
+  it("offers to tell the writer when the turn comes, after the invite", async () => {
+    alerts.state = { type: "unavailable" };
+    const { rerender } = renderPage(board(false, undefined, alone));
+    const user = userEvent.setup();
+    const show = (state: TurnAlertsState, view = alone) => {
+      alerts.state = state;
+      rerender(inTheme(board(false, undefined, view)));
+    };
+    const invite = screen.getByRole("button", { name: "Copy invite link" });
+    expect(screen.queryByRole("button", { name: OFFER })).not.toBeInTheDocument();
+    show({ ...off, busy: true });
+    expect(screen.queryByRole("button", { name: "Turning on…" })).not.toBeInTheDocument();
+    show({ ...off, on: true });
+    expect(screen.queryByRole("button", { name: OFFER })).not.toBeInTheDocument();
+    expect(screen.queryByText(/You’ll be told/)).not.toBeInTheDocument();
+
+    show(off);
+    const offer = screen.getByRole("button", { name: OFFER });
+    expect(invite.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await user.click(offer);
+    expect(alerts.turnOn).toHaveBeenCalledOnce();
+    show({ ...off, busy: true });
+    expect(screen.getByRole("button", { name: "Turning on…" })).toBeInTheDocument();
+    show({ ...off, failed: true });
+    expect(screen.getByRole("alert")).toHaveTextContent("couldn’t be turned on");
+
+    show({ ...off, on: true });
+    expect(screen.getByText("You’ll be told when it’s your turn.")).toBeInTheDocument();
+    show({ ...off, on: true }, theirs);
+    expect(screen.getByText(/You’re next\./)).toBeInTheDocument();
+    expect(screen.getByText("You’ll be told when it’s your turn.")).toBeInTheDocument();
   });
 });

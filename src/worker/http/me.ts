@@ -66,6 +66,19 @@ export async function requireOrCreateMe(c: AppContext, deps: MeDeps): Promise<Us
   );
 }
 
+/**
+ * The user a request must have to reach what is theirs; throws `not_found` when it has none, as
+ * a user with nothing stored has nothing to find. Never creates one.
+ */
+export async function requireMe(c: AppContext, deps: MeDeps): Promise<UserRow> {
+  const me = await resolveMe(c, deps);
+  if (me === null) {
+    throw new ApiError("not_found");
+  }
+
+  return me;
+}
+
 /** The verified session token of a request that must be signed in; throws 401 when it has none. */
 export async function requireSession(c: AppContext, deps: MeDeps): Promise<VerifiedSession> {
   const session = await verifiedSession(c, deps);

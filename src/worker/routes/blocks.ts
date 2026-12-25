@@ -7,11 +7,10 @@ import {
 } from "../../shared/api";
 import { canBlock } from "../../shared/blocks";
 import { createBlock, deleteBlock, listBlocks } from "../db/blockRepo";
-import type { UserRow } from "../db/rows";
 import { findUserById } from "../db/userRepo";
-import { ApiError, parseJsonBody, type AppContext } from "../http/http";
+import { ApiError, parseJsonBody } from "../http/http";
 import { newId } from "../ids";
-import { resolveMe, type MeDeps } from "../http/me";
+import { requireMe, resolveMe, type MeDeps } from "../http/me";
 
 export function blockRoutes(deps: MeDeps): Hono<{ Bindings: Env }> {
   const routes = new Hono<{ Bindings: Env }>();
@@ -59,14 +58,4 @@ export function blockRoutes(deps: MeDeps): Hono<{ Bindings: Env }> {
   });
 
   return routes;
-}
-
-// A request with no user holds no blocks and can have seen no user to block, so it finds nothing.
-async function requireMe(c: AppContext, deps: MeDeps): Promise<UserRow> {
-  const me = await resolveMe(c, deps);
-  if (me === null) {
-    throw new ApiError("not_found");
-  }
-
-  return me;
 }

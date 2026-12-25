@@ -192,17 +192,21 @@ export const reportsTableSchema = z
     reporterId: idSchema.meta({ description: "The user who made the report." }),
     storyId: storyIdSchema.meta({ description: "The story the report is about." }),
     passageId: idSchema.nullable().meta({
-      description: "The reported passage; null for a report that is not about a passage.",
+      description: "The reported passage; null for a report of a suggestion.",
     }),
     reason: reportReasonSchema.meta({ description: "The reason the reporter chose." }),
     status: z.enum(["open", "closed"]).meta({
       description: "open until the owner of the service closes the report or removes the passage.",
     }),
     createdAt: countSchema.meta({ description: "When the report was made, in epoch ms." }),
+    suggestionText: z.string().nullable().meta({
+      description:
+        "The reported AI suggestion, as the reporter's app sent it and so unverified; null for a report of a passage. Exactly one of this and passage_id is set.",
+    }),
   })
   .meta({
     description:
-      "One row per report of something that breaks the rules, at most one per user and passage. reporter_id changes only when two users merge.",
+      "One row per report of something that breaks the rules: at most one per user and passage, while each report of a suggestion is a row of its own. reporter_id changes only when two users merge.",
   });
 
 /** Every table schema, under its SQL table name. */

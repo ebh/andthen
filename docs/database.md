@@ -58,6 +58,7 @@ erDiagram
     TEXT reason
     TEXT status
     INTEGER created_at
+    TEXT suggestion_text
   }
   store_app_push_tokens {
     TEXT token PK
@@ -302,19 +303,20 @@ CREATE TABLE "push_subscriptions" (
 
 ## reports
 
-One row per report of something that breaks the rules, at most one per user and passage. reporter_id changes only when two users merge.
+One row per report of something that breaks the rules: at most one per user and passage, while each report of a suggestion is a row of its own. reporter_id changes only when two users merge.
 
 ### Columns
 
-| Column        | Type    | Required | Default | Description                                                                   |
-| ------------- | ------- | -------- | ------- | ----------------------------------------------------------------------------- |
-| `id`          | TEXT    | yes      |         | Opaque ID of the report.                                                      |
-| `reporter_id` | TEXT    | yes      |         | The user who made the report.                                                 |
-| `story_id`    | TEXT    | yes      |         | The story the report is about.                                                |
-| `passage_id`  | TEXT    | no       |         | The reported passage; null for a report that is not about a passage.          |
-| `reason`      | TEXT    | yes      |         | The reason the reporter chose.                                                |
-| `status`      | TEXT    | yes      |         | open until the owner of the service closes the report or removes the passage. |
-| `created_at`  | INTEGER | yes      |         | When the report was made, in epoch ms.                                        |
+| Column            | Type    | Required | Default | Description                                                                                                                                             |
+| ----------------- | ------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | TEXT    | yes      |         | Opaque ID of the report.                                                                                                                                |
+| `reporter_id`     | TEXT    | yes      |         | The user who made the report.                                                                                                                           |
+| `story_id`        | TEXT    | yes      |         | The story the report is about.                                                                                                                          |
+| `passage_id`      | TEXT    | no       |         | The reported passage; null for a report of a suggestion.                                                                                                |
+| `reason`          | TEXT    | yes      |         | The reason the reporter chose.                                                                                                                          |
+| `status`          | TEXT    | yes      |         | open until the owner of the service closes the report or removes the passage.                                                                           |
+| `created_at`      | INTEGER | yes      |         | When the report was made, in epoch ms.                                                                                                                  |
+| `suggestion_text` | TEXT    | no       |         | The reported AI suggestion, as the reporter's app sent it and so unverified; null for a report of a passage. Exactly one of this and passage_id is set. |
 
 ### Indexes
 
@@ -346,7 +348,8 @@ CREATE TABLE reports (
   ),
   status TEXT NOT NULL CHECK (status IN ('open', 'closed')),
   created_at INTEGER NOT NULL
-)
+, suggestion_text TEXT
+  CHECK ((passage_id IS NULL) <> (suggestion_text IS NULL)))
 ```
 
 </details>

@@ -20,12 +20,13 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".                         |
 | `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder who has given suggestion consent. The body is ignored. See "Suggestions".                                          |
 | `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                                               |
-| `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing.                                                     |
+| `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing. `holdsData` says `DELETE` has work.                 |
+| `DELETE /api/users/me`                                   | 204                                   | Anyone, and a caller who is no user gets 204 too. Safe to repeat. See "Deleting data".                                         |
 | `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                                   |
 | `POST /api/users/me/legal-document-acceptances`          | 201 `{legalDocumentAcceptanceId}`     | Anyone. Creates the user. See "Legal document acceptances".                                                                    |
 | `PUT /api/users/me/suggestion-consent`                   | 204                                   | Any user; 404 when the caller is none. An empty body. Safe to repeat.                                                          |
 | `GET /api/users/me/blocks`                               | 200 `{blocks: [{id, blockedUserId}]}` | Anyone; no user gets an empty list. See "Blocking".                                                                            |
-| `POST /api/users/me/blocks`                              | 201 `{blockId}`, or 200 for a repeat  | Any user. 404 when the caller or `blockedUserId` is no user.                                                                   |
+| `POST /api/users/me/blocks`                              | 201 `{blockId}`, or 200 for a repeat  | Any user. 404 when the caller is no user, or `blockedUserId` is none or a deleted one.                                         |
 | `DELETE /api/users/me/blocks/:blockId`                   | 204                                   | The user who holds the block; anyone else gets 404.                                                                            |
 | `GET /api/vapid-public-key`                              | 200 `{publicKey}`                     | Anyone.                                                                                                                        |
 | `PUT /api/push-subscriptions/:pushSubscriptionId`        | 204                                   | Anyone. The ID is the hash of the body's endpoint. See "Push".                                                                 |
@@ -36,7 +37,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `GET /api/reports`                                       | 200 `{reports, nextCursor}`           | The owner. Open reports, oldest first. See "Moderation".                                                                       |
 | `POST /api/reports/:reportId/close`                      | 204                                   | The owner. Safe to repeat.                                                                                                     |
 | `POST /api/passages/:passageId/remove`                   | 200 `{authorId}`                      | The owner. Safe to repeat. Closes the open reports of the passage.                                                             |
-| `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat.                                                                                                     |
+| `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat. 409 `author_deleted` when the author deleted their data.                                            |
 | `POST /api/users/:userId/suspend`                        | 204                                   | The owner. Safe to repeat. 409 when it couldn’t finish taking them out of their stories.                                       |
 | `POST /api/users/:userId/unsuspend`                      | 204                                   | The owner. Safe to repeat.                                                                                                     |
 
@@ -103,6 +104,17 @@ A request is identified in one of three ways, tried in this order. The first tha
   2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own display name if it has one, a block that would be a repeat or would point at itself is dropped, and the account user keeps the earlier time either of them gave suggestion consent. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key. If either user is suspended, both are first suspended and taken out of every story.
 - **It gives up with 409 `stale_turn`** when other writes keep getting in first. The client tries once more.
 
+## Deleting data
+
+`DELETE /api/users/me` erases what we hold of whoever asks: the session token's user and, beside a session token, the device user too. It needs no body.
+
+- **Every story is left first,** as a suspension takes someone out, and one batch then empties each user. The batch writes nothing while the user is still a writer somewhere. The user row stays, with no name or sign-in, so that the turn order and the passages' places still hold.
+- **It answers 409 `stale_turn`** when stories are left to leave, one keeps moving or a merge took a user it was erasing. The same call again carries on, and the client repeats it.
+- **A signed-in deletion also deletes the Clerk user,** after our data. It is named by the session, never by our row, so a repeat still reaches it. A failure there is 500 `internal_error`, and the call again tries it again. Without `CLERK_SECRET_KEY` the request is refused before anything changes.
+- **A deleted account stays deleted while its token still verifies.** A one-way hash of the Clerk user ID is kept, and `PUT /api/users/me/account` and any route that would make a user for it answer 401 `invalid_session_token`.
+- **A deleted user writes nothing.** The guarded writes test the mark in SQL, so a request that read the user before the deletion saves nothing.
+- **The answer expires the browser's cookie.** A store app forgets its own device token.
+
 ## What a client must never do
 
 - **Send a request as anonymous while someone is signed in.** The answer would be another user's: an empty list of blocks would show a blocked author's text, and a push subscription would be dropped. The client waits for Clerk for up to `SIGN_IN_STATE_WAIT_MS`, and then sends requests as anonymous only if nobody is known to be signed in.
@@ -148,6 +160,7 @@ The owner can remove a passage that breaks the rules. It keeps its place, its au
 
 - **`text` is `""` with `removed: true`** on a passage, and `openingRemoved: true` beside an empty `opening` in a story summary and in the `left_story` and `not_participant` bodies. All three marks are absent otherwise.
 - **The author gets it blank too.**
+- **Deleting a user's data removes their passages for good,** and empties the stored text. Each also carries `authorDeleted: true`, and its `authorName` is a stand-in. A client goes by the mark, never by the name, and offers no block on such an author.
 - **A push quotes nothing, and suggestions skip it.** A story with nothing left to continue answers `ai_unavailable`, at no cost to the quota.
 - **`src/worker/db/storyRepo.ts` blanks the text in the query,** and only the owner's reports read it as stored (`tools/verify/removedPassageText.repo.test.ts`).
 - **Removing and restoring change no turn.** The live socket sends the current version, which is enough for a page to refetch.
@@ -185,7 +198,7 @@ A create, a join and a passage pass their text to the content filter before anyt
 ## Legal document acceptances
 
 - **Only the current version of a `per-user` legal document can be accepted.** Anything else is 400, so nobody accepts a text that no longer applies.
-- **Rows are only ever added,** and a repeat adds another. They are the record of what a user agreed to.
+- **Rows are added and never changed,** and a repeat adds another. They are the record of what a user agreed to, and go only when the user's data is deleted.
 - **The terms of service are accepted once per user,** with `POST /api/users/me/legal-document-acceptances`. Until the current version is accepted, starting a story, joining, rejoining and adding a passage are refused. Nothing else is, so anyone can always read, skip and leave.
 - **The copyright terms are accepted once per story,** by `copyrightTermsVersion` in the request that starts or joins it. A version that is not the current one is refused with the same code. The row is written in the batch that writes the participant, so a new participant is never written without it. Older participants have none.
 
@@ -199,7 +212,7 @@ A create, a join and a passage pass their text to the content filter before anyt
 
 ## Suggestions
 
-- **The limit is `SUGGESTION_LIMIT` per participant, so per story,** in any rolling hour. A person with a new cookie who joins again gets a fresh limit, and nobody deletes old `suggestion_requests` rows.
+- **The limit is `SUGGESTION_LIMIT` per participant, so per story,** in any rolling hour. A person with a new cookie who joins again gets a fresh limit, and old `suggestion_requests` rows are not cleaned up.
 - **A request takes its place before the model is called** and gives it back only when the call threw. Output that can't be used and a timeout may have been billed, so they keep it.
 - **Each suggestion passes the content filter,** so one to three are sent. When it refuses them all, the answer is `ai_unavailable` and the place stays taken.
 - **Story text goes to the model only after suggestion consent,** else the answer is 403 `suggestion_consent_missing`. It is checked after the turn and before the quota and the model. Only a yes is stored, once, with `PUT /api/users/me/suggestion-consent`. It covers every story.

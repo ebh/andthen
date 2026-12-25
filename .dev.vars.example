@@ -19,11 +19,12 @@ AI_PROVIDER=fake
 # VAPID_PUBLIC_KEY=
 # VAPID_PRIVATE_KEY=
 
-# The Clerk development instance's secret key (it starts with sk_test_), for the dev tools only:
-# `pnpm dev:web` and `pnpm dev:clean` use it to make and delete Clerk test users. The Worker never
-# reads it (it verifies sessions with CLERK_JWT_KEY), and the tools refuse any key that is not
-# sk_test_. Write it unquoted, with no spaces. Find it in the Clerk dashboard under API keys, with
-# the development instance selected.
+# The Clerk development instance's secret key (it starts with sk_test_). `pnpm dev:web` and
+# `pnpm dev:clean` use it to make and delete Clerk test users, and the Worker uses it to delete the
+# Clerk user of someone who deletes their account; without it that request is refused. Sessions are
+# verified with CLERK_JWT_KEY instead. The tools refuse any key that is not sk_test_. Write it
+# unquoted, with no spaces. Find it in the Clerk dashboard under API keys, with the development
+# instance selected.
 # CLERK_SECRET_KEY=
 
 # Reports. Where `pnpm dev` pretends to send a report: it logs the email and sends nothing. Without

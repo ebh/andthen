@@ -103,6 +103,7 @@ describe("error mapping", () => {
         opening: "Once upon a time.",
         openingAuthorId: "u1",
         openingIsMine: true,
+        needsCopyrightTerms: false,
       }),
     );
 
@@ -115,6 +116,7 @@ describe("error mapping", () => {
         opening: "Once upon a time.",
         openingAuthorId: "u1",
         openingIsMine: true,
+        needsCopyrightTerms: false,
       },
     });
   });
@@ -143,6 +145,7 @@ describe("error mapping", () => {
         opening: "Once upon a time.",
         openingAuthorId: undefined,
         openingIsMine: false,
+        needsCopyrightTerms: false,
       },
     });
   });

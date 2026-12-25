@@ -36,11 +36,11 @@ describe("newStoryPress", () => {
 
 describe("newStoryButton", () => {
   it.each<[string, NewStoryForm, string, boolean]>([
-    ["is not ready with nothing written", { ...written, length: 0 }, "Start the story", false],
+    ["is not ready with nothing written", { ...written, length: 0 }, "Agree and start", false],
     [
       "is not ready for an opening that is too long",
       { ...signedIn, length: 281 },
-      "Start the story",
+      "Agree and start",
       false,
     ],
     ["asks for a name once there is an opening", written, "Add your name", true],
@@ -53,18 +53,18 @@ describe("newStoryButton", () => {
     [
       "is not ready while it is checking",
       { ...written, nameStep: "loading" },
-      "Start the story",
+      "Agree and start",
       false,
     ],
     [
       "is not ready until the name is filled in",
       { ...named, nameReady: false },
-      "Start the story",
+      "Agree and start",
       false,
     ],
-    ["starts the story with a name", named, "Start the story", true],
-    ["starts the story at the limit", { ...signedIn, length: 280 }, "Start the story", true],
-    ["starts with one letter", { ...signedIn, length: 1 }, "Start the story", true],
+    ["starts the story with a name", named, "Agree and start", true],
+    ["starts the story at the limit", { ...signedIn, length: 280 }, "Agree and start", true],
+    ["starts with one letter", { ...signedIn, length: 1 }, "Agree and start", true],
   ])("%s", (_title, form, label, ready) => {
     expect(newStoryButton(form)).toEqual({ label, ready });
   });

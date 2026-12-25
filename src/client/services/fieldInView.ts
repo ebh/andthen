@@ -44,6 +44,7 @@ export function createFieldInView(scroller: PageScroller): FieldInView {
   let size = "";
 
   function show(): void {
+    measureViewport();
     const place = focusedPlace?.();
     const top = topWithin(place?.field, body);
     const { viewportHeight } = scroller.position();
@@ -66,6 +67,14 @@ export function createFieldInView(scroller: PageScroller): FieldInView {
     });
     if (target !== null) {
       scroller.scrollTo(target, page.animates);
+    }
+  }
+
+  // Tamagui's ScrollView on the web does not always report a change of its own height to `onLayout`.
+  function measureViewport(): void {
+    const viewportHeight = heightOf(scroller.element());
+    if (viewportHeight > 0) {
+      scroller.moved({ viewportHeight });
     }
   }
 

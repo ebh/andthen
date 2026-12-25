@@ -51,7 +51,7 @@ describe("NewStory", () => {
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     const opening = screen.getByRole("textbox", { name: "Opening" });
     expect(opening).not.toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
     expect(opening).toHaveFocus();
     expect(screen.getByText("Write the opening…")).toBeInTheDocument();
 
@@ -74,14 +74,14 @@ describe("NewStory", () => {
     await user.clear(opening);
     expect(screen.getByText("Write the opening first")).toBeInTheDocument();
     await user.type(name, "Ada");
-    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
     expect(opening).toHaveFocus();
     expect(api.sent).toEqual([]);
 
     // Refused: the words stay, and the reason goes with the next change.
     await user.type(opening, "It began. ");
     const refused = api.holdStory();
-    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
     const starting = screen.getByRole("button", { name: "Starting…" });
     // A phone has no keys for the shortcut.
     expect(screen.queryByText("⌘↵")).not.toBeInTheDocument();
@@ -174,7 +174,7 @@ describe("NewStory", () => {
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
     const refused = api.holdStory();
-    await user.click(await screen.findByRole("button", { name: "Start the story" }));
+    await user.click(await screen.findByRole("button", { name: "Agree and start" }));
     first.unmount();
 
     const second = renderPage(<NewStory />);
@@ -188,7 +188,7 @@ describe("NewStory", () => {
 
     // Started while they are away again: the page they come back to does not offer it a second time.
     const accepted = api.holdStory();
-    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
     second.unmount();
     renderPage(<NewStory />);
     await act(async () => {
@@ -210,7 +210,7 @@ describe("NewStory", () => {
     const opening = screen.getByRole("textbox", { name: "Opening" });
     await user.type(opening, "It began.");
     const accepted = api.holdStory();
-    await user.click(await screen.findByRole("button", { name: "Start the story" }));
+    await user.click(await screen.findByRole("button", { name: "Agree and start" }));
 
     setFocused(false);
     accepted(jsonResponse(201, { storyId: "abc12" }));
@@ -267,7 +267,7 @@ describe("NewStory", () => {
     const late = api.holdStory();
     vi.useFakeTimers();
     try {
-      fireEvent.click(screen.getByRole("button", { name: "Start the story" }));
+      fireEvent.click(screen.getByRole("button", { name: "Agree and start" }));
       await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
       expect(screen.getByRole("alert")).toHaveTextContent("Check your stories");
       late(jsonResponse(201, { storyId: "abc12" }));
@@ -298,9 +298,9 @@ describe("NewStory", () => {
     );
     vi.useFakeTimers();
     try {
-      fireEvent.click(screen.getByRole("button", { name: "Start the story" }));
+      fireEvent.click(screen.getByRole("button", { name: "Agree and start" }));
       await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
-      fireEvent.click(screen.getByRole("button", { name: "Start the story" }));
+      fireEvent.click(screen.getByRole("button", { name: "Agree and start" }));
       first(jsonResponse(201, { storyId: "abc12" }));
       await act(() => vi.advanceTimersByTimeAsync(0));
       second(jsonResponse(400, { error: "bad_request" }));
@@ -330,7 +330,7 @@ describe("NewStory", () => {
       { timeout: UNNOTICED_WAIT_MS * 3 },
     );
     // Pressed again while it waits, it sends nothing.
-    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
     expect(api.sent).toEqual([]);
   });
 

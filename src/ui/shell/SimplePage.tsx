@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useWindowDimensions } from "react-native";
 import { YStack, isWeb } from "tamagui";
 
 import { useStore } from "../../client/hooks/useStore";
@@ -8,6 +9,7 @@ import {
   MARGIN_GAP,
   MARGIN_WIDTH,
   STORY_COLUMN,
+  isDockCrowded,
   pageSides,
   topRoomFor,
 } from "../../client/logic/storyLayout";
@@ -128,7 +130,11 @@ export function SimplePage({
             {onPressEmpty !== undefined && <YStack grow={1} onPress={onPressEmpty} />}
           </YStack>
         </PageScroll>
-        {docked && <PageDock hasEdge={actionHasEdge}>{action}</PageDock>}
+        {docked && (
+          <PageDock hasEdge={actionHasEdge} onHeightChange={fields.changed}>
+            {action}
+          </PageDock>
+        )}
         {!docked && bottom > 0 && <EdgeFade edge="bottom" height={bottom + 6} />}
       </KeyboardFrame>
     </PageFieldsContext>
@@ -138,4 +144,14 @@ export function SimplePage({
 /** Whether the page's action is at the bottom of the screen, and not in the page after the text. */
 export function useIsActionDocked(): boolean {
   return !toolsInPage(useStoryLayout().kind, useStore(keyboardHeight) > 0);
+}
+
+/** Whether what is said about the docked action goes in the page instead, to leave a field in view. */
+export function useIsDockCrowded(hasLongError = false): boolean {
+  const docked = useIsActionDocked();
+  const layout = useStoryLayout();
+  const { height } = useWindowDimensions();
+  const keyboard = useStore(keyboardHeight);
+
+  return docked && isDockCrowded(layout, height - keyboard, hasLongError);
 }

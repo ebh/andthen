@@ -33,6 +33,9 @@ export type StoryLoad =
       opening: string;
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
+      needsCopyrightTerms: boolean;
+      refreshFailed: boolean;
+      retrying?: boolean;
     }
   // `unanswered` when the wait for the server ran out. It may still answer, and the story then opens.
   // `retrying` once the reader has asked for another try.
@@ -57,7 +60,7 @@ const LOADING: StoryLoad = { type: "loading" };
 export interface StoryStore extends Store<StoryLoad> {
   /** Loads the story again. Does nothing once the page has gone. */
   refetch: () => void;
-  /** Loads a story that failed to load again, and says that it is trying. */
+  /** Asks again after a load that failed, and says that it is trying. */
   tryAgain: () => void;
 }
 
@@ -153,7 +156,7 @@ export function createStory(
 
   function tryAgain(): void {
     const load = story.getSnapshot();
-    if (load.type === "failed" && load.retrying !== true) {
+    if ((load.type === "failed" || load.type === "left") && load.retrying !== true) {
       show({ ...load, retrying: true });
       ask(latest.join());
     }
@@ -354,11 +357,16 @@ export function nextLoad(
       opening: failure.opening,
       openingAuthorId: failure.openingAuthorId,
       openingIsMine: failure.openingIsMine,
+      needsCopyrightTerms: failure.needsCopyrightTerms,
+      refreshFailed: false,
     };
   }
-  // A failed reload keeps the story on screen.
+  // A failed reload keeps the story on screen, and the way back to one the reader left.
   if (previous.type === "loaded") {
     return { ...previous, refreshFailed: true };
+  }
+  if (previous.type === "left") {
+    return { ...previous, refreshFailed: true, retrying: false };
   }
 
   return { type: "failed", failure };

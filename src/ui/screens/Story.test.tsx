@@ -175,7 +175,7 @@ describe("Story", () => {
     expect(await screen.findByRole("heading", { name: "Join this story" })).toBeInTheDocument();
     expect(screen.getByText(/^Someone shared this story with you\./)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading…");
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
 
     // No name yet: the page says what is missing, and a press on the button goes to it. A press from
@@ -184,10 +184,10 @@ describe("Story", () => {
     const name = await screen.findByLabelText("Your name");
     expect(screen.getByText("Add your name to join.")).toBeInTheDocument();
     expect(name).toHaveAccessibleDescription(/^Others see it next to your passages\./);
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
     expect(name).toHaveFocus();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
     expect(api.sent("join")).toEqual([]);
 
@@ -195,7 +195,7 @@ describe("Story", () => {
     // name goes out trimmed.
     await user.type(name, "  Sam ");
     expect(screen.queryByText("Add your name to join.")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
     const joiningButton = await screen.findByRole("button", { name: "Joining…" });
     expect(joiningButton).toHaveAttribute("aria-busy", "true");
     await user.click(joiningButton);
@@ -254,7 +254,7 @@ describe("Story", () => {
 
     // The name can't be checked: the writer is offered a retry and the join is held back.
     expect(await screen.findByText("Couldn’t check your name.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
     expect(api.sent("join")).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
@@ -264,7 +264,7 @@ describe("Story", () => {
     // A known name needs no field, and goes out as no name.
     expect(await screen.findByText(/^You’ll join as/)).toHaveTextContent("You’ll join as Ana.");
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
 
     // The server calls that name invalid, so the form has lost it elsewhere and asks again.
     const name = await screen.findByLabelText("Your name");
@@ -275,15 +275,15 @@ describe("Story", () => {
     // Anything else that goes wrong shows by the button, and the join can be tried again.
     await user.type(name, "Sam");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn’t work.");
 
     // A full story stays full: the page says so, and offers a new one in place of the join.
-    await user.click(screen.getByRole("button", { name: "Join the story" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
 
     expect(await screen.findByRole("heading", { name: "This story is full" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/^It has 50 writers/);
-    expect(screen.queryByRole("button", { name: "Join the story" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agree and join" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start a story" })).toHaveAttribute(
       "href",
@@ -326,7 +326,7 @@ describe("Story", () => {
 
     expect(await screen.findByRole("heading", { name: "This story is full" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start a story" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Join the story" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Agree and join" })).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -459,6 +459,52 @@ describe("Story", () => {
       "/new-story",
     );
   });
+
+  // Pins that a rejoin that worked says so when the story cannot be loaded after it: the page would
+  // otherwise look as it did before the press.
+  it.each<[string, (reload: ReturnType<typeof inFlight>) => void]>([
+    [
+      "a server that fails",
+      (reload) => {
+        reload.finish(jsonResponse(503, { error: "internal_error" }));
+      },
+    ],
+    [
+      "no connection",
+      (reload) => {
+        reload.fail(new TypeError("Failed to fetch"));
+      },
+    ],
+  ])("says the story couldn’t load after a rejoin, with %s", async (_failure, loseStory) => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(403, LEFT_STORY));
+    api.queue("rejoin", noContentResponse());
+    renderPage(<Story />);
+    const user = userEvent.setup();
+
+    const rejoin = await screen.findByRole("button", { name: "Rejoin as Ana" });
+    const retry = inFlight();
+    const reload = inFlight();
+    api.queue("story", reload.response, retry.response);
+    await user.click(rejoin);
+    loseStory(reload);
+
+    const notice = "Couldn’t load the story. Try again.";
+    expect(await screen.findByText(notice)).toHaveAttribute("role", "alert");
+    expect(screen.queryByRole("button", { name: "Rejoin as Ana" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/If you rejoin/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    const busy = await screen.findByRole("button", { name: "Trying…" });
+    expect(busy).toHaveAttribute("aria-busy", "true");
+
+    retry.finish(jsonResponse(503, { error: "internal_error" }));
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    expect(api.sent("rejoin")).toHaveLength(1);
+  });
 });
 
 describe("Story, for a writer whose session has ended", () => {
@@ -553,7 +599,7 @@ describe("Story, for a writer whose session has ended", () => {
       form: "join",
       first: NOT_PARTICIPANT,
       route: "join",
-      button: "Join the story",
+      button: "Agree and join",
       once: /^You’ll join as/,
     },
   ] as const)("asks for a sign-in when the server refuses a $form", async (asked) => {

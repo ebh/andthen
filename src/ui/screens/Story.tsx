@@ -89,7 +89,11 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
         opening={load.opening}
         openingAuthorId={load.openingAuthorId}
         openingIsMine={load.openingIsMine}
+        needsCopyrightTerms={load.needsCopyrightTerms}
         replacesStory={wasOpen}
+        refreshFailed={load.refreshFailed}
+        retrying={load.retrying === true}
+        onTryAgain={tryAgain}
         onRejoined={refetch}
       />
     );

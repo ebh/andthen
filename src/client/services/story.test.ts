@@ -980,10 +980,12 @@ describe("createStory", () => {
 describe("otherAuthorsIn", () => {
   const left = {
     type: "left",
+    refreshFailed: false,
     participantId: "aaaaa",
     displayName: "Ana",
     opening: "Once.",
     openingIsMine: false,
+    needsCopyrightTerms: false,
   } as const;
 
   const viewWithBoth = { ...view, passages: [...view.passages, ...viewOthersWrote.passages] };
@@ -996,7 +998,7 @@ describe("otherAuthorsIn", () => {
     ],
     [
       "nobody when the opening the reader left behind is their own",
-      { ...left, openingAuthorId: "u1", openingIsMine: true },
+      { ...left, openingAuthorId: "u1", openingIsMine: true, needsCopyrightTerms: false },
       [],
     ],
     ["the opening's author of a story left behind", { ...left, openingAuthorId: "u1" }, ["u1"]],
@@ -1030,6 +1032,7 @@ describe("nextLoad", () => {
     opening: "Once.",
     openingAuthorId: "u1",
     openingIsMine: false,
+    needsCopyrightTerms: false,
   };
   const leftToOlderWorker: ApiFailure = {
     type: "left_story",
@@ -1038,6 +1041,7 @@ describe("nextLoad", () => {
     opening: "Once.",
     openingAuthorId: undefined,
     openingIsMine: false,
+    needsCopyrightTerms: false,
   };
   const openingAndWriters = { opening: "Once.", openingAuthorId: "u1", writerNames: ["Ana"] };
   const network: ApiFailure = { type: "network" };
@@ -1062,6 +1066,20 @@ describe("nextLoad", () => {
       failed({ type: "not_participant", ...openingAndWriters }),
       { type: "not_joined", story: openingAndWriters },
     ],
+    // Pins that a rejoin waiting on the terms page is not swapped for the failed screen, and that the
+    // page can say the story did not load.
+    [
+      "a writer who left, on a reload with no connection",
+      { ...left, type: "left", refreshFailed: false },
+      failed(network),
+      { ...left, type: "left", refreshFailed: true, retrying: false },
+    ],
+    [
+      "a writer who left, on a retried reload the server fails",
+      { ...left, type: "left", refreshFailed: true, retrying: true },
+      failed({ type: "rejected", status: 503, code: "internal_error" }),
+      { ...left, type: "left", refreshFailed: true, retrying: false },
+    ],
     [
       "a session the server refuses, on a first load",
       loading,
@@ -1076,13 +1094,13 @@ describe("nextLoad", () => {
     ],
     [
       "a session the server refuses, for a writer who had left",
-      { ...left, type: "left" },
+      { ...left, type: "left", refreshFailed: false },
       failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
       { type: "signed_out", participantId: "aaaaa" },
     ],
     [
       "a session the server refuses, for a writer an older Worker did not name",
-      { ...leftToOlderWorker, type: "left" },
+      { ...leftToOlderWorker, type: "left", refreshFailed: false },
       failed({ type: "rejected", status: 401, code: "invalid_session_token" }),
       { type: "signed_out", participantId: null },
     ],
@@ -1109,6 +1127,8 @@ describe("nextLoad", () => {
         opening: "Once.",
         openingAuthorId: "u1",
         openingIsMine: false,
+        needsCopyrightTerms: false,
+        refreshFailed: false,
       },
     ],
     [
@@ -1122,6 +1142,8 @@ describe("nextLoad", () => {
         opening: "Once.",
         openingAuthorId: undefined,
         openingIsMine: false,
+        needsCopyrightTerms: false,
+        refreshFailed: false,
       },
     ],
     [
@@ -1135,6 +1157,8 @@ describe("nextLoad", () => {
         opening: "Once.",
         openingAuthorId: "u1",
         openingIsMine: false,
+        needsCopyrightTerms: false,
+        refreshFailed: false,
       },
     ],
     [

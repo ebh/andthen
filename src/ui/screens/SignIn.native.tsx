@@ -1,16 +1,16 @@
 // The variant for Clerk's "future" API, which the email form uses too.
 import { useSSO } from "@clerk/expo/experimental";
 import { useState } from "react";
-import { Anchor, H2, Paragraph, Separator, XStack, YStack } from "tamagui";
+import { H2, Paragraph, Separator, XStack, YStack } from "tamagui";
 
 import { useAppleSignIn } from "../../client/hooks/useAppleSignIn";
 import { offersAppleSignIn } from "../../client/platform/platformAppleSignIn";
-import { storeAppConnection } from "../../client/platform/storeAppConnection";
 import type { EmailStep } from "../../client/services/emailSignIn";
 import { signInWithGoogle } from "../../client/services/googleSignIn";
 import { AppleSignInButton } from "../domain-components/AppleSignInButton";
 import { EmailSignIn } from "../domain-components/EmailSignIn";
 import { GoogleSignInButton } from "../domain-components/GoogleSignInButton";
+import { LegalLink } from "../shell/LegalLink";
 import { bodyTextStyle, pageTitleStyle } from "../shell/textStyles";
 import { useScrollPageToTop } from "../shell/useScrollPageToTop";
 import { ACCOUNT_IS_OPTIONAL, EMAIL_STAYS_PRIVATE, SignInPage } from "./SignInPage";
@@ -131,24 +131,9 @@ function About() {
         {ACCOUNT_IS_OPTIONAL} {EMAIL_STAYS_PRIVATE}
       </Paragraph>
       <XStack gap="5" flexWrap="wrap">
-        <LegalLink path="/legal/privacy-policy" label="Privacy policy" />
-        <LegalLink path="/legal/terms-of-service" label="Terms of service" />
+        <LegalLink id="privacy-policy" label="Privacy policy" />
+        <LegalLink id="terms-of-service" label="Terms of service" />
       </XStack>
     </YStack>
-  );
-}
-
-/** The Worker serves the legal pages, so the app opens them in the browser. */
-function LegalLink({ path, label }: { path: string; label: string }) {
-  return (
-    <Anchor
-      {...bodyTextStyle}
-      href={`${storeAppConnection?.origin ?? ""}${path}`}
-      color="primary"
-      textDecorationLine="underline"
-      py="3"
-    >
-      {label}
-    </Anchor>
   );
 }

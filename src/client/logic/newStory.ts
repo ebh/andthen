@@ -43,7 +43,7 @@ export function newStoryButton(form: NewStoryForm): { label: string; ready: bool
   const asksName = written && !nameAsked && (nameStep === "ask" || nameStep === "failed");
 
   return {
-    label: asksName ? "Add your name" : "Start the story",
+    label: asksName ? "Add your name" : "Agree and start",
     ready: asksName || (written && nameReady),
   };
 }

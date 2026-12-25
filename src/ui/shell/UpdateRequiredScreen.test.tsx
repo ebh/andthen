@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { inTheme, renderPage } from "../testing/testRender";
-import { RESTARTS_WITHIN_MS, UpdateRequiredScreen } from "./UpdateRequiredScreen";
+import { RESTARTS_WITHIN_MS } from "./UpdateAction";
+import { UpdateRequiredScreen } from "./UpdateRequiredScreen";
 
 const appUpdate = vi.hoisted(() => ({
   updateReady: false,

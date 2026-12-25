@@ -4,6 +4,7 @@ import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
 import {
   blocksResponseSchema,
   blockUserResponseSchema,
+  createLegalDocumentAcceptanceResponseSchema,
   createPassageResponseSchema,
   createStoryResponseSchema,
   errorBodySchema,
@@ -18,6 +19,8 @@ import {
   type BlockUserRequest,
   type BlockUserResponse,
   type CreatePassageRequest,
+  type CreateLegalDocumentAcceptanceRequest,
+  type CreateLegalDocumentAcceptanceResponse,
   type CreatePassageResponse,
   type CreateStoryRequest,
   type CreateStoryResponse,
@@ -34,6 +37,7 @@ import {
   type StoryView,
   type SuggestionsResponse,
 } from "../../shared/api";
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
 import { pushSubscriptionIdOf } from "../../shared/pushSubscriptionId";
 import { platformSha256 } from "../platform/platformSha256";
@@ -67,6 +71,8 @@ export type ApiFailure =
       opening: string;
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
+      /** Whether rejoining needs the copyright terms accepted for this story. */
+      needsCopyrightTerms: boolean;
     };
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
@@ -134,6 +140,20 @@ export function skipTurn(storyId: string, turnVersion: number): Promise<ApiResul
 
 export function leaveStory(storyId: string): Promise<ApiResult<null>> {
   return call(`${storyPath(storyId)}/leave`, postJson({}), noBodySchema);
+}
+
+/** Accepts the terms of service as this build of the app holds them. */
+export function acceptTermsOfService(): Promise<ApiResult<CreateLegalDocumentAcceptanceResponse>> {
+  const request: CreateLegalDocumentAcceptanceRequest = {
+    legalDocumentId: "terms-of-service",
+    version: currentVersion("terms-of-service").version,
+  };
+
+  return call(
+    "/api/users/me/legal-document-acceptances",
+    postJson(request),
+    createLegalDocumentAcceptanceResponseSchema,
+  );
 }
 
 export function rejoinStory(
@@ -277,6 +297,9 @@ async function send<T>(
     }
     if (data.error === "left_story") {
       const { participantId, displayName, opening, openingAuthorId, openingIsMine = false } = data;
+      const needsCopyrightTerms = (data.missingLegalDocumentAcceptances ?? []).some(
+        ({ legalDocumentId }) => legalDocumentId === COPYRIGHT_TERMS_ID,
+      );
 
       return {
         ok: false,
@@ -287,6 +310,7 @@ async function send<T>(
           opening,
           openingAuthorId,
           openingIsMine,
+          needsCopyrightTerms,
         },
       };
     }

@@ -40,6 +40,9 @@ const LARGE_TEXT = 1.2;
 const NARROW_PHONE_MAX_WIDTH = 380;
 const FULL_BAR_MIN_WIDTH = 390;
 const TIGHT_BAR_MIN_WIDTH = 375;
+// Under this, a docked action with several lines of words leaves a focused field no room over it.
+const ROOMY_DOCK_MIN_HEIGHT = 400;
+const ROOMY_DOCK_MIN_HEIGHT_WITH_LONG_ERROR = 460;
 
 export function storyLayout({ isWeb, width, height, textScale }: Screen): StoryLayout {
   return {
@@ -50,6 +53,21 @@ export function storyLayout({ isWeb, width, height, textScale }: Screen): StoryL
     narrowPhone: !isWeb && Math.min(width, height) <= NARROW_PHONE_MAX_WIDTH,
     barRoom: barRoom(width),
   };
+}
+
+/**
+ * Whether a docked action has to keep to its button and its error, with the rest in the part of the
+ * page that scrolls. `roomHeight` is the height of the screen above the on-screen keyboard, and a
+ * long error is one of several sentences.
+ */
+export function isDockCrowded(
+  { largeText }: StoryLayout,
+  roomHeight: number,
+  hasLongError: boolean,
+): boolean {
+  const roomyFrom = hasLongError ? ROOMY_DOCK_MIN_HEIGHT_WITH_LONG_ERROR : ROOMY_DOCK_MIN_HEIGHT;
+
+  return largeText || roomHeight < roomyFrom;
 }
 
 /**

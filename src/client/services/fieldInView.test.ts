@@ -75,6 +75,20 @@ describe("createFieldInView", () => {
     expect(scrollTo.mock.calls).toEqual(y === null ? [] : [[{ y, animated: true }]]);
   });
 
+  // Pins that a dock that grows cannot cover the field where the page never reports its new height.
+  it("reads the height the page has now, which its last report may not say", () => {
+    const { inView, scroller, scrollTo } = page(300);
+    let height = 300;
+    scroller.attach({ scrollTo, getBoundingClientRect: () => ({ top: 0, height }) });
+    inView.fields.focused(() => ({ field: box(150, 100) }));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    height = 200;
+    inView.fields.changed();
+
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ y: 150 + 100 + 12 - 200, animated: true });
+  });
+
   it("follows a caret that moves out of sight", () => {
     const { inView, scrollTo } = page(300);
     let caretBottom = LINE;

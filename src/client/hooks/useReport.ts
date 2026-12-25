@@ -1,53 +1,100 @@
 import { useRef, useState } from "react";
 
-import { reportPassage } from "../api/api";
+import { createReport } from "../api/api";
 import { reportFailure } from "../logic/report";
 import type { ReportReason } from "../../shared/api";
 
-/** The report being made: which passage, and what has become of the reason chosen. */
-export interface Report {
-  passageId: string;
+/** What a report is about, as the request names it. */
+type ReportSubject = { passageId: string } | { suggestionText: string };
+
+interface ReportProgress {
   /** The `id` of the element that opened it, which takes focus when it closes. */
   openerId: string;
   sending: ReportReason | null;
   error: string | null;
 }
 
-export type ReportAnswer = {
-  passageId: string;
+/** The report being made: what it is about, and what has become of the reason chosen. */
+export type Report = { passageId: string } & ReportProgress;
+
+export type SuggestionReport = { suggestionText: string } & ReportProgress;
+
+interface Outcome {
   openerId: string;
   /** Whether the report it answers is still the one open. */
   open: boolean;
   refetch: boolean;
   /** Null when the report went. */
   error: string | null;
-};
+}
 
-export function useReport(storyId: string): {
-  report: Report | null;
-  start: (passageId: string, openerId: string) => void;
+export type ReportAnswer = { passageId: string } & Outcome;
+
+export type SuggestionReportAnswer = { suggestionText: string } & Outcome;
+
+interface ReportControl<Subject> {
+  report: (Subject & ReportProgress) | null;
   stop: () => void;
   /** Null when there is nothing to send: no report is open, or one is already on its way. */
-  send: (reason: ReportReason) => Promise<ReportAnswer> | null;
+  send: (reason: ReportReason) => Promise<Subject & Outcome> | null;
+}
+
+export function useReport(storyId: string): ReportControl<{ passageId: string }> & {
+  start: (passageId: string, openerId: string) => void;
 } {
-  const [report, setReport] = useState<Report | null>(null);
+  const { open, ...control } = useReportOf<{ passageId: string }>(storyId);
+
+  return {
+    ...control,
+    start: (passageId, openerId) => {
+      open({ passageId }, openerId);
+    },
+  };
+}
+
+export function useSuggestionReport(storyId: string): ReportControl<{ suggestionText: string }> & {
+  start: (suggestionText: string, openerId: string) => void;
+} {
+  const { open, ...control } = useReportOf<{ suggestionText: string }>(storyId);
+
+  return {
+    ...control,
+    start: (suggestionText, openerId) => {
+      open({ suggestionText }, openerId);
+    },
+  };
+}
+
+function useReportOf<Subject extends ReportSubject>(
+  storyId: string,
+): ReportControl<Subject> & { open: (subject: Subject, openerId: string) => void } {
+  const [current, setCurrent] = useState<{ subject: Subject; progress: ReportProgress } | null>(
+    null,
+  );
   // Which report is open, so that a late answer changes no other one.
   const opened = useRef(0);
   const sending = useRef(false);
 
-  const answer = async (asked: Report, reason: ReportReason): Promise<ReportAnswer> => {
+  const answer = async (
+    { subject, progress }: { subject: Subject; progress: ReportProgress },
+    reason: ReportReason,
+  ): Promise<Subject & Outcome> => {
     const at = opened.current;
-    const { passageId, openerId } = asked;
-    const result = await reportPassage(storyId, { passageId, reason });
+    const { openerId } = progress;
+    const result = await createReport(storyId, { ...subject, reason });
     const open = at === opened.current;
     const failed = result.ok ? null : reportFailure(result.failure);
     if (open) {
       sending.current = false;
-      setReport(failed === null ? null : { ...asked, sending: null, error: failed.message });
+      setCurrent(
+        failed === null
+          ? null
+          : { subject, progress: { openerId, sending: null, error: failed.message } },
+      );
     }
 
     return {
-      passageId,
+      ...subject,
       openerId,
       open,
       refetch: failed?.refetch ?? false,
@@ -55,29 +102,29 @@ export function useReport(storyId: string): {
     };
   };
 
-  const change = (next: Report | null): void => {
+  const change = (next: { subject: Subject; progress: ReportProgress } | null): void => {
     opened.current += 1;
     sending.current = false;
-    setReport(next);
+    setCurrent(next);
   };
 
   return {
-    report,
-    start: (passageId, openerId) => {
-      change({ passageId, openerId, sending: null, error: null });
+    report: current === null ? null : { ...current.subject, ...current.progress },
+    open: (subject, openerId) => {
+      change({ subject, progress: { openerId, sending: null, error: null } });
     },
     stop: () => {
       change(null);
     },
     send: (reason) => {
-      if (report === null || sending.current) {
+      if (current === null || sending.current) {
         return null;
       }
 
       sending.current = true;
-      setReport({ ...report, sending: reason, error: null });
+      setCurrent({ ...current, progress: { ...current.progress, sending: reason, error: null } });
 
-      return answer(report, reason);
+      return answer(current, reason);
     },
   };
 }

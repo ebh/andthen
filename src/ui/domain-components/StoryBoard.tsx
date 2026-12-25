@@ -495,7 +495,10 @@ export function StoryBoard({
 
     return {
       intro: gone ? null : (
-        <ReportIntroOrError writerName={passage.authorName} error={shown.error} />
+        <ReportIntroOrError
+          intro={`Choosing a reason sends your report. ${isolated(passage.authorName)} isn’t told.`}
+          error={shown.error}
+        />
       ),
       content: <ReportReasons report={shown} gone={gone} onChoose={sendReport} />,
       gone,

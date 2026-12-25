@@ -2,14 +2,13 @@ import { Button, Paragraph, XStack, YStack } from "tamagui";
 
 import type { Report } from "../../client/hooks/useReport";
 import { REPORT_NOT_SENT, REPORT_PASSAGE_GONE } from "../../client/logic/report";
-import { isolated } from "../../client/logic/turnSummary";
 import { reportReasonSchema, type ReportReason } from "../../shared/api";
 import { REPORT_REASON_LABELS } from "../../shared/reports";
 import { buttonTextStyle, secondaryButton } from "../shell/buttonStyles";
 import { noteStyle } from "../shell/textStyles";
 
 interface ReportReasonsProps {
-  report: Report;
+  report: Pick<Report, "sending">;
   /** The passage has gone since the report was opened. */
   gone: boolean;
   onChoose: (reason: ReportReason) => void;
@@ -73,18 +72,11 @@ function ReasonOrSending({ label, sending }: { label: string; sending: boolean }
  * by a transform because a store app leaves a child pulled over by a negative margin out of the
  * height.
  */
-export function ReportIntroOrError({
-  writerName,
-  error,
-}: {
-  /** Who wrote the reported passage. */
-  writerName: string;
-  error: string | null;
-}) {
+export function ReportIntroOrError({ intro, error }: { intro: string; error: string | null }) {
   return (
     <XStack pt={8}>
       <Paragraph {...place} {...noteStyle} color="muted" {...(error !== null && unseen)}>
-        {`Choosing a reason sends your report. ${isolated(writerName)} isn’t told.`}
+        {intro}
       </Paragraph>
       <Paragraph {...place} {...noteStyle} {...unseen} x="-100%">
         {REPORT_NOT_SENT}

@@ -214,7 +214,7 @@ export function listBlocks(): Promise<ApiResult<BlocksResponse>> {
   return call("/api/users/me/blocks", { method: "GET" }, blocksResponseSchema);
 }
 
-export function reportPassage(
+export function createReport(
   storyId: string,
   request: CreateReportRequest,
 ): Promise<ApiResult<CreateReportResponse>> {

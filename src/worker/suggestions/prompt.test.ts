@@ -101,6 +101,7 @@ describe("SUGGESTIONS_JSON_SCHEMA", () => {
 });
 
 const passage = (text: string, startsParagraph = false) => ({ text, startsParagraph });
+const removed = (startsParagraph = false) => ({ ...passage("", startsParagraph), removed: true });
 
 describe("storyTextWithParagraphBreaks", () => {
   it.each([
@@ -118,6 +119,22 @@ describe("storyTextWithParagraphBreaks", () => {
       [passage("One.", true), passage("Two."), passage("Three.", true), passage("Four.")],
       "One. Two.\n\nThree. Four.",
     ],
+    [
+      "around a removed passage",
+      [passage("One.", true), removed(), passage("Three.")],
+      "One. Three.",
+    ],
+    [
+      "a paragraph whose first passage was removed, kept apart from the one before",
+      [passage("One.", true), removed(true), passage("Three.")],
+      "One.\n\nThree.",
+    ],
+    [
+      "nothing for a paragraph that was removed",
+      [passage("One.", true), removed(true), passage("Three.", true)],
+      "One.\n\nThree.",
+    ],
+    ["nothing when every passage was removed", [removed(true), removed()], ""],
   ])("joins %s", (_name, passages, expected) => {
     expect(storyTextWithParagraphBreaks(passages)).toBe(expected);
   });

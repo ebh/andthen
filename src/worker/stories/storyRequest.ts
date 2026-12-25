@@ -59,6 +59,7 @@ export async function requireParticipant(
       opening: opening.text,
       openingAuthorId: opening.authorId,
       openingIsMine: opening.authorId === me.userId,
+      ...(opening.removed && { openingRemoved: true }),
       missingLegalDocumentAcceptances: await missingStoryLegalDocumentAcceptances(
         c.env.DB,
         me.userId,

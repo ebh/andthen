@@ -52,11 +52,15 @@ export class ApiError extends Error {
   }
 }
 
+/** What `left_story` sends, each part there but the marks that only apply at times. */
+type LeftStoryDetails = Required<Omit<LeftStoryErrorBody, "error" | "openingRemoved">> &
+  Pick<LeftStoryErrorBody, "openingRemoved">;
+
 /** Thrown for a browser that left the story, with what its page needs to offer the way back. */
 export class LeftStoryError extends Error {
-  readonly details: Required<Omit<LeftStoryErrorBody, "error">>;
+  readonly details: LeftStoryDetails;
 
-  constructor(details: Required<Omit<LeftStoryErrorBody, "error">>) {
+  constructor(details: LeftStoryDetails) {
     super("left_story");
     this.details = details;
   }

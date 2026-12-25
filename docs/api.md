@@ -34,6 +34,8 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `GET /api/health`                                        | 200 `{status: "ok"}`                  | Anyone, at any API level. Runs one D1 query.                                                                   |
 | `GET /api/reports`                                       | 200 `{reports, nextCursor}`           | The owner. Open reports, oldest first. See "Moderation".                                                       |
 | `POST /api/reports/:reportId/close`                      | 204                                   | The owner. Safe to repeat.                                                                                     |
+| `POST /api/passages/:passageId/remove`                   | 200 `{authorId}`                      | The owner. Safe to repeat. Closes the open reports of the passage.                                             |
+| `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat.                                                                                     |
 
 The `Location` of a participant, a passage, a block, a report or a legal document acceptance names a path with no `GET` route.
 
@@ -133,6 +135,16 @@ The owner acts on reports through routes of their own, which `pnpm moderate` cal
 - **The only credential is `Authorization: Bearer <MODERATION_SECRET>`.** It names no user: the routes never look one up, and a user's route given it answers `invalid_session_token`. A missing or wrong one is 401 `{error: "unauthorized"}`. With no secret, or one under `MODERATION_SECRET_MIN_LENGTH` characters, every request is refused.
 - **`GET /api/reports` takes `limit` and `cursor`,** as "Your stories" does.
 - **Each action logs one line,** with the action, the ID and the outcome.
+
+## Removed passages
+
+The owner can remove a passage that breaks the rules. It keeps its place, its author and its stored text, and no reader is sent the text.
+
+- **`text` is `""` with `removed: true`** on a passage, and `openingRemoved: true` beside an empty `opening` in a story summary and in the `left_story` and `not_participant` bodies. All three marks are absent otherwise.
+- **The author gets it blank too.**
+- **A push quotes nothing, and suggestions skip it.** A story with nothing left to continue answers `ai_unavailable`, at no cost to the quota.
+- **`src/worker/db/storyRepo.ts` blanks the text in the query,** and only the owner's reports read it as stored (`tools/verify/removedPassageText.repo.test.ts`).
+- **Removing and restoring change no turn.** The live socket sends the current version, which is enough for a page to refetch.
 
 ## Blocking
 

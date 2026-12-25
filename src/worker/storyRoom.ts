@@ -38,6 +38,14 @@ export class StoryRoom extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(timer.deadline);
   }
 
+  /**
+   * Tells every socket to refetch after a change that isn't a turn's: the alarm stays as it is.
+   * Only the Worker can reach this.
+   */
+  refresh(message: LiveMessage): void {
+    this.broadcast(message);
+  }
+
   // A throw here makes the runtime retry the alarm. passTimedOutTurn is safe to repeat.
   override async alarm(): Promise<void> {
     const { storyId, origin } = storedTimerSchema.parse(await this.ctx.storage.get(TIMER_KEY));

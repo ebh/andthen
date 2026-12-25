@@ -31,6 +31,12 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       throw new ApiError("not_your_turn");
     }
 
+    // Nothing to continue from when every passage was removed.
+    const story = storyTextWithParagraphBreaks(found.passages);
+    if (story === "") {
+      throw new ApiError("ai_unavailable");
+    }
+
     // Built before reserving, so a bad AI config fails the request without using up quota.
     const provider = deps.suggestionProvider(c.env);
     const filter = deps.contentFilter(c.env);
@@ -44,7 +50,7 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       throw new ApiError("ai_rate_limited");
     }
 
-    const result = await askProvider(provider, storyTextWithParagraphBreaks(found.passages));
+    const result = await askProvider(provider, story);
     if (!result.ok) {
       if (failureRefundsQuotaSlot(result.failure)) {
         await releaseQuietly(c.env.DB, request.id);

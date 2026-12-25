@@ -305,6 +305,31 @@ describe("StoryRoom in workerd", () => {
       expect((await readTurn(env.DB, ana.storyId)).turnVersion).toBe(turnVersion + 1);
     }, 15_000);
 
+    it("keeps its alarm through a refresh, which only tells the open sockets", async () => {
+      const ana = await createStory("Ana");
+      await join(ana.storyId, "Ben");
+      await join(ana.storyId, "Cy");
+      const env = await server.getWorker<Env>().getEnv();
+      const { turnVersion } = await readTurn(env.DB, ana.storyId);
+      await env.DB.prepare("UPDATE stories SET turn_started_at = ? WHERE id = ?")
+        .bind(Date.now() - TURN_WINDOW_MS - 1000, ana.storyId)
+        .run();
+      const socket = await openSocket(ana.storyId, ana.cookie);
+      const heard = nextMessages(socket, 3);
+      const room = env.STORY_ROOM.getByName(ana.storyId);
+      await room.notify(
+        { version: turnVersion },
+        { storyId: ana.storyId, origin, deadline: Date.now() + 500 },
+      );
+
+      await room.refresh({ version: turnVersion });
+
+      const versions = (await heard).map(
+        (text) => liveMessageSchema.parse(JSON.parse(text)).version,
+      );
+      expect(versions).toEqual([turnVersion, turnVersion, turnVersion + 1]);
+    }, 15_000);
+
     it("does not fire after a notification without a deadline", async () => {
       const ana = await createStory("Ana");
       await join(ana.storyId, "Ben");

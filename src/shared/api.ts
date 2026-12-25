@@ -104,6 +104,8 @@ export const passageViewSchema = z.object({
   text: z.string(),
   startsParagraph: z.boolean(),
   createdAt: timestampSchema,
+  /** The passage was removed for breaking the rules, and `text` is empty. */
+  removed: z.boolean().optional(),
 });
 export type PassageView = z.infer<typeof passageViewSchema>;
 
@@ -180,6 +182,7 @@ export const storySummarySchema = z.object({
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
   openingIsMine: z.boolean().optional(),
+  openingRemoved: z.boolean().optional(),
   holderName: z.string().nullable(),
   isMyTurn: z.boolean(),
   endsAt: timestampSchema.nullable(),
@@ -374,6 +377,7 @@ export const leftStoryErrorBodySchema = z.object({
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
   openingIsMine: z.boolean().optional(),
+  openingRemoved: z.boolean().optional(),
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;
@@ -387,6 +391,7 @@ export const notParticipantErrorBodySchema = z.object({
   error: z.literal("not_participant"),
   opening: z.string(),
   openingAuthorId: idSchema,
+  openingRemoved: z.boolean().optional(),
   writerNames: z.array(z.string()),
 });
 export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;

@@ -39,6 +39,10 @@ export const reportsResponseSchema = z.object({
 });
 export type ReportsResponse = z.infer<typeof reportsResponseSchema>;
 
+/** Who wrote the passage now. A sign-in moves a user's passages to another ID. */
+export const removePassageResponseSchema = z.object({ authorId: z.string() });
+export type RemovePassageResponse = z.infer<typeof removePassageResponseSchema>;
+
 /** The body of a 401: the request named no moderator. */
 export const unauthorizedResponseSchema = z.object({ error: z.literal("unauthorized") });
 export type UnauthorizedResponse = z.infer<typeof unauthorizedResponseSchema>;

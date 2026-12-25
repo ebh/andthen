@@ -70,7 +70,7 @@ export function createApp(
   app.route("/", suggestionRoutes(deps));
   app.route("/", liveRoutes(deps));
   app.route("/", userRoutes(deps));
-  app.route("/", moderationRoutes());
+  app.route("/", moderationRoutes(deps));
 
   return app;
 }

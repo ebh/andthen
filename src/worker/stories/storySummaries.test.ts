@@ -43,7 +43,7 @@ function passage(
   latestAt = T0,
   openingAuthorId = "u-author",
 ): StoryPassageRow {
-  return { storyId, opening, openingAuthorId, latestAt };
+  return { storyId, opening, openingAuthorId, openingRemoved: false, latestAt };
 }
 
 // Every story on one page, in list order.

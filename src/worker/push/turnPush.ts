@@ -160,7 +160,7 @@ export async function pushToHolder(
 }
 
 // A notification shows on the lock screen, where the holder can't choose to reveal anything, so it
-// must not quote an author the holder has blocked.
+// must not quote an author the holder has blocked. A removed opening has nothing to quote.
 async function quotableOpening(
   db: Db,
   storyId: string,
@@ -168,7 +168,11 @@ async function quotableOpening(
 ): Promise<string | null> {
   const opening = await loadOpening(db, storyId);
 
-  return (await blocksUser(db, holderUserId, opening.authorId)) ? null : opening.text;
+  if (opening.removed || (await blocksUser(db, holderUserId, opening.authorId))) {
+    return null;
+  }
+
+  return opening.text;
 }
 
 // One subscription's failure, even a failed delete, must not stop the holder's others.

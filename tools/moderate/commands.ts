@@ -5,6 +5,8 @@ export type Environment = (typeof ENVIRONMENTS)[number];
 
 /** Each command that changes something, with the route it posts to. */
 const CHANGES = {
+  remove: (id: string) => `/api/passages/${id}/remove`,
+  restore: (id: string) => `/api/passages/${id}/restore`,
   close: (id: string) => `/api/reports/${id}/close`,
 };
 export type Change = keyof typeof CHANGES;
@@ -19,6 +21,8 @@ export const USAGE = `Usage: pnpm moderate --env <${ENVIRONMENTS.join("|")}> <co
 
   reports             list the open reports, oldest first
   close <report>      close a report
+  remove <passage>    stop sending a passage’s text to readers and close its reports
+  restore <passage>   show a removed passage again
 
 The secret is read from MODERATION_SECRET in the environment, never from an argument.`;
 

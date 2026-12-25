@@ -117,6 +117,12 @@ describe("pnpm moderate", () => {
     expect(result.sent).toEqual([]);
   });
 
+  it.each(["remove", "restore"])("posts to the passage for %s", async (command) => {
+    const result = await run(["--env", "local", command, ID]);
+
+    expect(result.sent[0]?.url).toBe(`http://localhost:8790/api/passages/${ID}/${command}`);
+  });
+
   it("asks for the secret when none is set", async () => {
     const result = await run(["--env", "local", "reports"], { env: {} });
 

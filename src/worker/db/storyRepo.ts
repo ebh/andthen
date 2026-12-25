@@ -74,7 +74,8 @@ export async function loadStoryWithPassages(
     selectParticipants(db, storyId),
     db
       .prepare(
-        `SELECT p.id, p.author_id AS authorId, u.display_name AS authorName, p.text,
+        `SELECT p.id, p.author_id AS authorId, u.display_name AS authorName,
+           ${readerText("p")} AS text, ${isRemoved("p")} AS removed,
            p.starts_paragraph AS startsParagraph, p.created_at AS createdAt
          FROM passages p JOIN users u ON u.id = p.author_id
          WHERE p.story_id = ? ORDER BY p.seq`,
@@ -90,6 +91,16 @@ export async function loadStoryWithPassages(
   return loaded === null
     ? null
     : { loaded, passages: rowsAt(results, 2, z.array(passageRowSchema)) };
+}
+
+// Every query that reads a passage's text for someone in the app goes through these two, so that a
+// removed passage's text never leaves the database for a reader.
+function readerText(table: string): string {
+  return `CASE WHEN ${table}.removed_at IS NULL THEN ${table}.text ELSE '' END`;
+}
+
+function isRemoved(table: string): string {
+  return `${table}.removed_at IS NOT NULL`;
 }
 
 // The stories a user is in: the ones where a participant row of theirs has not left.
@@ -119,8 +130,10 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
     db
       .prepare(
         `SELECT p.story_id AS storyId, MAX(p.created_at) AS latestAt,
-           (SELECT o.text FROM passages o WHERE o.story_id = p.story_id AND o.seq = 1)
-             AS opening,
+           (SELECT ${readerText("o")} FROM passages o
+            WHERE o.story_id = p.story_id AND o.seq = 1) AS opening,
+           (SELECT ${isRemoved("o")} FROM passages o
+            WHERE o.story_id = p.story_id AND o.seq = 1) AS openingRemoved,
            (SELECT o.author_id FROM passages o WHERE o.story_id = p.story_id AND o.seq = 1)
              AS openingAuthorId
          FROM passages p WHERE p.story_id IN (${STORIES_OF_USER})
@@ -362,7 +375,11 @@ export async function saveLastReadPassage(
 /** The story's first passage. Every story has one, so a missing one is a bug. */
 export async function loadOpening(db: Db, storyId: string): Promise<OpeningRow> {
   const result = await db
-    .prepare("SELECT author_id AS authorId, text FROM passages WHERE story_id = ? AND seq = 1")
+    .prepare(
+      `SELECT author_id AS authorId, ${readerText("passages")} AS text,
+         ${isRemoved("passages")} AS removed
+       FROM passages WHERE story_id = ? AND seq = 1`,
+    )
     .bind(storyId)
     .all();
   const [row] = z.array(openingRowSchema).parse(result.results);
@@ -543,7 +560,7 @@ function updateTurn(
     );
 }
 
-function rowsAt<T>(results: D1Result[], index: number, schema: z.ZodType<T>): T {
+export function rowsAt<T>(results: D1Result[], index: number, schema: z.ZodType<T>): T {
   const result = results[index];
   if (result === undefined) {
     throw new Error(`D1 batch returned no result at index ${String(index)}`);

@@ -56,6 +56,17 @@ vi.mock("../../client/services/account", () => ({
 // A colour or a style is checked only to be set, because the theme owns its value.
 const colour = z.string().min(1);
 const style = z.record(z.string(), z.unknown()).refine((css) => Object.keys(css).length > 0);
+// Clerk's own borders are too faint to see a field by, and its focus halo is replaced by a ring.
+const outlined = z.looseObject({
+  "&&": z.looseObject({ border: z.string().regex(/^1px solid \S/), boxShadow: z.literal("none") }),
+});
+const ring = z.object({ outline: z.string().regex(/^2px solid \S/), outlineOffset: z.number() });
+const providerButton = outlined.extend({
+  minHeight: z.number(),
+  color: colour,
+  "&&:focus-visible": ring,
+  "&&:hover, &&:focus, &&:active": z.object({ backgroundColor: colour, color: colour }),
+});
 const clerkProps = z.strictObject({
   routing: z.literal("hash"),
   withSignUp: z.literal(true),
@@ -81,7 +92,17 @@ const clerkProps = z.strictObject({
       colorInputForeground: colour,
       fontFamily: z.literal("Inter_400Regular, system-ui, sans-serif"),
     }),
-    elements: z.record(z.string(), style),
+    elements: z
+      .object({
+        formFieldInput: outlined.extend({
+          minHeight: z.number(),
+          "&&:focus": ring,
+          "&&[aria-invalid=true]": z.object({ borderColor: colour }),
+        }),
+        socialButtonsBlockButton__apple: providerButton,
+        socialButtonsBlockButton__google: providerButton,
+      })
+      .catchall(style),
   }),
 });
 

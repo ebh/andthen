@@ -80,7 +80,7 @@ function versionLinks(id: LegalDocumentId, shown: number): string {
     .join("\n");
 }
 
-const STYLE = `body{margin:0;background:#f6f1e7;color:#2b2622;font:1.0625rem/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.25}a{color:#7a3b12}footer{margin-top:3rem;border-top:1px solid #d8cfbd}`;
+const STYLE = `body{margin:0;background:#f6f1e7;color:#2b2622;font:1.0625rem/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1,h2,h3{line-height:1.25}a{color:#7a3b12}footer{margin-top:3rem;border-top:1px solid #d8cfbd}`;
 
 function fileStem(id: LegalDocumentId): string {
   return `legal/${id}`;

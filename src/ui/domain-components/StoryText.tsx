@@ -151,7 +151,13 @@ function Passage(props: PassageProps) {
     <>
       {separated && " "}
       {shown.type === "waiting" && (
-        <Text id={pieceId(passage.id)} role="status" aria-label="Loading the passage" color="muted">
+        <Text
+          id={pieceId(passage.id)}
+          role="status"
+          aria-label="Loading the passage"
+          fontFamily="body"
+          color="muted"
+        >
           …
         </Text>
       )}

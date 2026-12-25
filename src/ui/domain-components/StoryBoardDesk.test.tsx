@@ -258,8 +258,17 @@ describe("StoryBoard on a desk", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["Everyone", "Sam", "Kim", "You"]);
+    expect(within(panel).getByRole("button", { name: /Nobody moved\./ })).toHaveTextContent(
+      /Kim\S* · /,
+    );
+    expect(within(panel).getByRole("button", { name: /Then a knock\./ })).toHaveTextContent(
+      /^You · /,
+    );
 
+    // The row picked comes into view, once: a list as long as a story can hold it off screen.
+    const scrolledTo = rowsScrolledTo();
     await user.click(within(panel).getByRole("button", { name: /Nobody moved\./ }));
+    expect(scrolledTo).toEqual([expect.stringContaining("Nobody moved.")]);
     expect(within(panel).getByRole("button", { name: /Nobody moved\./ })).toHaveAttribute(
       "aria-current",
       "true",
@@ -274,7 +283,9 @@ describe("StoryBoard on a desk", () => {
     );
     expect(within(panel).getByText("The lamp went out.")).toBeInTheDocument();
     expect(within(panel).queryByText("Then a knock.")).not.toBeInTheDocument();
-    await user.click(within(panel).getByRole("button", { name: "Block Sam" }));
+    const block = within(panel).getByRole("button", { name: "Block Sam" });
+    expect(block).toHaveAttribute("aria-busy", "false");
+    await user.click(block);
     expect(changes.made).toEqual([["block", userIdOf(OTHER)]]);
 
     await user.click(within(writers).getByRole("button", { name: "You" }));
@@ -311,6 +322,9 @@ describe("StoryBoard on a desk", () => {
     expect(panel).not.toHaveTextContent("The lamp went out.");
     expect(panel).not.toHaveTextContent("Nobody moved.");
     expect(panel).toHaveTextContent("Then a knock.");
+
+    await user.click(within(panel).getByRole("button", { name: "Sam" }));
+    expect(within(panel).getByRole("button", { name: "Unblock Sam" })).toBeInTheDocument();
   });
 
   // Pins that the list claims no block it cannot vouch for: one held from before the failure may
@@ -514,6 +528,18 @@ function renderDesk(shown: StoryView, blocks: Parameters<typeof fakeBlocks>[0] =
   const refetch = vi.fn<() => void>();
 
   return { ...renderPage(board(shown, refetch), fakeBlocks(blocks)), refetch };
+}
+
+/** The words of each row the list has brought into view since the call. */
+function rowsScrolledTo(): string[] {
+  const rows: string[] = [];
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    if (this.id.startsWith("listed-")) {
+      rows.push(this.textContent);
+    }
+  });
+
+  return rows;
 }
 
 function changeLog() {

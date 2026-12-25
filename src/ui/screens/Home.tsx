@@ -248,13 +248,7 @@ function Pitch() {
       <H2 {...landingHeadlineStyle} maxW={STORY_COLUMN}>
         Write it together, one turn at a time.
       </H2>
-      <Paragraph
-        fontFamily="story"
-        fontSize="lg md:xl"
-        lineHeight="lg md:xl"
-        color="muted"
-        maxW="narrow"
-      >
+      <Paragraph fontSize="lg md:xl" lineHeight="lg md:xl" color="muted" maxW="narrow">
         One person starts a story. Everyone else adds a passage when it’s their turn.
       </Paragraph>
     </YStack>

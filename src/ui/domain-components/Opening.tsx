@@ -33,7 +33,7 @@ export function Opening({ text, authorId, isMine, quoted = false }: OpeningProps
     const blockId = blocks.blockIdFor(authorId);
     if (isBlockPending(blocks.status, blockId)) {
       return (
-        <Text role="status" aria-label="Loading the opening" color="muted">
+        <Text role="status" aria-label="Loading the opening" fontFamily="body" color="muted">
           …
         </Text>
       );

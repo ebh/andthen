@@ -77,7 +77,14 @@ function Aside({ isWide, step }: { isWide: boolean; step: ClerkFormStep }) {
     >
       <YStack maxW="80" w="100%" self="center">
         <Wordmark />
-        <H2 {...sectionTitleStyle} fontWeight="400" mt="16" mb="10" whiteSpace="pre-line">
+        <H2
+          {...sectionTitleStyle}
+          fontFamily="story"
+          fontWeight="400"
+          mt="16"
+          mb="10"
+          whiteSpace="pre-line"
+        >
           {"Write it together,\none turn at a time."}
         </H2>
         {ASIDE_NOTES[step].map((note) => (
@@ -163,7 +170,6 @@ function useClerkAppearance() {
       cardBox: { width: "100%", maxWidth: "100%" },
       header: { textAlign: "left" },
       headerTitle: {
-        fontFamily: "SourceSerif4_400Regular, serif",
         fontSize: 30,
         lineHeight: "36px",
         fontWeight: pageTitleStyle.fontWeight,

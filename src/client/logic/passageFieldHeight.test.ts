@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { passageFieldLines } from "./passageFieldHeight";
+import { passageFieldLines, passageType, placeholderFontSize } from "./passageFieldHeight";
+
+describe("placeholderFontSize", () => {
+  it.each([true, false])("is smaller than the story it sits under (wide: %s)", (isWide) => {
+    expect(placeholderFontSize(isWide)).toBeLessThan(passageType(isWide).fontSize);
+  });
+
+  it("grows with the story on a wide screen", () => {
+    expect(placeholderFontSize(true)).toBeGreaterThan(placeholderFontSize(false));
+  });
+});
 
 describe("passageFieldLines", () => {
   it("never goes below the minimum, even for an empty field", () => {

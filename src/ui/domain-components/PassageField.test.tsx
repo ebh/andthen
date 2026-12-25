@@ -82,7 +82,9 @@ describe("PassageField", () => {
 
     fireEvent.blur(field);
     expect(onBlur).toHaveBeenCalledOnce();
-    expect(field).toHaveAttribute("placeholder", "And then…");
+    // A browser would draw a real placeholder too, in the story's font, under the one the caller draws.
+    expect(field).toHaveAttribute("aria-placeholder", "And then…");
+    expect(field).not.toHaveAttribute("placeholder");
   });
 
   // Pins that Hebrew is laid out from the right as it is typed. Otherwise its full stop or "!" is

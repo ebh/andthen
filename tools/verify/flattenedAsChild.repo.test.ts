@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { countFlattenedAsChild } from "./flattenedAsChild.ts";
+import { clearGitEnvironment } from "./testGitRepo.ts";
 
 const topLevel = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -74,6 +75,7 @@ describe("the store app's release build", () => {
 
 /** The files with an `asChild` that iOS loads: a `.native.tsx` file stands in for its web twin. */
 function storeAppFilesWithAsChild(): string[] {
+  clearGitEnvironment();
   const files = execFileSync("git", ["ls-files", "-z", "src/**/*.tsx"], {
     cwd: topLevel,
     encoding: "utf8",

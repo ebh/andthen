@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { switchesOffEffectBan } from "./effectBan.ts";
+import { clearGitEnvironment } from "./testGitRepo.ts";
 
 const topLevel = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -12,6 +13,7 @@ describe("the effect ban", () => {
   // Pins that the ban has no way round it in the app: a disable comment would let an effect back in
   // with nobody asked. `.claude/rules/effects.md` says what to write instead.
   it("is not switched off by a comment in any source file", () => {
+    clearGitEnvironment();
     const files = execFileSync("git", ["ls-files", "-z", "src", "testkit"], {
       cwd: topLevel,
       encoding: "utf8",

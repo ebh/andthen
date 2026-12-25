@@ -26,6 +26,8 @@ interface WritingFieldProps {
   /** The text laid out again up to the caret, which ends at the caret's line. */
   caretRef: (node: unknown) => void;
   lengthLabelId: string;
+  /** The id of what says why the text was refused. */
+  refusalId?: string;
   onFocus: () => void;
   onBlur: () => void;
   onCaretLine: (bottom: number) => void;
@@ -46,6 +48,7 @@ export function WritingField({
   placeRef,
   caretRef,
   lengthLabelId,
+  refusalId,
   onFocus,
   onBlur,
   onCaretLine,
@@ -76,8 +79,8 @@ export function WritingField({
             }
           }}
           fieldRef={fieldRef}
-          describedBy={lengthLabelId}
-          invalid={passageLength(value) > MAX_PASSAGE_LENGTH}
+          describedBy={refusalId === undefined ? lengthLabelId : `${refusalId} ${lengthLabelId}`}
+          invalid={refusalId !== undefined || passageLength(value) > MAX_PASSAGE_LENGTH}
           wide={wide}
           readOnly={readOnly}
           startsFocused={startsFocused}

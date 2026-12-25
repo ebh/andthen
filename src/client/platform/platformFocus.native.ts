@@ -27,6 +27,11 @@ export function showInList(_target: unknown): void {}
 
 export function focusIfLost(_find: () => unknown): void {}
 
+/** A store app can't say where focus is, and a press on a button leaves it nowhere. */
+export function focusIsLostOrOn(_id: string): boolean {
+  return true;
+}
+
 export function focusStaysIn(_event: unknown, _places: readonly unknown[]): boolean {
   return false;
 }

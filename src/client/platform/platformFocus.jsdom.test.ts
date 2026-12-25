@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { focusAtEnd, focusStaysIn } from "./platformFocus";
+import { focusAtEnd, focusIsLostOrOn, focusStaysIn } from "./platformFocus";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -18,6 +18,17 @@ it("focuses a field after its last character, and says the caret moved", () => {
   expect(field).toHaveFocus();
   expect(field.selectionStart).toBe(field.value.length);
   expect(heard).toHaveBeenCalled();
+});
+
+it("says whether focus is nowhere or on the one asked about", () => {
+  const { buttons } = twoButtons();
+  buttons.inside.id = "add";
+
+  expect(focusIsLostOrOn("add")).toBe(true);
+  buttons.inside.focus();
+  expect(focusIsLostOrOn("add")).toBe(true);
+  buttons.outside.focus();
+  expect(focusIsLostOrOn("add")).toBe(false);
 });
 
 describe("focusStaysIn", () => {

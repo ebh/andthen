@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -464,6 +464,76 @@ describe("StoryBoard on a desk", () => {
     await user.type(field, "Words");
     expect(screen.getByText("⌘↵")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "New paragraph" })).toBeInTheDocument();
+  });
+
+  // Pins where a refused passage is told on a wide screen, and where a keyboard is left after it.
+  it("tells a refused passage between the field and the checkbox", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockImplementation(() =>
+          Promise.resolve(jsonResponse(400, { error: "text_not_allowed" })),
+        ),
+    );
+    const myTurn = storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER });
+    renderDesk({ ...myTurn, passages: view.passages });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Write your passage" }));
+    const field = screen.getByLabelText("Your passage");
+    await user.type(field, "Words");
+
+    screen.getByRole("button", { name: "Add to the story" }).focus();
+    await user.keyboard("{Enter}");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Couldn’t add your passage. Part of it breaks the rules. Change it and try again.",
+    );
+    await waitFor(() => {
+      expect(field).toHaveFocus();
+    });
+    const newParagraph = screen.getByRole("checkbox", { name: "New paragraph" });
+    expect(field.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(alert.compareDocumentPosition(newParagraph)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(field).toHaveAccessibleDescription(/^Couldn’t add your passage\./);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(newParagraph);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    await user.type(field, "!");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  // Pins that focus is not taken from under what the writer opened while the passage was on its way.
+  it.each([
+    { over: "a list of passages is open", button: "Who wrote what" },
+    { over: "a question is asked", button: "Leave story" },
+  ])("leaves focus where it is when a passage is refused while $over", async ({ button }) => {
+    const reply = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", () => reply.promise);
+    const myTurn = storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER });
+    renderDesk({ ...myTurn, passages: view.passages });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Write your passage" }));
+    const field = screen.getByLabelText("Your passage");
+    await user.type(field, "Words");
+    await user.click(screen.getByRole("button", { name: "Add to the story" }));
+    await user.click(screen.getByRole("button", { name: button }));
+    // Back where the press left it, the one place from which the field may take focus.
+    screen.getByRole("button", { name: "Adding…", hidden: true }).focus();
+
+    // A dialog hands focus back to itself, so only the call shows that the field was asked for it.
+    const takesFocus = vi.spyOn(field, "focus");
+
+    await act(async () => {
+      reply.resolve(jsonResponse(400, { error: "text_not_allowed" }));
+      await reply.promise;
+    });
+    await screen.findByText(/Part of it breaks/);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(takesFocus).not.toHaveBeenCalled();
   });
 
   // Pins that Escape closes one thing at a time, and the one the writer opened last.

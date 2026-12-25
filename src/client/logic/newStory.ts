@@ -1,6 +1,6 @@
 import { MAX_PASSAGE_LENGTH } from "../../shared/validation";
 import type { ApiFailure } from "../api/api";
-import { describeFailure } from "./messages";
+import { describeFailure, refusedTextField } from "./messages";
 import { lengthLabel } from "./passageLength";
 import type { NameStep } from "./userName";
 
@@ -58,8 +58,28 @@ export function newStoryNote(
     : lengthLabel(length, wordy);
 }
 
-/** What is wrong with the last try to start a story, or null. Never says that one with no answer failed. */
+/** What is said under the opening when the last try was refused for it, or null. */
+export function openingRefusal(failure: ApiFailure | null, earlier: EarlierStart): string | null {
+  if (refusedTextField(failure) !== "opening") {
+    return null;
+  }
+
+  const refused =
+    "Couldn’t start the story. Part of the opening breaks the rules. Change it and try again.";
+
+  return earlier === "unanswered"
+    ? `${refused} An earlier try may have worked, so check your stories first.`
+    : refused;
+}
+
+/**
+ * What is wrong with the last try to start a story, or null. Never says that one with no answer
+ * failed. A refused text is told beside its own field, so it is not told here.
+ */
 export function startProblem(failure: ApiFailure | null, earlier: EarlierStart): string | null {
+  if (refusedTextField(failure) !== undefined) {
+    return null;
+  }
   if (earlier !== "unanswered") {
     return failure === null ? null : describeFailure(failure);
   }

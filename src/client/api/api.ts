@@ -35,6 +35,7 @@ import {
   type RejoinRequest,
   type SaveLastReadPassageRequest,
   type StoryView,
+  type TextNotAllowedErrorBody,
   type SuggestionsResponse,
 } from "../../shared/api";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
@@ -51,7 +52,8 @@ export type ApiFailure =
   // A success status whose body isn't the documented shape, or an error status whose body isn't
   // an error code (a proxy's HTML page, say).
   | { type: "unreadable"; status: number }
-  | { type: "rejected"; status: number; code: PlainErrorCode }
+  // `field` comes with a create or join's `text_not_allowed`: which of its texts was refused.
+  | { type: "rejected"; status: number; code: PlainErrorCode; field?: TextNotAllowedField }
   // 403 `not_participant` from the story's page: this person has never joined it.
   | {
       type: "not_participant";
@@ -74,6 +76,8 @@ export type ApiFailure =
       /** Whether rejoining needs the copyright terms accepted for this story. */
       needsCopyrightTerms: boolean;
     };
+
+type TextNotAllowedField = TextNotAllowedErrorBody["field"];
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; failure: ApiFailure };
 
@@ -324,7 +328,15 @@ async function send<T>(
       };
     }
 
-    return { ok: false, failure: { type: "rejected", status: response.status, code: data.error } };
+    return {
+      ok: false,
+      failure: {
+        type: "rejected",
+        status: response.status,
+        code: data.error,
+        ...("field" in data && { field: data.field }),
+      },
+    };
   }
 
   const parsed = schema.safeParse(body);

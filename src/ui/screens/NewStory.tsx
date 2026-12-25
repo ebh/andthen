@@ -10,12 +10,14 @@ import { useNameEntry, type NameEntry } from "../../client/hooks/useNameEntry";
 import { useOpeningDraft } from "../../client/hooks/useOpeningDraft";
 import { useStore } from "../../client/hooks/useStore";
 import { useTermsOfService } from "../../client/hooks/useTermsOfService";
+import { useLatestCall } from "../../client/hooks/useLatestCall";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useUserName } from "../../client/hooks/useUserName";
 import {
   newStoryButton,
   newStoryNote,
   newStoryPress,
+  openingRefusal,
   startProblem,
   type NewStoryForm,
 } from "../../client/logic/newStory";
@@ -33,6 +35,7 @@ import { onStoryStarted, storyStart } from "../../client/services/storyStart";
 import { CopyrightTermsSummary } from "../domain-components/CopyrightTermsSummary";
 import { LengthBar } from "../domain-components/LengthBar";
 import { NameField } from "../domain-components/NameField";
+import { RefusalText } from "../domain-components/RefusalText";
 import { TermsChangedAction } from "../domain-components/TermsChangedAction";
 import { TermsOfServiceGate } from "../domain-components/TermsOfServiceGate";
 import { WritingField } from "../domain-components/WritingField";
@@ -58,7 +61,7 @@ export function NewStory() {
   const layout = useStoryLayout();
   const lengthLabelId = useId();
   const { isSignedIn } = useAccountSession();
-  const { sending: storyIsSending, failure, earlier } = useStore(storyStart);
+  const { sending: storyIsSending, failure, earlier, refusedOpening } = useStore(storyStart);
   // Holds until the page has gone, so that it never offers a story that has just started.
   const [sentHere, setSentHere] = useState(false);
   const sending = storyIsSending || sentHere;
@@ -79,7 +82,7 @@ export function NewStory() {
   // Said with the button that accepts them, once there is an opening for it to start a story with.
   const offersTerms =
     !terms.outdated && form.length > 0 && newStoryButton(form).label === "Agree and start";
-  const warnsOfAnEarlierTry = earlier === "unanswered" && failure !== null;
+  const warnsOfAnEarlierTry = earlier === "unanswered" && startProblem(failure, earlier) !== null;
   const crowded = useIsDockCrowded(warnsOfAnEarlierTry);
   const summaryInPage = offersTerms && crowded;
   // Set when the page that sent the name had closed before the answer came.
@@ -89,6 +92,15 @@ export function NewStory() {
   }
   const nameProblem = asksName ? (refusedName?.problem ?? null) : null;
 
+  // The opening can change from another tab or account while the refusal of it stands.
+  const openingProblem =
+    sending || opening !== refusedOpening ? null : openingRefusal(failure, earlier);
+  const focusRefusedOpening = useLatestCall(() => {
+    if (openingProblem !== null) {
+      focusAtEnd(field.current);
+    }
+  });
+
   const writeOpening = (): void => {
     focusAtEnd(field.current);
   };
@@ -96,6 +108,7 @@ export function NewStory() {
   /** `agreed` when the terms were just accepted, so that a second refusal is not asked about again. */
   const send = async (request: { displayName?: string }, agreed: boolean): Promise<void> => {
     setSentHere(true);
+    const nameVisits = name.timesFocused();
     // A refusal over the name is told beside its field, which is gone once the page has closed.
     const result = await storyStart.send(
       { ...request, copyrightTermsVersion: currentVersion(COPYRIGHT_TERMS_ID).version, opening },
@@ -119,9 +132,21 @@ export function NewStory() {
     if (result?.ok === true && navigation.isFocused()) {
       Keyboard.dismiss();
       router.replace(`/${result.value}`);
-    } else {
-      setSentHere(false);
+      return;
     }
+
+    updateThen(
+      () => {
+        setSentHere(false);
+      },
+      () => {
+        // Never taken from the name, or back from a page the writer has gone to.
+        const wentToName = name.timesFocused() !== nameVisits;
+        if (!wentToName && navigation.isFocused()) {
+          focusRefusedOpening();
+        }
+      },
+    );
   };
 
   const press = (agreed = false): void => {
@@ -173,7 +198,7 @@ export function NewStory() {
       announce(heard);
     }
     setOpening(text);
-    storyStart.forgetOutcome();
+    storyStart.forgetOutcome("opening");
 
     return true;
   };
@@ -187,7 +212,7 @@ export function NewStory() {
     problem: name.problem ?? nameProblem,
     type(text) {
       name.type(text);
-      storyStart.forgetOutcome();
+      storyStart.forgetOutcome("displayName");
     },
   };
 
@@ -226,10 +251,13 @@ export function NewStory() {
       <OpeningField
         value={opening}
         onChange={write}
-        readOnly={sending}
+        // A store app's field that turns read-only closes the keyboard, and can't take the cursor
+        // back in time to show a refusal. What is typed there meanwhile is dropped.
+        readOnly={isWeb && sending}
         attachField={(node) => {
           field.current = node;
         }}
+        refusal={openingProblem}
         lengthLabelId={lengthLabelId}
         onSubmit={pressButton}
       />
@@ -271,6 +299,8 @@ interface OpeningFieldProps {
   onChange: (text: string) => boolean;
   readOnly: boolean;
   attachField: (node: unknown) => void;
+  /** Why the opening was refused, or null. */
+  refusal: string | null;
   lengthLabelId: string;
   onSubmit: () => void;
 }
@@ -281,6 +311,7 @@ function OpeningField({
   onChange,
   readOnly,
   attachField,
+  refusal,
   lengthLabelId,
   onSubmit,
 }: OpeningFieldProps) {
@@ -288,43 +319,62 @@ function OpeningField({
   const page = useContext(PageFieldsContext);
   const place = useRef<unknown>(null);
   const textToCaret = useRef<unknown>(null);
+  const said = useRef<unknown>(null);
+  const refusalId = useId();
   const wide = kind !== "phone";
 
   return (
-    <WritingField
-      label="Opening"
-      placeholder="Write the opening…"
-      value={value}
-      onChange={onChange}
-      wide={wide}
-      readOnly={readOnly}
-      // A phone's browser opens its keyboard only for a tap, so focus there would show a field with none.
-      startsFocused={!isWeb || kind === "desk"}
-      fieldRef={attachField}
-      placeRef={(node) => {
-        place.current = node;
-      }}
-      caretRef={(node) => {
-        textToCaret.current = node;
-      }}
-      lengthLabelId={lengthLabelId}
-      onFocus={() => {
-        page.focused(() => ({
-          field: place.current,
-          caret: { text: textToCaret.current, lineHeight: passageType(wide).lineHeight },
-        }));
-      }}
-      onBlur={page.blurred}
-      onCaretLine={page.changed}
-      onKey={(event) => {
-        const submits = isSubmitChord(event);
-        if (submits) {
-          onSubmit();
-        }
+    <>
+      <WritingField
+        label="Opening"
+        placeholder="Write the opening…"
+        value={value}
+        onChange={onChange}
+        wide={wide}
+        readOnly={readOnly}
+        // A phone's browser opens its keyboard only for a tap, so focus there would show a field with none.
+        startsFocused={!isWeb || kind === "desk"}
+        fieldRef={attachField}
+        placeRef={(node) => {
+          place.current = node;
+        }}
+        caretRef={(node) => {
+          textToCaret.current = node;
+        }}
+        lengthLabelId={lengthLabelId}
+        {...(refusal !== null && { refusalId })}
+        onFocus={() => {
+          page.focused(() => ({
+            field: place.current,
+            under: said.current,
+            caret: { text: textToCaret.current, lineHeight: passageType(wide).lineHeight },
+          }));
+        }}
+        onBlur={page.blurred}
+        onCaretLine={page.changed}
+        onKey={(event) => {
+          const submits = isSubmitChord(event);
+          if (submits) {
+            onSubmit();
+          }
 
-        return submits;
-      }}
-    />
+          return submits;
+        }}
+      />
+      {refusal !== null && (
+        <YStack
+          ref={(node: unknown) => {
+            said.current = node;
+          }}
+          // It may have been drawn behind the keyboard.
+          onLayout={page.changed}
+        >
+          <Paragraph id={refusalId} role="alert" {...noteStyle} color="error">
+            <RefusalText>{refusal}</RefusalText>
+          </Paragraph>
+        </YStack>
+      )}
+    </>
   );
 }
 

@@ -115,6 +115,15 @@ describe("sendOutcome", () => {
   ])("fails on %s", (_name, failure, refetch, notice) => {
     expect(sendOutcome({ ok: false, failure })).toEqual({ type: "failed", refetch, notice });
   });
+
+  it("says a refused passage breaks the rules, without fetching the story again", () => {
+    expect(sendOutcome({ ok: false, failure: rejected("text_not_allowed") })).toEqual({
+      type: "failed",
+      refetch: false,
+      notice: "Couldn’t add your passage. Part of it breaks the rules. Change it and try again.",
+      refusesText: true,
+    });
+  });
 });
 
 describe("skipOutcome", () => {

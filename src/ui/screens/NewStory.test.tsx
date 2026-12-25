@@ -94,6 +94,7 @@ describe("NewStory", () => {
     refused(jsonResponse(500, { error: "internal_error" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(opening).toHaveValue("It began. ");
+
     await user.type(opening, "Slowly.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
@@ -109,6 +110,19 @@ describe("NewStory", () => {
     await user.type(name, " L");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
+    // A refused name says so beside the name in the same way.
+    const badName = api.holdStory();
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
+    badName(jsonResponse(400, { error: "text_not_allowed", field: "displayName" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That name breaks the rules. Pick another.",
+    );
+    expect(screen.getByRole("link", { name: "the rules" })).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription(/^That name breaks the rules/);
+    await user.type(name, "y");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
     // An Enter that ends a word in an input method is not a press of Enter.
     const sentSoFar = api.sent.length;
     fireEvent.keyDown(name, { key: "Enter", isComposing: true });
@@ -121,10 +135,134 @@ describe("NewStory", () => {
     });
     expect(api.sent.at(-1)).toEqual({
       copyrightTermsVersion: 1,
-      displayName: "Ada L",
+      displayName: "Ada Ly",
       opening: "It began. Slowly.",
     });
     expect(openingDraft.read(null)).toBe("");
+  });
+
+  // Pins where a refused opening is told and where the writer is taken: under the field, and into it
+  // from the name, unless they have gone to the name since.
+  it("tells a refused opening under the opening, and takes the writer back to it", async () => {
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: null }));
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    await user.type(opening, "It began.");
+    await user.click(await screen.findByRole("button", { name: "Add your name" }));
+    const name = screen.getByRole("textbox", { name: "Your name" });
+    await user.type(name, "Ada");
+    const refusal = { error: "text_not_allowed", field: "opening" };
+
+    const first = api.holdStory();
+    await user.keyboard("{Enter}");
+    first(jsonResponse(400, refusal));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Couldn’t start the story. Part of the opening breaks the rules. Change it and try again.",
+    );
+    await waitFor(() => {
+      expect(opening).toHaveFocus();
+    });
+    expect(opening).toHaveValue("It began.");
+    expect(opening).toHaveAttribute("aria-invalid", "true");
+    expect(opening).toHaveAccessibleDescription(/^Couldn’t start the story\./);
+    expect(alert.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole("link", { name: "the rules" })).toHaveAttribute(
+      "href",
+      "/legal/terms-of-service",
+    );
+
+    // The name is not what was refused, so typing it says nothing about the opening.
+    await user.type(name, " L");
+    expect(screen.getByRole("alert")).toBe(alert);
+    await user.type(opening, " Slowly.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(opening).toHaveAttribute("aria-invalid", "false");
+
+    const second = api.holdStory();
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
+    await user.click(name);
+    second(jsonResponse(400, refusal));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(name).toHaveFocus();
+  });
+
+  // Pins that a refusal is never told about an opening other than the one it refused.
+  it.each([
+    { arrives: "before", title: "once the opening is another", takenToIt: true },
+    { arrives: "after", title: "that arrives once the opening is another", takenToIt: false },
+  ])("drops the refusal of an opening $title", async ({ arrives, takenToIt }) => {
+    openingDraft.save("ana", "It began.", "");
+    openingDraft.save("ben", "Ben’s.", "");
+    clerk.userId = "ana";
+    setSignedIn(true);
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
+    const page = renderPage(<NewStory />);
+    const user = userEvent.setup();
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    const signInAs = (userId: string): void => {
+      act(() => {
+        clerk.userId = userId;
+      });
+      page.rerender(inTheme(<NewStory />));
+    };
+    const refused = api.holdStory();
+    const refuse = () =>
+      act(async () => {
+        refused(jsonResponse(400, { error: "text_not_allowed", field: "opening" }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    await user.click(await screen.findByRole("button", { name: "Agree and start" }));
+    screen.getByRole("button", { name: "Starting…" }).focus();
+
+    if (arrives === "before") {
+      await refuse();
+      await screen.findByRole("alert");
+      signInAs("ben");
+    } else {
+      signInAs("ben");
+      await refuse();
+    }
+
+    expect(opening).toHaveValue("Ben’s.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(opening).toHaveAttribute("aria-invalid", "false");
+    expect(document.activeElement === opening).toBe(takenToIt);
+  });
+
+  // Pins that the terms stay with the button after a refusal that is told under the opening, however
+  // the try before it ended: the short screen has no long error to make room for.
+  it("keeps the terms in the dock when a refused opening follows a try with no answer", async () => {
+    setViewport(390, 430);
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    const button = await screen.findByRole("button", { name: "Agree and start" });
+    api.holdStory();
+    const second = api.holdStory();
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(button);
+      await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
+      fireEvent.click(button);
+      second(jsonResponse(400, { error: "text_not_allowed", field: "opening" }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("An earlier try may have worked");
+    const lengthBar = screen.getByRole("progressbar", { hidden: true });
+    expect(lengthBar.compareDocumentPosition(screen.getByText(/You agree to the/))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("lets a writer with a name start from the keyboard on a desk, and stops at the limit", async () => {

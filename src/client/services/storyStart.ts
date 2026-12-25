@@ -2,6 +2,7 @@ import type { CreateStoryRequest } from "../../shared/api";
 import { createStory, type ApiFailure, type ApiResult } from "../api/api";
 import { openingDraft, type OpeningDraft } from "./openingDraft";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
+import { refusedTextField } from "../logic/messages";
 import type { EarlierStart } from "../logic/newStory";
 import { createStore, type Store } from "./store";
 
@@ -9,6 +10,8 @@ export interface StoryStartState {
   sending: boolean;
   /** Why the last try failed, until the next one or a change to what was written. */
   failure: ApiFailure | null;
+  /** The opening the content filter refused, when `failure` is that refusal. */
+  refusedOpening?: string;
   /** A story with no answer yet is remembered while a page is open; one that started, until the next change. */
   earlier: EarlierStart;
 }
@@ -25,8 +28,11 @@ export interface StoryStart extends Store<StoryStartState> {
     account: string | null,
     tellsItself?: (failure: ApiFailure) => boolean,
   ) => Promise<ApiResult<string> | null>;
-  /** For when the writer changes something. A story that may have started is still remembered. */
-  forgetOutcome: () => void;
+  /**
+   * For when the writer changes `changed`. A story that may have started is still remembered, and a
+   * text the content filter refused stays refused until that text changes.
+   */
+  forgetOutcome: (changed: "opening" | "displayName") => void;
 }
 
 const IDLE: StoryStartState = { sending: false, failure: null, earlier: null };
@@ -56,10 +62,12 @@ export function createStoryStart(
   /** The openings of stories that started late, since the last send. */
   const startedLate = new Set<string>();
 
-  function forgetOutcome(): void {
+  function forgetOutcome(changed: "opening" | "displayName"): void {
     const { failure, earlier } = store.getSnapshot();
-    if (failure !== null || earlier === "started") {
-      store.update((state) => ({ ...state, failure: null, earlier: unansweredIn(state) }));
+    const refused = refusedTextField(failure);
+    const kept = refused !== undefined && refused !== changed ? failure : null;
+    if (failure !== kept || earlier === "started") {
+      store.update((state) => ({ ...state, failure: kept, earlier: unansweredIn(state) }));
     }
   }
 
@@ -108,7 +116,13 @@ export function createStoryStart(
         // An earlier try of the same story has started it, so this refusal no longer matters.
         const isMoot = startedLate.has(request.opening);
         const failure = tellsItself(result.failure) || isMoot ? null : result.failure;
-        store.update(({ earlier }) => ({ ...IDLE, failure, earlier }));
+        const refused = refusedTextField(failure) === "opening";
+        store.update(({ earlier }) => ({
+          ...IDLE,
+          failure,
+          earlier,
+          ...(refused && { refusedOpening: request.opening }),
+        }));
 
         return result;
       }

@@ -14,12 +14,14 @@ import {
 import { isMyTurn } from "../logic/storyRules";
 import { lacksLegalDocumentAcceptance } from "../logic/termsOfService";
 import { announce } from "../platform/platformAnnounce";
+import { updateThen } from "../platform/platformCommit";
 import { tellPassageAdded } from "../services/addedPassages";
 import { drafts, EMPTY_DRAFT, wasAdded } from "../services/drafts";
 import { lastReadPassage } from "../services/lastReadPassage";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "../services/requestLimit";
 import { currentSession } from "../services/sessionToken";
 import type { StoryView } from "../../shared/api";
+import { useLatestCall } from "./useLatestCall";
 import { useStore } from "./useStore";
 import { MAX_PASSAGE_LENGTH, passageLength, validatePassage } from "../../shared/validation";
 
@@ -31,6 +33,8 @@ export interface Writing {
   suggestionUnchanged: boolean;
   sending: boolean;
   error: string | null;
+  /** Whether `error` is the content filter's refusal of what was written. */
+  textRefused: boolean;
   turnLost: string | null;
   focused: boolean;
   composing: boolean;
@@ -52,6 +56,7 @@ export interface Writing {
 interface SendError {
   notice: string;
   turnVersion: number | null;
+  refusesText: boolean;
 }
 
 interface WritingStory {
@@ -63,10 +68,13 @@ interface WritingStory {
   onTermsMissing: () => void;
   /** Called when a write is refused for one even though it has just been given. */
   onTermsRefusedAgain: () => void;
+  /** Called once the page shows that what was written was refused. */
+  onTextRefused: () => void;
 }
 
 export function useWriting(story: WritingStory): Writing {
   const { storyId, view, refetch, now, onTermsMissing, onTermsRefusedAgain } = story;
+  const { onTextRefused } = story;
   const myTurn = isMyTurn(view);
   const [kept] = useState(() => drafts.read(view.me));
   const [{ draft, replacedDraft }, setDraftState] = useState<DraftState>({
@@ -122,10 +130,19 @@ export function useWriting(story: WritingStory): Writing {
       setDraftState({ draft: changed.text, replacedDraft: changed.replacedDraft ?? null });
       setStartsParagraph(changed.startsParagraph);
       setSentAfter(changed.sentAfter);
+      if (error?.refusesText === true && changed.text !== draft) {
+        setError(null);
+      }
     }
   }
 
   const composing = myTurn || (hasDraft && !sending) || (turnLost !== null && focused);
+  const tellPageOfRefusal = useLatestCall(() => {
+    if (error?.refusesText === true) {
+      onTextRefused();
+    }
+  });
+
   // A field that leaves the page does not say that it lost focus.
   if (focused && !composing) {
     setFocused(false);
@@ -139,7 +156,7 @@ export function useWriting(story: WritingStory): Writing {
 
     setDraftState(next);
     setStartsParagraph(starts);
-    setError(null);
+    setError((shown) => (shown?.refusesText === true && next.draft === draft ? shown : null));
     drafts.save(view.me, {
       text: next.draft,
       startsParagraph: starts,
@@ -237,8 +254,13 @@ export function useWriting(story: WritingStory): Writing {
         return;
       }
       if (outcome.type === "failed") {
-        setSending(false);
-        setError(failure);
+        updateThen(
+          () => {
+            setSending(false);
+            setError(failure);
+          },
+          failure?.refusesText === true ? onTextRefused : doNothing,
+        );
         if (outcome.refetch) {
           refetch();
         }
@@ -259,13 +281,13 @@ export function useWriting(story: WritingStory): Writing {
             onTermsRefusedAgain();
           }
           // An edit or another send has cleared the line that this one takes the place of.
-          setError((shown) => {
-            if (shown !== failure) {
-              return shown;
-            }
-
-            return saidByPage ? null : sendErrorFor(refusal, view.turn.version);
-          });
+          const told = saidByPage ? null : sendErrorFor(refusal, view.turn.version);
+          updateThen(
+            () => {
+              setError((shown) => (shown === failure ? told : shown));
+            },
+            told?.refusesText === true ? tellPageOfRefusal : doNothing,
+          );
           if (refusal.type === "failed" && refusal.refetch) {
             refetch();
           }
@@ -282,6 +304,7 @@ export function useWriting(story: WritingStory): Writing {
     suggestionUnchanged: replacedDraft !== null && draft === picked,
     sending,
     error: error?.notice ?? null,
+    textRefused: error?.refusesText ?? false,
     turnLost: myTurn || !hasDraft ? null : (turnLost ?? turnLostLine(null, now)),
     focused,
     composing,
@@ -335,5 +358,11 @@ const NOT_ADDED: SendOutcome = {
 function sendErrorFor(outcome: SendOutcome, turnVersion: number): SendError | null {
   return outcome.type === "sent"
     ? null
-    : { notice: outcome.notice, turnVersion: outcome.refetch ? null : turnVersion };
+    : {
+        notice: outcome.notice,
+        turnVersion: outcome.refetch ? null : turnVersion,
+        refusesText: outcome.refusesText === true,
+      };
 }
+
+function doNothing(): void {}

@@ -17,6 +17,9 @@ interface ComposerProps {
   placeRef: (node: unknown) => void;
   caretRef: (node: unknown) => void;
   lengthLabelId: string;
+  refusalId?: string;
+  /** What says why the passage was refused, where that goes under the field. */
+  refusal: ReactNode;
   onFocus: () => void;
   onBlur: () => void;
   onAdd: () => void;
@@ -37,6 +40,8 @@ export function Composer({
   placeRef,
   caretRef,
   lengthLabelId,
+  refusalId,
+  refusal,
   onFocus,
   onBlur,
   onAdd,
@@ -101,11 +106,13 @@ export function Composer({
         placeRef={placeRef}
         caretRef={caretRef}
         lengthLabelId={lengthLabelId}
+        {...(refusalId !== undefined && { refusalId })}
         onFocus={onFocus}
         onBlur={onBlur}
         onCaretLine={onCaretLine}
         onKey={press}
       />
+      {refusal}
       {offersParagraph && (
         <XStack mt={4}>
           <NewParagraph look="words" checked={startsParagraph} onChange={setStartsParagraph} />

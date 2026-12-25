@@ -292,6 +292,7 @@ function setUp(view: StoryView) {
         refetch: () => undefined,
         onTermsMissing: () => undefined,
         onTermsRefusedAgain: () => undefined,
+        onTextRefused: () => undefined,
         now: 0,
       }),
     { initialProps: view },

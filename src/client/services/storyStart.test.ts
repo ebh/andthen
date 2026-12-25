@@ -121,8 +121,25 @@ describe("storyStart", () => {
     answer(offline);
     await refused;
 
-    storyStart.forgetOutcome();
+    storyStart.forgetOutcome("opening");
     expect(storyStart.getSnapshot()).toEqual({ sending: false, failure: null, earlier: null });
+  });
+
+  // Pins that a refused text stays refused while the other one is typed.
+  it.each([
+    ["opening", "displayName"],
+    ["displayName", "opening"],
+  ] as const)("keeps a refused %s until it changes", async (field, other) => {
+    const { storyStart, answer } = storyStartWith();
+    const failure = { type: "rejected", status: 400, code: "text_not_allowed", field } as const;
+    const refused = storyStart.send(request, null);
+    answer({ ok: false, failure });
+    await refused;
+
+    storyStart.forgetOutcome(other);
+    expect(storyStart.getSnapshot().failure).toEqual(failure);
+    storyStart.forgetOutcome(field);
+    expect(storyStart.getSnapshot().failure).toBeNull();
   });
 
   // Pins that a server that never answers does not lock the page, and that a story it did start is
@@ -148,7 +165,7 @@ describe("storyStart", () => {
     expect(clearIfStill).toHaveBeenCalledExactlyOnceWith("ana", request.opening);
     expect(listed).toHaveBeenCalledOnce();
     expect(storyStart.getSnapshot()).toEqual({ sending: false, failure: null, earlier: "started" });
-    storyStart.forgetOutcome();
+    storyStart.forgetOutcome("opening");
     expect(storyStart.getSnapshot()).toEqual({ sending: false, failure: null, earlier: null });
 
     const failed = storyStart.send(request, "ana");
@@ -172,7 +189,7 @@ describe("storyStart", () => {
     const refusedToo = { sending: false, failure: { type: "network" }, earlier: "unanswered" };
     expect(storyStart.getSnapshot()).toEqual(refusedToo);
 
-    storyStart.forgetOutcome();
+    storyStart.forgetOutcome("opening");
     expect(storyStart.getSnapshot()).toEqual({ ...refusedToo, failure: null });
     close();
     expect(storyStart.getSnapshot().earlier).toBeNull();
@@ -181,7 +198,7 @@ describe("storyStart", () => {
   // Pins that a draft never goes without a word: the late story is told of whatever has happened since.
   it("says that a story started late when the writer has changed something meanwhile", async () => {
     const { storyStart, clearIfStill, answer } = await unanswered();
-    storyStart.forgetOutcome();
+    storyStart.forgetOutcome("opening");
 
     answer(started);
     await vi.advanceTimersByTimeAsync(0);

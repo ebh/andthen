@@ -4,6 +4,7 @@ import {
   newStoryButton,
   newStoryNote,
   newStoryPress,
+  openingRefusal,
   startProblem,
   type NewStoryForm,
   type NewStoryPress,
@@ -86,12 +87,42 @@ describe("newStoryNote", () => {
   });
 });
 
+function refused(field: "opening" | "displayName") {
+  return { type: "rejected", status: 400, code: "text_not_allowed", field } as const;
+}
+
+describe("openingRefusal", () => {
+  const rules =
+    "Couldn’t start the story. Part of the opening breaks the rules. Change it and try again.";
+
+  it.each<[string, Parameters<typeof openingRefusal>, string | null]>([
+    ["says a refused opening breaks the rules", [refused("opening"), null], rules],
+    [
+      "adds that an earlier try may have worked",
+      [refused("opening"), "unanswered"],
+      `${rules} An earlier try may have worked, so check your stories first.`,
+    ],
+    ["has nothing to say of a refused name", [refused("displayName"), null], null],
+    ["has nothing to say of another failure", [{ type: "network" }, null], null],
+    ["has nothing to say without one", [null, "unanswered"], null],
+  ])("%s", (_title, args, message) => {
+    expect(openingRefusal(...args)).toBe(message);
+  });
+});
+
 describe("startProblem", () => {
   const offline = "Can’t reach the server. Check your connection and try again.";
 
   it.each<[string, Parameters<typeof startProblem>, string | null]>([
     ["has nothing to say of a story not sent yet", [null, null], null],
     ["says why a story did not start", [{ type: "network" }, null], offline],
+    ["leaves a refused opening to be told under it", [refused("opening"), null], null],
+    [
+      "says nothing twice of one after a try with no answer",
+      [refused("opening"), "unanswered"],
+      null,
+    ],
+    ["drops a refused name once nothing asks for it", [refused("displayName"), null], null],
     [
       "does not claim that a story with no answer failed",
       [null, "unanswered"],

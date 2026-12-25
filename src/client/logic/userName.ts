@@ -51,6 +51,11 @@ export function nameRefusal(
 
     return { problem: { message, offersSignIn: !isSignedIn }, isStale: false };
   }
+  if (failure.code === "text_not_allowed" && failure.field === "displayName") {
+    const message = "That name breaks the rules. Pick another.";
+
+    return { problem: { message, offersSignIn: false }, isStale: false };
+  }
   if (failure.code === "bad_request" || failure.code === "invalid_display_name") {
     return {
       problem: { message: "Check your name and try again.", offersSignIn: false },

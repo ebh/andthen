@@ -25,6 +25,8 @@ export interface NameEntry {
   ready: boolean;
   attachField: (field: unknown) => void;
   focusChanged: (isFocused: boolean) => void;
+  /** How often the field has taken focus, which says whether the user has gone to it since. */
+  timesFocused: () => number;
   focus: () => void;
   /** What to send, or null once the user has been taken to the name to fix it. */
   forRequest: () => { displayName?: string } | null;
@@ -48,6 +50,7 @@ export function useNameEntry(
   const [refusedWith, setRefusedWith] = useState<ApiFailure | null>(null);
   const field = useRef<unknown>(null);
   const hasFocus = useRef(false);
+  const focusCount = useRef(0);
   const step = nameStep(load);
   // Worked out anew, because someone can sign in and come back to the same form.
   const refusal = refusedWith === null ? null : nameRefusal(refusedWith, isSignedIn);
@@ -78,7 +81,11 @@ export function useNameEntry(
     },
     focusChanged(isFocused) {
       hasFocus.current = isFocused;
+      if (isFocused) {
+        focusCount.current += 1;
+      }
     },
+    timesFocused: () => focusCount.current,
     focus,
     forRequest() {
       const toSend = nameToSend(load, typed);

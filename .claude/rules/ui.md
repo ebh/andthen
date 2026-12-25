@@ -127,7 +127,7 @@ Every button is `size="xl"` and states its rank. Pages and dialogs take each ran
   - A main action that has just been pressed stays enabled at full strength, with `aria-busy`, and ignores presses. "Adding" then looks different from "not ready".
   - A button that a dialog gives focus back to, or that retries a load, stays enabled with `aria-busy` too, because a disabled one would drop focus to the page.
   - The button's text changes to the action in progress, ending in "…", such as "Leaving…".
-- **Failed action:** an `error` `Paragraph` with `role="alert"` next to the control that failed. In a `SimplePage` it goes above the button, in `action`. On any other page but the story page, hold its space with `minH="6"`, so nothing jumps. When the control has gone, as after a `Question` or a sheet closes, the failure shows in a `Toast`.
+- **Failed action:** an `error` `Paragraph` with `role="alert"` next to the control that failed. A refusal about a field goes under that field. In a `SimplePage` any other failure goes above the button, in `action`. On any other page but the story page, hold its space with `minH="6"`, so nothing jumps. When the control has gone, as after a `Question` or a sheet closes, the failure shows in a `Toast`.
 - **Failed screen:** the error shows in the screen's main area, with `role="alert"`. It says what failed, then what to do ([voice and tone](../../docs/brand.md#voice-and-tone)), and a button labelled "Try again" retries.
 - **Unavailable:** when this browser can't offer a feature at all, its control is absent.
 - **Needs a step first:** when the user can make it available, a `muted` line says how in place of the control.

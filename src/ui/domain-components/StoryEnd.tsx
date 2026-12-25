@@ -124,6 +124,11 @@ function NotifyOffer() {
       </Paragraph>
     ) : null;
   }
+  // Busy without a press here is the check at load, which may find that they are on already, or
+  // the switch in the story's details, which shows its own progress.
+  if (busy && !asked) {
+    return null;
+  }
 
   return (
     <>

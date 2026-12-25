@@ -116,8 +116,9 @@ describe("the end of a story where it is someone else's turn", () => {
 });
 
 describe("the end of a story nobody else has joined", () => {
-  // Pins that a writer waiting alone gets the offer, after the invite, and that the confirmation
-  // survives the first person joining.
+  // Pins that a writer waiting alone gets the offer, after the invite. Without it, the person most
+  // likely to close the app is never asked. The check at load shows nothing, because it may find
+  // notifications on, and the confirmation survives the first person joining.
   it("offers to tell the writer when the turn comes, after the invite", async () => {
     alerts.state = { type: "unavailable" };
     const { rerender } = renderPage(board(false, undefined, alone));
@@ -128,6 +129,8 @@ describe("the end of a story nobody else has joined", () => {
     };
     const invite = screen.getByRole("button", { name: "Copy invite link" });
     expect(screen.queryByRole("button", { name: OFFER })).not.toBeInTheDocument();
+    show({ ...off, busy: true });
+    expect(screen.queryByRole("button", { name: "Turning on…" })).not.toBeInTheDocument();
     show({ ...off, on: true });
     expect(screen.queryByRole("button", { name: OFFER })).not.toBeInTheDocument();
     expect(screen.queryByText(/You’ll be told/)).not.toBeInTheDocument();

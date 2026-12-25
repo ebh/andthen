@@ -9,7 +9,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Opening:** the first passage of a story, written by its creator when they start it.
 - **Paragraph start:** whether a passage opens a new paragraph or continues the last one. The opening always starts one.
 - **Last read passage:** the furthest passage a participant has reached in a story. It only moves forward, until the participant leaves, which clears it. It follows the participant across their devices and is never shown to anyone else.
-- **Draft:** the text a turn holder has typed but not added to the story. It stays on their device until they add it as a passage.
+- **Draft:** the text a turn holder has typed but not added to the story, or an opening whose story has not been started. It stays on their device until it is in a story.
 - **Contribution:** what a user adds to a story. Today every contribution is a passage. Edits, comments and votes will be contributions too (see "Reserved").
 - **Author:** the user who wrote a passage. For who shares in a story's copyright, see Passage author.
 - **Contributor:** a user who has made at least one contribution of any kind. The last contributor is the participant whose user made the most recent contribution; the turn passes over them.
@@ -21,7 +21,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Participant:** someone who has joined a story. The same person in two stories is two participants. After a merge, a user can also hold a participant who has left a story the user is still in.
 - **Writer:** a participant who may write passages. Today every participant is a writer, so the role is not stored. A writer's user is the author of the passages they write.
 - **Display name:** the name shown beside a user's passages, in every story. A user chooses it once, when they start or join their first story. No two users share one, ignoring case.
-- **Invite link:** a story's URL, shared so others can join. Anyone with it can join. It is the same https link on the web and in the store apps.
+- **Invite link:** a story's URL, shared so others can join. Anyone with it sees the opening and the writers' names, and can join. It is the same https link on the web and in the store apps.
 - **Device token:** the random secret that identifies an anonymous user on one device. A browser carries it in the browser token cookie, and a store app sends it in a header. A user with an account has no device token.
 - **Browser token:** the cookie that carries the device token on the web. The code still says "browser token" in places where it means the device token (`hashBrowserToken`, `users.browser_token_hash`).
 - **Device user:** the user that this device's device token names. A device user is always anonymous, because attaching an account clears the user's device token.

@@ -13,6 +13,13 @@ export const dismissTo = vi.fn<(path: string) => void>();
 
 const screenListeners = { focus: new Set<() => void>(), blur: new Set<() => void>() };
 
+let isFocused = true;
+
+/** Says whether the screen is the one the router shows. A test that sets false sets it back. */
+export function setFocused(focused: boolean): void {
+  isFocused = focused;
+}
+
 /** Covers every mounted screen and comes back to it, as the native stack does. */
 export function refocus(): void {
   for (const type of ["blur", "focus"] as const) {
@@ -72,7 +79,7 @@ export const routerStub = {
         screenListeners[type].delete(listener);
       };
     },
-    isFocused: () => true,
+    isFocused: () => isFocused,
   }),
   /** A test renders one screen, which is always the focused one. */
   useIsFocused: () => true,

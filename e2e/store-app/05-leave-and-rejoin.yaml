@@ -33,7 +33,7 @@ appId: page.andthen.app
     text: "Leave story"
     index: 0
 - extendedWaitUntil:
-    visible: "You left the story\\."
+    visible: "You left this story"
     timeout: 30000
 
 # After a restart, the story's app link (andthen://, which a flow opens instead of the https link the
@@ -44,9 +44,8 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "You left this story"
     timeout: 30000
-# The paragraph above the button also starts "Rejoin as" and goes on to the turn order, so it is left
-# out; any name the button carries matches.
-- tapOn: "Rejoin as (?!.*turn order).*"
+# Any name the button carries matches.
+- tapOn: "Rejoin as .*"
 # The header says whose turn it is once the phone is back in the story.
 - extendedWaitUntil:
     visible: "It’s your turn.*"

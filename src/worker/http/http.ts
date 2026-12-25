@@ -3,7 +3,13 @@ import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { z } from "zod";
 
-import type { ErrorBody, ErrorCode, LeftStoryErrorBody, PlainErrorCode } from "../../shared/api";
+import type {
+  ErrorBody,
+  ErrorCode,
+  LeftStoryErrorBody,
+  NotParticipantErrorBody,
+  PlainErrorCode,
+} from "../../shared/api";
 import { API_LEVEL_HEADER, parseApiLevel } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
 import { readOfferedSubprotocols } from "../../shared/liveSubprotocol";
@@ -45,12 +51,22 @@ export class ApiError extends Error {
   }
 }
 
-/** Thrown for a browser that left the story; `left_story` is the one code whose body has more. */
+/** Thrown for a browser that left the story, with what its page needs to offer the way back. */
 export class LeftStoryError extends Error {
   readonly details: Required<Omit<LeftStoryErrorBody, "error">>;
 
   constructor(details: Required<Omit<LeftStoryErrorBody, "error">>) {
     super("left_story");
+    this.details = details;
+  }
+}
+
+/** Thrown for someone who has never joined the story, with what its page shows before they do. */
+export class NotParticipantError extends Error {
+  readonly details: Omit<NotParticipantErrorBody, "error">;
+
+  constructor(details: Omit<NotParticipantErrorBody, "error">) {
+    super("not_participant");
     this.details = details;
   }
 }
@@ -215,6 +231,10 @@ export function handleError(error: Error, c: AppContext): Response {
   if (error instanceof LeftStoryError) {
     const body: LeftStoryErrorBody = { error: "left_story", ...error.details };
     return c.json(body, ERROR_STATUS.left_story);
+  }
+  if (error instanceof NotParticipantError) {
+    const body: NotParticipantErrorBody = { error: "not_participant", ...error.details };
+    return c.json(body, ERROR_STATUS.not_participant);
   }
 
   console.error(error);

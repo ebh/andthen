@@ -39,7 +39,7 @@ export function SafeAreaFrame({ children }: { children: ReactNode }) {
   );
 }
 
-// A passage field is taller than one line, and shows its own caret (`useKeepAboveKeyboard`).
+// A passage field is taller than one line, and its page keeps the line being written in view.
 function showFocusedInput(): void {
   if (document.activeElement instanceof HTMLInputElement) {
     // The next field then shows too: Safari's own button for it skips a field out of sight.

@@ -1,3 +1,3 @@
-import { NewStory } from "../ui/screens/NewStory";
+import { Home } from "../ui/screens/Home";
 
-export default NewStory;
+export default Home;

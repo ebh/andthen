@@ -1,535 +1,374 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Keyboard } from "react-native";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
-import { jsonResponse } from "../../client/testing/testFixtures";
-import type { StorySummary } from "../../shared/api";
-import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { UNNOTICED_WAIT_MS } from "../../client/hooks/useHasWaited";
-import { keptStories } from "../../client/services/myStories";
+import { keptName } from "../../client/services/ownName";
+import { drafts } from "../../client/services/drafts";
+import { openingDraft } from "../../client/services/openingDraft";
+import { STORY_WAIT_LIMIT_MS } from "../../client/services/requestLimit";
+import { jsonResponse } from "../../client/testing/testFixtures";
+import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { replace, setFocused } from "../testing/routerStub";
+import { inTheme, renderPage } from "../testing/testRender";
+import { setViewport } from "../testing/testScreen";
 import { NewStory } from "./NewStory";
-import { push, refocus } from "../testing/routerStub";
-import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
-import { keyboardClearance } from "../testing/keyboardClearanceStub";
-import { fakeBlocks, inTheme, renderPage, scrollingElement } from "../testing/testRender";
-import { setScreen } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
-vi.mock(
-  "../shell/useKeepAboveKeyboard",
-  async () => (await import("../testing/keyboardClearanceStub")).keyboardClearanceModule,
-);
 
 vi.setConfig({ testTimeout: 15_000 });
 
-const HOUR_MS = 60 * 60 * 1000;
-const PITCH = /write it together/i;
+const NEXT = /you get a link to share so others can join/;
 
 beforeEach(() => {
   resetClerk();
-  push.mockClear();
+  replace.mockClear();
+  keptName.drop();
+  drafts.clearAll();
+  setViewport(390, 844);
 });
 
 afterEach(() => {
+  setFocused(true);
   vi.unstubAllGlobals();
 });
 
-// The wording of each name failure is messages.test.ts's, how a name is read is userName.test.ts's,
-// and how a passage is counted and trimmed is validation.test.ts's. These sessions check that the
-// screen shows one case of each, in the order a person meets them.
+// The words and the readiness of the button are newStory.test.ts's, and each name failure is
+// userName.test.ts's. These sessions check that the page shows them and what a press does.
 describe("NewStory", () => {
-  // Pins the first visit: nothing is offered until the browser has answered, every way a submit
-  // can fail leaves the form usable, and a stale name is fixed by reloading it. Without it a
-  // submit could go out before the name is known, or an error could leave the form stuck.
-  it("walks a new writer on a phone from loading to a started story", async () => {
+  // Pins the way through for someone new: the opening first, the name only once there is an opening,
+  // and nothing sent or lost before both are there.
+  it("takes a new writer on a phone from an empty page to a started story", async () => {
     const api = stubApi();
-    const stories = inFlight();
-    const me = inFlight();
-    const offline = inFlight();
-    const staleName = inFlight();
-    api.queue("stories", stories.response);
-    api.queue("me", me.response, jsonResponse(200, { displayName: "Ada" }));
-    api.queue(
-      "create",
-      offline.response,
-      staleName.response,
-      jsonResponse(201, { storyId: "abc12" }),
-    );
+    api.name.push(jsonResponse(200, { displayName: null }));
     renderPage(<NewStory />);
     const user = userEvent.setup();
 
-    // Loading: the form waits with the pitch, the list and the name, which decide where it goes.
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.queryByLabelText("Opening passage")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole("status", { name: "Loading your stories" })).getByRole(
-        "progressbar",
-        { name: "Loading your stories" },
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "New story" })).toBeInTheDocument();
+    expect(screen.getByText(NEXT)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    expect(opening).not.toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    expect(opening).toHaveFocus();
 
-    // Loaded with nothing to list: the pitch, the sign-in offer and the name field.
-    stories.finish(jsonResponse(200, { stories: [], nextCursor: null }));
-    me.finish(jsonResponse(200, { displayName: null }));
-    const name = await screen.findByRole("textbox", { name: "Your name" });
-    const opening = screen.getByLabelText("Opening passage");
-    const start = screen.getByRole("button", { name: "Start the story" });
-    expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
-    expect(screen.getByText("280 left")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: "Loading your stories" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "How it works" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    expect(screen.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
-      "href",
-      "mailto:support@andthen.page",
-    );
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(start).toBeDisabled();
-    await user.type(opening, "  It began. ");
-    expect(start).toBeEnabled();
-
-    // No name: asked for before any request goes out.
-    await user.click(start);
+    // Written: the page asks who they are, and takes them there.
+    await user.type(opening, "It began. ");
+    expect(screen.queryByText(NEXT)).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Add your name" }));
+    const name = screen.getByRole("textbox", { name: "Your name" });
+    expect(name).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
-    expect(api.sent("create")).toEqual([]);
 
-    // Enter submits. While the request is held the button says so, the last error is gone, and a
-    // second Enter sends nothing more. The name and the passage go out trimmed.
-    await user.type(name, "  Ada ");
-    await user.type(name, "{Enter}");
-    const starting = await screen.findByRole("button", { name: "Starting…" });
+    // The opening taken out again: the page says what is missing, and a press goes there.
+    await user.clear(opening);
+    expect(screen.getByText("Write the opening first")).toBeInTheDocument();
+    await user.type(name, "Ada");
+    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    expect(opening).toHaveFocus();
+    expect(api.sent).toEqual([]);
+
+    // Refused: the words stay, and the reason goes with the next change.
+    await user.type(opening, "It began. ");
+    const refused = api.holdStory();
+    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    const starting = screen.getByRole("button", { name: "Starting…" });
     expect(starting).toHaveAttribute("aria-busy", "true");
-    expect(starting).toBeEnabled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/^$/);
+    expect(opening).toHaveAttribute("readonly");
+    await user.click(starting);
+    expect(api.sent).toEqual([{ displayName: "Ada", opening: "It began. " }]);
+    refused(jsonResponse(500, { error: "internal_error" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(opening).toHaveValue("It began. ");
+    await user.type(opening, "Slowly.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // A name that is taken says so beside the name, and typing another takes it away.
+    const taken = api.holdStory();
     await user.type(name, "{Enter}");
-    expect(api.sent("create")).toHaveLength(1);
-    expect(api.sent("create")[0]?.body).toBe(
-      JSON.stringify({ displayName: "Ada", opening: "It began." }),
+    taken(jsonResponse(409, { error: "name_taken" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That name is taken.");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in?from=new-story",
     );
+    await user.type(name, " L");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    // Offline: the typed text stays, the name is not reloaded and the button works again.
-    offline.fail(new TypeError("offline"));
+    // An Enter that ends a word in an input method is not a press of Enter.
+    const sentSoFar = api.sent.length;
+    fireEvent.keyDown(name, { key: "Enter", isComposing: true });
+    expect(api.sent).toHaveLength(sentSoFar);
+    const accepted = api.holdStory();
+    await user.keyboard("{Enter}");
+    accepted(jsonResponse(201, { storyId: "abc12" }));
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Can’t reach the server. Check your connection and try again.",
-      );
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/abc12");
     });
-    expect(start).toBeEnabled();
-    expect(name).toHaveValue("  Ada ");
-    expect(opening).toHaveValue("  It began. ");
-    expect(api.sent("me")).toHaveLength(1);
-    expect(push).not.toHaveBeenCalled();
-
-    // Exactly at the limit is fine. One over is flagged once, the start button held, and Enter
-    // sends nothing.
-    await user.clear(opening);
-    await user.click(opening);
-    await user.paste("x".repeat(280));
-    expect(screen.getByText("0 left")).toBeInTheDocument();
-    expect(start).toBeEnabled();
-    await user.type(opening, "x");
-    expect(screen.getByText("1 over")).toBeInTheDocument();
-    expect(opening).toHaveAttribute("aria-invalid", "true");
-    expect(opening).toHaveAccessibleDescription("1 over");
-    expect(start).toBeDisabled();
-    await user.type(name, "{Enter}");
-    expect(api.sent("create")).toHaveLength(1);
-    await user.clear(opening);
-    await user.type(opening, "It began.");
-    expect(screen.getByText("271 left")).toBeInTheDocument();
-
-    // The name was set elsewhere: the server refuses the one sent, and the form reloads the name.
-    await user.click(start);
-    staleName.finish(jsonResponse(400, { error: "bad_request" }));
-    await waitFor(() => {
-      expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    });
-    expect(screen.getByRole("alert")).toHaveTextContent("Check your name and try again.");
-    expect(api.sent("me")).toHaveLength(2);
-    await waitFor(() => {
-      expect(start).toBeEnabled();
-    });
-
-    // Sent again, the request carries no name, the keyboard goes down and the app opens the story.
-    // A keyboard left up would still cover this page when the writer swipes back to it.
-    const dismiss = vi.spyOn(Keyboard, "dismiss");
-    await user.click(start);
-    await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/abc12");
-    });
-    expect(dismiss).toHaveBeenCalledTimes(1);
-    expect(api.sent("create")[2]?.body).toBe(JSON.stringify({ opening: "It began." }));
+    expect(api.sent.at(-1)).toEqual({ displayName: "Ada L", opening: "It began. Slowly." });
+    expect(openingDraft.read(null)).toBe("");
   });
 
-  // Pins that signing in gives the page a new scroll view. On iOS the old one, revealed again by
-  // `dismissTo` from /sign-in, hit-tests the page too high until it is scrolled, so the first tap
-  // after signing in (such as Sign out) lands on nothing. The page's state resets with it.
-  // Pins that the form tells the keyboard hook all it scrolls by, for the opening passage only. Without it
-  // "Start the story" ends up behind the keyboard.
-  it("reports the opening's focus, typing, caret and size, and not the name's", async () => {
-    stubApi();
+  it("lets a writer with a name start from the keyboard on a desk, and stops at the limit", async () => {
+    setViewport(1440, 900);
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
     renderPage(<NewStory />);
     const user = userEvent.setup();
+    const opening = screen.getByRole("textbox", { name: "Opening" });
 
-    await user.type(await screen.findByRole("textbox", { name: "Your name" }), "Ada");
-    expect(keyboardClearance.onFocus).not.toHaveBeenCalled();
+    expect(opening).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "New story" })).toBeInTheDocument();
+    expect(screen.getAllByText(NEXT)).toHaveLength(1);
 
-    const opening = screen.getByRole("textbox", { name: "Opening passage" });
-    await user.type(opening, "Once");
-    // jsdom reports no caret that only moves.
-    fireEvent.select(opening);
-    await user.tab();
+    await user.paste("x".repeat(282));
+    expect(screen.getByText("2 characters over")).toBeInTheDocument();
+    expect(opening).toHaveAttribute("aria-invalid", "true");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(await screen.findByText("Too long to start. 2 characters over.")).toBeInTheDocument();
+    expect(api.sent).toEqual([]);
 
-    expect(keyboardClearance.onFocus).toHaveBeenCalledOnce();
-    expect(keyboardClearance.onType).toHaveBeenLastCalledWith("Once");
-    expect(keyboardClearance.onCaretMove).toHaveBeenLastCalledWith(4);
-    // jsdom lays nothing out, so only the first layout arrives.
-    expect(keyboardClearance.onTargetLayout).toHaveBeenCalledExactlyOnceWith(expect.anything(), "");
-    expect(keyboardClearance.onBlur).toHaveBeenCalledOnce();
+    await user.keyboard("{Backspace}{Backspace}");
+    expect(await screen.findByText("⌘↵")).toBeInTheDocument();
+    const accepted = api.holdStory();
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    accepted(jsonResponse(201, { storyId: "abc12" }));
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/abc12");
+    });
+    expect(api.sent).toEqual([{ opening: "x".repeat(280) }]);
   });
 
-  // Pins that one request that never answers can't take the form away for good.
-  it("shows the form after a while when an answer does not come", async () => {
-    vi.useFakeTimers();
-    try {
-      const api = stubApi();
-      api.queue("stories", inFlight().response);
-      api.queue("me", inFlight().response);
-      renderPage(<NewStory />);
-
-      await act(() => vi.advanceTimersByTimeAsync(UNNOTICED_WAIT_MS - 1));
-      expect(screen.queryByLabelText("Opening passage")).not.toBeInTheDocument();
-
-      await act(() => vi.advanceTimersByTimeAsync(1));
-      expect(screen.getByLabelText("Opening passage")).toBeInTheDocument();
-      expect(screen.getByText("Loading…")).toHaveStyle({ opacity: 1 });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  // Pins that a writer finds the story just started at the top, however far down the form was.
-  it("comes back to the top after a story is started, and to its place after any other", async () => {
+  // Pins that a writer who goes away and comes back finds their words, and a story still on its way,
+  // which a second press would otherwise send twice.
+  it("keeps the opening, and a story on its way, for the next visit", async () => {
     const api = stubApi();
-    api.queue(
-      "me",
-      jsonResponse(200, { displayName: "Ada" }),
-      jsonResponse(200, { displayName: "Ada" }),
-    );
-    api.queue("create", jsonResponse(201, { storyId: "abc12" }));
-    const user = userEvent.setup();
-
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
     const first = renderPage(<NewStory />);
-    await screen.findByLabelText("Opening passage");
-    fireEvent.scroll(scrollingElement(), { target: { scrollTop: 300 } });
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    const refused = api.holdStory();
+    await user.click(await screen.findByRole("button", { name: "Start the story" }));
     first.unmount();
 
     const second = renderPage(<NewStory />);
-    expect(scrollingElement().scrollTop).toBe(300);
-    await user.type(await screen.findByLabelText("Opening passage"), "It began.");
-    await user.click(screen.getByRole("button", { name: "Start the story" }));
-    await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/abc12");
+    expect(screen.getByRole("textbox", { name: "Opening" })).toHaveValue("It began.");
+    expect(screen.getByRole("button", { name: "Starting…" })).toBeInTheDocument();
+    await act(async () => {
+      refused(jsonResponse(500, { error: "internal_error" }));
+      await Promise.resolve();
     });
-    fireEvent.scroll(scrollingElement(), { target: { scrollTop: 280 } });
-    second.unmount();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
 
+    // Started while they are away again: the page they come back to does not offer it a second time.
+    const accepted = api.holdStory();
+    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    second.unmount();
     renderPage(<NewStory />);
-    expect(scrollingElement().scrollTop).toBe(0);
+    await act(async () => {
+      accepted(jsonResponse(201, { storyId: "abc12" }));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Opening" })).toHaveValue("");
+    });
   });
 
-  // Pins that a list that may be out of date says so, stays, and puts itself right. The region is there
-  // first, as a screen reader announces only a change inside one it knows.
-  it("says when the list could not be refreshed, until it has been", async () => {
+  // Pins that a story does not pull its writer off the page they went on to, and that the page left
+  // open under it does not offer the story again.
+  it("opens the story only for a writer who is still on the page", async () => {
     const api = stubApi();
-    keptStories.keep({ type: "loaded", stories: [summary({ id: "aaaaa" })], nextCursor: null });
-    api.queue(
-      "stories",
-      jsonResponse(500, { error: "internal_error" }),
-      jsonResponse(200, { stories: [summary({ id: "aaaaa" })], nextCursor: null }),
-    );
-
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
     renderPage(<NewStory />);
-    const list = screen.getByRole("region", { name: "Your stories" });
-    const status = within(list).getByRole("status");
-    expect(status).toBeEmptyDOMElement();
+    const user = userEvent.setup();
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    await user.type(opening, "It began.");
+    const accepted = api.holdStory();
+    await user.click(await screen.findByRole("button", { name: "Start the story" }));
+
+    setFocused(false);
+    accepted(jsonResponse(201, { storyId: "abc12" }));
 
     await waitFor(() => {
-      expect(status).toHaveTextContent("Couldn’t refresh.Trying again…");
+      expect(opening).toHaveValue("");
     });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("asks for another name when the first was taken while the writer was away", async () => {
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: null }));
+    const first = renderPage(<NewStory />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    await user.click(await screen.findByRole("button", { name: "Add your name" }));
+    const taken = api.holdStory();
+    await user.keyboard("Ada{Enter}");
+    first.unmount();
+    await act(async () => {
+      taken(jsonResponse(409, { error: "name_taken" }));
+      await Promise.resolve();
+    });
+
+    api.name.push(jsonResponse(200, { displayName: null }));
+    renderPage(<NewStory />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("That name is taken.");
+    await user.type(screen.getByRole("textbox", { name: "Your name" }), "Ada L");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Ada L");
+  });
+
+  // Pins that a refusal still shows when the name turns out to be known and its field goes, and that a
+  // story that started late says so.
+  it("says why a story did not start once the name field has gone, and when one started late", async () => {
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: null }));
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    await user.click(await screen.findByRole("button", { name: "Add your name" }));
+    const refused = api.holdStory();
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
+    await user.keyboard("Ada{Enter}");
+    refused(jsonResponse(400, { error: "bad_request" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("textbox", { name: "Your name" })).not.toBeInTheDocument();
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("That didn’t work. Try again.");
+
+    const late = api.holdStory();
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Start the story" }));
+      await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
+      expect(screen.getByRole("alert")).toHaveTextContent("Check your stories");
+      late(jsonResponse(201, { storyId: "abc12" }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await screen.findByText("Your story has started. It’s in your stories.")).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Opening" })).toHaveValue("");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  // Pins that a first story that started late is told of although the page has moved on, and that the
+  // name it gave its writer is taken up: sent again with the next story, it would be refused.
+  it("tells a new writer whose try again was refused that the first try worked", async () => {
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: null }));
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    await user.click(await screen.findByRole("button", { name: "Add your name" }));
+    await user.keyboard("Ada");
+    const first = api.holdStory();
+    const second = api.holdStory();
+    api.name.push(
+      jsonResponse(200, { displayName: "Ada" }),
+      jsonResponse(200, { displayName: "Ada" }),
+    );
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Start the story" }));
+      await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS));
+      fireEvent.click(screen.getByRole("button", { name: "Start the story" }));
+      first(jsonResponse(201, { storyId: "abc12" }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      second(jsonResponse(400, { error: "bad_request" }));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await screen.findByText("Your story has started. It’s in your stories.")).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Your name" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Opening" })).toHaveValue("");
+  });
+
+  it("checks the name again when it could not be checked, and says it is waiting", async () => {
+    const api = stubApi();
+    api.name.push(jsonResponse(500, { error: "internal_error" }));
+    openingDraft.save(null, "It began.", "");
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Add your name" }));
     await waitFor(
       () => {
-        expect(status).toBeEmptyDOMElement();
+        expect(screen.getByText("Loading…")).toBeVisible();
       },
-      { timeout: 5000 },
+      { timeout: UNNOTICED_WAIT_MS * 3 },
     );
-    expect(api.sent("stories")).toHaveLength(2);
-    expect(list).toBeInTheDocument();
+    // Pressed again while it waits, it sends nothing.
+    await user.click(screen.getByRole("button", { name: "Start the story" }));
+    expect(api.sent).toEqual([]);
   });
 
-  it("starts the page afresh when sign-in state changes", async () => {
+  it("shows each account its own opening, and takes one along into a sign-in", async () => {
     const api = stubApi();
-    api.queue("stories", jsonResponse(200, { stories: [], nextCursor: null }));
-    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
-    renderPage(<NewStory />);
+    api.name.push(jsonResponse(200, { displayName: null }));
+    openingDraft.save("ben", "Ben’s.", "");
+    const page = renderPage(<NewStory />);
     const user = userEvent.setup();
-    const opening = await screen.findByLabelText("Opening passage");
-    await user.type(opening, "A draft.");
-    expect(opening).toHaveValue("A draft.");
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    expect(opening).toHaveValue("");
+    await user.type(opening, "Before.");
 
-    clerk.email = "ana@example.com";
+    const signInAs = (userId: string | null): void => {
+      act(() => {
+        clerk.userId = userId;
+        setSignedIn(userId !== null);
+      });
+      page.rerender(inTheme(<NewStory />));
+    };
+    signInAs("ana");
+    expect(opening).toHaveValue("Before.");
+    await user.type(opening, " After.");
+    expect(openingDraft.read("ana")).toBe("Before. After.");
+
+    // Written before Clerk said who this is: neither opening is lost.
+    signInAs(null);
+    await user.type(opening, "x");
+    signInAs("ben");
+    expect(opening).toHaveValue("Ben’s.");
+    await user.type(opening, " More.");
+    expect(openingDraft.read("ben")).toBe("Ben’s. More.");
+    expect(openingDraft.read(null)).toBe("x");
     act(() => {
-      setSignedIn(true);
+      drafts.clearAll();
     });
-
-    expect(await screen.findByLabelText("Opening passage")).toHaveValue("");
-  });
-
-  // Pins what a returning writer sees on a wide screen: their stories in place of the pitch, a
-  // page of them at a time, and a clean slate after signing out. Without it the list, its status
-  // lines or the reload after sign-out could break unnoticed.
-  it("lists a signed-in writer's stories on a wide screen, pages through them, then signs out", async () => {
-    setScreen({ wide: true, hover: true });
-    setSignedIn(true);
-    clerk.email = "ana@example.com";
-    vi.mocked(clerk.signOut).mockImplementation(() => {
-      clerk.isSignedIn = false;
-
-      return Promise.resolve();
-    });
-    const api = stubApi();
-    const failedPage = inFlight();
-    api.queue(
-      "stories",
-      jsonResponse(200, {
-        stories: [
-          summary({
-            id: "aaaaa",
-            opening: "Mine to write.",
-            openingIsMine: true,
-            holderName: "Me",
-            isMyTurn: true,
-            endsAt: Date.now() + HOUR_MS + 30_000,
-            writerCount: 2,
-          }),
-          summary({
-            id: "bbbbb",
-            opening: "Ben has it.",
-            openingAuthorId: "u2",
-            holderName: "Ben",
-            endsAt: Date.now() + HOUR_MS,
-            writerCount: 3,
-          }),
-          summary({ id: "ccccc", opening: "Nobody yet." }),
-        ],
-        nextCursor: "c1",
-      }),
-      failedPage.response,
-      jsonResponse(200, {
-        stories: [summary({ id: "ddddd", opening: "Fourth." })],
-        nextCursor: null,
-      }),
-      jsonResponse(200, { stories: [], nextCursor: null }),
-    );
-    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
-    const authorsSeen = vi.fn<(userIds: readonly string[]) => void>();
-    const blocks = { blocked: [{ id: "b1", blockedUserId: "u2" }], authorsSeen };
-    const { rerender } = renderPage(<NewStory />, fakeBlocks({ ...blocks, status: "loading" }));
-    const user = userEvent.setup();
-
-    // Until the page knows whom the writer blocks it could only hide every opening, so it waits.
-    await waitFor(() => {
-      expect(authorsSeen).toHaveBeenCalled();
-    });
-    expect(screen.getByRole("status", { name: "Loading your stories" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    rerender(inTheme(<NewStory />, fakeBlocks(blocks)));
-
-    const region = await screen.findByRole("region", { name: "Your stories" });
-    expect(within(region).getByRole("heading", { name: "Your stories" })).toBeInTheDocument();
-    const links = within(region).getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/aaaaa", "/bbbbb", "/ccccc"]);
-    // The status leads each row, above the opening.
-    expect(links[0]?.textContent).toMatch(/^Your turn · 1h 0m left\s*Mine to write\./);
-    expect(links[1]).toHaveTextContent("Ben’s turn · 3 writers");
-    // Ben, whom the writer blocks, opened the second story: its opening is a stand-in, not text.
-    expect(links[1]).not.toHaveTextContent("Ben has it.");
-    expect(
-      within(links[1] ?? document.body).getByRole("img", {
-        name: hiddenLabels.opening("blocked"),
-      }),
-    ).toBeInTheDocument();
-    // While the list loads again the page stays, and says nothing yet about an opening it may hide.
-    rerender(inTheme(<NewStory />, fakeBlocks({ ...blocks, blocked: [], status: "loading" })));
-    expect(within(region).getAllByRole("link")[1]).toHaveTextContent(/writers…$/);
-    // A list that failed offers to load again, and never hides the writer's own opening.
-    const tryAgain = vi.fn<() => void>();
-    rerender(inTheme(<NewStory />, fakeBlocks({ ...blocks, status: "failed", tryAgain })));
-    expect(within(region).getAllByRole("link")[0]).toHaveTextContent("Mine to write.");
-    await user.click(within(region).getByRole("button", { name: "Try again" }));
-    expect(tryAgain).toHaveBeenCalledOnce();
-    rerender(inTheme(<NewStory />, fakeBlocks(blocks)));
-    // The openings' authors are reported, so a list that predates seeing one is fetched again.
-    expect(authorsSeen).toHaveBeenCalledWith(expect.arrayContaining(["u2"]));
-    expect(links[2]).toHaveTextContent("Waiting for someone to join");
-    expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();
-    expect(screen.getByText("ana@example.com")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
-
-    // A page that fails to load: the button is held while it loads, then the list is unchanged.
-    expect(within(region).getByRole("alert")).toHaveTextContent(/^$/);
-    await user.click(within(region).getByRole("button", { name: "Show more" }));
-    expect(within(region).getByRole("button", { name: "Loading…" })).toBeDisabled();
-    expect(within(region).getByRole("alert")).toHaveTextContent(/^$/);
-    failedPage.finish(jsonResponse(500, { error: "internal_error" }));
-    expect(
-      await within(region).findByText("Couldn’t load more stories. Try again."),
-    ).toBeInTheDocument();
-    expect(within(region).getAllByRole("link")).toHaveLength(3);
-
-    // Tried again, the next page joins the list and the button and the message go.
-    await user.click(within(region).getByRole("button", { name: "Show more" }));
-    await waitFor(() => {
-      expect(within(region).getAllByRole("link")).toHaveLength(4);
-    });
-    expect(within(region).queryByRole("button")).not.toBeInTheDocument();
-    expect(
-      within(region).queryByText("Couldn’t load more stories. Try again."),
-    ).not.toBeInTheDocument();
-    expect(api.sent("stories").map((request) => request.url)).toEqual([
-      "/api/stories",
-      "/api/stories?cursor=c1",
-      "/api/stories?cursor=c1",
-    ]);
-
-    // Signing out: the stories and the name load again for the browser that is left.
-    api.queue("me", jsonResponse(200, { displayName: null }));
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
-    expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
-    expect(clerk.signOut).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole("list", { name: "How it works" }))
-        .getAllByRole("listitem")
-        .map((step) => step.textContent),
-    ).toEqual([
-      "1Start with an opening passage",
-      "2Invite friends with a link",
-      "3Take turns, up to 280 characters each",
-    ]);
-    expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
-    expect(await screen.findByLabelText("Your name")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    expect(screen.queryByText("ana@example.com")).not.toBeInTheDocument();
-    expect(api.sent("stories")).toHaveLength(4);
-    expect(api.sent("me")).toHaveLength(2);
-  });
-
-  // Pins that a list that cannot load has its own message and retry, that the form stays usable
-  // throughout, and that coming back to the page loads the list again.
-  it("recovers when their stories fail to load, and loads them again on coming back", async () => {
-    const api = stubApi();
-    api.queue(
-      "stories",
-      jsonResponse(500, { error: "internal_error" }),
-      jsonResponse(200, { stories: [summary({})], nextCursor: null }),
-    );
-    const { unmount } = renderPage(<NewStory />);
-    const user = userEvent.setup();
-
-    expect(await screen.findByText("Couldn’t load your stories.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Start a story" })).toBeInTheDocument();
-    expect(await screen.findByLabelText("Your name")).toBeInTheDocument();
-    expect(screen.getByLabelText("Opening passage")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("region", { name: "Your stories" })).toBeInTheDocument();
-    expect(screen.queryByText("Couldn’t load your stories.")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Start a new story" })).toBeInTheDocument();
-    expect(api.sent("stories")).toHaveLength(2);
-    unmount();
-
-    renderPage(<NewStory />);
-    expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
-
-    // The native stack keeps this page under a story, and what was done there can change the list.
-    act(() => {
-      refocus();
-    });
-    await waitFor(() => {
-      expect(api.sent("stories")).toHaveLength(4);
-    });
+    expect(opening).toHaveValue("");
   });
 });
 
-type Route = "stories" | "me" | "create";
-type Reply = Response | Promise<Response>;
-
-function summary(overrides: Partial<StorySummary>): StorySummary {
-  return {
-    id: "abc12",
-    opening: "The lighthouse keeper found a letter.",
-    openingAuthorId: "u1",
-    holderName: null,
-    isMyTurn: false,
-    endsAt: null,
-    writerCount: 1,
-    ...overrides,
-  };
-}
-
-/**
- * Stubs `fetch` for the three calls the page makes. Each route answers its queued replies in
- * order, then a default: no stories, a user with no name, and an error for a create nobody queued.
- */
+/** Answers the name with what `name` holds, in order, then never. Each story waits for its answer. */
 function stubApi() {
-  const queued: { [route in Route]: Reply[] } = { stories: [], me: [], create: [] };
-  const sent: { route: Route; url: string; body: unknown }[] = [];
+  const name: Response[] = [];
+  const sent: unknown[] = [];
+  const held: Promise<Response>[] = [];
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    const route = routeOf(url, init);
-    sent.push({ route, url, body: init?.body });
+    if (url === "/api/stories") {
+      sent.push(typeof init?.body === "string" ? JSON.parse(init.body) : null);
 
-    return Promise.resolve(queued[route].shift() ?? defaultReply(route));
+      return held.shift();
+    }
+
+    return name.shift() ?? new Promise<Response>(() => undefined);
   });
 
   return {
-    queue: (route: Route, ...replies: Reply[]) => {
-      queued[route].push(...replies);
+    name,
+    sent,
+    holdStory() {
+      const { promise, resolve } = Promise.withResolvers<Response>();
+      held.push(promise);
+
+      return resolve;
     },
-    sent: (route: Route) => sent.filter((request) => request.route === route),
   };
-}
-
-function routeOf(url: string, init: RequestInit | undefined): Route {
-  if (url === "/api/users/me") {
-    return "me";
-  }
-
-  return init?.method === "POST" ? "create" : "stories";
-}
-
-function defaultReply(route: Route): Response {
-  if (route === "create") {
-    throw new Error("A create nobody queued reached the server.");
-  }
-
-  return route === "me"
-    ? jsonResponse(200, { displayName: null })
-    : jsonResponse(200, { stories: [], nextCursor: null });
-}
-
-/** A request the test settles itself, so it can look at the screen while the request is in flight. */
-function inFlight() {
-  const { promise, resolve, reject } = Promise.withResolvers<Response>();
-
-  return { response: promise, finish: resolve, fail: reject };
 }

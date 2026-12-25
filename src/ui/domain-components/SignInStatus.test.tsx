@@ -24,7 +24,7 @@ beforeEach(() => {
   alerts.turnOff.mockReset().mockResolvedValue(true);
 });
 
-// NewStory's tests reach the signed-out link and a successful sign-out through the page. What
+// Home's tests reach the signed-out link and a successful sign-out through the page. What
 // only Clerk's own state decides is covered here.
 describe("SignInStatus", () => {
   // Pins that nothing shows while Clerk is still loading, since until then the component cannot
@@ -33,17 +33,20 @@ describe("SignInStatus", () => {
   it("shows nothing until Clerk has loaded, then offers sign-in to someone signed out", () => {
     clerk.isLoaded = false;
     const onSignedOut = vi.fn<() => void>();
-    const { rerender } = renderPage(<SignInStatus onSignedOut={onSignedOut} />);
+    const { rerender } = renderPage(<SignInStatus hasStories onSignedOut={onSignedOut} />);
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
     clerk.isLoaded = true;
-    rerender(inTheme(<SignInStatus onSignedOut={onSignedOut} />));
+    rerender(inTheme(<SignInStatus hasStories onSignedOut={onSignedOut} />));
 
     expect(screen.getByText("Use your stories on all your devices")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+
+    rerender(inTheme(<SignInStatus hasStories={false} onSignedOut={onSignedOut} />));
+    expect(screen.getByText("Already have stories?")).toBeInTheDocument();
   });
 
   // Pins the order that keeps a browser from being left subscribed: alerts go off while the
@@ -81,13 +84,13 @@ describe("SignInStatus", () => {
     const onSignedOut = vi.fn<() => void>(() => {
       order.push("page told");
     });
-    const { rerender } = renderPage(<SignInStatus onSignedOut={onSignedOut} />);
+    const { rerender } = renderPage(<SignInStatus hasStories onSignedOut={onSignedOut} />);
     const user = userEvent.setup();
 
     // Signed in with no email known yet, then with one.
     expect(screen.getByText("Signed in")).toBeInTheDocument();
     clerk.email = "ana@example.com";
-    rerender(inTheme(<SignInStatus onSignedOut={onSignedOut} />));
+    rerender(inTheme(<SignInStatus hasStories onSignedOut={onSignedOut} />));
     expect(screen.getByText("ana@example.com")).toBeInTheDocument();
     expect(screen.queryByText("Signed in")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
@@ -129,7 +132,7 @@ describe("SignInStatus", () => {
     clerk.userId = "user_1";
     alerts.turnOff.mockResolvedValue(false);
     const onSignedOut = vi.fn<() => void>();
-    renderPage(<SignInStatus onSignedOut={onSignedOut} />);
+    renderPage(<SignInStatus hasStories onSignedOut={onSignedOut} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 

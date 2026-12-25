@@ -18,6 +18,10 @@ export function useRejoin(storyId: string, onRejoined: () => void): RejoinContro
   const [full, setFull] = useState(false);
 
   const rejoin = (): void => {
+    if (rejoining) {
+      return;
+    }
+
     setRejoining(true);
     setError(null);
     void (async () => {

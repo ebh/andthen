@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { ParticipantRow } from "../db/rows";
 import type { LoadedStory } from "../db/typeSchemas";
-import { buildStoryView } from "./storyView";
+import { buildStoryView, openingAndWriters } from "./storyView";
 
 const ana: ParticipantRow = {
   id: "p0",
@@ -105,6 +105,39 @@ describe("buildStoryView", () => {
 
     expect(() => buildStoryView(broken, [], ana, 100)).toThrow(
       "Story abc12 has no participant at position 7",
+    );
+  });
+});
+
+describe("openingAndWriters", () => {
+  const passage = {
+    id: "g0",
+    authorId: "u0",
+    authorName: "Ana",
+    text: "Once upon a time.",
+    startsParagraph: true,
+    createdAt: 0,
+  };
+
+  // Pins what a stranger may see: nothing past the opening, and nobody who has left.
+  it("gives the first passage and the writers who have not left", () => {
+    const loaded = {
+      ...waiting,
+      participants: [{ ...ana, leftAt: 5 }, ben],
+      activeParticipants: [ben],
+    };
+    const later = { ...passage, id: "g1", authorId: "u1", text: "The end." };
+
+    expect(openingAndWriters({ loaded, passages: [passage, later] })).toEqual({
+      opening: "Once upon a time.",
+      openingAuthorId: "u0",
+      writerNames: ["Ben"],
+    });
+  });
+
+  it("throws for a story with no passages, which the database never holds", () => {
+    expect(() => openingAndWriters({ loaded: waiting, passages: [] })).toThrow(
+      "Story abc12 has no passages",
     );
   });
 });

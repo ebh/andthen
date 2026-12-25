@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NAME_FAILURE_MESSAGES, describeFailure, describeNameProblem } from "./messages";
+import { describeFailure } from "./messages";
 
 const GENERIC = "That didn’t work. Try again.";
 
@@ -32,25 +32,5 @@ describe("describeFailure", () => {
     expect(describeFailure({ type: "client_outdated" })).toBe(
       "This version of the app is out of date. Reload the page to update.",
     );
-  });
-});
-
-describe("describeNameProblem", () => {
-  it.each([
-    ["empty", "Enter a name."],
-    ["too_long", "Names can be at most 40 characters."],
-  ] as const)("words %s", (problem, message) => {
-    expect(describeNameProblem(problem)).toBe(message);
-  });
-});
-
-describe("NAME_FAILURE_MESSAGES", () => {
-  it("suggests signing in when a name is taken, in case it is the user's own", () => {
-    expect(NAME_FAILURE_MESSAGES.name_taken).toContain("sign in");
-  });
-
-  it("asks the user to check their name when the form's view of it was out of date", () => {
-    expect(NAME_FAILURE_MESSAGES.invalid_display_name).toBe("Check your name and try again.");
-    expect(NAME_FAILURE_MESSAGES.bad_request).toBe("Check your name and try again.");
   });
 });

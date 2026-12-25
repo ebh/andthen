@@ -9,11 +9,12 @@ describe("legalPages", () => {
 
   // Pins one file per version plus one current page per document: 12 versions and 3 current pages.
   it("lists every version and one current page per document", () => {
-    expect(files).toHaveLength(15);
+    expect(files).toHaveLength(17);
     expect(files).toEqual(
       expect.arrayContaining([
         "legal/terms-of-service/v1.html",
         "legal/terms-of-service/v2.html",
+        "legal/terms-of-service/v3.html",
         "legal/terms-of-service.html",
         "legal/privacy-policy/v1.html",
         "legal/privacy-policy/v2.html",
@@ -24,6 +25,7 @@ describe("legalPages", () => {
         "legal/privacy-policy/v7.html",
         "legal/privacy-policy/v8.html",
         "legal/privacy-policy/v9.html",
+        "legal/privacy-policy/v10.html",
         "legal/privacy-policy.html",
         "legal/copyright-terms/equal-shares/v1.html",
         "legal/copyright-terms/equal-shares.html",
@@ -38,7 +40,7 @@ describe("legalPages", () => {
   it("builds the current page from the newest version", () => {
     expect(pages.find((page) => page.file === "legal/privacy-policy.html")).toEqual({
       id: "privacy-policy",
-      version: 9,
+      version: 10,
       file: "legal/privacy-policy.html",
     });
   });
@@ -87,13 +89,16 @@ describe("renderLegalPage", () => {
       '<li><a href="/legal/privacy-policy/v8">Version 8, effective 2026-12-15</a></li>',
     );
     expect(page).toContain(
-      '<li><a href="/legal/privacy-policy/v9">Version 9 (current), effective 2026-12-15</a></li>',
+      '<li><a href="/legal/privacy-policy/v9">Version 9, effective 2026-12-15</a></li>',
+    );
+    expect(page).toContain(
+      '<li><a href="/legal/privacy-policy/v10">Version 10 (current), effective 2026-12-25</a></li>',
     );
   });
 
   it("marks the current version when it is the page shown", () => {
-    expect(renderLegalPage("privacy-policy", 9, "# x")).toContain(
-      "<li>Version 9 (current), effective 2026-12-15 (this page)</li>",
+    expect(renderLegalPage("privacy-policy", 10, "# x")).toContain(
+      "<li>Version 10 (current), effective 2026-12-25 (this page)</li>",
     );
   });
 

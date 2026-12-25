@@ -17,12 +17,12 @@ import {
   type Db,
 } from "../db/storyRepo";
 import type { CreateStoryInput, NewDisplayName } from "../db/typeSchemas";
-import { ApiError, parseJsonBody, parseQuery } from "../http/http";
+import { ApiError, NotParticipantError, parseJsonBody, parseQuery } from "../http/http";
 import { newId } from "../ids";
 import { decodeStoryCursor } from "../stories/storyCursor";
 import { requireOrCreateMe, resolveMe, type MeDeps } from "../http/me";
 import type { PushSender } from "../push/push";
-import { buildStoryView } from "../stories/storyView";
+import { buildStoryView, openingAndWriters } from "../stories/storyView";
 import { summariseMyStories } from "../stories/storySummaries";
 import { chooseDisplayNameFor, parseStoryId, requireParticipant } from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
@@ -94,7 +94,12 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     if (found === null) {
       throw new ApiError("not_found");
     }
-    const me = await requireParticipant(c, deps, found.loaded);
+    const me = await requireParticipant(
+      c,
+      deps,
+      found.loaded,
+      () => new NotParticipantError(openingAndWriters(found)),
+    );
 
     return c.json(buildStoryView(found.loaded, found.passages, me, deps.now()));
   });

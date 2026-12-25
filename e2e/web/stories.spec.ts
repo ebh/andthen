@@ -52,7 +52,7 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   await expect(dialog).toContainText(new RegExp(`The turn passes to .?${names.cy}`));
   await dialog.getByRole("button", { name: "Leave story" }).click();
 
-  await expect(ben.getByText("You left the story.")).toBeVisible();
+  await expect(ben.getByRole("heading", { name: "You left this story" })).toBeVisible();
   await expectTurn(cy, MY_TURN);
   await expectTurn(ana, turnOf(names.cy));
   await expect(cy.getByRole("list", { name: "Turn order" })).not.toContainText(names.ben);

@@ -38,22 +38,27 @@ describe("RouteRowLink", () => {
 
   // Pins that a pressed row shows it, and stops once the finger lifts. `Link asChild` drops a
   // `style` that is a function, so the usual way to draw a `Pressable`'s press shows nothing.
-  it("lights the row while it is pressed", async () => {
-    renderPage(<NativeRouteRowLink href="/abc12">Row text</NativeRouteRowLink>);
+  // One that looks like a button fades as a button does: a tint would show outside its corners.
+  it.each([
+    ["lights a row", false, "backgroundColor"],
+    ["fades a button", true, "opacity"],
+  ] as const)("%s while it is pressed", async (_does, isButton, changes) => {
+    renderPage(
+      <NativeRouteRowLink href="/abc12" isButton={isButton}>
+        Row text
+      </NativeRouteRowLink>,
+    );
     const row = screen.getByRole("link", { name: "Row text" });
-    const atRest = colour();
+    const look = () => getComputedStyle(screen.getByText("Row text"))[changes];
+    const atRest = look();
 
     fireEvent.mouseDown(row);
     await waitFor(() => {
-      expect(colour()).not.toBe(atRest);
+      expect(look()).not.toBe(atRest);
     });
     fireEvent.mouseUp(row);
     await waitFor(() => {
-      expect(colour()).toBe(atRest);
+      expect(look()).toBe(atRest);
     });
   });
 });
-
-function colour(): string {
-  return getComputedStyle(screen.getByText("Row text")).backgroundColor;
-}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button, H2, Paragraph, XStack, YStack } from "tamagui";
 
 import { describeStatus } from "../../client/logic/format";
@@ -10,6 +11,7 @@ import { useNow } from "../../client/hooks/useNow";
 import type { StorySummary } from "../../shared/api";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { Opening } from "./Opening";
+import { secondaryButton } from "../shell/buttonStyles";
 import { RouteRowLink } from "../shell/RouteRowLink";
 import { pageTitleStyle } from "../shell/textStyles";
 
@@ -21,20 +23,29 @@ interface MyStoriesProps {
   moreStatus: MoreStoriesStatus;
   refresh: RefreshStatus;
   onShowMore: () => void;
+  /** Stands at the end of the heading's row. */
+  action?: ReactNode;
 }
 
 const CLOCK_TICK_MS = 10_000;
 
 /** The stories this browser is in, each a link to its page, with whose turn it is. */
-export function MyStories({ stories, hasMore, moreStatus, refresh, onShowMore }: MyStoriesProps) {
+export function MyStories({
+  stories,
+  hasMore,
+  moreStatus,
+  refresh,
+  onShowMore,
+  action,
+}: MyStoriesProps) {
   const now = useNow(CLOCK_TICK_MS);
 
   return (
-    <YStack role="region" aria-label="Your stories" gap="6 md:10">
-      <XStack flexWrap="wrap" items="center" justify="space-between">
-        <H2 {...pageTitleStyle}>Your stories</H2>
+    <YStack role="region" aria-label="Your stories" gap="3.5">
+      <MyStoriesHeading>
         <RefreshLine refresh={refresh} />
-      </XStack>
+        {action}
+      </MyStoriesHeading>
       <BlocksLoadFailure hidesText={otherOpeningAuthors(stories).length > 0} />
       <YStack role="list" borderTopWidth={1} borderColor="border-color">
         {stories.map((story) => (
@@ -55,12 +66,7 @@ export function MyStories({ stories, hasMore, moreStatus, refresh, onShowMore }:
                   >
                     {describeStatus(story, now)}
                   </Paragraph>
-                  <Paragraph
-                    fontFamily="story"
-                    fontSize="lg md:2xl"
-                    lineHeight="lg md:2xl"
-                    numberOfLines={2}
-                  >
+                  <Paragraph fontFamily="story" fontSize="lg" lineHeight="lg" numberOfLines={2}>
                     <Opening
                       text={story.opening}
                       authorId={story.openingAuthorId}
@@ -75,12 +81,7 @@ export function MyStories({ stories, hasMore, moreStatus, refresh, onShowMore }:
       </YStack>
       {hasMore && (
         <YStack gap="2" items="flex-start">
-          <Button
-            size="xl"
-            variant="outlined"
-            disabled={moreStatus === "loading"}
-            onPress={onShowMore}
-          >
+          <Button {...secondaryButton} disabled={moreStatus === "loading"} onPress={onShowMore}>
             {moreStatus === "loading" ? "Loading…" : "Show more"}
           </Button>
           <Paragraph role="alert" minH="6" color="error">
@@ -92,13 +93,25 @@ export function MyStories({ stories, hasMore, moreStatus, refresh, onShowMore }:
   );
 }
 
+/** The list's title, with what belongs beside it. */
+export function MyStoriesHeading({ children }: { children?: ReactNode }) {
+  return (
+    <XStack flexWrap="wrap" items="center" gap="3" minH={48}>
+      <H2 {...pageTitleStyle} grow={1}>
+        Your stories
+      </H2>
+      {children}
+    </XStack>
+  );
+}
+
 /**
  * Says that the list may be an old one. Its two short lines fit beside the heading, within its height,
  * so nothing moves as they come and go.
  */
 function RefreshLine({ refresh }: { refresh: RefreshStatus }) {
   return (
-    <YStack role="status" items="flex-end" ml="auto">
+    <YStack role="status" items="flex-end">
       {refresh !== "ok" && <Paragraph {...REFRESH_STYLE}>Couldn’t refresh.</Paragraph>}
       {refresh === "retrying" && <Paragraph {...REFRESH_STYLE}>Trying again…</Paragraph>}
     </YStack>

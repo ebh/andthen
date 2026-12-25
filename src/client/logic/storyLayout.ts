@@ -27,6 +27,7 @@ export const STORY_COLUMN = 600;
 export const MARGIN_GAP = 32;
 export const MARGIN_WIDTH = 144;
 
+const DESK_TOP = 40;
 const WORDMARK_TOP_IN_BAR = 8;
 const PAD_MIN_WIDTH = 768;
 // A phone on its side is as wide as a small tablet, but nowhere near as tall.
@@ -59,6 +60,18 @@ export function wordmarkPlace({ kind, sideRoom }: StoryLayout): { left: number; 
   return kind === "desk"
     ? { left: sideRoom + RAIL_EDGE, top: RAIL_TOP }
     : { left: PAGE_EDGE, top: WORDMARK_TOP_IN_BAR };
+}
+
+/** The room a page leaves above its text: for the bar, or on a desk, which has none, a set height. */
+export function topRoomFor({ kind }: StoryLayout, barHeight: number): number {
+  return kind === "desk" ? DESK_TOP : barHeight;
+}
+
+/** The room a page leaves at its sides, which on a desk holds the rail. */
+export function pageSides({ kind, sideRoom }: StoryLayout): { left: number; right: number } {
+  return kind === "desk"
+    ? { left: RAIL_WIDTH + sideRoom + PAGE_EDGE, right: PAGE_EDGE + sideRoom }
+    : { left: PAGE_EDGE, right: PAGE_EDGE };
 }
 
 function barRoom(width: number): StoryLayout["barRoom"] {

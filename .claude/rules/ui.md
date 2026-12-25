@@ -25,20 +25,20 @@ The app exists to be read. Every visual decision serves the story text first.
 ## Layout
 
 - Build pages from `YStack` and `XStack` and their documented style props.
-- Spacing uses the space tokens, and a text column's width uses `simplePage`, `narrow` or `passage`. Any other fixed width is a size token. The exceptions are the story page and what opens over a page: their spacing is in pixels, and the story page takes its widths from `src/client/logic/storyLayout.ts`.
-- Design for a 375px-wide phone first, then widen. A layout changes only at `md` (768px). The story page is the exception here too: `storyLayout` picks a phone, a tablet (`pad`) or a desk.
+- Spacing uses the space tokens, and a text column's width uses `narrow` or `passage`. Any other fixed width is a size token. The exceptions are the story page and what opens over a page: their spacing is in pixels. The home page, the story page and `SimplePage` share a column and a rail, whose widths are in `src/client/logic/storyLayout.ts`.
+- Design for a 375px-wide phone first, then widen. A layout changes only at `md` (768px). The home page, the story page and `SimplePage` are the exception: `storyLayout` picks a phone, a tablet (`pad`) or a desk.
 - Set values that differ by size with media conditions, such as `gap="2 md:1"`, so one tree serves every size. Branch on `useMedia` only where the tree itself differs.
 - On a phone, page padding is `5`, sections are `8` apart, and the parts inside a section are `2` to `4` apart.
 - Prose is at most `passage` wide, and a short intro or form at most `narrow`.
 - A page's root is inside `PageScroll`, and fills a short screen with `grow={1}`, never `flex={1}` (`PageScroll.tsx` says why).
-- A page never pads for the status bar, the notch or the home indicator. `SafeAreaFrame`, the native header and `PageScroll` do. The story page is the exception: it passes `ownsInsets` to `PageScroll` and leaves the room itself, with `useScreenInsets`.
-- A form with a passage field or a button under its field uses `useKeepAboveKeyboard`, in a component that sits under `PageScroll`. `PageScroll` alone leaves the button behind the keyboard. Give the hook's handlers to the passage field, not to a name field above it: the hook scrolls the whole form, which would push the name field off a short screen. The story page uses `useStoryScroll` instead.
+- A page never pads for the status bar, the notch or the home indicator. `SafeAreaFrame`, the native header and `PageScroll` do. The story page and `SimplePage` are the exception: they pass `ownsInsets` to `PageScroll` and leave the room themselves, with `useScreenInsets`.
+- `PageScroll` alone leaves a button under a field behind the keyboard. A `SimplePage` docks its `action` above the keyboard, and a field on it tells `PageFieldsContext` when it has focus, so that the page keeps it in view. The story page uses `useStoryScroll`, and the store apps' sign-in form `useKeepAboveKeyboard`.
 - What floats above the on-screen keyboard goes inside `AboveKeyboard`, which stays mounted while its content comes and goes.
-- Never set `headerStyle.backgroundColor` on the stack: on iOS 26 it hides the large title. Only the story route sets it: `PageBar` makes it clear, and `PlainHeader` gives it the page's colour.
+- Never set `headerStyle.backgroundColor` on the stack: on iOS 26 it hides the large title. `PageBar` makes the header clear on every page but the home and sign-in pages.
 - A new route gets a `Stack.Screen` with a `title` in `AppNavigator.native.tsx`: in the store apps the header names the page, and `Wordmark` draws nothing.
 - On the web, a page that is not a `SimplePage` puts `Wordmark` at `wordmarkPlace` (`storyLayout.ts`), so it holds still from page to page. Sign-in is the exception.
-- Browser-only code stays off the store apps. Wording and behaviour that differ by platform sit in a `platform*.ts` pair in `src/client/platform`. Where the platform's own UI differs, a component in `src/ui/shell` or the sign-in form may have a `.native.tsx`. A domain component has none: `YourStoriesLink` is the one exception, so do not copy it.
-- A simple page (not found, a lone message or form) is a `SimplePage`: one centred column. An error at a story's address keeps the story page's frame (`EmptyStoryPage` in `Story.tsx`).
+- Browser-only code stays off the store apps. Wording and behaviour that differ by platform sit in a `platform*.ts` pair in `src/client/platform`. Where the platform's own UI differs, a component in `src/ui/shell` or the sign-in form may have a `.native.tsx`. A domain component has none.
+- A page with one thing to say or ask (new story, join, not found) is a `SimplePage`, in the story page's frame. Its `action` holds its main action and what is said about it, such as why it failed. An error at a story's address is an `EmptyStoryPage` (`Story.tsx`).
 - The page is flat. A region is set apart by a `border-color` hairline or the `level2` tint, never by a shadow. Only what floats over the page, such as a dialog, a menu or a sheet, is raised: `theme="level2"` with the `background` fill, and a `soft` hairline on a panel, a bar or a menu.
 - A notice from the app, not from the page, sits in a bar under the page and takes its own space, so it never covers the text.
 - A short message (`Toast`) covers nothing a person has to press.
@@ -85,7 +85,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 ### Choosing a control
 
 - A link changes the route (the URL). A button does not: it submits, toggles or acts, and may move the route once its action finishes.
-  - A link to a route is a `RouteLink`, and one that fills its row and holds blocks is a `RouteRowLink`. Never put a bare `Anchor` in a `Link`, and never give a `Button` an `href`.
+  - A link to a route is a `RouteLink`, and one that fills its row and holds blocks is a `RouteRowLink`. Never put a bare `Anchor` in a `Link`, and never give a `Button` an `href`. A page's main action that changes the route is a `RouteButtonLink`.
 - A `Switch` is a setting that takes effect the moment it changes.
 - A `Checkbox` is an option sent with a form. Use the one from `@expo/ui`, inside its `Host` with `seedColor={theme.primary.val}`, because Tamagui's draws a typed glyph and not the platform's mark. Without the seed it takes the platform's tint, not ours.
   - On iOS that one is a switch, and only the switch itself toggles, not its label.
@@ -99,7 +99,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 
 ### Buttons
 
-Every button is `size="xl"` and states its rank. The story page, the sign-in page and dialogs take each rank's props from `src/ui/shell/buttonStyles.ts`.
+Every button is `size="xl"` and states its rank. Pages and dialogs take each rank's props from `src/ui/shell/buttonStyles.ts`.
 
 - Primary: `theme="brand"` or `primaryButton`, a solid fill. A screen has at most one, for its main action.
 - Secondary: `variant="outlined"`. This is the default for any action that is not the main one.
@@ -118,12 +118,12 @@ Every button is `size="xl"` and states its rank. The story page, the sign-in pag
   - A main action that has just been pressed stays enabled at full strength, with `aria-busy`, and ignores presses. "Adding" then looks different from "not ready".
   - A button that a dialog gives focus back to, or that retries a load, stays enabled with `aria-busy` too, because a disabled one would drop focus to the page.
   - The button's text changes to the action in progress, ending in "…", such as "Leaving…".
-- **Failed action:** an `error` `Paragraph` with `role="alert"` next to the control that failed. Off the story page, hold its space with `minH="6"`, so nothing jumps. When the control has gone, as after a `Question` or a sheet closes, the failure shows in a `Toast`.
+- **Failed action:** an `error` `Paragraph` with `role="alert"` next to the control that failed. In a `SimplePage` it goes above the button, in `action`. On any other page but the story page, hold its space with `minH="6"`, so nothing jumps. When the control has gone, as after a `Question` or a sheet closes, the failure shows in a `Toast`.
 - **Failed screen:** the error shows in the screen's main area, with `role="alert"`. It says what failed, then what to do ([voice and tone](../../docs/brand.md#voice-and-tone)), and a button labelled "Try again" retries.
 - **Unavailable:** when this browser can't offer a feature at all, its control is absent.
 - **Needs a step first:** when the user can make it available, a `muted` line says how in place of the control.
 - **Blocked:** when the user has turned it off outside the app, such as in browser settings, the control is disabled and a `muted` line says why.
-- **Not ready:** an action that can't run yet is disabled, and it looks disabled. The reason sits on what limits it, such as the field.
+- **Not ready:** an action that can't run yet looks disabled. The reason sits on what limits it, such as the field. It is disabled too, unless a press takes the user to what is missing (`notYetButton`).
 - **Obscured:** content the user chose not to see, such as a passage by a blocked author.
   - A short `muted` label on a `soft` tint stands in for the text, and the page holds no real text until the user presses it.
   - A screen reader gets a label, never the text (`platformHiddenLabels`).

@@ -212,7 +212,7 @@ EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY="$(gh variable get CLERK_PUBLISHABLE_KEY --env
 Preview, on the `workers.dev` URL, with two browsers (or a normal and a private window):
 
 - [ ] Window A starts a story. The URL becomes `/<5 characters>`, the opening shows, and the browser has the `__Host-andthen_bt` cookie. After a reload, A is still a writer in the story.
-- [ ] Window B opens the invite link, sees only the join form, joins, and gets the turn. Window A shows the join without a reload.
+- [ ] Window B opens the invite link, sees only the opening, the writers' names and a way to join, joins, and gets the turn. Window A shows the join without a reload.
 - [ ] B writes a passage. A shows it without a reload, and the turn moves to A.
 - [ ] A asks for suggestions: three real ones appear, picking one fills the passage box, and nothing is sent. A fourth request in an hour shows the rate-limit message.
 - [ ] A third window joins and skips the turn holder.
@@ -258,7 +258,7 @@ AI_REMOTE=1 pnpm dev
 
 ### Access and abuse
 
-- **Story IDs are guessable.** 5 characters from `[a-z0-9]` is about 60 million values, and the link is the only secret. Anyone who guesses an ID can join, and a 403 or a 404 tells them whether a story exists.
+- **Story IDs are guessable.** 5 characters from `[a-z0-9]` is about 60 million values, and the link is the only secret. Anyone who guesses an ID sees the story's opening passage and its writers' display names, and can join to read the rest. A 403 or a 404 tells them whether a story exists.
 - **Nothing limits how fast stories are created or joined.** A Cloudflare rate-limiting rule on `POST /api/stories*` is the fix when it matters. A story holds at most 50 writers, so a leaked link can fill it but not grow it without bound.
 - **The suggestion limit is per participant.** Someone who clears cookies and joins again gets a fresh allowance ([#167](https://github.com/ebh/andthen/issues/167)).
 - **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.

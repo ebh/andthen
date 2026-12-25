@@ -51,6 +51,11 @@ export function truncatePassage(raw: string): string {
   return parts.slice(0, MAX_PASSAGE_LENGTH).join("").trim();
 }
 
+/** How many graphemes validateDisplayName counts: the trimmed name. */
+export function displayNameLength(raw: string): number {
+  return countGraphemes(raw.trim());
+}
+
 /** Trims a display name and checks it is 1 to MAX_DISPLAY_NAME_LENGTH graphemes long. */
 export function validateDisplayName(raw: string): ValidationResult {
   return validateLength(raw, MAX_DISPLAY_NAME_LENGTH);

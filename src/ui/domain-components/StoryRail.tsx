@@ -12,7 +12,6 @@ import {
 } from "tamagui";
 
 import { describeTimeLeft } from "../../client/logic/format";
-import { RAIL_EDGE, RAIL_TOP, RAIL_WIDTH } from "../../client/logic/storyLayout";
 import { canSkipTurn, headline, isMyTurn, turnHolder } from "../../client/logic/storyRules";
 import {
   departedWriters,
@@ -25,9 +24,7 @@ import { shareLinkLabel } from "../../client/platform/platformShareLink";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { StoryView } from "../../shared/api";
 import { InstallButton } from "../shell/InstallButton";
-import { RouteLink } from "../shell/RouteLink";
-import { Wordmark } from "../shell/Wordmark";
-import { Chevron } from "../shell/Chevron";
+import { PageRail, RAIL_GAP } from "../shell/PageRail";
 import { writeToSupport } from "../shell/contact";
 import type { StoryActions } from "./StoryDetails";
 import { TimeLeftBar } from "./TimeLeftBar";
@@ -61,13 +58,6 @@ const PASSAGES_WORTH_A_WAY_BACK = 3;
 const ROOM_FOR_ACTIONS_AND_WRITERS = 660;
 const ROOM_WITH_TOUCH_TARGETS = 740;
 const DEPARTED_HEADING = 44;
-const RAIL_PADDING = {
-  paddingTop: RAIL_TOP,
-  paddingRight: 20,
-  paddingLeft: RAIL_EDGE,
-  gap: 18,
-} as const;
-
 export function StoryRail(props: StoryRailProps) {
   const { touchable } = useMedia();
   const short =
@@ -75,47 +65,9 @@ export function StoryRail(props: StoryRailProps) {
     (touchable ? ROOM_WITH_TOUCH_TARGETS : ROOM_FOR_ACTIONS_AND_WRITERS);
 
   return (
-    <YStack
-      role="complementary"
-      aria-label="About this story"
-      position="absolute"
-      t={0}
-      b={0}
-      l={props.offset}
-      z={3}
-      w={RAIL_WIDTH}
-      bg="background"
-    >
-      <ScrollView
-        flex={1}
-        contentContainerStyle={{ ...RAIL_PADDING, ...(!short && { height: "100%" }) }}
-      >
-        <RailContent {...props} short={short} />
-      </ScrollView>
-    </YStack>
-  );
-}
-
-function RailContent(props: StoryRailProps & { short: boolean }) {
-  return (
-    <>
-      <YStack items="flex-start" shrink={0}>
-        <Wordmark />
-        <XStack items="center" gap={6} minH="32px touchable:44px" mt={7} ml={3}>
-          <Chevron to="left" size={11} />
-          <RouteLink
-            href="/"
-            color="muted hover:color"
-            py="0px touchable:12px"
-            fontSize={15}
-            textDecorationLine="none"
-          >
-            Your stories
-          </RouteLink>
-        </XStack>
-      </YStack>
-      {props.view !== null && <AboutStory {...props} />}
-    </>
+    <PageRail offset={props.offset} label="About this story" fillsHeight={!short}>
+      {props.view !== null && <AboutStory {...props} short={short} />}
+    </PageRail>
   );
 }
 
@@ -163,7 +115,7 @@ function AboutStory({
       </YStack>
       <YStack
         {...(short ? { shrink: 0 } : { flex: 1, minH: 0 })}
-        gap={RAIL_PADDING.gap}
+        gap={RAIL_GAP}
         onLayout={(event) => {
           setRoom(event.nativeEvent.layout.height);
         }}
@@ -171,7 +123,7 @@ function AboutStory({
         <Writers
           view={view}
           blocks={blocks}
-          room={short ? Infinity : room - actionsHeight - RAIL_PADDING.gap}
+          room={short ? Infinity : room - actionsHeight - RAIL_GAP}
         />
         <YStack
           shrink={0}

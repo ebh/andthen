@@ -21,15 +21,23 @@ export const sectionTitleStyle = {
   fontWeight: "600",
 } as const;
 
+// iOS cuts the tops off letters this large on a line no taller than the text.
 export const landingHeadlineStyle = {
   fontFamily: "story",
   fontSize: "4xl md:6xl",
-  lineHeight: "4xl md:6xl",
+  lineHeight: "4xl md:66px",
   fontWeight: "600",
 } as const;
 
 /** Text a person reads in full on a form page, a step up from a control's own size. */
 export const bodyTextStyle = { fontSize: "base", lineHeight: "base" } as const;
+
+/** A link that stands by itself. In a store app a link otherwise looks like the text around it. */
+export const linkStyle = {
+  ...bodyTextStyle,
+  color: "primary",
+  textDecorationLine: "underline",
+} as const;
 
 export const noteStyle = { fontSize: 15, lineHeight: "22px" } as const;
 

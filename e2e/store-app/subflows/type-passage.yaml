@@ -2,10 +2,8 @@
 # In a story, a phone shows "Write your passage" in place of the writing bar until the passage box has
 # the focus, so that button is tapped instead of the box. A tap on the box as well
 # would land on the keyboard that has just opened, and type a letter.
-# The opening passage has a visible label above its box, so two elements carry the name and the
-# first tap may land on the label; the second candidate is tried when the length line has not
-# moved off 280 left. A story's passage box names itself "Your passage" followed by its placeholder,
-# so its LABEL is the regular expression "Your passage.*".
+# A box names itself with its label followed by its placeholder, so LABEL is a regular expression, such
+# as "Your passage.*".
 appId: page.andthen.app
 ---
 - evalScript: ${output.passageBoxFocused = false}
@@ -22,13 +20,5 @@ appId: page.andthen.app
     commands:
       - tapOn: ${LABEL}
 - inputText: ${TEXT}
-- runFlow:
-    when:
-      visible: "280 left"
-    commands:
-      - tapOn:
-          text: ${LABEL}
-          index: 1
-      - inputText: ${TEXT}
 # The whole text, so a stray letter fails here.
 - assertVisible: ${TEXT}

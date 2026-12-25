@@ -4,6 +4,9 @@ import { SourceSerif4_400Regular } from "@expo-google-fonts/source-serif-4/400Re
 import { SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4/600SemiBold";
 import { FontDisplay, type FontFamilyDefinition } from "expo-font";
 
+/** A font may take a while to download, and a browser swaps it into text it has already drawn. */
+export const WAITS_FOR_FONTS: boolean = false;
+
 /**
  * A browser picks a face by its family and weight, so both weights share the name the Tamagui
  * config gives the family. Under names of their own, it would thicken the regular face instead.

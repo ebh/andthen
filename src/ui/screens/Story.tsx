@@ -4,26 +4,23 @@ import { Button, Paragraph, YStack } from "tamagui";
 import { z } from "zod";
 
 import { describeFailure } from "../../client/logic/messages";
-import { STORY_COLUMN } from "../../client/logic/storyLayout";
+import { STORY_COLUMN, topRoomFor } from "../../client/logic/storyLayout";
 import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useStory } from "../../client/hooks/useStory";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useToast } from "../../client/hooks/useToast";
 import { otherAuthorsIn, type StoryLoad } from "../../client/services/story";
 import { normaliseStoryId } from "../../shared/validation";
-import { JoinForm } from "../domain-components/JoinForm";
+import { JoinStory } from "../domain-components/JoinStory";
 import { NotFound } from "./NotFound";
 import { LeftStory } from "../domain-components/LeftStory";
 import { OpeningStory } from "../domain-components/OpeningStory";
-import { Rejoin } from "../domain-components/Rejoin";
 import { SignedOutStory } from "../domain-components/SignedOutStory";
 import { StoryBoard } from "../domain-components/StoryBoard";
-import { StoryFrame, topRoomFor } from "../domain-components/StoryFrame";
+import { StoryFrame } from "../domain-components/StoryFrame";
 import { StoryRail } from "../domain-components/StoryRail";
 import { primaryButton } from "../shell/buttonStyles";
 import { usePageBarRoom } from "../shell/PageBar";
-import { PlainHeader } from "../shell/PlainHeader";
-import { SimplePage } from "../shell/SimplePage";
 import { Toast } from "../shell/Toast";
 import { noteStyle } from "../shell/textStyles";
 
@@ -31,19 +28,14 @@ type FailedLoad = Extract<StoryLoad, { type: "failed" }>;
 
 const paramsSchema = z.object({ storyId: z.string() });
 
-/** `/<id>`: a join form for non-participants, otherwise the story board. IDs are case-insensitive. */
+/** `/<id>`: a way to join for non-participants, otherwise the story board. IDs are case-insensitive. */
 export function Story() {
   const params = paramsSchema.safeParse(useLocalSearchParams());
   const storyId = params.success ? normaliseStoryId(params.data.storyId) : null;
   const toast = useToast();
 
   if (storyId === null) {
-    return (
-      <>
-        <PlainHeader />
-        <NotFound />
-      </>
-    );
+    return <NotFound />;
   }
 
   return (
@@ -70,57 +62,36 @@ interface LoadedStoryProps {
 function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
   const { load, refetch, tryAgain } = useStory(storyId);
   const [wasOpen, setWasOpen] = useState(false);
-  const showsText = load.type === "loaded" || load.type === "left";
-  const blocksKnown = useBlocksAnswered(showsText ? otherAuthorsIn(load) : null);
+  // Each page asks for itself: an answer stays, and a story has more authors than its opening.
+  const storyBlocksKnown = useBlocksAnswered(load.type === "loaded" ? otherAuthorsIn(load) : null);
+  const leftBlocksKnown = useBlocksAnswered(load.type === "left" ? otherAuthorsIn(load) : null);
+  const showsOpening = load.type === "not_joined" && load.story !== null;
+  const openingBlockKnown = useBlocksAnswered(showsOpening ? otherAuthorsIn(load) : null);
 
   if (load.type === "loaded" && !wasOpen) {
     setWasOpen(true);
   }
 
   if (load.type === "not_found") {
-    return (
-      <>
-        <PlainHeader />
-        <NotFound message="That story doesn’t exist. Check the link and try again." />
-      </>
-    );
+    return <NotFound missing="story" />;
   }
-  if (load.type === "not_joined") {
-    return (
-      <SimplePage>
-        <PlainHeader />
-        <JoinForm storyId={storyId} onJoined={refetch} />
-      </SimplePage>
-    );
+  if (load.type === "not_joined" && (load.story === null || openingBlockKnown)) {
+    return <JoinStory storyId={storyId} story={load.story} onJoined={refetch} />;
   }
   if (load.type === "signed_out") {
-    return (
-      <SimplePage>
-        <PlainHeader />
-        <SignedOutStory storyId={storyId} participantId={load.participantId} />
-      </SimplePage>
-    );
+    return <SignedOutStory storyId={storyId} participantId={load.participantId} />;
   }
-  if (load.type === "left" && wasOpen) {
+  if (load.type === "left" && leftBlocksKnown) {
     return (
-      <EmptyStoryPage>
-        <LeftStory storyId={storyId} displayName={load.displayName} onRejoined={refetch} />
-      </EmptyStoryPage>
-    );
-  }
-  if (load.type === "left" && blocksKnown) {
-    return (
-      <SimplePage>
-        <PlainHeader />
-        <Rejoin
-          storyId={storyId}
-          displayName={load.displayName}
-          opening={load.opening}
-          openingAuthorId={load.openingAuthorId}
-          openingIsMine={load.openingIsMine}
-          onRejoined={refetch}
-        />
-      </SimplePage>
+      <LeftStory
+        storyId={storyId}
+        displayName={load.displayName}
+        opening={load.opening}
+        openingAuthorId={load.openingAuthorId}
+        openingIsMine={load.openingIsMine}
+        replacesStory={wasOpen}
+        onRejoined={refetch}
+      />
     );
   }
   if (load.type === "failed") {
@@ -144,7 +115,7 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
       </EmptyStoryPage>
     );
   }
-  if (load.type !== "loaded" || !blocksKnown) {
+  if (load.type !== "loaded" || !storyBlocksKnown) {
     return (
       <EmptyStoryPage>
         <OpeningStory />

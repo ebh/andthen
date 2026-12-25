@@ -38,15 +38,17 @@ export async function requireStory(c: AppContext, storyId: string): Promise<Load
   return loaded;
 }
 
-// The caller is the participant in the story who has not left, as the requesting user.
+// The caller is the participant in the story who has not left, as the requesting user. Someone who has
+// never joined it gets `strangerError`.
 export async function requireParticipant(
   c: AppContext,
   deps: MeDeps,
   loaded: LoadedStory,
+  strangerError: () => Error = () => new ApiError("not_participant"),
 ): Promise<ParticipantRow> {
   const me = await findParticipant(c, deps, loaded);
   if (me === undefined) {
-    throw new ApiError("not_participant");
+    throw strangerError();
   }
   if (me.leftAt !== null) {
     const opening = await loadOpening(c.env.DB, loaded.story.id);

@@ -8,7 +8,7 @@ import { UpdateGate } from "./UpdateGate";
 
 const unmounted = vi.hoisted(() => vi.fn<() => void>());
 const whileMounted = () => unmounted;
-const applyAppUpdate = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const applyAppUpdate = vi.hoisted(() => vi.fn<() => Promise<void>>().mockResolvedValue());
 
 vi.mock("expo-router", async () => ({
   ...(await import("../testing/routerStub")).routerStub,
@@ -32,7 +32,7 @@ describe("UpdateGate", () => {
     const user = userEvent.setup();
 
     expect(screen.getByText("The routed page")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Update to continue" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Update to carry on" })).not.toBeInTheDocument();
 
     act(() => {
       setClientOutdated(true);
@@ -41,8 +41,8 @@ describe("UpdateGate", () => {
     expect(screen.queryByText("The routed page")).not.toBeInTheDocument();
     expect(unmounted).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("And then…");
-    expect(screen.getByRole("heading", { level: 2, name: "Update to continue" })).toBeVisible();
-    expect(screen.getByText("This version of the app is out of date.")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 2, name: "Update to carry on" })).toBeVisible();
+    expect(screen.getByText(/^This version of the app is out of date\./)).toBeVisible();
     expect(screen.queryByRole("link", { name: /stor/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(1);
 

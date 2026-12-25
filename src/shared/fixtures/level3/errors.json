@@ -69,5 +69,11 @@
     "displayName": "Ana",
     "opening": "Once upon a time.",
     "openingAuthorId": "u1"
+  },
+  {
+    "error": "not_participant",
+    "opening": "Once upon a time.",
+    "openingAuthorId": "u1",
+    "writerNames": ["Ana", "Ben"]
   }
 ]

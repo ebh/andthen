@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lengthAnnouncement, nearsLimit, passageLengthView } from "./passageLength";
+import { lengthAnnouncement, lengthLabel, passageLengthView } from "./passageLength";
 
 describe("passageLengthView", () => {
   it("says how much is left, and fills the line as the passage grows", () => {
@@ -17,11 +17,15 @@ describe("passageLengthView", () => {
   });
 });
 
-describe("nearsLimit", () => {
-  it("starts 60 characters before the limit", () => {
-    expect(nearsLimit(219)).toBe(false);
-    expect(nearsLimit(220)).toBe(true);
-    expect(nearsLimit(300)).toBe(true);
+describe("lengthLabel", () => {
+  it.each([
+    [219, true, ""],
+    [220, true, "60 left"],
+    [220, false, "60 left"],
+    [292, true, "12 characters over"],
+    [292, false, "12 over"],
+  ])("for %i, wordy %s: %j", (length, wordy, label) => {
+    expect(lengthLabel(length, wordy)).toBe(label);
   });
 });
 

@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { AppNavigator } from "./AppNavigator";
 import { AppNavigator as NativeAppNavigator } from "./AppNavigator.native";
 import { renderPage } from "../testing/testRender";
+import { setViewport } from "../testing/testScreen";
 import { Wordmark as NativeWordmark } from "./Wordmark.native";
-import { YourStoriesLink as NativeYourStoriesLink } from "../domain-components/YourStoriesLink.native";
+import { YourStoriesLink as NativeYourStoriesLink } from "./YourStoriesLink.native";
 
 interface StandInScreenProps {
   name: string;
@@ -53,7 +54,13 @@ describe("app navigation", () => {
   // Pins each route's header title and the story's back title: the native header replaces the
   // wordmark and "Your stories" link, so without these the iOS pages would have no name and no
   // way back.
-  it("titles every route's native header, with a large title on the home page", () => {
+  it("titles every route's native header, with a large title on a phone's home page", () => {
+    setViewport(820, 1180);
+    const tablet = renderPage(<NativeAppNavigator />);
+    expect(screens.get("index")).toMatchObject({ headerLargeTitleEnabled: false });
+    tablet.unmount();
+
+    setViewport(390, 844);
     renderPage(<NativeAppNavigator />);
 
     expect(screens.get("index")).toMatchObject({
@@ -61,8 +68,15 @@ describe("app navigation", () => {
       headerLargeTitleEnabled: true,
     });
     expect(screens.get("[storyId]")).toMatchObject({ headerBackTitle: "Your stories" });
+    expect(screens.get("new-story")).toMatchObject({
+      title: "New story",
+      headerBackTitle: "Your stories",
+    });
     expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
-    expect(screens.get("+not-found")).toMatchObject({ title: "Not found" });
+    expect(screens.get("+not-found")).toMatchObject({
+      title: "",
+      headerBackTitle: "Your stories",
+    });
   });
 
   // Pins that opening one story from another, by a link or a notification, does not stack pages. The

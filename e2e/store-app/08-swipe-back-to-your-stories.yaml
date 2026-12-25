@@ -13,12 +13,10 @@ appId: page.andthen.app
 - extendedWaitUntil:
     notVisible: "Share invite link"
     timeout: 10000
-# The home page stays mounted under the story, so it must come back with the new story listed and no
-# stuck button.
-# How far down the page the new row and the button are depends on how many stories the phone has.
+# The home page stays mounted under the story, so it must come back with the new story listed.
+# How far down the page the new row is depends on how many stories the phone has.
 - runFlow:
     file: subflows/scroll-to-story.yaml
     env:
       OPENING: The lamp went out one page early ${output.stamp}.
-- scrollUntilVisible:
-    element: "Start the story"
+- assertVisible: "Start a story"

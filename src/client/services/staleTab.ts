@@ -6,7 +6,7 @@ import { isWebPage } from "./precachedFile";
  * gets a script that reloads it instead, at the address it is going to. The reload gives it the new
  * build.
  *
- * A draft in a story is kept on the device, so it survives. A half-written opening is not.
+ * Drafts and openings are kept on the device, so they survive.
  */
 export async function scriptOrReload(
   path: string,

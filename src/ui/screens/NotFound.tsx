@@ -1,21 +1,32 @@
 import { H2, Paragraph, YStack } from "tamagui";
 
-import { SimplePage } from "../shell/SimplePage";
 import { RouteLink } from "../shell/RouteLink";
-import { pageTitleStyle } from "../shell/textStyles";
+import { SimplePage } from "../shell/SimplePage";
+import { bodyTextStyle, linkStyle, pageTitleStyle } from "../shell/textStyles";
 
-interface NotFoundProps {
-  message?: string;
-}
+const WORDS = {
+  page: {
+    title: "Nothing here",
+    help: "There’s no page at this address. Check the link and try again.",
+  },
+  story: {
+    title: "No story here",
+    help: "There’s no story at this address. Check the link, or ask for it again.",
+  },
+} as const;
 
-/** The page for any URL the app has no page for, or a story that doesn't exist. */
-export function NotFound({ message = "There’s nothing at this address." }: NotFoundProps) {
+/** The page for an address the app has no page for, or whose story doesn't exist. */
+export function NotFound({ missing = "page" }: { missing?: keyof typeof WORDS }) {
+  const { title, help } = WORDS[missing];
+
   return (
     <SimplePage>
-      <YStack gap="3" items="flex-start">
-        <H2 {...pageTitleStyle}>Not found</H2>
-        <Paragraph>{message}</Paragraph>
-        <RouteLink href="/">Start a new story</RouteLink>
+      <H2 {...pageTitleStyle}>{title}</H2>
+      <Paragraph {...bodyTextStyle}>{help}</Paragraph>
+      <YStack items="flex-start">
+        <RouteLink href="/new-story" {...linkStyle}>
+          Start a story
+        </RouteLink>
       </YStack>
     </SimplePage>
   );

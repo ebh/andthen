@@ -40,7 +40,7 @@ Traps the tools and platforms set for someone writing new code. A trap that only
 - **Hermes, the store apps' JavaScript engine, lacks things that Node and browsers have.** Tests don't show it, because they run on Node ([#360](https://github.com/ebh/andthen/issues/360)).
   - `Intl.Segmenter`: `src/entry.native.ts` loads a polyfill.
   - `crypto`: shared code that must run in the apps takes the digest as a parameter (`Sha256` in `src/shared/pushSubscriptionId.ts`) and never reads `crypto` as it loads.
-  - `Array.prototype.toSorted`: lint bans it in the files the apps bundle. Lint catches no other missing built-in. `toReversed`, `toSpliced`, `findLast`, `findLastIndex`, `Object.groupBy` and `Map.groupBy` are present in React Native 0.88's Hermes.
+  - `Array.prototype.toSorted` and `Intl.ListFormat`: lint bans them in the files the apps bundle. Lint catches no other missing built-in. `toReversed`, `toSpliced`, `findLast`, `findLastIndex`, `Object.groupBy` and `Map.groupBy` are present in React Native 0.88's Hermes.
 - **`tsc` does not stop a Worker file from importing `react-native`,** although each side's config has only its own globals, and nor does lint.
 - **Every file in `src/app/` becomes a route,** so a test or a component there would end up in the Metro bundle.
 - **`web.output` in `app.json` is `"single"`,** paired with `not_found_handling: "single-page-application"`. `"static"` throws React hydration error 418 on unknown paths.
@@ -53,7 +53,7 @@ Traps the tools and platforms set for someone writing new code. A trap that only
   - Compare `pnpm expo-updates fingerprint:generate --platform ios` before and after a change that may touch it, and `--platform android` for the Android app.
 - **In a worktree, Metro can serve a stale bundle after an edit.** Restart `expo start` with `--clear` and relaunch the app before judging a change on the simulator.
 - **An iOS header with no large title and no `headerStyle.backgroundColor` can be white in both schemes.** It takes the `card` colour of the router's own theme when `headerTransparent` is `false`, or unset before iOS 26. Set the page's colour there. Leave it unset on a page with a large title, because on iOS 26 it hides the title.
-- **Options set by `<Stack.Screen options>` stay on the route after the component that set them goes.** Components that take turns on one route must each set every header option the other sets, as `PlainHeader.native.tsx` and `PageBar.native.tsx` do.
+- **Options set by `<Stack.Screen options>` stay on the route after the component that set them goes.** Components that take turns on one route must each set every header option the other sets, as `PageBar.native.tsx` does.
 - **`expo start` rewrites `tsconfig.json`** unless `EXPO_NO_TYPESCRIPT_SETUP=1` is set, as `tools/dev/dev.ts` does.
 - **React is pinned to the exact version Expo pins.** `expo install --check` flags any other.
 - **The dev server and the Worker are different origins,** so the browser would hit CORS, the Worker's `Origin` check and the `SameSite=Lax` cookie. `tools/dev/dev.ts` puts a proxy on one port.

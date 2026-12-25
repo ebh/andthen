@@ -11,6 +11,15 @@ import { setSessionSource, type SessionSource } from "./sessionToken";
 
 const added = vi.hoisted((): { listener: (() => void) | null } => ({ listener: null }));
 
+const started = vi.hoisted(() => new Set<() => void>());
+vi.mock("./storyStart", () => ({
+  onStoryStarted: (listener: () => void) => {
+    started.add(listener);
+
+    return () => started.delete(listener);
+  },
+}));
+
 vi.mock("./account", () => ({
   onDeviceUserAdded: (listener: () => void) => {
     added.listener = listener;
@@ -249,6 +258,27 @@ describe("createMyStories", () => {
         nextCursor: null,
       });
     });
+  });
+
+  // Pins that a story that started after its writer came back here still reaches the list.
+  it("fetches again in place when a story has started, while the page is open", async () => {
+    const { stories, close } = await openCoveredPage();
+    const requests = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        jsonResponse(200, { stories: [story, { ...story, id: "new12" }], nextCursor: null }),
+      ),
+    );
+    vi.stubGlobal("fetch", requests);
+
+    for (const tell of started) {
+      tell();
+    }
+    await vi.waitFor(() => {
+      expect(stories.getSnapshot().load).toMatchObject({ stories: [{}, { id: "new12" }] });
+    });
+
+    close();
+    expect(started.size).toBe(0);
   });
 
   it("stops listening for added device users when the page closes", () => {

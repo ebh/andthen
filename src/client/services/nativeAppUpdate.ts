@@ -85,15 +85,8 @@ export function createNativeAppUpdate(environment: NativeAppUpdateEnvironment): 
     start,
     checkForUpdate,
     async apply() {
-      if (!waiting) {
-        return;
-      }
-
-      try {
+      if (waiting) {
         await environment.reload();
-      } catch {
-        // The restart was refused. The notice stays, so the person can tap again, and the update
-        // still applies at the next cold start.
       }
     },
     subscribe(listener) {

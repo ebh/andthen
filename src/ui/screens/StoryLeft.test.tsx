@@ -58,13 +58,15 @@ describe("Story, for a writer who leaves it while it is open", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave story" }),
     );
 
-    // The page they were on has gone, so its place on the page and its news are this line.
-    expect(await screen.findByText("You left the story.")).toHaveFocus();
-    expect(screen.getByText("Your passages stay in it under your name.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "You left this story" })).not.toBeInTheDocument();
+    // The page they were on has gone, so its place on the page and its news are this heading.
+    expect(await screen.findByRole("heading", { name: "You left this story" })).toHaveFocus();
+    expect(screen.getByText(/^Any passages you added stay in it under your name\./)).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Rejoin as Ana" }));
-    expect(await screen.findByRole("button", { name: "Rejoining…" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Rejoining…" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
     await act(async () => {
       rejoining.resolve(jsonResponse(409, { error: "stale_turn" }));
       await rejoining.promise;

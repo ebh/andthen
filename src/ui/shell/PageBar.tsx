@@ -8,13 +8,17 @@ import { Wordmark } from "./Wordmark";
 interface PageBarProps {
   hidden: boolean;
   wide: boolean;
+  /** Names the page in a store app's header, for a page whose bar holds nothing else. */
+  title?: string;
+  /** Stands over a page there is nowhere to go from. */
+  alone?: boolean;
   children: ReactNode;
 }
 
 const HEIGHT = 56;
 const ROOM = 64;
 
-export function PageBar({ hidden, children }: PageBarProps) {
+export function PageBar({ hidden, alone = false, children }: PageBarProps) {
   return (
     <Configuration animationDriver={animations}>
       <XStack
@@ -40,7 +44,7 @@ export function PageBar({ hidden, children }: PageBarProps) {
         aria-hidden={hidden}
       >
         <YStack shrink={0}>
-          <Wordmark />
+          <Wordmark isLink={!alone} />
         </YStack>
         {children}
       </XStack>

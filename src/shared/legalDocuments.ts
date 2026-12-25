@@ -31,6 +31,7 @@ export const LEGAL_DOCUMENTS = {
     versions: [
       { version: 1, effectiveOn: "2026-11-09" },
       { version: 2, effectiveOn: "2026-12-15" },
+      { version: 3, effectiveOn: "2026-12-25" },
     ],
   },
   "privacy-policy": {
@@ -46,6 +47,7 @@ export const LEGAL_DOCUMENTS = {
       { version: 7, effectiveOn: "2026-12-15" },
       { version: 8, effectiveOn: "2026-12-15" },
       { version: 9, effectiveOn: "2026-12-15" },
+      { version: 10, effectiveOn: "2026-12-25" },
     ],
   },
   "copyright-terms/equal-shares": {

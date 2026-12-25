@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { PlainErrorCode } from "../../shared/api";
 import { MAX_DISPLAY_NAME_LENGTH } from "../../shared/validation";
-import { nameIsSettled, nameStep, nameToSend, nameWasStale, type UserNameLoad } from "./userName";
+import type { ApiFailure } from "../api/api";
+import { nameHint, nameRefusal, nameStep, nameToSend, type UserNameLoad } from "./userName";
 
 const loading: UserNameLoad = { type: "loading" };
 const failed: UserNameLoad = { type: "failed", failure: { type: "network" } };
@@ -16,17 +18,6 @@ describe("nameStep", () => {
     ["a user with a name", named, "known"],
   ] as const)("reads %s as %s", (_case, load, step) => {
     expect(nameStep(load)).toBe(step);
-  });
-});
-
-describe("nameIsSettled", () => {
-  it.each([
-    [loading, false],
-    [failed, false],
-    [unnamed, true],
-    [named, true],
-  ] as const)("is %j -> %s", (load, settled) => {
-    expect(nameIsSettled(load)).toBe(settled);
   });
 });
 
@@ -48,14 +39,60 @@ describe("nameToSend", () => {
   });
 });
 
-describe("nameWasStale", () => {
+function rejected(code: PlainErrorCode): ApiFailure {
+  return { type: "rejected", status: 400, code };
+}
+
+describe("nameRefusal", () => {
+  it("offers a sign-in for a taken name, which may be the user's own", () => {
+    expect(nameRefusal(rejected("name_taken"), false)).toEqual({
+      problem: {
+        message: "That name is taken. Pick another, or sign in if it’s yours.",
+        offersSignIn: true,
+      },
+      isStale: false,
+    });
+  });
+
+  it("offers no sign-in to someone signed in", () => {
+    expect(nameRefusal(rejected("name_taken"), true)).toEqual({
+      problem: { message: "That name is taken. Pick another.", offersSignIn: false },
+      isStale: false,
+    });
+  });
+
+  it.each(["bad_request", "invalid_display_name"] as const)(
+    "takes %s to mean that the form was wrong about the name",
+    (code) => {
+      expect(nameRefusal(rejected(code), false)).toEqual({
+        problem: { message: "Check your name and try again.", offersSignIn: false },
+        isStale: true,
+      });
+    },
+  );
+
   it.each([
-    ["bad_request", { type: "rejected", status: 400, code: "bad_request" }, true],
-    ["invalid_display_name", { type: "rejected", status: 400, code: "invalid_display_name" }, true],
-    ["name_taken", { type: "rejected", status: 409, code: "name_taken" }, false],
-    ["an unknown code", { type: "unknown_code", status: 400, code: "bad_request" }, false],
-    ["a network failure", { type: "network" }, false],
-  ] as const)("reads %s as stale: %s", (_case, failure, stale) => {
-    expect(nameWasStale(failure)).toBe(stale);
+    ["another refusal", rejected("story_full")],
+    ["an unknown code", { type: "unknown_code", status: 400, code: "bad_request" }],
+    ["a network failure", { type: "network" }],
+  ] as const)("is null for %s", (_case, failure) => {
+    expect(nameRefusal(failure, false)).toBeNull();
+  });
+});
+
+describe("nameHint", () => {
+  it.each([
+    ["", false, /^Others see it next to your passages\./],
+    ["x".repeat(MAX_DISPLAY_NAME_LENGTH), false, /^Others see it/],
+    [
+      "x".repeat(MAX_DISPLAY_NAME_LENGTH + 2),
+      true,
+      /^2 over\. Names can be at most 40 characters\.$/,
+    ],
+  ])("for %j is over: %s", (typed, isOver, text) => {
+    const hint = nameHint(typed);
+
+    expect(hint.isOver).toBe(isOver);
+    expect(hint.text).toMatch(text);
   });
 });

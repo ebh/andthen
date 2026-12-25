@@ -5,9 +5,8 @@ import type { ScrollPosition } from "../../client/logic/barHiding";
 import {
   MARGIN_GAP,
   MARGIN_WIDTH,
-  PAGE_EDGE,
-  RAIL_WIDTH,
   STORY_COLUMN,
+  pageSides,
   type StoryLayout,
 } from "../../client/logic/storyLayout";
 import type { PageScroller } from "../../client/services/pageScroller";
@@ -31,12 +30,6 @@ interface StoryFrameProps {
   children: ReactNode;
 }
 
-const DESK_TOP = 40;
-
-export function topRoomFor(layout: StoryLayout, barRoom: number): number {
-  return layout.kind === "desk" ? DESK_TOP : barRoom;
-}
-
 export function StoryFrame({
   layout,
   topRoom,
@@ -53,10 +46,8 @@ export function StoryFrame({
   const desk = layout.kind === "desk";
   const wide = layout.kind !== "phone";
 
-  const sides = {
-    pl: desk ? RAIL_WIDTH + layout.sideRoom + PAGE_EDGE : PAGE_EDGE,
-    pr: PAGE_EDGE + (desk ? layout.sideRoom : 0),
-  };
+  const { left, right } = pageSides(layout);
+  const sides = { pl: left, pr: right };
 
   return (
     <>

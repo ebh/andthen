@@ -66,7 +66,7 @@ describe("SafeAreaFrame", () => {
   });
 
   // Pins that a name or email field stays in view: putting the page back at the top undoes the
-  // browser's own scroll to it. A passage field is left to `useKeepAboveKeyboard`, or a writer who taps
+  // browser's own scroll to it. A passage field is left to its page, or a writer who taps
   // early in a long draft would be taken away from that line.
   it("brings a focused input, but not a passage field, back above the keyboard", async () => {
     const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 287, scale: 1 });

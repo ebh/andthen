@@ -19,6 +19,16 @@ export function chooseDisplayNameFor(
   return choice.value;
 }
 
+/**
+ * Refuses a write that would leave `user` in a story with no display name. `chosen` was decided
+ * from an earlier read of the requesting user, who may since have become a different user.
+ */
+export function requireDisplayName(user: UserRow, chosen: NewDisplayName | null): void {
+  if (user.displayName === null && chosen === null) {
+    throw new ApiError("invalid_display_name");
+  }
+}
+
 // An ID that can't be a story ID is an unknown story.
 export function parseStoryId(raw: string): string {
   const storyId = normaliseStoryId(raw);

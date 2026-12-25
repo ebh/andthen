@@ -35,3 +35,21 @@ it.each([[["A knock."]], [["A knock.", "A bell."]]])("lists %j", (suggestions) =
 
   expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(suggestions);
 });
+
+// Pins that a list of one offers no choice between them, and says nothing of any that were dropped.
+it.each([
+  ["", "Use this to start your passage. You can change it before you add it."],
+  ["A knock.", "Using this replaces your words. You can bring them back."],
+])("words a single suggestion for one, over the draft %j", (draft, line) => {
+  renderPage(
+    <SuggestionList
+      state={{ type: "shown", suggestions: ["A bell."] }}
+      draft={draft}
+      inSheet={false}
+      onPick={() => undefined}
+      onRetry={() => undefined}
+    />,
+  );
+
+  expect(screen.getByText(line)).toBeInTheDocument();
+});

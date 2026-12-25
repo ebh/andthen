@@ -64,6 +64,14 @@ describe("renderLegalPage", () => {
     expect(page).toContain("<h1>Privacy policy</h1>");
   });
 
+  // The serif belongs to the story and the brand, and a legal page shows neither.
+  it("sets every heading in the page's own sans-serif", () => {
+    const fonts = page.match(/font(-family)?:[^;}]+/g);
+
+    expect(fonts).toHaveLength(1);
+    expect(fonts?.[0]).toMatch(/,sans-serif$/);
+  });
+
   // Pins that the page shown is plain text and every other version links to its own address.
   it("lists every version, linking all but the one shown", () => {
     expect(page).toContain(

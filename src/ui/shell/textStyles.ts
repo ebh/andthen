@@ -8,14 +8,14 @@ export const wordmarkStyle = {
 } as const;
 
 export const pageTitleStyle = {
-  fontFamily: "story",
+  fontFamily: "body",
   fontSize: "3xl",
   lineHeight: "3xl",
   fontWeight: "600",
 } as const;
 
 export const sectionTitleStyle = {
-  fontFamily: "story",
+  fontFamily: "body",
   fontSize: "2xl",
   lineHeight: "2xl",
   fontWeight: "600",

@@ -237,8 +237,8 @@ function PassageRow({
           {describePassageTime(createdAt, now)}
         </Paragraph>
         <Paragraph
-          fontFamily="story"
-          fontSize={narrow ? 16 : 17}
+          fontFamily={hidden ? "body" : "story"}
+          fontSize={hidden ? 15 : narrow ? 16 : 17}
           lineHeight={narrow ? "23px" : "25px"}
           numberOfLines={2}
           {...(waiting && { "aria-label": "Loading the passage" })}

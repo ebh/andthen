@@ -24,6 +24,7 @@ interface LeftStoryProps {
   /** The user ID of the opening's author: the user may have blocked them. Missing means unknown. */
   openingAuthorId: string | undefined;
   openingIsMine: boolean;
+  openingRemoved?: boolean | undefined;
   needsCopyrightTerms: boolean;
   /** Whether this page takes the place of the story the writer had open. */
   replacesStory: boolean;
@@ -44,6 +45,7 @@ export function LeftStory({
   opening,
   openingAuthorId,
   openingIsMine,
+  openingRemoved,
   needsCopyrightTerms,
   replacesStory,
   refreshFailed,
@@ -121,7 +123,11 @@ export function LeftStory({
       }
     >
       <H2
-        {...(replacesStory && { ref: sayTheyLeft, tabIndex: -1, outlineStyle: "none" })}
+        {...(replacesStory && {
+          ref: sayTheyLeft,
+          tabIndex: -1,
+          outlineStyle: "none",
+        })}
         {...pageTitleStyle}
         // Any larger and iOS breaks "rejoined" in two.
         {...(storyUnloaded && { maxFontSizeMultiplier: 2 })}
@@ -129,9 +135,17 @@ export function LeftStory({
         {storyUnloaded ? "You rejoined this story" : LEFT}
       </H2>
       <Paragraph fontFamily="story" fontSize="lg" lineHeight="lg" color="muted" numberOfLines={3}>
-        <Opening text={opening} authorId={openingAuthorId} isMine={openingIsMine} quoted />
+        <Opening
+          text={opening}
+          authorId={openingAuthorId}
+          isMine={openingIsMine}
+          removed={openingRemoved}
+          quoted
+        />
       </Paragraph>
-      <BlocksLoadFailure hidesText={openingAuthorId !== undefined && !openingIsMine} />
+      <BlocksLoadFailure
+        hidesText={openingAuthorId !== undefined && !openingIsMine && openingRemoved !== true}
+      />
       {!storyUnloaded && (
         <Paragraph {...bodyTextStyle}>
           Any passages you added stay in it under your name.

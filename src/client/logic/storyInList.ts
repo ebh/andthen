@@ -21,6 +21,7 @@ export function withStoryShown(
     opening: opening.text,
     openingAuthorId: opening.authorId,
     openingIsMine: opening.authorId === myUserId(view),
+    ...(opening.removed === true && { openingRemoved: true }),
     holderName: turnHolder(view)?.displayName ?? null,
     isMyTurn: isMyTurn(view),
     endsAt: view.turn.endsAt,

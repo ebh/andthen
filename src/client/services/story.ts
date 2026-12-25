@@ -33,6 +33,7 @@ export type StoryLoad =
       opening: string;
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
+      openingRemoved?: boolean | undefined;
       needsCopyrightTerms: boolean;
       refreshFailed: boolean;
       retrying?: boolean;
@@ -45,6 +46,7 @@ export type StoryLoad =
 export interface OpeningAndWriters {
   opening: string;
   openingAuthorId: string;
+  openingRemoved?: boolean | undefined;
   /** The writers who have not left, in turn order. */
   writerNames: readonly string[];
 }
@@ -338,9 +340,10 @@ export function nextLoad(
     return ended ?? { type: "not_joined", story: null };
   }
   if (failure.type === "not_participant") {
-    const { opening, openingAuthorId, writerNames } = failure;
+    const { opening, openingAuthorId, openingRemoved, writerNames } = failure;
+    const story = { opening, openingAuthorId, openingRemoved, writerNames };
 
-    return ended ?? { type: "not_joined", story: { opening, openingAuthorId, writerNames } };
+    return ended ?? { type: "not_joined", story };
   }
   if (isRefusedSession(failure)) {
     return ended ?? signedOutOf(previous);
@@ -357,6 +360,7 @@ export function nextLoad(
       opening: failure.opening,
       openingAuthorId: failure.openingAuthorId,
       openingIsMine: failure.openingIsMine,
+      openingRemoved: failure.openingRemoved,
       needsCopyrightTerms: failure.needsCopyrightTerms,
       refreshFailed: false,
     };

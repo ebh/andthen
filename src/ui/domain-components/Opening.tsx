@@ -1,6 +1,6 @@
 import { Text } from "tamagui";
 
-import { OPENING_HIDDEN_TEXT } from "../../client/logic/blockMessages";
+import { OPENING_HIDDEN_TEXT, REMOVED_PASSAGE_TEXT } from "../../client/logic/blockMessages";
 import { hiddenReason, isBlockPending, isOpeningObscured } from "../../client/logic/blocks";
 import { useBlocks } from "../../client/hooks/useBlocks";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
@@ -12,13 +12,21 @@ interface OpeningProps {
   authorId: string | undefined;
   /** The reader's own opening is never hidden. */
   isMine: boolean;
+  /** A removed opening is gone for every reader, its author too. */
+  removed?: boolean | undefined;
   /** Wraps the text in quotation marks. The stand-in carries none. */
   quoted?: boolean;
 }
 
 /** A story's opening passage outside the story, or what stands in for it while it is hidden. */
-export function Opening({ text, authorId, isMine, quoted = false }: OpeningProps) {
+export function Opening({ text, authorId, isMine, removed, quoted = false }: OpeningProps) {
   const blocks = useBlocks();
+
+  if (removed === true) {
+    return (
+      <ObscuredPassage label={REMOVED_PASSAGE_TEXT} webAccessibleName={REMOVED_PASSAGE_TEXT} />
+    );
+  }
 
   if (isOpeningObscured(blocks, authorId, isMine)) {
     if (authorId === undefined) {

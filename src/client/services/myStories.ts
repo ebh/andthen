@@ -282,7 +282,9 @@ function keptState(): MyStoriesState | null {
 /** The user IDs of everyone but the reader who wrote one of these openings. */
 export function otherOpeningAuthors(stories: readonly StorySummary[]): string[] {
   return stories
-    .filter(({ openingIsMine }) => openingIsMine !== true)
+    .filter(
+      ({ openingIsMine, openingRemoved }) => openingIsMine !== true && openingRemoved !== true,
+    )
     .map(({ openingAuthorId }) => openingAuthorId)
     .filter((authorId) => authorId !== undefined);
 }

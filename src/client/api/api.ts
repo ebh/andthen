@@ -59,6 +59,7 @@ export type ApiFailure =
       type: "not_participant";
       opening: string;
       openingAuthorId: string;
+      openingRemoved?: boolean | undefined;
       writerNames: readonly string[];
     }
   // An error body whose code this build doesn't know, from a newer Worker.
@@ -73,6 +74,7 @@ export type ApiFailure =
       opening: string;
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
+      openingRemoved?: boolean | undefined;
       /** Whether rejoining needs the copyright terms accepted for this story. */
       needsCopyrightTerms: boolean;
     };
@@ -314,17 +316,24 @@ async function send<T>(
           opening,
           openingAuthorId,
           openingIsMine,
+          openingRemoved: data.openingRemoved,
           needsCopyrightTerms,
         },
       };
     }
 
     if ("writerNames" in data) {
-      const { opening, openingAuthorId, writerNames } = data;
+      const { opening, openingAuthorId, openingRemoved, writerNames } = data;
 
       return {
         ok: false,
-        failure: { type: "not_participant", opening, openingAuthorId, writerNames },
+        failure: {
+          type: "not_participant",
+          opening,
+          openingAuthorId,
+          openingRemoved,
+          writerNames,
+        },
       };
     }
 

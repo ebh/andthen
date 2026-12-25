@@ -9,6 +9,7 @@ import {
   isRevealed,
   type RevealedPassages,
 } from "../../client/logic/blocks";
+import { REMOVED_PASSAGE_TEXT } from "../../client/logic/blockMessages";
 import { describePassageTime } from "../../client/logic/passageTime";
 import type { PanelPlace } from "../../client/logic/storyLayout";
 import { authorsOf } from "../../client/logic/storyRows";
@@ -196,7 +197,9 @@ function PassageRow({
 }: PassageListProps & { passage: PassageView; picked: boolean }) {
   const { id, authorId, authorName, text, createdAt } = passage;
   const blockId = blocks.blockIdFor(authorId);
+  const removed = passage.removed === true;
   const hidden =
+    !removed &&
     !isRevealed(revealedPassages, id, blockId) &&
     isObscured(blocks.status, blockId, authorId === myUserId, blocks.vouchesFor(authorId));
   const waiting = hidden && isBlockPending(blocks.status, blockId);
@@ -242,8 +245,9 @@ function PassageRow({
           lineHeight={narrow ? "23px" : "25px"}
           numberOfLines={2}
           {...(waiting && { "aria-label": "Loading the passage" })}
+          {...(removed && { color: "muted" })}
         >
-          {hidden ? standIn : text}
+          {removed ? REMOVED_PASSAGE_TEXT : hidden ? standIn : text}
         </Paragraph>
       </YStack>
     </Button>

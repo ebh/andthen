@@ -224,9 +224,14 @@ function StoryToJoin({ story }: { story: OpeningAndWriters }) {
   return (
     <>
       <Paragraph fontFamily="story" fontSize={fontSize} lineHeight={`${lineHeight.toString()}px`}>
-        <Opening text={story.opening} authorId={story.openingAuthorId} isMine={false} />
+        <Opening
+          text={story.opening}
+          authorId={story.openingAuthorId}
+          isMine={false}
+          removed={story.openingRemoved}
+        />
       </Paragraph>
-      <BlocksLoadFailure hidesText />
+      <BlocksLoadFailure hidesText={story.openingRemoved !== true} />
     </>
   );
 }

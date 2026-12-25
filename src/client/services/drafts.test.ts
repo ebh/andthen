@@ -91,6 +91,25 @@ describe("drafts", () => {
         passages: [opening, { ...added, authorId: userIdOf(OTHER) }],
         kept: true,
       },
+      // A removed passage comes without its text, so the writer's own one stands for the draft.
+      {
+        title: "was sent, added and then removed",
+        sentAfter: "c1",
+        passages: [opening, { ...added, text: "", removed: true }],
+        kept: false,
+      },
+      {
+        title: "was never sent, beside a removed passage",
+        sentAfter: null,
+        passages: [opening, { ...added, text: "", removed: true }],
+        kept: true,
+      },
+      {
+        title: "was sent, with only another writer's passage removed since",
+        sentAfter: "c1",
+        passages: [opening, { ...added, authorId: userIdOf(OTHER), text: "", removed: true }],
+        kept: true,
+      },
       {
         title: "was changed after it was sent",
         sentAfter: "c1",

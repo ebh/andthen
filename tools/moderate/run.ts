@@ -1,8 +1,10 @@
 import {
+  removePassageResponseSchema,
   reportsResponseSchema,
   type OpenReport,
   type ReportsResponse,
 } from "../../src/shared/moderationApi.ts";
+import { isRecordId } from "../../src/worker/ids.ts";
 import { parseInvocation, type Command, type Environment } from "./commands.ts";
 import { originFor, type OriginSources } from "./origin.ts";
 import { formatReport } from "./print.ts";
@@ -19,6 +21,9 @@ interface Target {
   origin: string;
   secret: string;
 }
+
+// A suspension answers 409 while some of the user's stories are left, and each try leaves more.
+const TRIES_WHILE_UNFINISHED = 10;
 
 /** A failure the person can act on, as the message says. */
 class ModerateError extends Error {}
@@ -74,10 +79,28 @@ async function perform(command: Command, target: Target, io: ModerateIo): Promis
       return 1;
     }
   }
-  await request(command.path, { method: "POST", body: "{}" }, target, io);
+  const response = await request(command.path, { method: "POST", body: "{}" }, target, io);
   io.log(`Done: ${command.name} ${command.id}.`);
+  if (command.name === "remove") {
+    await offerSuspension(response, target, io);
+  }
 
   return 0;
+}
+
+// The author's ID in a report email is gone once they have signed in, so this one is current.
+async function offerSuspension(
+  response: Response,
+  { environment }: Target,
+  io: ModerateIo,
+): Promise<void> {
+  const removed = removePassageResponseSchema.safeParse(await response.json().catch(() => null));
+  if (removed.success && isRecordId(removed.data.authorId)) {
+    const { authorId } = removed.data;
+    io.log(
+      `Author ${authorId}. To stop them writing:\n  pnpm moderate --env ${environment} suspend ${authorId}`,
+    );
+  }
 }
 
 async function openReports(
@@ -108,6 +131,7 @@ async function request(
   init: { method: string; body?: string },
   target: Target,
   io: ModerateIo,
+  triesLeft = TRIES_WHILE_UNFINISHED,
 ): Promise<Response> {
   let response: Response;
   try {
@@ -123,22 +147,28 @@ async function request(
     const hint = target.environment === "local" ? " Is `pnpm dev` running?" : "";
     throw new ModerateError(`Couldn’t reach ${target.origin}.${hint}`);
   }
+  if (response.status === 409 && triesLeft > 1) {
+    return request(path, init, target, io, triesLeft - 1);
+  }
   if (!response.ok) {
-    throw new ModerateError(refusal(response.status, target.environment));
+    throw new ModerateError(refusal(response.status, path, target.environment));
   }
 
   return response;
 }
 
-function refusal(status: number, environment: Environment): string {
+function refusal(status: number, path: string, environment: Environment): string {
   if (status === 401) {
     return `${environment} refused the secret. Check that MODERATION_SECRET is the one set for ${environment}, and at least 32 characters.`;
+  }
+  if (status === 404 && path.endsWith("/suspend")) {
+    return `Nobody in ${environment} has that ID. A sign-in changes it: run \`pnpm moderate --env ${environment} remove <passage>\` again to see the current ID. It is safe to repeat.`;
   }
   if (status === 404) {
     return `Nothing in ${environment} has that ID. \`pnpm moderate --env ${environment} reports\` lists the open reports.`;
   }
   if (status === 409) {
-    return "The story kept changing, so this was not finished. Run the same command again.";
+    return "Not finished: some stories are left. Run the same command again.";
   }
 
   return `${environment} answered ${String(status)}.`;

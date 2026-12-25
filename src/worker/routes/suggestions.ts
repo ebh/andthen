@@ -8,6 +8,7 @@ import { loadStoryWithPassages, type Db } from "../db/storyRepo";
 import { ApiError } from "../http/http";
 import { newId } from "../ids";
 import { allowedSuggestions } from "../stories/allowedText";
+import { requireNotSuspended } from "../stories/suspension";
 import { parseStoryId, requireParticipant } from "../stories/storyRequest";
 import { storyTextWithParagraphBreaks } from "../suggestions/prompt";
 import { askProvider, failureRefundsQuotaSlot } from "../suggestions/provider";
@@ -23,6 +24,7 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     if (found === null) {
       throw new ApiError("not_found");
     }
+    await requireNotSuspended(c, deps);
     const me = await requireParticipant(c, deps, found.loaded);
 
     // The stored holder may have timed out; only the resolved turn says who holds it now.

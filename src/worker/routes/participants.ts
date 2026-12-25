@@ -30,6 +30,8 @@ import {
   requireStory,
 } from "../stories/storyRequest";
 import { notifyTurnHolder } from "../push/turnPush";
+import { requireNotSuspended } from "../stories/suspension";
+import type { MeDeps } from "../http/me";
 import type { StoryDeps } from "./stories";
 
 export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
@@ -39,6 +41,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const storyId = parseStoryId(c.req.param("storyId"));
     const body = await parseJsonBody(c, joinRequestSchema);
     const loaded = await requireStory(c, storyId);
+    await requireNotSuspended(c, deps);
     const me = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
     const displayName = chooseDisplayNameFor(me, body.displayName);
@@ -72,7 +75,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       throw new ApiError("name_taken");
     }
     if (saved === "refused") {
-      throw await joinRefusal(c, storyId);
+      throw await joinRefusal(c, deps, storyId);
     }
 
     notifyRoom(c, storyId, joinedState);
@@ -108,6 +111,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const storyId = parseStoryId(c.req.param("storyId"));
     const body = await parseJsonBody(c, rejoinRequestSchema);
     const loaded = await requireStory(c, storyId);
+    await requireNotSuspended(c, deps);
     const check = rejoinRefusalBeforeWrite({
       participant: await findParticipant(c, deps, loaded),
       activeWriterCount: loaded.activeParticipants.length,
@@ -140,7 +144,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
           : copyrightTermsLegalDocumentAcceptance(me.userId, storyId, now),
     });
     if (!saved) {
-      throw await joinRefusal(c, storyId);
+      throw await joinRefusal(c, deps, storyId);
     }
 
     notifyRoom(c, storyId, next);
@@ -158,8 +162,10 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
   return routes;
 }
 
-// The write can't say why it was refused. A join that won the race may have taken the last place.
-async function joinRefusal(c: AppContext, storyId: string): Promise<ApiError> {
+// The write can't say why it was refused. The user may have been suspended since they were read,
+// or a join that won the race may have taken the last place.
+async function joinRefusal(c: AppContext, deps: MeDeps, storyId: string): Promise<ApiError> {
+  await requireNotSuspended(c, deps);
   const current = await requireStory(c, storyId);
 
   return new ApiError(

@@ -78,6 +78,8 @@ async function run(args: string[], options: Options = {}): Promise<Run> {
 const page = (reports: OpenReport[], nextCursor: string | null = null) =>
   Response.json({ reports, nextCursor });
 
+const unfinished = () => new Response(null, { status: 409 });
+
 describe("pnpm moderate", () => {
   it.each([
     [[]],
@@ -121,6 +123,44 @@ describe("pnpm moderate", () => {
     const result = await run(["--env", "local", command, ID]);
 
     expect(result.sent[0]?.url).toBe(`http://localhost:8790/api/passages/${ID}/${command}`);
+  });
+
+  it("gives the command that suspends whoever wrote the removed passage", async () => {
+    const result = await run(["--env", "local", "remove", ID], {
+      answers: [Response.json({ authorId: report.authorId })],
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.output).toContain(
+      `Done: remove ${ID}.\nAuthor ${report.authorId}. To stop them writing:\n  pnpm moderate --env local suspend ${report.authorId}`,
+    );
+  });
+
+  it.each([Response.json({ authorId: "; rm -rf ~" }), new Response("<!doctype html>")])(
+    "gives no command when the answer names no author of the app's own shape",
+    async (answer) => {
+      const result = await run(["--env", "local", "remove", ID], { answers: [answer] });
+
+      expect(result.code).toBe(0);
+      expect(result.output).toContain(`Done: remove ${ID}.`);
+      expect(result.output).not.toContain("suspend");
+    },
+  );
+
+  it("says how to find the ID again when there is nobody to suspend", async () => {
+    const result = await run(["--env", "local", "suspend", ID], {
+      answers: [new Response(null, { status: 404 })],
+    });
+
+    expect(result.output).toContain(
+      "run `pnpm moderate --env local remove <passage>` again to see the current ID",
+    );
+  });
+
+  it.each(["suspend", "unsuspend"])("posts to the user for %s", async (command) => {
+    const result = await run(["--env", "local", command, ID]);
+
+    expect(result.sent[0]?.url).toBe(`http://localhost:8790/api/users/${ID}/${command}`);
   });
 
   it("asks for the secret when none is set", async () => {
@@ -211,7 +251,6 @@ describe("pnpm moderate", () => {
   it.each([
     [401, "refused the secret"],
     [404, "Nothing in local has that ID"],
-    [409, "Run the same command again"],
     [500, "local answered 500."],
   ])("explains a %i", async (status, message) => {
     const result = await run(["--env", "local", "close", ID], {
@@ -220,6 +259,31 @@ describe("pnpm moderate", () => {
 
     expect(result.code).toBe(1);
     expect(result.output).toContain(message);
+    expect(result.output).not.toContain("Done");
+  });
+
+  it("repeats itself while some stories are left, asking once", async () => {
+    const result = await run(["--env", "production", "suspend", ID], {
+      typed: "yes",
+      answers: [unfinished(), unfinished(), new Response(null, { status: 204 })],
+    });
+
+    expect(result).toMatchObject({ code: 0 });
+    expect(result.sent).toHaveLength(3);
+    expect(result.asked).toHaveLength(1);
+    expect(result.output).toContain(`Done: suspend ${ID}.`);
+  });
+
+  it("gives up after so many tries and says to run it again", async () => {
+    const result = await run(["--env", "local", "suspend", ID], {
+      answers: Array.from({ length: 20 }, unfinished),
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.sent).toHaveLength(10);
+    expect(result.output).toContain(
+      "Not finished: some stories are left. Run the same command again.",
+    );
     expect(result.output).not.toContain("Done");
   });
 

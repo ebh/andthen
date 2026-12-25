@@ -86,6 +86,7 @@ export const userRowSchema = usersTableSchema.pick({
   id: true,
   displayName: true,
   displayNameKey: true,
+  suspendedAt: true,
 });
 export type UserRow = z.infer<typeof userRowSchema>;
 

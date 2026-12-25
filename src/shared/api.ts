@@ -355,6 +355,8 @@ export const errorCodeSchema = z.enum([
   "legal_document_acceptance_missing",
   // The content filter refused a passage, an opening or a display name; nothing was saved.
   "text_not_allowed",
+  // The user is suspended for breaking the terms of service: they can't write in any story.
+  "user_suspended",
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -378,6 +380,8 @@ export const leftStoryErrorBodySchema = z.object({
   openingAuthorId: idSchema.optional(),
   openingIsMine: z.boolean().optional(),
   openingRemoved: z.boolean().optional(),
+  /** The caller is suspended, so there is no way back into the story. */
+  suspended: z.boolean().optional(),
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;

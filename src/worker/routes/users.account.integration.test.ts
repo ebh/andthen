@@ -11,7 +11,12 @@ import {
 import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../db/pushRepo";
 import { saveLastReadPassage } from "../db/storyRepo";
-import { findUserByClerkUserId, createAccountUser } from "../db/userRepo";
+import {
+  findUserByClerkUserId,
+  findUserByDisplayNameKey,
+  mergeUserInto,
+  createAccountUser,
+} from "../db/userRepo";
 import {
   createBrowser,
   createStory,
@@ -46,6 +51,23 @@ const rowSchema = z.object({
   leftAt: z.number().nullable(),
   position: z.number(),
 });
+
+async function suspendStored(db: D1Database, userId: string) {
+  await db.prepare("UPDATE users SET suspended_at = 1 WHERE id = ?").bind(userId).run();
+}
+
+async function standingOf(db: D1Database, userId: string) {
+  const user = await db
+    .prepare("SELECT suspended_at IS NOT NULL AS suspended FROM users WHERE id = ?")
+    .bind(userId)
+    .all();
+  const rows = await db
+    .prepare("SELECT id FROM participants WHERE user_id = ? AND left_at IS NULL")
+    .bind(userId)
+    .all();
+
+  return { users: user.results, activeStories: rows.results.length };
+}
 
 describe("PUT /api/users/me/account", () => {
   let testEnv: TestEnv;
@@ -643,6 +665,69 @@ describe("PUT /api/users/me/account", () => {
         true,
         false,
       ]);
+    });
+  });
+
+  // An account with a story of its own, and a phone with one of its own and one it shares.
+  async function twoUsers(name: string) {
+    setUp();
+    const laptop = await account(`user_${name}`);
+    await createStory(laptop, nameInTest("Ana"));
+    const phone = anonymous();
+    await createStory(phone, nameInTest("Ana on phone"));
+    const shared = await createStory(anonymous(), nameInTest("Ben"));
+    await joinStory(laptop, shared);
+    await joinStory(phone, shared);
+    const accountId = (await findUserByClerkUserId(testEnv.env.DB, `user_${name}`))?.id ?? "";
+    const deviceId = await userIdOf(testEnv.env.DB, phone);
+    phone.sessionToken = await signSessionToken(`user_${name}`, ORIGIN);
+
+    return { phone, shared, accountId, deviceId };
+  }
+
+  describe("a suspended user", () => {
+    const OUT = { users: [{ suspended: 1 }], activeStories: 0 };
+    const GONE = { users: [], activeStories: 0 };
+
+    it.each(["device", "account"] as const)(
+      "merges into a suspended account that is in no story when the %s user was suspended",
+      async (which) => {
+        const { phone, accountId, deviceId } = await twoUsers(`suspended_${which}`);
+        await suspendStored(testEnv.env.DB, which === "device" ? deviceId : accountId);
+
+        const response = await phone.put(PATH, {});
+
+        expect(response.status).toBe(204);
+        expect(await standingOf(testEnv.env.DB, accountId)).toEqual(OUT);
+        expect(await standingOf(testEnv.env.DB, deviceId)).toEqual(GONE);
+      },
+    );
+
+    it("finishes on the next call when taking them out was cut short", async () => {
+      const { phone, shared, accountId, deviceId } = await twoUsers("suspended_cut_short");
+      await suspendStored(testEnv.env.DB, deviceId);
+
+      const refused = await phone.put(PATH, {}, { env: outpacedLeaves(env, shared) });
+
+      expect(refused.status).toBe(409);
+      expect((await standingOf(testEnv.env.DB, accountId)).users).toEqual([{ suspended: 1 }]);
+
+      expect((await phone.put(PATH, {})).status).toBe(204);
+      expect(await standingOf(testEnv.env.DB, accountId)).toEqual(OUT);
+      expect(await standingOf(testEnv.env.DB, deviceId)).toEqual(GONE);
+    });
+
+    it("is refused the merge when just one of the two was suspended after the read", async () => {
+      const { accountId, deviceId } = await twoUsers("suspended_late");
+      const device = await findUserByDisplayNameKey(
+        testEnv.env.DB,
+        nameInTest("Ana on phone").toLowerCase(),
+      );
+      await suspendStored(testEnv.env.DB, accountId);
+
+      expect(device).not.toBeNull();
+      expect(device && (await mergeUserInto(testEnv.env.DB, device, accountId))).toBe(false);
+      expect((await standingOf(testEnv.env.DB, deviceId)).users).toHaveLength(1);
     });
   });
 

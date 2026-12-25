@@ -36,6 +36,8 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/reports/:reportId/close`                      | 204                                   | The owner. Safe to repeat.                                                                                     |
 | `POST /api/passages/:passageId/remove`                   | 200 `{authorId}`                      | The owner. Safe to repeat. Closes the open reports of the passage.                                             |
 | `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat.                                                                                     |
+| `POST /api/users/:userId/suspend`                        | 204                                   | The owner. Safe to repeat. 409 when it couldn’t finish taking them out of their stories.                       |
+| `POST /api/users/:userId/unsuspend`                      | 204                                   | The owner. Safe to repeat.                                                                                     |
 
 The `Location` of a participant, a passage, a block, a report or a legal document acceptance names a path with no `GET` route.
 
@@ -52,7 +54,7 @@ A write to a story is checked in this order, and the first failure answers:
 5. the ID's shape: 404
 6. JSON and shape: 400
 7. the story exists: 404
-8. the caller is a participant: 403
+8. the caller is not suspended: 403 `user_suspended`, then is a participant: 403
 9. the legal document acceptances: 403 `legal_document_acceptance_missing` (the terms of service first, then the copyright terms)
 10. content: 400
 11. turn rules: 403 or 409
@@ -97,7 +99,7 @@ A request is identified in one of three ways, tried in this order. The first tha
 - **The account has no user yet:** the device user becomes the account user and loses its device token.
 - **The account already has a user:** the device user merges into it, in two steps.
   1. In each story where both are writers, the device user's participant leaves, as any leave does, and hands its last read passage on if it is further. This comes first because a user may have only one active participant in a story.
-  2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own display name if it has one, and a block that would be a repeat or would point at itself is dropped. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key.
+  2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own display name if it has one, and a block that would be a repeat or would point at itself is dropped. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key. If either user is suspended, both are first suspended and taken out of every story.
 - **It gives up with 409 `stale_turn`** when other writes keep getting in first. The client tries once more.
 
 ## What a client must never do
@@ -145,6 +147,16 @@ The owner can remove a passage that breaks the rules. It keeps its place, its au
 - **A push quotes nothing, and suggestions skip it.** A story with nothing left to continue answers `ai_unavailable`, at no cost to the quota.
 - **`src/worker/db/storyRepo.ts` blanks the text in the query,** and only the owner's reports read it as stored (`tools/verify/removedPassageText.repo.test.ts`).
 - **Removing and restoring change no turn.** The live socket sends the current version, which is enough for a page to refetch.
+
+## Suspended users
+
+The owner can suspend a user who breaks the terms of service. A suspended user can't write anywhere and is in no story. Their passages stay.
+
+- **Starting a story, joining, rejoining, adding a passage and asking for suggestions answer 403 `user_suspended`,** before the check that the caller is a participant, so that someone taken out of a story hears why. A report is never refused for it.
+- **`left_story` adds `suspended: true`,** and the page then offers no way back.
+- **Suspending marks the user first,** so that the guarded writes, which test the mark in SQL, refuse a request that read the user before it. Then it takes them out of their stories as a leave does, `SUSPENSION_LEAVES_PER_REQUEST` at most, and answers 409 `stale_turn` when some are left or a story keeps moving. The same call again carries on.
+- **A merge of a suspended user with another suspends both,** takes both out of every story, and leaves the account user suspended.
+- **Unsuspending clears the mark only.** It puts them back in no story.
 
 ## Blocking
 

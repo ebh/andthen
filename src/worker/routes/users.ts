@@ -20,6 +20,7 @@ import type { UserRow } from "../db/rows";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
 import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
+import { leaveEveryStory } from "../stories/suspend";
 import {
   findDeviceUser,
   requireOrCreateMe,
@@ -139,6 +140,22 @@ async function attachAccount(
   return mergeDeviceUserInto(c, deps, deviceUser, holder);
 }
 
+// A suspended user is in no story, and the merged user is suspended if either of the two was. So
+// both are marked, then taken out of every story, before the rows move. Every step is safe to
+// repeat, so a call cut short finishes on the next one.
+async function suspendBoth(
+  c: AppContext,
+  deps: UserDeps,
+  deviceUser: UserRow,
+  accountUser: UserRow,
+): Promise<void> {
+  const now = deps.now();
+  await userRepo.suspendUser(c.env.DB, deviceUser.id, now);
+  await userRepo.suspendUser(c.env.DB, accountUser.id, now);
+  await leaveEveryStory(c, deps, deviceUser.id, accountUser.id);
+  await leaveEveryStory(c, deps, accountUser.id);
+}
+
 // A story can't hold both users as writers, so the device user leaves the shared ones. A leave
 // clears the last read passage, so each one hands it to the account user's participant. The device
 // user's rows then move to the account user: the left row in a shared story ties it to the account
@@ -149,6 +166,10 @@ async function mergeDeviceUserInto(
   deviceUser: UserRow,
   accountUser: UserRow,
 ): Promise<boolean> {
+  if (deviceUser.suspendedAt !== null || accountUser.suspendedAt !== null) {
+    await suspendBoth(c, deps, deviceUser, accountUser);
+  }
+
   const shared = await userRepo.storiesWithBothActive(c.env.DB, deviceUser.id, accountUser.id);
   await Promise.all(
     shared.map((storyId) =>

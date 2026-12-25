@@ -40,7 +40,12 @@ describe("userRepo", () => {
       createdAt: 1,
     });
 
-    expect(created).toEqual({ id: "u1", displayName: null, displayNameKey: null });
+    expect(created).toEqual({
+      id: "u1",
+      displayName: null,
+      displayNameKey: null,
+      suspendedAt: null,
+    });
     expect(await findUserByBrowserTokenHash(db, "h1")).toEqual(created);
     expect(await findUserByBrowserTokenHash(db, "unknown")).toBeNull();
   });
@@ -54,7 +59,12 @@ describe("userRepo", () => {
       createdAt: 2,
     });
 
-    expect(second).toEqual({ id: "first", displayName: null, displayNameKey: null });
+    expect(second).toEqual({
+      id: "first",
+      displayName: null,
+      displayNameKey: null,
+      suspendedAt: null,
+    });
     const stored = await db.prepare("SELECT id FROM users WHERE browser_token_hash = 'race'").all();
     expect(stored.results).toEqual([{ id: "first" }]);
   });
@@ -177,7 +187,9 @@ describe("userRepo", () => {
       expect(await mergeUserInto(db, device, "mr-account")).toBe(true);
 
       const reports = await db
-        .prepare("SELECT id, reporter_id AS reporterId FROM reports ORDER BY id")
+        .prepare(
+          "SELECT id, reporter_id AS reporterId FROM reports WHERE id LIKE 'mr-%' ORDER BY id",
+        )
         .all();
       expect(reports.results).toEqual([
         { id: "mr-kept", reporterId: "mr-account" },

@@ -11,6 +11,7 @@ import { requireAllowedText } from "../stories/allowedText";
 import { requireTermsOfServiceLegalDocumentAcceptanceOf } from "../stories/legalDocumentAcceptance";
 import { parseStoryId, requireParticipant, requireStory } from "../stories/storyRequest";
 import { notifyTurnHolder } from "../push/turnPush";
+import { requireNotSuspended } from "../stories/suspension";
 import type { StoryDeps } from "./stories";
 
 export function passageRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
@@ -20,6 +21,7 @@ export function passageRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const storyId = parseStoryId(c.req.param("storyId"));
     const body = await parseJsonBody(c, createPassageRequestSchema);
     const loaded = await requireStory(c, storyId);
+    await requireNotSuspended(c, deps);
     const me = await requireParticipant(c, deps, loaded);
     await requireTermsOfServiceLegalDocumentAcceptanceOf(c.env.DB, me.userId);
     const passage = validatePassage(body.text);
@@ -51,6 +53,8 @@ export function passageRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       },
     });
     if (!saved) {
+      // The author may have been suspended since they were read.
+      await requireNotSuspended(c, deps);
       throw new ApiError("stale_turn");
     }
 

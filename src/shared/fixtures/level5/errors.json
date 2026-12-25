@@ -96,5 +96,8 @@
   },
   {
     "error": "text_not_allowed"
+  },
+  {
+    "error": "user_suspended"
   }
 ]

@@ -20,6 +20,12 @@ export const LEAVE_ATTEMPTS = 3;
  */
 export const MERGE_ATTEMPTS = 2;
 
+/**
+ * Stories one request takes a suspended user out of. Each can send a push to every device of the
+ * next writer, and a request on the Free plan makes at most 50 external calls.
+ */
+export const SUSPENSION_LEAVES_PER_REQUEST = 20;
+
 /** Suggestion requests one participant may make in any rolling SUGGESTION_WINDOW_MS. */
 export const SUGGESTION_LIMIT = 3;
 

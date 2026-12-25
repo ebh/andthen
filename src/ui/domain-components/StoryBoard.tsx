@@ -65,7 +65,7 @@ import { LeaveDialog } from "./LeaveDialog";
 import { SkipDialog } from "./SkipDialog";
 import type { StoryActions } from "./StoryDetails";
 import { StoryDock } from "./StoryDock";
-import { StoryEnd } from "./StoryEnd";
+import { AfterLastPassage } from "./AfterLastPassage";
 import { StoryFrame } from "./StoryFrame";
 import { StoryPanels } from "./StoryPanels";
 import { StoryRail } from "./StoryRail";
@@ -733,7 +733,7 @@ export function StoryBoard({
                 )}
               </Composer>
             )}
-            <StoryEnd
+            <AfterLastPassage
               view={view}
               outOfDate={refreshFailed}
               blocksFailed={

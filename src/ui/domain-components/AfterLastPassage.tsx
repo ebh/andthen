@@ -10,7 +10,7 @@ import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { primaryButton, secondaryButton } from "../shell/buttonStyles";
 import { noteStyle } from "../shell/textStyles";
 
-interface StoryEndProps {
+interface AfterLastPassageProps {
   view: StoryView;
   outOfDate: boolean;
   blocksFailed: boolean;
@@ -24,7 +24,7 @@ interface StoryEndProps {
 
 const REFRESH_FAILED = "Couldn’t refresh the story. What you see may be out of date.";
 
-export function StoryEnd(props: StoryEndProps) {
+export function AfterLastPassage(props: AfterLastPassageProps) {
   const { view, outOfDate, blocksFailed, composing, wide, endRef } = props;
   if (!outOfDate && !blocksFailed && composing && view.turn.holderId !== null) {
     return null;
@@ -75,7 +75,7 @@ const TRYING_MS = 1000;
 /** Keeps the offer mounted when somebody joins, so its confirmation is not lost. */
 const OFFER_KEY = "notify-offer";
 
-function Turn({ view, composing, justAdded, onInvite }: StoryEndProps) {
+function Turn({ view, composing, justAdded, onInvite }: AfterLastPassageProps) {
   const line = turnLine(view);
   if (view.turn.holderId === null) {
     return (

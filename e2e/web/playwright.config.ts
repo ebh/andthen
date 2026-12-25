@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import { claimE2ePort } from "../../tools/dev/e2ePort.ts";
-import { E2E_STATE_DIR } from "./server.ts";
+import { E2E_MODERATION_SECRET, E2E_STATE_DIR } from "./server.ts";
 
 // The app must be reached as `localhost`: only there is the cookie sent without `Secure`
 // (WebKit drops `__Host-` over HTTP), and every browser context gets its own cookie jar.
@@ -34,7 +34,7 @@ export default defineConfig({
     // `prepare` gives each run a fresh local D1 and a fresh export; the Worker then serves it. Remote
     // bindings stay off, so the `AI` binding needs no Cloudflare credentials. Inspector port 0 lets the
     // system pick one, so runs in two worktrees don't race for the default.
-    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${port.toString()} --inspector-port 0 --persist-to ${E2E_STATE_DIR}`,
+    command: `node e2e/web/prepare.ts && pnpm exec wrangler dev --local --config wrangler.jsonc --port ${port.toString()} --inspector-port 0 --persist-to ${E2E_STATE_DIR} --var MODERATION_SECRET:${E2E_MODERATION_SECRET}`,
     // Relative to this file: run from the repo root, where `wrangler.jsonc`, `.wrangler` and `dist` live.
     cwd: "../..",
     url: `${baseURL}/api/health`,

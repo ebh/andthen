@@ -33,6 +33,7 @@ describe("GET /api/health", () => {
       { name: "participants" },
       { name: "passages" },
       { name: "push_subscriptions" },
+      { name: "reports" },
       { name: "store_app_push_tokens" },
       { name: "stories" },
       { name: "suggestion_requests" },

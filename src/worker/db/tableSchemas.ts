@@ -1,7 +1,7 @@
 // Stryker disable StringLiteral,ObjectLiteral: descriptions and column lists are documentation, checked by the description test and the drift test
 import { z } from "zod";
 
-import { storyIdSchema } from "../../shared/api";
+import { reportReasonSchema, storyIdSchema } from "../../shared/api";
 
 const countSchema = z.number().int().nonnegative();
 const idSchema = z.string().min(1);
@@ -71,10 +71,14 @@ export const passagesTableSchema = z
       description: "1 if the passage begins a new paragraph, 0 if it continues the last one.",
     }),
     createdAt: countSchema.meta({ description: "When the passage was written, in epoch ms." }),
+    removedAt: countSchema.nullable().meta({
+      description:
+        "When the passage was removed for breaking the rules, in epoch ms; null while readers see it.",
+    }),
   })
   .meta({
     description:
-      "Every passage of a story. Append-only: the app never edits or deletes the text, and author_id changes only when two users merge.",
+      "Every passage of a story. The app never edits or deletes the text; a removed passage keeps it, and readers are not sent it. author_id changes only when two users merge.",
   });
 
 export const suggestionRequestsTableSchema = z
@@ -106,6 +110,10 @@ export const usersTableSchema = z
         "The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.",
     }),
     createdAt: countSchema.meta({ description: "When the user was created, in epoch ms." }),
+    suspendedAt: countSchema.nullable().meta({
+      description:
+        "When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.",
+    }),
   })
   .meta({
     description:
@@ -178,6 +186,25 @@ export const blocksTableSchema = z
       "One row per user blocked by another user, for every story the two share. A block hides the blocked user's passages from the user who blocks and from no one else. Deleting the row unblocks. A merge moves a user's blocks, in both directions, to the account user.",
   });
 
+export const reportsTableSchema = z
+  .object({
+    id: idSchema.meta({ description: "Opaque ID of the report." }),
+    reporterId: idSchema.meta({ description: "The user who made the report." }),
+    storyId: storyIdSchema.meta({ description: "The story the report is about." }),
+    passageId: idSchema.nullable().meta({
+      description: "The reported passage; null for a report that is not about a passage.",
+    }),
+    reason: reportReasonSchema.meta({ description: "The reason the reporter chose." }),
+    status: z.enum(["open", "closed"]).meta({
+      description: "open until the owner of the service closes the report or removes the passage.",
+    }),
+    createdAt: countSchema.meta({ description: "When the report was made, in epoch ms." }),
+  })
+  .meta({
+    description:
+      "One row per report of something that breaks the rules, at most one per user and passage. reporter_id changes only when two users merge.",
+  });
+
 /** Every table schema, under its SQL table name. */
 export const TABLE_SCHEMAS = {
   stories: storiesTableSchema,
@@ -189,4 +216,5 @@ export const TABLE_SCHEMAS = {
   store_app_push_tokens: storeAppPushTokensTableSchema,
   legal_document_acceptances: legalDocumentAcceptancesTableSchema,
   blocks: blocksTableSchema,
+  reports: reportsTableSchema,
 };

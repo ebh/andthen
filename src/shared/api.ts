@@ -307,6 +307,15 @@ export const turnPushPayloadSchema = z.object({
 });
 export type TurnPushPayload = z.infer<typeof turnPushPayloadSchema>;
 
+export const reportReasonSchema = z.enum([
+  "hate_harassment_threats",
+  "sexual_content",
+  "violence_self_harm_terrorism",
+  "copied_work",
+  "other",
+]);
+export type ReportReason = z.infer<typeof reportReasonSchema>;
+
 // Every error code the API sends. A suggestions request from a non-holder is `not_your_turn`.
 export const errorCodeSchema = z.enum([
   "bad_request", // malformed JSON or body, or a Content-Type other than application/json

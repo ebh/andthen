@@ -42,7 +42,7 @@ interface ReportControl<Subject> {
 export function useReport(storyId: string): ReportControl<{ passageId: string }> & {
   start: (passageId: string, openerId: string) => void;
 } {
-  const { open, ...control } = useReportOf<{ passageId: string }>(storyId);
+  const { open, stopIf: _, ...control } = useReportOf<{ passageId: string }>(storyId);
 
   return {
     ...control,
@@ -54,11 +54,14 @@ export function useReport(storyId: string): ReportControl<{ passageId: string }>
 
 export function useSuggestionReport(storyId: string): ReportControl<{ suggestionText: string }> & {
   start: (suggestionText: string, openerId: string) => void;
+  /** Closes the report of this text, if one is open, and says whether it did. */
+  stopIfAbout: (suggestionText: string) => boolean;
 } {
-  const { open, ...control } = useReportOf<{ suggestionText: string }>(storyId);
+  const { open, stopIf, ...control } = useReportOf<{ suggestionText: string }>(storyId);
 
   return {
     ...control,
+    stopIfAbout: (suggestionText) => stopIf((subject) => subject.suggestionText === suggestionText),
     start: (suggestionText, openerId) => {
       open({ suggestionText }, openerId);
     },
@@ -67,13 +70,18 @@ export function useSuggestionReport(storyId: string): ReportControl<{ suggestion
 
 function useReportOf<Subject extends ReportSubject>(
   storyId: string,
-): ReportControl<Subject> & { open: (subject: Subject, openerId: string) => void } {
+): ReportControl<Subject> & {
+  open: (subject: Subject, openerId: string) => void;
+  stopIf: (isAbout: (subject: Subject) => boolean) => boolean;
+} {
   const [current, setCurrent] = useState<{ subject: Subject; progress: ReportProgress } | null>(
     null,
   );
   // Which report is open, so that a late answer changes no other one.
   const opened = useRef(0);
   const sending = useRef(false);
+  // What the open report is about, for an answer that arrives after a later render.
+  const openSubject = useRef<Subject | null>(null);
 
   const answer = async (
     { subject, progress }: { subject: Subject; progress: ReportProgress },
@@ -86,6 +94,9 @@ function useReportOf<Subject extends ReportSubject>(
     const failed = result.ok ? null : reportFailure(result.failure);
     if (open) {
       sending.current = false;
+      if (failed === null) {
+        openSubject.current = null;
+      }
       setCurrent(
         failed === null
           ? null
@@ -105,6 +116,7 @@ function useReportOf<Subject extends ReportSubject>(
   const change = (next: { subject: Subject; progress: ReportProgress } | null): void => {
     opened.current += 1;
     sending.current = false;
+    openSubject.current = next?.subject ?? null;
     setCurrent(next);
   };
 
@@ -115,6 +127,14 @@ function useReportOf<Subject extends ReportSubject>(
     },
     stop: () => {
       change(null);
+    },
+    stopIf: (isAbout) => {
+      const stops = openSubject.current !== null && isAbout(openSubject.current);
+      if (stops) {
+        change(null);
+      }
+
+      return stops;
     },
     send: (reason) => {
       if (current === null || sending.current) {

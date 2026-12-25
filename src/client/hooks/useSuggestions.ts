@@ -3,11 +3,28 @@ import { useState } from "react";
 import { requestSuggestions } from "../api/api";
 import { suggestionsOutcome, type SuggestionsState } from "../logic/suggestions";
 import { resultWithin } from "../services/requestLimit";
+import type { ReportReason } from "../../shared/api";
+import {
+  useSuggestionReport,
+  type SuggestionReport,
+  type SuggestionReportAnswer,
+} from "./useReport";
 
 interface SuggestionsControl {
   state: SuggestionsState;
   ask: () => void;
   close: () => void;
+  /** The report of one of the suggestions on show, and null when none is being made. */
+  report: SuggestionReport | null;
+  startReport: (suggestion: string, openerId: string) => void;
+  stopReport: () => void;
+  /**
+   * Takes a suggestion off the list, such as one whose report went, and closes a report of it that
+   * is still open. Says whether it closed one.
+   */
+  remove: (suggestion: string) => boolean;
+  /** Null when there is nothing to send. */
+  sendReport: (reason: ReportReason) => Promise<SuggestionReportAnswer> | null;
 }
 
 interface AskedSuggestions {
@@ -27,11 +44,29 @@ export function useSuggestions(
   heard: { onTurnLost: () => void; onAnswer: (state: SuggestionsState) => void },
 ): SuggestionsControl {
   const [asked, setAsked] = useState(NOTHING_ASKED);
+  const reporting = useSuggestionReport(storyId);
   if (!myTurn && asked !== NOTHING_ASKED) {
     setAsked(NOTHING_ASKED);
   }
 
+  const remove = (suggestion: string): boolean => {
+    setAsked((current) =>
+      current.state.type === "shown"
+        ? {
+            ...current,
+            state: {
+              type: "shown",
+              suggestions: current.state.suggestions.filter((shown) => shown !== suggestion),
+            },
+          }
+        : current,
+    );
+
+    return reporting.stopIfAbout(suggestion);
+  };
+
   const ask = (): void => {
+    reporting.stop();
     if (asked.inFlight !== null) {
       setAsked({ ...asked, state: { type: "loading" } });
       return;
@@ -68,7 +103,13 @@ export function useSuggestions(
     state: asked.state,
     ask,
     close: () => {
+      reporting.stop();
       setAsked(({ inFlight }) => ({ inFlight, state: NOTHING_ASKED.state }));
     },
+    report: asked.state.type === "shown" ? reporting.report : null,
+    startReport: reporting.start,
+    stopReport: reporting.stop,
+    sendReport: reporting.send,
+    remove,
   };
 }

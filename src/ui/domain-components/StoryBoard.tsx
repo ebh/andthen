@@ -80,7 +80,7 @@ import { StoryText } from "./StoryText";
 import { TermsChangedMessage } from "./TermsChangedAction";
 import { TermsOfServiceGate } from "./TermsOfServiceGate";
 import { listedId } from "./WhoWroteWhat";
-import { SuggestionList } from "./SuggestionList";
+import { SUGGESTIONS_TOP_ID, SuggestionList } from "./SuggestionList";
 import { TurnBar } from "./TurnBar";
 import { BringBackWords, WritingNote } from "./WritingNotes";
 import { WritingTools } from "./WritingTools";
@@ -180,6 +180,7 @@ export function StoryBoard({
   const writingArea = useRef<TamaguiElement>(null);
   const toolsInDock = useRef<TamaguiElement>(null);
   const suggestionsInPage = useRef<TamaguiElement>(null);
+  const suggestionReportStep = useRef<TamaguiElement>(null);
   const end = useRef<TamaguiElement>(null);
   const page = useRef<TamaguiElement>(null);
   const inviter = useRef<unknown>(null);
@@ -225,6 +226,11 @@ export function StoryBoard({
   });
   const { scroll, arrivals } = reading;
   const { bodyRef, toolsRef, scroller } = scroll;
+  const showSuggestionsUnlessWriting = useLatestCall(() => {
+    if (!writing.focused) {
+      scroll.goToSuggestions();
+    }
+  });
   const [suggestionsRef] = useState(() => (node: TamaguiElement | null) => {
     scroll.suggestionsRef(node);
     suggestionsInPage.current = node;
@@ -342,6 +348,53 @@ export function StoryBoard({
         focusAtEnd(field.current);
       },
     );
+  };
+
+  const openSuggestionReport = (suggestion: string, openerId: string): void => {
+    suggestions.startReport(suggestion, openerId);
+    if (wide) {
+      setTimeout(scroll.goToSuggestions, SETTLED_MS);
+    }
+  };
+
+  const backToSuggestions = (openerId: string): void => {
+    updateThen(suggestions.stopReport, () => {
+      focusById(openerId);
+    });
+  };
+
+  const sendSuggestionReport = (reason: ReportReason): void => {
+    const sent = suggestions.sendReport(reason);
+    if (sent === null) {
+      return;
+    }
+
+    void (async () => {
+      const { open, refetch: outOfDate, error, suggestionText } = await sent;
+      if (outOfDate) {
+        refetch();
+      }
+      if (error === null) {
+        updateThen(
+          () => {
+            const closedAnother = suggestions.remove(suggestionText);
+            if ((open || closedAnother) && wide) {
+              setTimeout(showSuggestionsUnlessWriting, SETTLED_MS);
+            }
+          },
+          () => {
+            focusByIdIfLost(SUGGESTIONS_TOP_ID);
+          },
+        );
+        toast.show({ text: REPORT_SENT });
+      } else if (!open || suggestionReportStep.current === null) {
+        // The step that would have said it has gone.
+        toast.show({ text: error });
+      } else if (!isWeb) {
+        // A browser reads an alert that appears. iOS does not.
+        announce(error);
+      }
+    })();
   };
 
   const restoreWords = (): void => {
@@ -630,6 +683,8 @@ export function StoryBoard({
       // The focus can still be on the page under a report's panel.
       if (cover.reporting && report.report !== null) {
         closeReport(report.report.openerId, report.report.passageId);
+      } else if (suggestions.report !== null && (cover.panel === null || listBesideStory)) {
+        backToSuggestions(suggestions.report.openerId);
       } else if (suggesting && listBesideStory) {
         closeSuggestions();
       } else if (cover.panel !== null) {
@@ -704,8 +759,27 @@ export function StoryBoard({
       inSheet={!wide}
       onPick={pickSuggestion}
       onRetry={askForSuggestions}
+      reporting={{
+        report: suggestions.report,
+        stepRef: suggestionReportStep,
+        onOpen: openSuggestionReport,
+        onBack: backToSuggestions,
+        onChoose: sendSuggestionReport,
+      }}
     />
   );
+  const reported = suggestions.report;
+  const sheetSuggestionReport =
+    reported === null
+      ? null
+      : {
+          report: reported,
+          stepRef: suggestionReportStep,
+          onBack: () => {
+            backToSuggestions(reported.openerId);
+          },
+          onChoose: sendSuggestionReport,
+        };
   const barAway = dock.type === "go" && scroll.barHidden;
   const coveredByDock = barAway ? 0 : dockHeight;
   const toastAbove = (covered: number): ReactNode => (
@@ -941,6 +1015,7 @@ export function StoryBoard({
         writer={writerShown}
         onWriterChange={setWriterShown}
         suggestions={suggestionList}
+        suggestionReport={sheetSuggestionReport}
         toast={toastAbove(0)}
         actions={actions}
         onBack={() => {

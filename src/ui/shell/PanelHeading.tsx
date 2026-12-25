@@ -4,8 +4,8 @@ import { Button, H2, Paragraph, XStack } from "tamagui";
 import { signButton } from "./buttonStyles";
 import { fixedTextSize, sectionTitleStyle } from "./textStyles";
 
-// The longest title, "Who wrote what" beside its two buttons, stays on one line of a 375px phone.
-// The heading does not scroll, so a taller one would leave less room for what it is the heading of.
+// "Who wrote what" beside its two buttons stays on one line of a 375px phone. The heading does not
+// scroll, so a taller one leaves less room for what it is the heading of.
 // A panel widens with its text, so there a title grows with it.
 const LARGEST_TEXT_SCALE_ON_A_PHONE = 1.4;
 

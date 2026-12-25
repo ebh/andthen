@@ -415,6 +415,49 @@ describe("a desk writer's suggestions", () => {
     // The end of the list, plus the room under it, sits at the foot of the screen.
     expect(layout.scrolls.at(-1)).toBe(1700 + 40 + 200 + 16 - VIEWPORT);
   });
+
+  // Pins that the answer to a report moves the page only for someone who is not writing.
+  it.each([
+    { title: "moves to the list after a report", writing: false },
+    { title: "stays put while writing", writing: true },
+  ])("$title", async ({ writing }) => {
+    setViewport(1440, 900);
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse(200, { suggestions: ["One.", "Two.", "Three."] }))
+        .mockReturnValueOnce(answer.promise),
+    );
+    const page = await open(myTurn);
+    const user = userEvent.setup();
+    const field = screen.getByLabelText("Your passage");
+    await page.placeElement(field.closest("div"), { top: 1500, height: 72 });
+    await user.click(field);
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
+    const heading = screen.getByRole("heading", { name: "Suggestions" });
+    await page.placeElement(heading.closest("div")?.parentElement?.closest("div"), {
+      top: 1700,
+      height: 200,
+    });
+    await user.click(await screen.findByRole("button", { name: "Report suggestion 1" }));
+    await user.click(screen.getByRole("button", { name: "Sexual content" }));
+    if (writing) {
+      await user.click(field);
+    }
+    await act(() => layout.settle());
+    await page.userScrolls(0);
+    const before = layout.scrolls.length;
+
+    answer.resolve(jsonResponse(201, { reportId: "r1" }));
+    await screen.findByRole("button", { name: "Two." });
+    // Longer than the page waits before it moves to the suggestions.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    await act(() => layout.settle());
+
+    expect(layout.scrolls.slice(before)).toEqual(writing ? [] : [1700 + 40 + 200 + 16 - VIEWPORT]);
+  });
 });
 
 // Pins that a key pressed after a letter still scrolls the page, which otherwise goes back to the

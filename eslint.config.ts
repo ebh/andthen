@@ -58,6 +58,7 @@ const SERIF_FILES = [
   "src/ui/domain-components/PassageField.tsx",
   "src/ui/domain-components/StoryText.tsx",
   "src/ui/domain-components/SuggestionList.tsx",
+  "src/ui/domain-components/SuggestionReport.tsx",
   "src/ui/domain-components/WhoWroteWhat.tsx",
   "src/ui/domain-components/WritingField.tsx",
 ];

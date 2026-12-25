@@ -37,6 +37,9 @@ import {
   type StoryView,
   type TextNotAllowedErrorBody,
   type SuggestionsResponse,
+  createReportResponseSchema,
+  type CreateReportRequest,
+  type CreateReportResponse,
 } from "../../shared/api";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
@@ -209,6 +212,13 @@ export async function removeStoreAppPushToken(token: string): Promise<ApiResult<
 /** The users the requester has blocked, oldest block first. Empty for a requester with no user. */
 export function listBlocks(): Promise<ApiResult<BlocksResponse>> {
   return call("/api/users/me/blocks", { method: "GET" }, blocksResponseSchema);
+}
+
+export function reportPassage(
+  storyId: string,
+  request: CreateReportRequest,
+): Promise<ApiResult<CreateReportResponse>> {
+  return call(`/api/stories/${storyId}/reports`, postJson(request), createReportResponseSchema);
 }
 
 /** A new block answers 201 and a repeat 200, both with the block's ID, so any success counts. */

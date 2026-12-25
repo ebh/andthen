@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   NOTHING_OVER,
   coverAfterCancel,
+  coverAfterReport,
   coverStillOpen,
   panelShown,
   type PageCover,
@@ -12,6 +13,7 @@ const details: PageCover = { type: "panel", panel: "details" };
 const who: PageCover = { type: "panel", panel: "who" };
 const skipTurnFive: PageCover = { type: "skip", from: "details", turnVersion: 5 };
 const leave: PageCover = { type: "leave", from: "who" };
+const report: PageCover = { type: "report", from: "who" };
 
 describe("coverStillOpen", () => {
   it.each([
@@ -40,8 +42,15 @@ describe("panelShown", () => {
     },
     { title: "none when nothing was asked for", cover: NOTHING_OVER, shown: null },
     { title: "none under a question", cover: leave, suggesting: true, shown: null },
-  ])("shows $title", ({ cover, suggesting = false, phone = true, shown }) => {
-    expect(panelShown(cover, { phone, suggesting })).toBe(shown);
+    { title: "none behind a phone's report", cover: report, suggesting: true, shown: null },
+    {
+      title: "a desk's list behind a report made from it",
+      cover: report,
+      desk: true,
+      shown: "who",
+    },
+  ])("shows $title", ({ cover, suggesting = false, phone = true, desk = false, shown }) => {
+    expect(panelShown(cover, { phone, suggesting, desk })).toBe(shown);
   });
 });
 
@@ -57,5 +66,19 @@ describe("coverAfterCancel", () => {
     },
   ])("goes back $title", ({ cover, desk, after }) => {
     expect(coverAfterCancel(cover, desk)).toEqual(after);
+  });
+});
+
+describe("coverAfterReport", () => {
+  it.each([
+    { title: "to the list the report was made from", cover: report, after: who },
+    {
+      title: "to the story when it was made from there",
+      cover: { type: "report", from: null } as const,
+      after: NOTHING_OVER,
+    },
+    { title: "nowhere when something else has been opened since", cover: leave, after: leave },
+  ])("goes $title", ({ cover, after }) => {
+    expect(coverAfterReport(cover)).toEqual(after);
   });
 });

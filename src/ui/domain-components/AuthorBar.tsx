@@ -1,7 +1,7 @@
 import { Button, Menu, Paragraph, XStack, YStack } from "tamagui";
 
 import { describePassageTime } from "../../client/logic/passageTime";
-import { blockOffer } from "../../client/logic/storyRules";
+import { blockOffer, mayReport } from "../../client/logic/storyRules";
 import { initialsOf } from "../../client/logic/turnSummary";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { PassageView } from "../../shared/api";
@@ -15,6 +15,7 @@ interface AuthorBarProps {
   blocks: BlocksValue;
   now: number;
   onBlockChange: () => void;
+  onReport: (openerId: string) => void;
   onMenuOpenChange: (open: boolean) => void;
   onClose: () => void;
 }
@@ -25,6 +26,7 @@ export function AuthorBar({
   blocks,
   now,
   onBlockChange,
+  onReport,
   onMenuOpenChange,
   onClose,
 }: AuthorBarProps) {
@@ -35,6 +37,7 @@ export function AuthorBar({
     myUserId,
     blockId: blocks.blockIdFor(authorId),
   });
+  const moreId = `more-on-${passage.id}`;
 
   return (
     <XStack
@@ -69,7 +72,7 @@ export function AuthorBar({
       {offer.type !== "none" && (
         <Menu placement="top-end" onOpenChange={onMenuOpenChange}>
           <Menu.Trigger asChild>
-            <Button {...signButton} aria-label={`More for ${authorName}`}>
+            <Button {...signButton} id={moreId} aria-label={`More for ${authorName}`}>
               <Paragraph
                 aria-hidden
                 color="muted"
@@ -106,6 +109,25 @@ export function AuthorBar({
                   {offer.label}
                 </Menu.ItemTitle>
               </Menu.Item>
+              {mayReport(passage, myUserId) && (
+                <Menu.Item
+                  key="report"
+                  minH={44}
+                  px={14}
+                  py={8}
+                  rounded={10}
+                  justify="center"
+                  cursor="pointer"
+                  bg="hover:soft focus:soft"
+                  onSelect={() => {
+                    onReport(moreId);
+                  }}
+                >
+                  <Menu.ItemTitle fontSize={16} lineHeight="22px">
+                    Report
+                  </Menu.ItemTitle>
+                </Menu.Item>
+              )}
             </Menu.Content>
           </Menu.Portal>
         </Menu>

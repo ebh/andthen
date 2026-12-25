@@ -9,6 +9,7 @@ import {
   isRevealed,
   type RevealedPassages,
 } from "../../client/logic/blocks";
+import { mayReport } from "../../client/logic/storyRules";
 import { REMOVED_PASSAGE_TEXT } from "../../client/logic/blockMessages";
 import { describePassageTime } from "../../client/logic/passageTime";
 import type { PanelPlace } from "../../client/logic/storyLayout";
@@ -19,6 +20,7 @@ import { useFontScale } from "../../client/hooks/useFontScale";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { PassageView } from "../../shared/api";
 import { textButton } from "../shell/buttonStyles";
+import { noteStyle } from "../shell/textStyles";
 import { ChoicePicker } from "../shell/ChoicePicker";
 import { RowGroup } from "../shell/RowGroup";
 
@@ -38,6 +40,7 @@ interface PassageListProps extends WriterFilterProps {
   panel: PanelPlace | null;
   onJump: (passage: PassageView) => void;
   onBlockChange: (passage: PassageView) => void;
+  onReport: (passage: PassageView, openerId: string) => void;
 }
 
 const MOST_BUTTONS = 6;
@@ -153,29 +156,53 @@ export function listedId(passageId: string): string {
 }
 
 export function PassageList(props: PassageListProps) {
-  const { passages, myUserId, writer, blocks, pickedPassageId, panel, onBlockChange } = props;
+  const { passages, myUserId, writer, blocks, pickedPassageId, panel } = props;
+  const { onBlockChange, onReport } = props;
   const listed = passages.filter(({ authorId }) => writer === null || authorId === writer);
   const [first] = listed;
   const offersWriterBlock = writer !== null && writer !== myUserId;
+  // Beside the story the names in the margin have the actions.
+  const saysHow = panel === null && listed.some(({ authorId }) => authorId !== myUserId);
 
   return (
     <YStack gap={4} pt={offersWriterBlock ? 3 : 9} pb={8}>
       {offersWriterBlock && first !== undefined && (
         <BlockButton passage={first} blocks={blocks} onPress={onBlockChange} />
       )}
+      {saysHow && (
+        <Paragraph {...noteStyle} color="muted" px={rowEdge(panel)} pb={4}>
+          Choose a passage to report it or block its writer.
+        </Paragraph>
+      )}
       <RowGroup>
         {listed.map((passage) => {
           const picked = passage.id === pickedPassageId;
-          const offersBlock =
-            picked && writer === null && passage.authorId !== myUserId && panel !== "beside";
+          // Beside the story, the margin's names have these.
+          const actsHere = picked && panel !== "beside";
+          const offersBlock = actsHere && writer === null && passage.authorId !== myUserId;
+          const offersReport = actsHere && mayReport(passage, myUserId);
+          const reportId = `report-${listedId(passage.id)}`;
 
           return (
             <YStack key={passage.id} bg={picked ? "highlight" : "transparent"}>
               <PassageRow {...props} passage={passage} picked={picked} />
-              {offersBlock && (
-                <YStack pl={14}>
-                  <BlockButton passage={passage} blocks={blocks} onPress={onBlockChange} />
-                </YStack>
+              {(offersBlock || offersReport) && (
+                <XStack pl={rowEdge(panel)} gap={20} flexWrap="wrap">
+                  {offersBlock && (
+                    <BlockButton passage={passage} blocks={blocks} onPress={onBlockChange} />
+                  )}
+                  {offersReport && (
+                    <Button
+                      id={reportId}
+                      {...textButton}
+                      onPress={() => {
+                        onReport(passage, reportId);
+                      }}
+                    >
+                      Report
+                    </Button>
+                  )}
+                </XStack>
               )}
             </YStack>
           );
@@ -183,6 +210,11 @@ export function PassageList(props: PassageListProps) {
       </RowGroup>
     </YStack>
   );
+}
+
+/** The room beside a row's text, which what goes with the row lines up with. */
+function rowEdge(panel: PanelPlace | null): number {
+  return panel === null ? 14 : 10;
 }
 
 function PassageRow({
@@ -224,7 +256,7 @@ function PassageRow({
       variant="quiet"
       h="auto"
       minH={48}
-      px={narrow ? 10 : 14}
+      px={rowEdge(panel)}
       py={narrow ? 9 : 10}
       rounded={0}
       borderWidth={0}

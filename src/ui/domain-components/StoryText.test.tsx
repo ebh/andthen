@@ -55,6 +55,7 @@ function Story(props: Partial<StoryTextProps>) {
       }}
       lit={{ passageIds: [], flashCount: 0 }}
       onBlockChange={() => undefined}
+      onReport={() => undefined}
       markRef={() => undefined}
       onStoreAppLinesPlaced={() => undefined}
       now={1}

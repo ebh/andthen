@@ -3,6 +3,7 @@ import { Button, Paragraph, YStack, isWeb, type TamaguiElement } from "tamagui";
 
 import { marginPlaces } from "../../client/logic/marginPlaces";
 import { describePassageTime } from "../../client/logic/passageTime";
+import { mayReport } from "../../client/logic/storyRules";
 import { MARGIN_WIDTH } from "../../client/logic/storyLayout";
 import { marginNames, type MarginName, type StoryRow } from "../../client/logic/storyRows";
 import { useStore } from "../../client/hooks/useStore";
@@ -167,6 +168,7 @@ function Name({
   blocks,
   myUserId,
   onBlockChange,
+  onReport,
   now,
 }: NameProps) {
   const isPointedAt = run.some((passageId) => pointedAt.includes(passageId));
@@ -242,6 +244,22 @@ function Name({
             >
               <Button.Text {...smallNoteStyle} color="primary" maxFontSizeMultiplier={1.3}>
                 {blocks.blockIdFor(authorId) === null ? "Block" : "Unblock"}
+              </Button.Text>
+            </Button>
+          )}
+          {mayReport(picked, myUserId) && (
+            <Button
+              id={`report-margin-${picked.id}`}
+              {...bareButton}
+              minH={isWeb ? "32px touchable:44px" : 44}
+              minW={isWeb ? "0px touchable:44px" : 44}
+              onPress={(event) => {
+                event.stopPropagation();
+                onReport(picked, `report-margin-${picked.id}`);
+              }}
+            >
+              <Button.Text {...smallNoteStyle} color="primary" maxFontSizeMultiplier={1.3}>
+                Report
               </Button.Text>
             </Button>
           )}

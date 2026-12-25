@@ -45,6 +45,7 @@ export interface StoryTextProps {
   onReveal: (passageId: string, blockId: string | null) => void;
   lit: { passageIds: readonly string[]; flashCount: number };
   onBlockChange: (passage: PassageView) => void;
+  onReport: (passage: PassageView, openerId: string) => void;
   markRef: (node: unknown) => void;
   onStoreAppLinesPlaced: () => void;
   now: number;

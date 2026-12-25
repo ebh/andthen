@@ -5,6 +5,7 @@ import { createContext, runInContext } from "node:vm";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../src/shared/legalDocuments.ts";
 import { buildMaestroScripts } from "./maestroScripts.ts";
 
 // Maestro's engine is not a browser and not Node: it has a synchronous `http` object, `output`
@@ -31,6 +32,16 @@ const STORY_VIEW = JSON.stringify({
   me: "p1",
 });
 const DEVICE_TOKEN = "d".repeat(64);
+const ACCEPTED = { status: 201, body: '{"legalDocumentAcceptanceId":"a1"}' };
+const COPYRIGHT_TERMS_VERSION = currentVersion(COPYRIGHT_TERMS_ID).version;
+const ACCEPTANCE = {
+  method: "POST",
+  path: "/api/users/me/legal-document-acceptances",
+  body: JSON.stringify({
+    legalDocumentId: "terms-of-service",
+    version: currentVersion("terms-of-service").version,
+  }),
+};
 
 let outdir = "";
 
@@ -88,7 +99,7 @@ async function runScript(
 
 const SECOND_WRITER = {
   API_ORIGIN: "http://worker.test",
-  API_LEVEL: "4",
+  API_LEVEL: "5",
   DEVICE_TOKEN,
 };
 
@@ -112,22 +123,27 @@ describe("the Maestro scripts", () => {
     const { output, sent, globals } = await runScript(
       "second-writer",
       { ...SECOND_WRITER, ACTION: "start", NAME: "Bea", TEXT: "Once." },
-      [{ status: 201, body: '{"storyId":"abc12"}' }],
+      [ACCEPTED, { status: 201, body: '{"storyId":"abc12"}' }],
     );
 
     expect(globals).toEqual([]);
     expect(output["startedStoryId"]).toBe("abc12");
     expect(output["secondWriterError"]).toBe("");
-    expect(sent).toEqual([
+    expect(sent).toMatchObject([ACCEPTANCE, { path: "/api/stories" }]);
+    expect(sent.slice(1)).toEqual([
       {
         method: "POST",
         path: "/api/stories",
         headers: {
           "Content-Type": "application/json",
           "X-Device-Token": DEVICE_TOKEN,
-          "X-Api-Level": "4",
+          "X-Api-Level": "5",
         },
-        body: '{"displayName":"Bea","opening":"Once."}',
+        body: JSON.stringify({
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName: "Bea",
+          opening: "Once.",
+        }),
       },
     ]);
   });
@@ -135,7 +151,7 @@ describe("the Maestro scripts", () => {
   it("join, write, skip and leave a story", async () => {
     const view = { status: 200, body: STORY_VIEW };
     const steps: [string, Answer[]][] = [
-      ["join", [{ status: 201, body: '{"participantId":"p2"}' }]],
+      ["join", [ACCEPTED, { status: 201, body: '{"participantId":"p2"}' }]],
       ["write", [view, { status: 201, body: '{"passageId":"x1"}' }]],
       ["skip", [view, { status: 204, body: "" }]],
       ["leave", [{ status: 204, body: "" }]],
@@ -152,7 +168,15 @@ describe("the Maestro scripts", () => {
     }
 
     expect(sent.map(({ method, path, body }) => ({ method, path, body }))).toEqual([
-      { method: "POST", path: "/api/stories/abc12/participants", body: '{"displayName":"Bea"}' },
+      ACCEPTANCE,
+      {
+        method: "POST",
+        path: "/api/stories/abc12/participants",
+        body: JSON.stringify({
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName: "Bea",
+        }),
+      },
       { method: "GET", path: "/api/stories/abc12", body: undefined },
       {
         method: "POST",
@@ -169,7 +193,7 @@ describe("the Maestro scripts", () => {
     const { output, logs } = await runScript(
       "second-writer",
       { ...SECOND_WRITER, ACTION: "join", STORY_ID: "abc12", NAME: "Bea" },
-      [{ status: 409, body: '{"error":"name_taken"}' }],
+      [ACCEPTED, { status: 409, body: '{"error":"name_taken"}' }],
     );
 
     const message =

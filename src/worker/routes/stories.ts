@@ -20,16 +20,16 @@ import type { CreateStoryInput, NewDisplayName } from "../db/typeSchemas";
 import { ApiError, NotParticipantError, parseJsonBody, parseQuery } from "../http/http";
 import { newId } from "../ids";
 import { decodeStoryCursor } from "../stories/storyCursor";
-import { requireOrCreateMe, resolveMe, type MeDeps } from "../http/me";
+import { resolveMe, type MeDeps } from "../http/me";
 import type { PushSender } from "../push/push";
+import {
+  copyrightTermsLegalDocumentAcceptance,
+  requireCurrentCopyrightTerms,
+  requireTermsOfServiceLegalDocumentAcceptance,
+} from "../stories/legalDocumentAcceptance";
 import { buildStoryView, openingAndWriters } from "../stories/storyView";
 import { summariseMyStories } from "../stories/storySummaries";
-import {
-  chooseDisplayNameFor,
-  parseStoryId,
-  requireDisplayName,
-  requireParticipant,
-} from "../stories/storyRequest";
+import { chooseDisplayNameFor, parseStoryId, requireParticipant } from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
 
 export interface StoryDeps extends MeDeps {
@@ -46,17 +46,16 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
   routes.post("/api/stories", async (c) => {
     const body = await parseJsonBody(c, createStoryRequestSchema);
-    const known = await resolveMe(c, deps);
-    const displayName = chooseDisplayNameFor(known, body.displayName);
+    const user = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
+    requireCurrentCopyrightTerms(body.copyrightTermsVersion);
+    const displayName = chooseDisplayNameFor(user, body.displayName);
     const opening = validatePassage(body.opening);
     if (!opening.ok) {
       throw new ApiError("invalid_passage");
     }
-    await requireFreeDisplayName(c.env.DB, displayName, known?.id ?? null);
+    await requireFreeDisplayName(c.env.DB, displayName, user.id);
 
     const now = deps.now();
-    const user = await requireOrCreateMe(c, deps);
-    requireDisplayName(user, displayName);
     const creator = { id: newId(), position: 0, userId: user.id };
 
     const storyId = await createUnderFreeId(c.env.DB, deps.newStoryId, STORY_ID_ATTEMPTS, (id) => ({
@@ -66,6 +65,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       creator,
       displayName,
       opening: { id: newId(), text: opening.value },
+      legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(user.id, id, now),
     }));
     const response: CreateStoryResponse = { storyId };
 

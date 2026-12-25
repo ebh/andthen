@@ -5,7 +5,11 @@ import type { ApiResult } from "../api/api";
 import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { createStoryStart, onStoryStarted, storiesStarted } from "./storyStart";
 
-const request = { displayName: "Ada", opening: "The tide went out. " };
+const request = {
+  copyrightTermsVersion: 1,
+  displayName: "Ada",
+  opening: "The tide went out. ",
+};
 const offline: ApiResult<CreateStoryResponse> = { ok: false, failure: { type: "network" } };
 const started: ApiResult<CreateStoryResponse> = { ok: true, value: { storyId: "abc12" } };
 

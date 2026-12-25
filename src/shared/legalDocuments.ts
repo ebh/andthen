@@ -59,6 +59,9 @@ export const LEGAL_DOCUMENTS = {
   },
 } satisfies { [id: string]: LegalDocument };
 
+/** The copyright terms that a story is written under. */
+export const COPYRIGHT_TERMS_ID = "copyright-terms/equal-shares" satisfies LegalDocumentId;
+
 /** The newest version of a document. */
 export function currentVersion(id: LegalDocumentId): LegalVersion {
   const latest = LEGAL_DOCUMENTS[id].versions.at(-1);
@@ -111,6 +114,21 @@ export function missingLegalDocumentAcceptances(
   }
 
   return missing;
+}
+
+/**
+ * The current copyright terms version when `storyLegalDocumentAcceptances`, one user's for one
+ * story, do not hold it, and otherwise nothing.
+ */
+export function missingCopyrightTermsLegalDocumentAcceptances(
+  storyLegalDocumentAcceptances: readonly LegalDocumentVersion[],
+): LegalDocumentVersion[] {
+  const { version } = currentVersion(COPYRIGHT_TERMS_ID);
+  const isHeld = storyLegalDocumentAcceptances.some(
+    (held) => held.legalDocumentId === COPYRIGHT_TERMS_ID && held.version === version,
+  );
+
+  return isHeld ? [] : [{ legalDocumentId: COPYRIGHT_TERMS_ID, version }];
 }
 
 /**

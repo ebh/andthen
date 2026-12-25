@@ -11,7 +11,7 @@ import {
 import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../db/pushRepo";
 import { saveLastReadPassage } from "../db/storyRepo";
-import { findUserByClerkUserId } from "../db/userRepo";
+import { findUserByClerkUserId, createAccountUser } from "../db/userRepo";
 import {
   createBrowser,
   createStory,
@@ -27,7 +27,6 @@ import {
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { deletePushSubscription, putPushSubscription } from "../testing/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
-import { beforeSecondDeviceUserLookup } from "../testing/gatedDb";
 import { signSessionToken, type SessionTokenOptions } from "../testing/sessionToken";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { userIdOf } from "../testing/users";
@@ -185,7 +184,7 @@ describe("PUT /api/users/me/account", () => {
 
       expect(meResponseSchema.parse(await after.json())).toEqual({
         displayName: nameInTest("Ana on phone"),
-        missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
+        missingLegalDocumentAcceptances: [],
       });
     });
   });
@@ -365,7 +364,12 @@ describe("PUT /api/users/me/account", () => {
     it("carries the device user's legal document acceptances to the account user, so the account is not asked again", async () => {
       setUp();
       const laptop = await account("user_merge_terms");
-      await createStory(laptop, nameInTest("Ana"));
+      // The account has a user who has accepted nothing.
+      await createAccountUser(testEnv.env.DB, {
+        id: "merge-terms-account",
+        clerkUserId: "user_merge_terms",
+        createdAt: T0,
+      });
       const phone = anonymous();
       await phone.post(ACCEPTANCES_PATH, CURRENT_TERMS_OF_SERVICE);
       const deviceUserId = await userIdOf(testEnv.env.DB, phone);
@@ -754,36 +758,6 @@ describe("PUT /api/users/me/account", () => {
       expect(response.status).toBe(400);
       expect(await readError(response)).toBe("bad_request");
     });
-  });
-
-  // Pins that a join or a start decided for a named device user is refused when that user has moved
-  // into an account by the time of the write. Every read of a story needs its writers' names.
-  it("refuses a join and a start whose named device user signs in before the write", async () => {
-    setUp();
-    const ana = anonymous();
-    const storyId = await createStory(ana);
-    const sendWhileSigningIn = async (path: string, body: unknown, clerkUserId: string) => {
-      const ben = anonymous();
-      await createStory(ben);
-      const token = await signSessionToken(clerkUserId, ORIGIN);
-      const attachBen = () => ben.put(PATH, {}, { headers: { Authorization: `Bearer ${token}` } });
-      const DB = beforeSecondDeviceUserLookup(testEnv.env.DB, attachBen);
-
-      return { ben, response: await ben.post(path, body, { env: { DB } }) };
-    };
-
-    const join = await sendWhileSigningIn(
-      `/api/stories/${storyId}/participants`,
-      {},
-      "user_joiner",
-    );
-    const start = await sendWhileSigningIn("/api/stories", { opening: "Once." }, "user_starter");
-
-    expect([join.response.status, start.response.status]).toEqual([400, 400]);
-    expect(await readError(join.response)).toBe("invalid_display_name");
-    expect(await readError(start.response)).toBe("invalid_display_name");
-    expect((await readStory(ana, storyId)).participants).toHaveLength(1);
-    expect(await storyIds(start.ben)).toEqual([]);
   });
 });
 

@@ -1,6 +1,7 @@
 // Fixtures under fixtures/levelN/ are append-only: never edit them. A change that breaks one is a
-// breaking change; bump API_LEVEL and add fixtures/level(N+1)/ instead. Level 3 holds the messages
-// of the current API. Level 2 stays so that this file shows what level 3 changed.
+// breaking change; bump API_LEVEL and add fixtures/level(N+1)/ instead. Level 5 holds the messages
+// of the current API. Level 3 stays so that this file shows what changed since; level 4 changed no
+// message.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -27,6 +28,7 @@ import {
   meResponseSchema,
   myStoriesResponseSchema,
   pushSubscriptionSchema,
+  rejoinRequestSchema,
   saveLastReadPassageRequestSchema,
   skipRequestSchema,
   storyViewSchema,
@@ -46,17 +48,20 @@ const responseSchemas = {
   myStories: myStoriesResponseSchema,
   myStoriesWithOpeningAuthor: myStoriesResponseSchema,
   suggestions: suggestionsResponseSchema,
+  suggestionsOfOne: suggestionsResponseSchema,
   liveMessage: liveMessageSchema,
   blockUser: blockUserResponseSchema,
   blocks: blocksResponseSchema,
 };
 
-// emptyRequestSchema and createLegalDocumentAcceptanceRequestSchema are strict, so a new field in
-// their requests would reject an old client; the other request schemas are tested for what a
-// client of the level still sends.
+// emptyRequestSchema, rejoinRequestSchema and createLegalDocumentAcceptanceRequestSchema are
+// strict, so a new field in their requests would reject an old client; the other request schemas
+// are tested for what a client of the level still sends.
 const requestSchemas = {
   createStory: createStoryRequestSchema,
   join: joinRequestSchema,
+  rejoin: rejoinRequestSchema,
+  rejoinWithoutCopyrightTerms: rejoinRequestSchema,
   createPassage: createPassageRequestSchema,
   skip: skipRequestSchema,
   pushSubscription: pushSubscriptionSchema,
@@ -66,11 +71,11 @@ const requestSchemas = {
   saveLastReadPassage: saveLastReadPassageRequestSchema,
 };
 
-const responseFixtures = readFixture(3, "responses", z.record(z.string(), z.unknown()));
-const requestFixtures = readFixture(3, "requests", z.record(z.string(), z.unknown()));
-const errorFixtures = readFixture(3, "errors", z.array(z.unknown()));
+const responseFixtures = readFixture(5, "responses", z.record(z.string(), z.unknown()));
+const requestFixtures = readFixture(5, "requests", z.record(z.string(), z.unknown()));
+const errorFixtures = readFixture(5, "errors", z.array(z.unknown()));
 
-describe("level 3 responses", () => {
+describe("level 5 responses", () => {
   it("covers every response the schemas list", () => {
     expect(Object.keys(responseFixtures).toSorted()).toEqual(
       Object.keys(responseSchemas).toSorted(),
@@ -96,13 +101,13 @@ describe("level 3 responses", () => {
   });
 });
 
-describe("level 3 errors", () => {
-  it("has one fixture per code, and a second for left_story and not_participant, whose bodies vary", () => {
+describe("level 5 errors", () => {
+  it("has one fixture per code, and more for left_story and not_participant, whose bodies vary", () => {
     const codes = errorFixtures.map((body) => errorBodySchema.parse(body).error);
 
-    expect(codes.filter((code) => code === "left_story")).toHaveLength(2);
+    expect(codes.filter((code) => code === "left_story")).toHaveLength(3);
     expect(codes.filter((code) => code === "not_participant")).toHaveLength(2);
-    expect(new Set(codes).size).toBe(codes.length - 2);
+    expect(new Set(codes).size).toBe(codes.length - 3);
   });
 
   it("includes client_outdated, and left_story and not_participant with their extra fields", () => {
@@ -143,7 +148,7 @@ describe("level 3 errors", () => {
   });
 });
 
-describe("level 3 requests", () => {
+describe("level 5 requests", () => {
   it("covers every request the schemas list", () => {
     expect(Object.keys(requestFixtures).toSorted()).toEqual(Object.keys(requestSchemas).toSorted());
   });
@@ -153,37 +158,31 @@ describe("level 3 requests", () => {
   });
 });
 
-describe("what level 3 changed from level 2", () => {
-  // Level 3 renamed the route that adds a passage; its level-2 messages sit under the old name.
-  const level2Name: { [name: string]: string } = { createPassage: "contribute" };
-  const level2Responses = readFixture(2, "responses", z.record(z.string(), z.unknown()));
-  const level2Requests = readFixture(2, "requests", z.record(z.string(), z.unknown()));
-  const level2Errors = readFixture(2, "errors", z.array(z.unknown()));
+describe("what level 5 changed from level 3", () => {
+  const level3Responses = readFixture(3, "responses", z.record(z.string(), z.unknown()));
+  const level3Requests = readFixture(3, "requests", z.record(z.string(), z.unknown()));
+  const level3Errors = readFixture(3, "errors", z.array(z.unknown()));
 
-  function level2Fixture(fixtures: { [name: string]: unknown }, name: string): unknown {
-    return fixtures[level2Name[name] ?? name];
-  }
-
-  it("lists only the story, which gained passages and userId, and the passage's ID as unreadable", () => {
+  it("still parses every level-3 response", () => {
     const unreadable = Object.entries(responseSchemas)
-      .filter(([name]) => (level2Name[name] ?? name) in level2Responses)
-      .filter(([name, schema]) => !schema.safeParse(level2Fixture(level2Responses, name)).success)
+      .filter(([name]) => name in level3Responses)
+      .filter(([name, schema]) => !schema.safeParse(level3Responses[name]).success)
       .map(([name]) => name);
 
-    expect(unreadable.toSorted()).toEqual(["createPassage", "storyView"]);
+    expect(unreadable).toEqual([]);
   });
 
-  it("still accepts every level-2 request", () => {
+  it("refuses a level-3 create and join, which accept no copyright terms", () => {
     const refused = Object.entries(requestSchemas)
-      .filter(([name]) => (level2Name[name] ?? name) in level2Requests)
-      .filter(([name, schema]) => !schema.safeParse(level2Fixture(level2Requests, name)).success)
+      .filter(([name]) => name in level3Requests)
+      .filter(([name, schema]) => !schema.safeParse(level3Requests[name]).success)
       .map(([name]) => name);
 
-    expect(refused).toEqual([]);
+    expect(refused.toSorted()).toEqual(["createStory", "join"]);
   });
 
-  it("still parses every level-2 error", () => {
-    for (const body of level2Errors) {
+  it("still parses every level-3 error", () => {
+    for (const body of level3Errors) {
       expect(errorBodySchema.safeParse(body).success).toBe(true);
     }
   });

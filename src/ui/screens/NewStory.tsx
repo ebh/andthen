@@ -3,6 +3,7 @@ import { useContext, useId, useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import { Button, H2, Paragraph, VisuallyHidden, XStack, YStack, isWeb } from "tamagui";
 
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { MAX_PASSAGE_LENGTH, passageLength } from "../../shared/validation";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useNameEntry, type NameEntry } from "../../client/hooks/useNameEntry";
@@ -81,7 +82,7 @@ export function NewStory() {
     setSentHere(true);
     // A refusal over the name is told beside its field, which is gone once the page has closed.
     const result = await storyStart.send(
-      { ...request, opening },
+      { ...request, copyrightTermsVersion: currentVersion(COPYRIGHT_TERMS_ID).version, opening },
       account,
       (refusal) => field.current !== null && name.refused(refusal),
     );

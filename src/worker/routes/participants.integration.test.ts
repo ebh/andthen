@@ -10,6 +10,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  accepting,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { leftStoryErrorBodySchema } from "../../shared/api";
@@ -17,6 +19,7 @@ import { TURN_WINDOW_MS, MAX_PARTICIPANTS } from "../../shared/validation";
 import { userIdOf, insertUser } from "../testing/users";
 import { newStoryState } from "../../shared/turnOrder";
 import { addParticipant, loadStory, rejoinStory } from "../db/storyRepo";
+import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { beforeWrite, gateLoads } from "../testing/gatedDb";
 
 describe("leaving and rejoining a story", () => {
@@ -124,6 +127,7 @@ describe("leaving and rejoining a story", () => {
         opening: "Once upon a time.",
         openingAuthorId: await userIdOf(testEnv.env.DB, ana),
         openingIsMine: false,
+        missingLegalDocumentAcceptances: [],
       });
       const view = await readStory(ana, storyId);
       expect(view.participants).toHaveLength(1);
@@ -151,12 +155,16 @@ describe("leaving and rejoining a story", () => {
         expect(await readError(refusal)).toBe("left_story");
       }
 
-      const join = await ben.post(`/api/stories/${storyId}/participants`, {});
+      const join = await ben.post(joinPath(storyId), {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+      });
 
       expect(join.status).toBe(409);
       expect(await readError(join)).toBe("already_joined");
 
-      const nameTaken = await newBrowser().post(`/api/stories/${storyId}/participants`, {
+      const other = await accepting(newBrowser());
+      const nameTaken = await other.post(joinPath(storyId), {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
         displayName: nameInTest("Ben").toLowerCase(),
       });
 
@@ -345,7 +353,9 @@ describe("the participant cap", () => {
   it("lets the 50th join and refuses the 51st with 409 story_full", async () => {
     const { ana, storyId } = await storyWithParticipants(MAX_PARTICIPANTS - 1);
 
-    const fiftieth = await newBrowser().post(joinPath(storyId), {
+    const last = await accepting(newBrowser());
+    const fiftieth = await last.post(joinPath(storyId), {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Last"),
     });
 
@@ -366,11 +376,11 @@ describe("the participant cap", () => {
         }),
       },
     };
-    const late = newBrowser();
+    const late = await accepting(newBrowser());
 
     const fiftyFirst = await late.post(
       joinPath(storyId),
-      { displayName: nameInTest("Late") },
+      { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName: nameInTest("Late") },
       { env },
     );
 
@@ -387,7 +397,9 @@ describe("the participant cap", () => {
       .bind(T0, `${storyId}-2`)
       .run();
 
-    const response = await newBrowser().post(joinPath(storyId), {
+    const newcomer = await accepting(newBrowser());
+    const response = await newcomer.post(joinPath(storyId), {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Newcomer"),
     });
 
@@ -401,7 +413,7 @@ describe("the participant cap", () => {
     const { ana, storyId } = await storyWithParticipants(MAX_PARTICIPANTS);
     await ana.post(`/api/stories/${storyId}/leave`, {});
     const newcomer = newBrowser();
-    await newcomer.post(joinPath(storyId), { displayName: nameInTest("Newcomer") });
+    await joinStory(newcomer, storyId, nameInTest("Newcomer"));
     await newcomer.post(`/api/stories/${storyId}/leave`, {});
     const gate = { env: { DB: gateLoads(testEnv.env.DB, 2) } };
 
@@ -434,11 +446,15 @@ describe("the participant cap", () => {
     };
     const gate = { env: { DB: gateLoads(testEnv.env.DB, 2), STORY_ROOM } };
     const names = [nameInTest("Zed"), nameInTest("Zoe")];
-    const browsers = names.map(() => newBrowser());
+    const browsers = await Promise.all(names.map(() => accepting(newBrowser())));
 
     const responses = await Promise.all(
       names.map((displayName, index) =>
-        (browsers[index] ?? newBrowser()).post(joinPath(storyId), { displayName }, gate),
+        (browsers[index] ?? newBrowser()).post(
+          joinPath(storyId),
+          { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName },
+          gate,
+        ),
       ),
     );
 
@@ -479,9 +495,16 @@ describe("the participant cap", () => {
         },
         displayName: null,
         joinedAt: T0,
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(extraUserId, storyId, T0),
       });
 
       expect(saved).toBe("refused");
+      const rows = await testEnv.env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM legal_document_acceptances WHERE user_id = ?",
+      )
+        .bind(extraUserId)
+        .first();
+      expect(rows).toEqual({ n: 0 });
       const after = await loadStory(testEnv.env.DB, storyId);
       expect(after?.participants).toHaveLength(MAX_PARTICIPANTS);
       expect(after?.state).toEqual(loaded.state);
@@ -508,6 +531,7 @@ describe("the participant cap", () => {
         next: { ...newStoryState(), turnVersion: loaded.state.turnVersion + 1 },
         participantId: leaverId,
         position: MAX_PARTICIPANTS + 1,
+        legalDocumentAcceptance: null,
       });
 
       expect(saved).toBe(false);
@@ -566,6 +590,7 @@ describe("joining a story", () => {
   describe("joining", () => {
     it("answers 404 for an unknown story", async () => {
       const response = await newBrowser().post("/api/stories/zzzzz/participants", {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
         displayName: nameInTest("Ben"),
       });
 
@@ -575,7 +600,9 @@ describe("joining a story", () => {
     it("answers 409 already_joined when the browser is already in the story", async () => {
       const { ben, storyId } = await twoPersonStory();
 
-      const response = await ben.post(`/api/stories/${storyId}/participants`, {});
+      const response = await ben.post(joinPath(storyId), {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+      });
 
       expect(response.status).toBe(409);
       expect(await readError(response)).toBe("already_joined");
@@ -584,7 +611,9 @@ describe("joining a story", () => {
     it("answers 400 invalid_display_name for a blank name", async () => {
       const { storyId } = await twoPersonStory();
 
-      const response = await newBrowser().post(`/api/stories/${storyId}/participants`, {
+      const blank = await accepting(newBrowser());
+      const response = await blank.post(joinPath(storyId), {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
         displayName: "   ",
       });
 
@@ -600,9 +629,10 @@ describe("joining a story", () => {
         DB: beforeWrite(testEnv.env.DB, () => insertUser(testEnv.env.DB, `rival-${storyId}`, name)),
       };
 
-      const response = await newBrowser().post(
-        `/api/stories/${storyId}/participants`,
-        { displayName: name },
+      const dee = await accepting(newBrowser());
+      const response = await dee.post(
+        joinPath(storyId),
+        { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName: name },
         { env },
       );
 
@@ -612,31 +642,13 @@ describe("joining a story", () => {
     });
   });
 
-  it("still sets the cookie when a join is rejected, and that cookie then works", async () => {
-    const { ana, ben, storyId } = await twoPersonStory();
-    const cat = newBrowser();
-
-    const rejected = await cat.post(`/api/stories/${storyId}/participants`, {
-      displayName: ana.displayName,
-    });
-    const token = cat.cookies.get("andthen_bt");
-    await joinStory(cat, storyId);
-
-    expect(rejected.status).toBe(409);
-    expect(rejected.headers.get("Set-Cookie")).toMatch(/^andthen_bt=/);
-    expect(cat.cookies.get("andthen_bt")).toBe(token);
-    expect((await readStory(ana, storyId)).participants.map((p) => p.displayName)).toEqual([
-      ana.displayName,
-      ben.displayName,
-      cat.displayName,
-    ]);
-  });
-
   it("saves a join over two expired windows, from the version it loaded", async () => {
     const { storyId } = await threeAtT0();
 
     clock.now = T0 + 2 * TURN_WINDOW_MS + 5;
-    const response = await newBrowser().post(`/api/stories/${storyId}/participants`, {
+    const dee = await accepting(newBrowser());
+    const response = await dee.post(`/api/stories/${storyId}/participants`, {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Dee"),
     });
 
@@ -740,14 +752,15 @@ describe("concurrent writes to one story", () => {
   it("lets one of a leave and a join win", async () => {
     const { as, storyId } = await storyWith([nameInTest("Ben"), nameInTest("Cat")]);
     const cat = as(nameInTest("Cat"));
+    const dee = await accepting(newBrowser());
     const gate = gated(2);
 
     const { statuses, errors } = await raced([
       () => cat.post(`/api/stories/${storyId}/leave`, {}, gate),
       () =>
-        newBrowser().post(
+        dee.post(
           `/api/stories/${storyId}/participants`,
-          { displayName: nameInTest("Dee") },
+          { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName: nameInTest("Dee") },
           gate,
         ),
     ]);
@@ -759,17 +772,23 @@ describe("concurrent writes to one story", () => {
   it("lets one of several joins win, and adds no participant for the losers", async () => {
     const { as, storyId } = await storyWith([nameInTest("Ben")]);
     const ana = as(nameInTest("Ana"));
-    const joiners = [nameInTest("Cat"), nameInTest("Dee"), nameInTest("Eve")].map((name) => ({
-      name,
-      browser: newBrowser(),
-    }));
+    const joiners = await Promise.all(
+      [nameInTest("Cat"), nameInTest("Dee"), nameInTest("Eve")].map(async (name) => ({
+        name,
+        browser: await accepting(newBrowser()),
+      })),
+    );
     const gate = gated(3);
 
     const { statuses, errors } = await raced(
       joiners.map(
         ({ name, browser }) =>
           () =>
-            browser.post(`/api/stories/${storyId}/participants`, { displayName: name }, gate),
+            browser.post(
+              `/api/stories/${storyId}/participants`,
+              { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName: name },
+              gate,
+            ),
       ),
     );
 
@@ -792,10 +811,18 @@ describe("concurrent writes to one story", () => {
       nameInTest("Hal"),
     ];
 
+    const joiners = await Promise.all(
+      names.map(async (name) => ({ name, browser: await accepting(newBrowser()) })),
+    );
+
     const { statuses } = await raced(
-      names.map(
-        (name) => () =>
-          newBrowser().post(`/api/stories/${storyId}/participants`, { displayName: name }),
+      joiners.map(
+        ({ name, browser }) =>
+          () =>
+            browser.post(`/api/stories/${storyId}/participants`, {
+              copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+              displayName: name,
+            }),
       ),
     );
 

@@ -77,6 +77,7 @@ const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_passage: 400,
   invalid_display_name: 400,
   forbidden_origin: 403,
+  legal_document_acceptance_missing: 403,
   not_participant: 403,
   not_your_turn: 403,
   cannot_skip_self: 403,

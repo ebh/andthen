@@ -16,6 +16,7 @@ import {
   pushSubscriptionSchema,
   pushSubscriptionIdSchema,
   joinRequestSchema,
+  rejoinRequestSchema,
   liveMessageSchema,
   myStoriesQuerySchema,
   myStoriesResponseSchema,
@@ -58,12 +59,20 @@ const storyView = {
 describe("request schemas", () => {
   it("accept well-formed bodies", () => {
     expect(
-      createStoryRequestSchema.safeParse({ displayName: "Ana", opening: "Once." }).success,
+      createStoryRequestSchema.safeParse({
+        copyrightTermsVersion: 1,
+        displayName: "Ana",
+        opening: "Once.",
+      }).success,
     ).toBe(true);
-    expect(joinRequestSchema.safeParse({ displayName: "Ben" }).success).toBe(true);
+    expect(
+      joinRequestSchema.safeParse({ copyrightTermsVersion: 1, displayName: "Ben" }).success,
+    ).toBe(true);
     // A user who already has a name sends none.
-    expect(createStoryRequestSchema.safeParse({ opening: "Once." }).success).toBe(true);
-    expect(joinRequestSchema.safeParse({}).success).toBe(true);
+    expect(
+      createStoryRequestSchema.safeParse({ copyrightTermsVersion: 1, opening: "Once." }).success,
+    ).toBe(true);
+    expect(joinRequestSchema.safeParse({ copyrightTermsVersion: 1 }).success).toBe(true);
     expect(
       createPassageRequestSchema.safeParse({
         text: "Then.",
@@ -72,6 +81,8 @@ describe("request schemas", () => {
       }).success,
     ).toBe(true);
     expect(skipRequestSchema.safeParse({ turnVersion: 3 }).success).toBe(true);
+    expect(rejoinRequestSchema.safeParse({}).success).toBe(true);
+    expect(rejoinRequestSchema.safeParse({ copyrightTermsVersion: 1 }).success).toBe(true);
   });
 
   it.each([
@@ -97,6 +108,14 @@ describe("request schemas", () => {
       createPassageRequestSchema,
       { text: "Then.", turnVersion: 1, startsParagraph: "yes" },
     ],
+    ["create without a copyright terms version", createStoryRequestSchema, { opening: "Once." }],
+    ["join without a copyright terms version", joinRequestSchema, {}],
+    [
+      "join with a string copyright terms version",
+      joinRequestSchema,
+      { copyrightTermsVersion: "1" },
+    ],
+    ["rejoin with a field it doesn't know", rejoinRequestSchema, { displayName: "Ana" }],
     ["skip with a string version", skipRequestSchema, { turnVersion: "1" }],
     ["skip with a negative version", skipRequestSchema, { turnVersion: -1 }],
     ["skip with a fractional version", skipRequestSchema, { turnVersion: 1.5 }],

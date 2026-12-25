@@ -4,6 +4,7 @@ import { loadOpening, loadStory } from "../db/storyRepo";
 import type { LoadedStory, NewDisplayName } from "../db/typeSchemas";
 import { ApiError, LeftStoryError, type AppContext } from "../http/http";
 import { resolveMe, type MeDeps } from "../http/me";
+import { missingStoryLegalDocumentAcceptances } from "./legalDocumentAcceptance";
 
 // What the request's display name means for `known`, the requesting user as read without creating
 // one, which depends on whether they already have a name.
@@ -17,16 +18,6 @@ export function chooseDisplayNameFor(
   }
 
   return choice.value;
-}
-
-/**
- * Refuses a write that would leave `user` in a story with no display name. `chosen` was decided
- * from an earlier read of the requesting user, who may since have become a different user.
- */
-export function requireDisplayName(user: UserRow, chosen: NewDisplayName | null): void {
-  if (user.displayName === null && chosen === null) {
-    throw new ApiError("invalid_display_name");
-  }
 }
 
 // An ID that can't be a story ID is an unknown story.
@@ -68,6 +59,11 @@ export async function requireParticipant(
       opening: opening.text,
       openingAuthorId: opening.authorId,
       openingIsMine: opening.authorId === me.userId,
+      missingLegalDocumentAcceptances: await missingStoryLegalDocumentAcceptances(
+        c.env.DB,
+        me.userId,
+        loaded.story.id,
+      ),
     });
   }
 

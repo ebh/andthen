@@ -7,6 +7,7 @@ import { appendPassage } from "../db/storyRepo";
 import { ApiError, parseJsonBody } from "../http/http";
 import { newId } from "../ids";
 import { notifyRoom } from "../http/live";
+import { requireTermsOfServiceLegalDocumentAcceptanceOf } from "../stories/legalDocumentAcceptance";
 import { parseStoryId, requireParticipant, requireStory } from "../stories/storyRequest";
 import { notifyTurnHolder } from "../push/turnPush";
 import type { StoryDeps } from "./stories";
@@ -19,6 +20,7 @@ export function passageRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const body = await parseJsonBody(c, createPassageRequestSchema);
     const loaded = await requireStory(c, storyId);
     const me = await requireParticipant(c, deps, loaded);
+    await requireTermsOfServiceLegalDocumentAcceptanceOf(c.env.DB, me.userId);
     const passage = validatePassage(body.text);
     if (!passage.ok) {
       throw new ApiError("invalid_passage");

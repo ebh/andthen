@@ -13,6 +13,7 @@ import { passageType } from "../../client/logic/passageFieldHeight";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import type { OpeningAndWriters } from "../../client/services/story";
 import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import { keepsFieldFocus, notYetButton, primaryButton } from "../shell/buttonStyles";
 import { RouteButtonLink } from "../shell/RouteButtonLink";
@@ -68,7 +69,9 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
 
     setSubmitting(true);
     void (async () => {
-      const outcome = joinOutcome(await joinStory(storyId, request));
+      const { version } = currentVersion(COPYRIGHT_TERMS_ID);
+      const sent = { ...request, copyrightTermsVersion: version };
+      const outcome = joinOutcome(await joinStory(storyId, sent));
       setSubmitting(false);
       if (outcome.type !== "failed") {
         onJoined();

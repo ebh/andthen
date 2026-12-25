@@ -1,3 +1,4 @@
+import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -5,6 +6,7 @@ import { newStoryState } from "../../shared/turnOrder";
 import type { UserRow } from "./rows";
 import {
   loadPerUserLegalDocumentAcceptances,
+  loadStoryLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
 } from "./legalDocumentAcceptanceRepo";
 import { createStory } from "./storyRepo";
@@ -76,6 +78,32 @@ describe("userRepo", () => {
       await mergeUserInto(db, device, "m2-account");
 
       expect((await findUserByDisplayNameKey(db, "nia"))?.id).toBe("m2-account");
+    });
+
+    it("keeps the legal document acceptances of both users", async () => {
+      await insertUser(db, "m5-account");
+      const device = await userWhoStarted(db, "m5-device", "m5d01", null);
+      await userWhoStarted(db, "m5-other", "m5a01", null);
+      const give = (userId: string, id: string, storyId: string | null) =>
+        saveLegalDocumentAcceptance(db, {
+          id,
+          userId,
+          legalDocumentId: storyId === null ? "terms-of-service" : "copyright-terms/equal-shares",
+          version: 1,
+          storyId,
+          acceptedAt: 1,
+        });
+      await give("m5-account", "m5-account-terms", null);
+      await give("m5-account", "m5-account-story", "m5a01");
+      await give("m5-device", "m5-device-terms", null);
+      await give("m5-device", "m5-device-story", "m5d01");
+
+      expect(await mergeUserInto(db, device, "m5-account")).toBe(true);
+
+      expect(await loadPerUserLegalDocumentAcceptances(db, "m5-account")).toHaveLength(2);
+      expect(await loadStoryLegalDocumentAcceptances(db, "m5-account", "m5a01")).toHaveLength(1);
+      // The device user's own, and the one written when they started the story.
+      expect(await loadStoryLegalDocumentAcceptances(db, "m5-account", "m5d01")).toHaveLength(2);
     });
 
     it("changes nothing when repeated", async () => {
@@ -248,6 +276,7 @@ async function userWhoStarted(
     creator: { id: `p-${id}`, position: 0, userId: id },
     displayName: name === null ? null : { displayName: name, displayNameKey: name.toLowerCase() },
     opening: { id: `o-${id}`, text: "Once." },
+    legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(id, storyId, 1),
   });
 
   return userOf(db, id);

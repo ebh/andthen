@@ -35,6 +35,7 @@ import type {
   NewParticipant,
   RejoinStoryInput,
 } from "./typeSchemas";
+import { insertStoryLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
 import { findUserByDisplayNameKey } from "./userRepo";
 
 /** The two D1 methods the repo uses, so a test can hand it a stand-in. */
@@ -136,12 +137,12 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
 }
 
 /**
- * Inserts a story with its creator and opening passage, and gives the creator's user their display
- * name when `displayName` is set. Nothing is written for `id_taken`, so the caller retries with a
- * new ID, or for `name_taken`.
+ * Inserts a story with its creator, their legal document acceptance and the opening passage, and
+ * gives the creator's user their display name when `displayName` is set. Nothing is written for
+ * `id_taken`, so the caller retries with a new ID, or for `name_taken`.
  */
 export async function createStory(db: Db, input: CreateStoryInput): Promise<CreateStoryResult> {
-  const { storyId, now, state, creator, displayName, opening } = input;
+  const { storyId, now, state, creator, displayName, opening, legalDocumentAcceptance } = input;
 
   try {
     await db.batch([
@@ -160,6 +161,12 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
         ),
       insertParticipant(db, storyId, state.turnVersion, creator, now),
       takeDisplayName(db, storyId, creator, displayName),
+      insertStoryLegalDocumentAcceptance(
+        db,
+        legalDocumentAcceptance,
+        creator.id,
+        state.turnVersion,
+      ),
       db
         .prepare(
           `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
@@ -226,25 +233,33 @@ export async function saveTurn(
 }
 
 /**
- * Adds a participant, gives their user the display name when `displayName` is set, and saves the
- * turn state their join produced. `refused` when the story moved on or already has
- * MAX_PARTICIPANTS; nothing is written then, so the route tells the two apart.
+ * Adds a participant with their legal document acceptance, gives their user the display name when
+ * `displayName` is set, and saves the turn state their join produced. `refused` when the story
+ * moved on or already has MAX_PARTICIPANTS; nothing is written then, so the route tells the two
+ * apart.
  */
 export async function addParticipant(
   db: Db,
   input: AddParticipantInput,
 ): Promise<AddParticipantResult> {
   const { storyId, loadedVersion, next, participant, displayName, joinedAt } = input;
+  const { legalDocumentAcceptance } = input;
 
   try {
     const results = await db.batch([
       insertParticipant(db, storyId, loadedVersion, participant, joinedAt),
       takeDisplayName(db, storyId, participant, displayName),
+      insertStoryLegalDocumentAcceptance(
+        db,
+        legalDocumentAcceptance,
+        participant.id,
+        loadedVersion,
+      ),
       // The insert can refuse alone (a full story), and the turn must not move without a joiner.
       updateTurn(db, storyId, loadedVersion, next, participant.id),
     ]);
 
-    return changesAt(results, 2) === 1 ? "saved" : "refused";
+    return changesAt(results, results.length - 1) === 1 ? "saved" : "refused";
   } catch (error) {
     // The batch is atomic, so a failed one leaves nothing behind. See `createStory`.
     if (await isHeldByAnotherUser(db, displayName, participant.userId)) {
@@ -281,11 +296,13 @@ export async function leaveStory(db: Db, input: LeaveStoryInput): Promise<boolea
 
 /**
  * Brings a participant who left back into the story, at the end of the turn order, and saves the
- * turn that follows. False when the story moved on or already has MAX_PARTICIPANTS; nothing is
- * written then, so the route tells the two apart.
+ * turn that follows, with their legal document acceptance when there is one to write. False when
+ * the story moved on or already has MAX_PARTICIPANTS; nothing is written then, so the route tells
+ * the two apart.
  */
 export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<boolean> {
   const { storyId, loadedVersion, next, participantId, position } = input;
+  const { legalDocumentAcceptance } = input;
 
   const results = await db.batch([
     db
@@ -296,11 +313,21 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
            AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?`,
       )
       .bind(position, participantId, storyId, loadedVersion, storyId, MAX_PARTICIPANTS),
+    ...(legalDocumentAcceptance === null
+      ? []
+      : [
+          insertStoryLegalDocumentAcceptance(
+            db,
+            legalDocumentAcceptance,
+            participantId,
+            loadedVersion,
+          ),
+        ]),
     // The update can refuse alone (a full story), and the turn must not move without the rejoiner.
     updateTurn(db, storyId, loadedVersion, next, participantId),
   ]);
 
-  return changesAt(results, 1) === 1;
+  return changesAt(results, results.length - 1) === 1;
 }
 
 /**

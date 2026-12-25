@@ -12,6 +12,7 @@ import {
   saveLastReadPassage,
   type Db,
 } from "./storyRepo";
+import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { findUserByDisplayNameKey } from "./userRepo";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { insertUser } from "../testing/users";
@@ -67,6 +68,7 @@ describe("storyRepo", () => {
       creator,
       displayName: { displayName: "Ana", displayNameKey: "ana" },
       opening: { id: "c0", text: "Once." },
+      legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("u0", "lv001", 1),
     });
     await testEnv.env.DB.prepare(
       `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
@@ -124,6 +126,7 @@ describe("storyRepo", () => {
         creator: { id: "nt-p0", position: 0, userId: "nt-creator" },
         displayName: { displayName: "TAKEN", displayNameKey: "taken" },
         opening: { id: "nt-o0", text: "Once." },
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("nt-creator", "nt001", 1),
       });
 
       expect(result).toBe("name_taken");
@@ -141,6 +144,7 @@ describe("storyRepo", () => {
         creator: { id: "aj-p0", position: 0, userId: "aj-ana" },
         displayName: { displayName: "Dee", displayNameKey: "dee" },
         opening: { id: "aj-o0", text: "Once." },
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("aj-ana", "aj001", 1),
       });
 
       const result = await addParticipant(testEnv.env.DB, {
@@ -150,6 +154,7 @@ describe("storyRepo", () => {
         participant: { id: "aj-p1", position: 1, userId: "aj-ben" },
         displayName: { displayName: "cal", displayNameKey: "cal" },
         joinedAt: 2,
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("aj-ben", "aj001", 2),
       });
 
       expect(result).toBe("name_taken");
@@ -182,6 +187,7 @@ describe("storyRepo", () => {
         creator: { id: "sj-p0", position: 0, userId: "sj-ana" },
         displayName: { displayName: "Sjana", displayNameKey: "sjana" },
         opening: { id: "sj-o0", text: "Once." },
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("sj-ana", "sj001", 1),
       });
 
       const result = await addParticipant(db, {
@@ -191,6 +197,7 @@ describe("storyRepo", () => {
         participant: { id: "sj-p1", position: 1, userId: "sj-ben" },
         displayName: { displayName: "Sjben", displayNameKey: "sjben" },
         joinedAt: 2,
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("sj-ben", "sj001", 2),
       });
 
       expect(result).toBe("saved");
@@ -214,6 +221,7 @@ async function twoParticipants(db: D1Database, storyId: string, leftAt: number |
     creator: { id: `${storyId}-p0`, position: 0, userId: `${storyId}-ana` },
     displayName: null,
     opening: { id: `${storyId}-o0`, text: "Once." },
+    legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(`${storyId}-ana`, storyId, 1),
   });
   await db
     .prepare(

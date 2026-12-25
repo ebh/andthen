@@ -88,7 +88,7 @@ describe("error mapping", () => {
   it("maps a 409 story_full to its code", async () => {
     stubFetch(jsonResponse(409, { error: "story_full" }));
 
-    expect(await joinStory("abc12", { displayName: "Sam" })).toEqual({
+    expect(await joinStory("abc12", { copyrightTermsVersion: 1, displayName: "Sam" })).toEqual({
       ok: false,
       failure: { type: "rejected", status: 409, code: "story_full" },
     });
@@ -210,14 +210,14 @@ describe("API level header", () => {
     ["listMyStories", () => listMyStories(), "GET", "/api/stories"],
     [
       "createStory",
-      () => createStory({ displayName: "Ana", opening: "Once." }),
+      () => createStory({ copyrightTermsVersion: 1, displayName: "Ana", opening: "Once." }),
       "POST",
       "/api/stories",
     ],
     ["fetchStory", () => fetchStory("abc12"), "GET", "/api/stories/abc12"],
     [
       "joinStory",
-      () => joinStory("abc12", { displayName: "Sam" }),
+      () => joinStory("abc12", { copyrightTermsVersion: 1, displayName: "Sam" }),
       "POST",
       "/api/stories/abc12/participants",
     ],

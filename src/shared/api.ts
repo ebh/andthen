@@ -16,11 +16,15 @@ const turnVersionSchema = z.number().int().nonnegative();
 /** A stored story ID: valid and already lowercase. */
 export const storyIdSchema = z.string().refine((id) => normaliseStoryId(id) === id);
 
+const copyrightTermsVersionSchema = z.number().int().positive();
+
 /**
  * `displayName` is the user's one name across stories: required while the user has none (see
- * `GET /api/users/me`) and refused once they have one.
+ * `GET /api/users/me`) and refused once they have one. `copyrightTermsVersion` is the version of the
+ * copyright terms the user accepts for this story by sending the request.
  */
 export const createStoryRequestSchema = z.object({
+  copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
   opening: z.string(),
 });
@@ -29,8 +33,11 @@ export type CreateStoryRequest = z.infer<typeof createStoryRequestSchema>;
 export const createStoryResponseSchema = z.object({ storyId: storyIdSchema });
 export type CreateStoryResponse = z.infer<typeof createStoryResponseSchema>;
 
-/** `displayName` follows the same rule as in `createStoryRequestSchema`. */
-export const joinRequestSchema = z.object({ displayName: z.string().optional() });
+/** Both fields follow the same rules as in `createStoryRequestSchema`. */
+export const joinRequestSchema = z.object({
+  copyrightTermsVersion: copyrightTermsVersionSchema,
+  displayName: z.string().optional(),
+});
 export type JoinRequest = z.infer<typeof joinRequestSchema>;
 
 /** The new participant's ID: the `me` the story view will report for this browser. */
@@ -51,6 +58,15 @@ export type CreatePassageRequest = z.infer<typeof createPassageRequestSchema>;
 /** The new passage's ID. */
 export const createPassageResponseSchema = z.object({ passageId: idSchema });
 export type CreatePassageResponse = z.infer<typeof createPassageResponseSchema>;
+
+/**
+ * `copyrightTermsVersion` is needed only from someone with no legal document acceptance of the
+ * current copyright terms for this story, which the `left_story` body says.
+ */
+export const rejoinRequestSchema = z.strictObject({
+  copyrightTermsVersion: copyrightTermsVersionSchema.optional(),
+});
+export type RejoinRequest = z.infer<typeof rejoinRequestSchema>;
 
 /** The body of a route that takes no input. Anything else in it is refused. */
 export const emptyRequestSchema = z.strictObject({});
@@ -314,6 +330,8 @@ export const errorCodeSchema = z.enum([
   "client_outdated", // the client's API level is below the Worker's minimum; it must update
   "invalid_session_token", // a session token was sent and is expired, forged, for another origin or malformed
   "cannot_block_self", // a user asked to block themselves
+  // The user has not accepted the current terms of service, or the copyright terms sent are not current.
+  "legal_document_acceptance_missing",
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -326,6 +344,8 @@ export type PlainErrorCode = z.infer<typeof plainErrorCodeSchema>;
  * story's opening passage and its author's user ID (omitted by an older Worker), so the page can
  * offer to rejoin without a second request. `participantId` is the caller's own (omitted by an older
  * Worker), so that the device can forget the draft of the person who left and nobody else's.
+ * `missingLegalDocumentAcceptances` lists the copyright terms version the caller must accept to
+ * rejoin this story, and is empty when they need none. An older Worker omits it, which means none.
  */
 export const leftStoryErrorBodySchema = z.object({
   error: z.literal("left_story"),
@@ -334,6 +354,7 @@ export const leftStoryErrorBodySchema = z.object({
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
   openingIsMine: z.boolean().optional(),
+  missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;
 

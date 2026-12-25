@@ -9,14 +9,14 @@ What the routes promise, and the choices behind them that no single file shows. 
 | Route                                                    | Success                               | Who may call it, and what to know                                                                              |
 | -------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `GET /api/stories`                                       | 200 `{stories, nextCursor}`           | Anyone; no user gets an empty list. See "Your stories".                                                        |
-| `POST /api/stories`                                      | 201 `{storyId}`                       | Anyone. Creates the user. See "Display names".                                                                 |
+| `POST /api/stories`                                      | 201 `{storyId}`                       | Anyone who has accepted the terms of service. See "Display names" and "Legal document acceptances".            |
 | `GET /api/stories/:storyId`                              | 200 `StoryView`                       | Participant.                                                                                                   |
-| `POST /api/stories/:storyId/participants`                | 201 `{participantId}`                 | Anyone not yet in the story. Creates the user. See "Joining, leaving and rejoining".                           |
-| `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | Turn holder.                                                                                                   |
+| `POST /api/stories/:storyId/participants`                | 201 `{participantId}`                 | Anyone not yet in the story who has accepted the terms of service. See "Joining, leaving and rejoining".       |
+| `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | Turn holder who has accepted the terms of service.                                                             |
 | `PUT /api/stories/:storyId/last-read-passage`            | 204                                   | Participant. Only moves forward; a passage no further on still answers 204. A passage of another story is 404. |
 | `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                        |
 | `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                   |
-| `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story.                                                                                     |
+| `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".         |
 | `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, s, s]}`        | Turn holder. The body is ignored. See "Suggestions".                                                           |
 | `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                               |
 | `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing.                                     |
@@ -36,7 +36,7 @@ The `Location` of a participant, a passage, a block or a legal document acceptan
 
 ## Errors
 
-An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Two carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `not_participant` from any other route is the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
+An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Two carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, including the copyright terms still to accept, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `not_participant` from any other route is the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
 
 A write to a story is checked in this order, and the first failure answers:
 
@@ -48,21 +48,22 @@ A write to a story is checked in this order, and the first failure answers:
 6. JSON and shape: 400
 7. the story exists: 404
 8. the caller is a participant: 403
-9. content: 400
-10. turn rules: 403 or 409
-11. the guarded write: 409
+9. the legal document acceptances: 403 `legal_document_acceptance_missing` (the terms of service first, then the copyright terms)
+10. content: 400
+11. turn rules: 403 or 409
+12. the guarded write: 409
 
 Steps 1 to 4 run before every mutating route. Where the other routes differ:
 
 - **The user is resolved where the route first needs them,** which is step 8 on most story routes and before the body on `PUT /api/users/me/account`. That is when a rejected session token answers 401 and a malformed `X-Device-Token` 400.
 - **The two push `PUT`s check the body first,** and an ID that is not the hash of what the body holds is 400, not 404.
+- **Starting a story, joining, rejoining and adding a passage are the only writes with step 9.** A request with no user has accepted nothing, so none of them creates a user. A rejoin checks after `not_participant`, `already_joined` and `story_full`.
 - **A join checks that a display name was sent when one is needed, and is valid, before it looks at who is in the story.**
 
-Three answers look like mistakes and are not:
+Two answers look like mistakes and are not:
 
 - **A malformed body is 400 even for a story that doesn't exist,** because the body is parsed before the story is looked up.
 - **A story that waits answers a passage that names the current turn with 403 `not_your_turn` and a skip with 409 `stale_turn`.** Nobody holds the turn, so the writer has none; the skipper's page showed a turn that is gone.
-- **A join or a new story that is refused may still have created the user.** That is harmless: the user is in no story and has no name, and a retry reuses it.
 
 Two answers tell a stranger something, and both are accepted. An unknown story is 404 and one you aren't in is 403, so a story's existence can be probed ("Accepted risks" in `docs/deployment.md`). `name_taken` says that a display name is in use.
 
@@ -137,10 +138,12 @@ A user sends `displayName` with their first story or join, and never again. Send
 
 - **Only the current version of a `per-user` legal document can be accepted.** Anything else is 400, so nobody accepts a text that no longer applies.
 - **Rows are only ever added,** and a repeat adds another. They are the record of what a user agreed to.
-- **Nothing refuses a write for a missing one yet.** The screens that ask add the refusal: [#73](https://github.com/ebh/andthen/issues/73) for the terms of service and [#74](https://github.com/ebh/andthen/issues/74) for copyright terms, which also records the story.
+- **The terms of service are accepted once per user,** with `POST /api/users/me/legal-document-acceptances`. Until the current version is accepted, starting a story, joining, rejoining and adding a passage are refused. Nothing else is, so anyone can always read, skip and leave.
+- **The copyright terms are accepted once per story,** by `copyrightTermsVersion` in the request that starts or joins it. A version that is not the current one is refused with the same code. The row is written in the batch that writes the participant, so a new participant is never written without it. Older participants have none.
 
 ## Joining, leaving and rejoining
 
+- **A rejoin needs `copyrightTermsVersion` only from a user with no legal document acceptance of the current copyright terms for that story.** The `left_story` body lists what is still needed. A writer who stays in a story is never asked.
 - **A leaver keeps their row,** so the join route answers `already_joined` and the way back is `rejoin`. Their last read passage is cleared. Every other route that needs a participant answers 403 `left_story`.
 - **A story with nobody left in it stays open.** Anyone with the link can join and take the turn.
 - **A story holds `MAX_PARTICIPANTS` writers,** because each can hold the turn for a whole turn window. One who left frees their place.

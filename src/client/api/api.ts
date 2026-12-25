@@ -29,6 +29,7 @@ import {
   type VapidPublicKeyResponse,
   type StoreAppPushTokenRequest,
   type PushSubscriptionRequest,
+  type RejoinRequest,
   type SaveLastReadPassageRequest,
   type StoryView,
   type SuggestionsResponse,
@@ -135,8 +136,11 @@ export function leaveStory(storyId: string): Promise<ApiResult<null>> {
   return call(`${storyPath(storyId)}/leave`, postJson({}), noBodySchema);
 }
 
-export function rejoinStory(storyId: string): Promise<ApiResult<null>> {
-  return call(`${storyPath(storyId)}/rejoin`, postJson({}), noBodySchema);
+export function rejoinStory(
+  storyId: string,
+  request: RejoinRequest = {},
+): Promise<ApiResult<null>> {
+  return call(`${storyPath(storyId)}/rejoin`, postJson(request), noBodySchema);
 }
 
 export function requestSuggestions(storyId: string): Promise<ApiResult<SuggestionsResponse>> {

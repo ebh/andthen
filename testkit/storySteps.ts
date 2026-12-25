@@ -1,16 +1,19 @@
 import { z } from "zod";
 
 import {
+  createLegalDocumentAcceptanceResponseSchema,
   createPassageResponseSchema,
   createStoryResponseSchema,
   joinResponseSchema,
   storyViewSchema,
+  type CreateLegalDocumentAcceptanceRequest,
   type CreatePassageRequest,
   type CreateStoryRequest,
   type JoinRequest,
   type SkipRequest,
   type StoryView,
 } from "../src/shared/api.ts";
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../src/shared/legalDocuments.ts";
 
 // This module runs under Vitest, Playwright and Maestro's JavaScript engine, so it imports none of
 // them and uses only what every engine has: `Request`, `Response`, JSON and Promises. Maestro has
@@ -26,9 +29,14 @@ export interface StoryStepsOptions {
 }
 
 export interface StorySteps {
-  /** Starts a story and returns its ID. `displayName` is sent only by a user who has none. */
+  /** Accepts the current terms of service, which starting, joining and writing need. */
+  acceptTerms: () => Promise<void>;
+  /**
+   * Starts a story and returns its ID, accepting the terms of service and the copyright terms first.
+   * `displayName` is sent only by a user who has none.
+   */
   start: (opening: string, displayName?: string) => Promise<string>;
-  /** Joins a story and returns the new participant's ID. */
+  /** As `start`, for joining a story: returns the new participant's ID. */
   join: (storyId: string, displayName?: string) => Promise<string>;
   read: (storyId: string) => Promise<StoryView>;
   /** Adds a passage at the turn version the story shows now, and returns the passage's ID. */
@@ -77,18 +85,39 @@ export function storySteps({ origin, send }: StoryStepsOptions): StorySteps {
   const read = async (storyId: string): Promise<StoryView> =>
     storyViewSchema.parse(await get(`/api/stories/${storyId}`, 200));
 
+  const acceptTerms = async (): Promise<void> => {
+    const body: CreateLegalDocumentAcceptanceRequest = {
+      legalDocumentId: "terms-of-service",
+      version: currentVersion("terms-of-service").version,
+    };
+    createLegalDocumentAcceptanceResponseSchema.parse(
+      await post("/api/users/me/legal-document-acceptances", 201, body),
+    );
+  };
+
+  const copyrightTermsVersion = currentVersion(COPYRIGHT_TERMS_ID).version;
+
   return {
+    acceptTerms,
     read,
 
     start: async (opening, displayName) => {
-      const body: CreateStoryRequest =
-        displayName === undefined ? { opening } : { displayName, opening };
+      await acceptTerms();
+      const body: CreateStoryRequest = {
+        copyrightTermsVersion,
+        ...(displayName !== undefined && { displayName }),
+        opening,
+      };
 
       return createStoryResponseSchema.parse(await post("/api/stories", 201, body)).storyId;
     },
 
     join: async (storyId, displayName) => {
-      const body: JoinRequest = displayName === undefined ? {} : { displayName };
+      await acceptTerms();
+      const body: JoinRequest = {
+        copyrightTermsVersion,
+        ...(displayName !== undefined && { displayName }),
+      };
 
       return joinResponseSchema.parse(await post(`/api/stories/${storyId}/participants`, 201, body))
         .participantId;

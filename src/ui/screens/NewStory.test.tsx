@@ -88,7 +88,9 @@ describe("NewStory", () => {
     expect(starting).toHaveAttribute("aria-busy", "true");
     expect(opening).toHaveAttribute("readonly");
     await user.click(starting);
-    expect(api.sent).toEqual([{ displayName: "Ada", opening: "It began. " }]);
+    expect(api.sent).toEqual([
+      { copyrightTermsVersion: 1, displayName: "Ada", opening: "It began. " },
+    ]);
     refused(jsonResponse(500, { error: "internal_error" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(opening).toHaveValue("It began. ");
@@ -117,7 +119,11 @@ describe("NewStory", () => {
     await waitFor(() => {
       expect(replace).toHaveBeenCalledExactlyOnceWith("/abc12");
     });
-    expect(api.sent.at(-1)).toEqual({ displayName: "Ada L", opening: "It began. Slowly." });
+    expect(api.sent.at(-1)).toEqual({
+      copyrightTermsVersion: 1,
+      displayName: "Ada L",
+      opening: "It began. Slowly.",
+    });
     expect(openingDraft.read(null)).toBe("");
   });
 
@@ -156,7 +162,7 @@ describe("NewStory", () => {
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith("/abc12");
     });
-    expect(api.sent).toEqual([{ opening: "x".repeat(280) }]);
+    expect(api.sent).toEqual([{ copyrightTermsVersion: 1, opening: "x".repeat(280) }]);
   });
 
   // Pins that a writer who goes away and comes back finds their words, and a story still on its way,

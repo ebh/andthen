@@ -201,7 +201,10 @@ describe("Story", () => {
     await user.click(joiningButton);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(api.sent("join")).toEqual([
-      { url: "/api/stories/abc12/participants", body: JSON.stringify({ displayName: "Sam" }) },
+      {
+        url: "/api/stories/abc12/participants",
+        body: JSON.stringify({ displayName: "Sam", copyrightTermsVersion: 1 }),
+      },
     ]);
 
     // The name is taken: the message beside the field has the sign-in, and the writer can try another.
@@ -266,7 +269,7 @@ describe("Story", () => {
     // The server calls that name invalid, so the form has lost it elsewhere and asks again.
     const name = await screen.findByLabelText("Your name");
     expect(screen.getByRole("alert")).toHaveTextContent("Check your name and try again.");
-    expect(api.sent("join")[0]?.body).toBe("{}");
+    expect(api.sent("join")[0]?.body).toBe(JSON.stringify({ copyrightTermsVersion: 1 }));
     expect(api.sent("me")).toHaveLength(3);
 
     // Anything else that goes wrong shows by the button, and the join can be tried again.
@@ -286,7 +289,9 @@ describe("Story", () => {
       "href",
       "/new-story",
     );
-    expect(api.sent("join")[1]?.body).toBe(JSON.stringify({ displayName: "Sam" }));
+    expect(api.sent("join")[1]?.body).toBe(
+      JSON.stringify({ displayName: "Sam", copyrightTermsVersion: 1 }),
+    );
   });
 
   // Pins what someone may see before they join: the opening, as plain text, and who is writing. A

@@ -112,6 +112,7 @@ const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_session_token: 401,
   no_one_to_skip_to: 409,
   ai_rate_limited: 429,
+  too_many_reports: 429,
   ai_unavailable: 503,
   internal_error: 500,
 };

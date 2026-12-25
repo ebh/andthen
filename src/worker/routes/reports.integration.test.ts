@@ -24,6 +24,9 @@ const report = (
   reason: ReportReason = "copied_work",
 ) => browser.post(`/api/stories/${storyId}/reports`, { passageId, reason });
 
+const suggestionReport = (browser: Browser, storyId: string, suggestionText: string) =>
+  browser.post(`/api/stories/${storyId}/reports`, { suggestionText, reason: "sexual_content" });
+
 async function reportId(response: Response): Promise<string> {
   return createReportResponseSchema.parse(await response.json()).reportId;
 }
@@ -291,5 +294,172 @@ describe("the email for a report", () => {
 
     expect(first.status).toBe(201);
     expect(errors()).toEqual([["Report email not sent", { reportId: id, code: "not_configured" }]]);
+  });
+});
+
+describe("reporting a suggestion", () => {
+  let testEnv: TestEnv;
+  const clock: Clock = { now: T0 };
+  const app = createTestApp(clock);
+  const mailer = createFakeReportMailer();
+  // A story ID of its own, as `app` counts from the start too.
+  const mailed = createTestApp(
+    clock,
+    () => "sgml1",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    mailer,
+  );
+
+  beforeAll(async () => {
+    testEnv = await createTestEnv();
+  });
+
+  afterAll(async () => {
+    await testEnv.dispose();
+  });
+
+  const newBrowser = () => createBrowser(app, testEnv.env);
+
+  async function stored(storyId: string) {
+    const result = await testEnv.env.DB.prepare(
+      `SELECT passage_id AS passageId, suggestion_text AS suggestionText, status
+       FROM reports WHERE story_id = ? ORDER BY created_at, id`,
+    )
+      .bind(storyId)
+      .all();
+
+    return result.results;
+  }
+
+  async function storyOf(name: string) {
+    const writer = newBrowser();
+    const storyId = await createStory(writer, nameInTest(name));
+
+    return { writer, storyId };
+  }
+
+  it("stores the text trimmed, and a repeat is a report of its own", async () => {
+    const { writer, storyId } = await storyOf("Sug-stored");
+
+    const first = await suggestionReport(writer, storyId, "  A knock.  ");
+    const repeat = await suggestionReport(writer, storyId, "A knock.");
+
+    expect([first.status, repeat.status]).toEqual([201, 201]);
+    const id = await reportId(first);
+    expect(first.headers.get("Location")).toBe(`/api/stories/${storyId}/reports/${id}`);
+    expect(await reportId(repeat)).not.toBe(id);
+    const row = { passageId: null, suggestionText: "A knock.", status: "open" };
+    expect(await stored(storyId)).toEqual([row, row]);
+  });
+
+  // The holder of the turn is whoever asked, but the turn may have moved on since.
+  it("takes it from a participant who doesn't hold the turn, and from nobody else", async () => {
+    const { writer, storyId } = await storyOf("Sug-turn");
+    const joiner = newBrowser();
+    await joinStory(joiner, storyId, nameInTest("Sug-turn-joiner"));
+    const holderId = (await readStory(writer, storyId)).turn.holderId;
+    const waiting = holderId === (await readStory(joiner, storyId)).me ? writer : joiner;
+
+    expect((await suggestionReport(waiting, storyId, "A knock.")).status).toBe(201);
+    const stranger = await suggestionReport(newBrowser(), storyId, "A knock.");
+    expect(stranger.status).toBe(403);
+    expect(await readError(stranger)).toBe("not_participant");
+    expect(await stored(storyId)).toHaveLength(1);
+  });
+
+  it.each([
+    ["empty", ""],
+    ["blank", "   "],
+    ["one character over a passage", "😀".repeat(281)],
+  ])("refuses text that is %s", async (kind, text) => {
+    const { writer, storyId } = await storyOf(`Sug-${kind.slice(0, 5)}`);
+
+    const response = await suggestionReport(writer, storyId, text);
+
+    expect(response.status).toBe(400);
+    expect(await readError(response)).toBe("bad_request");
+    expect(await stored(storyId)).toEqual([]);
+  });
+
+  it("takes text as long as a passage, counted as passages are", async () => {
+    const { writer, storyId } = await storyOf("Sug-long");
+
+    expect((await suggestionReport(writer, storyId, "😀".repeat(280))).status).toBe(201);
+  });
+
+  it.each([
+    ["both", { passageId: "x", suggestionText: "A knock.", reason: "other" }],
+    ["neither", { reason: "other" }],
+  ])("refuses a body with %s a passage and a suggestion", async (kind, body) => {
+    const { writer, storyId } = await storyOf(`Sug-${kind}`);
+
+    const response = await writer.post(`/api/stories/${storyId}/reports`, body);
+
+    expect(response.status).toBe(400);
+    expect(await stored(storyId)).toEqual([]);
+  });
+
+  it("takes ten an hour from one user in one story, and counts no passage", async () => {
+    const { writer, storyId } = await storyOf("Sug-limit");
+    const joiner = newBrowser();
+    await joinStory(joiner, storyId, nameInTest("Sug-limit-joiner"));
+    const [opening] = (await readStory(joiner, storyId)).passages;
+    const second = newBrowser();
+    const otherStory = await createStory(second, nameInTest("Sug-limit-other"));
+    await joinStory(joiner, otherStory);
+    expect((await report(joiner, storyId, opening?.id ?? "")).status).toBe(201);
+    clock.now = T0;
+    for (let sent = 0; sent < 10; sent += 1) {
+      expect((await suggestionReport(joiner, storyId, "A knock.")).status).toBe(201);
+    }
+
+    clock.now = T0 + 60 * 60 * 1000 - 1;
+    const over = await suggestionReport(joiner, storyId, "A knock.");
+
+    expect(over.status).toBe(429);
+    expect(await readError(over)).toBe("too_many_reports");
+    expect(await stored(storyId)).toHaveLength(11);
+    // Neither another story, another user nor a report of a passage is held back.
+    expect((await suggestionReport(joiner, otherStory, "A knock.")).status).toBe(201);
+    expect((await suggestionReport(writer, storyId, "A knock.")).status).toBe(201);
+    expect((await report(joiner, storyId, opening?.id ?? "")).status).toBe(200);
+    // Closing a report frees no place.
+    await testEnv.env.DB.prepare("UPDATE reports SET status = 'closed' WHERE story_id = ?")
+      .bind(storyId)
+      .run();
+    expect((await suggestionReport(joiner, storyId, "A knock.")).status).toBe(429);
+
+    clock.now = T0 + 60 * 60 * 1000;
+    expect((await suggestionReport(joiner, storyId, "A knock.")).status).toBe(201);
+    clock.now = T0;
+  });
+
+  it("lets no more than ten through when they arrive together", async () => {
+    const { writer, storyId } = await storyOf("Sug-race");
+
+    const responses = await Promise.all(
+      Array.from({ length: 13 }, () => suggestionReport(writer, storyId, "A knock.")),
+    );
+
+    expect(responses.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([
+      ...Array<number>(10).fill(201),
+      ...Array<number>(3).fill(429),
+    ]);
+    expect(await stored(storyId)).toHaveLength(10);
+  });
+
+  it("emails each one, with its text", async () => {
+    const writer = createBrowser(mailed, testEnv.env);
+    const storyId = await createStory(writer, nameInTest("Sug-mail"));
+
+    const id = await reportId(await suggestionReport(writer, storyId, "A knock."));
+
+    await Promise.all(writer.backgroundWork);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]?.text).toContain(`close ${id}`);
+    expect(mailer.sent[0]?.text).toContain("> A knock.");
   });
 });

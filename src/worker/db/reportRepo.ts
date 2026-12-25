@@ -8,7 +8,13 @@ import {
   type ReportedPassageRow,
 } from "./rows";
 import type { Db } from "./storyRepo";
-import type { CreatedReport, NewReport, ReportsPage, ReportsPageQuery } from "./typeSchemas";
+import type {
+  CreatedReport,
+  NewReport,
+  NewSuggestionReport,
+  ReportsPage,
+  ReportsPageQuery,
+} from "./typeSchemas";
 
 /** The passage, when it is in the story and not removed. */
 export async function findReportablePassage(
@@ -60,11 +66,44 @@ export async function createReport(db: Db, input: NewReport): Promise<CreatedRep
   return row === undefined ? null : { id: row.id, created: inserted?.meta.changes === 1 };
 }
 
+/**
+ * Reports a suggestion. False when the user has `limit` reports of suggestions from this story in
+ * the window, and nothing is written then. The count and the insert are one statement, so
+ * concurrent reports can't both see room for one more.
+ */
+export async function createSuggestionReport(db: Db, input: NewSuggestionReport): Promise<boolean> {
+  const { id, reporterId, storyId, suggestionText, reason, createdAt, windowMs, limit } = input;
+
+  const result = await db
+    .prepare(
+      `INSERT INTO reports (id, reporter_id, story_id, suggestion_text, reason, status, created_at)
+       SELECT ?, ?, ?, ?, ?, 'open', ?
+       WHERE (SELECT COUNT(*) FROM reports
+              WHERE reporter_id = ? AND story_id = ? AND suggestion_text IS NOT NULL
+                AND created_at > ?) < ?`,
+    )
+    .bind(
+      id,
+      reporterId,
+      storyId,
+      suggestionText,
+      reason,
+      createdAt,
+      reporterId,
+      storyId,
+      createdAt - windowMs,
+      limit,
+    )
+    .run();
+
+  return result.meta.changes === 1;
+}
+
 // The one query that reads a passage's text whether or not it was removed.
 const OPEN_REPORTS = `SELECT r.id, r.reporter_id AS reporterId, r.story_id AS storyId, r.reason,
-    r.created_at AS createdAt, r.passage_id AS passageId, p.author_id AS authorId, p.text,
-    p.created_at AS passageCreatedAt
-  FROM reports r JOIN passages p ON p.id = r.passage_id
+    r.created_at AS createdAt, r.passage_id AS passageId, r.suggestion_text AS suggestionText,
+    p.author_id AS authorId, p.text, p.created_at AS passageCreatedAt
+  FROM reports r LEFT JOIN passages p ON p.id = r.passage_id
   WHERE r.status = 'open'`;
 
 /** The report while it is open, with what it is about. */

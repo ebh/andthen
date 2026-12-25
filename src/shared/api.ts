@@ -319,10 +319,22 @@ export const reportReasonSchema = z.enum([
 ]);
 export type ReportReason = z.infer<typeof reportReasonSchema>;
 
-export const createReportRequestSchema = z.object({
-  passageId: idSchema,
-  reason: reportReasonSchema,
-});
+/**
+ * A report of a passage, or of an AI suggestion, whose text travels with it because suggestions
+ * are not stored. A body with both, or with neither, matches neither shape.
+ */
+export const createReportRequestSchema = z.union([
+  z.object({
+    passageId: idSchema,
+    suggestionText: z.undefined().optional(),
+    reason: reportReasonSchema,
+  }),
+  z.object({
+    passageId: z.undefined().optional(),
+    suggestionText: z.string(),
+    reason: reportReasonSchema,
+  }),
+]);
 export type CreateReportRequest = z.infer<typeof createReportRequestSchema>;
 
 export const createReportResponseSchema = z.object({ reportId: idSchema });
@@ -357,6 +369,8 @@ export const errorCodeSchema = z.enum([
   "text_not_allowed",
   // The user is suspended for breaking the terms of service: they can't write in any story.
   "user_suspended",
+  // The user has sent as many reports of suggestions from this story as an hour allows.
+  "too_many_reports",
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

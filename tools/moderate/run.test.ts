@@ -294,6 +294,25 @@ describe("pnpm moderate", () => {
     expect(result.output).toContain("Couldn’t reach http://localhost:8790. Is `pnpm dev` running?");
   });
 
+  it("lists a suggestion's report as unverified, with its text quoted", async () => {
+    const suggestion: OpenReport = {
+      id: ID,
+      reason: "other",
+      createdAt: 0,
+      storyId: "abc12",
+      reporterId: "44444444-4444-4444-8444-444444444444",
+      suggestionText: "a\u001B[31mb\nsecond",
+    };
+
+    const result = await run(["--env", "local", "reports"], { answers: [page([suggestion])] });
+
+    expect(result.output).toContain(
+      "  Story abc12\n  A suggestion, as the reporter’s app sent it: it can’t be verified\n  Reporter",
+    );
+    expect(result.output).toContain("  > a[31mb\n  > second");
+    expect(result.output).not.toContain("Passage");
+  });
+
   it("says when the answer isn't a list of reports", async () => {
     const result = await run(["--env", "local", "reports"], {
       answers: [new Response("<!doctype html>")],

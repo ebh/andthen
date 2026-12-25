@@ -30,13 +30,29 @@ export async function removePassage(
   return row ?? null;
 }
 
-/** Shows a removed passage again. Its closed reports stay closed. Null when there is none. */
-export async function restorePassage(db: Db, passageId: string): Promise<ChangedStoryRow | null> {
+// Deleting your data removes your passages and empties them, so there is nothing to bring back.
+const AUTHOR_DELETED = `EXISTS (
+  SELECT 1 FROM users WHERE users.id = passages.author_id AND users.deleted_at IS NOT NULL)`;
+
+/**
+ * Shows a removed passage again. Its closed reports stay closed. Null when there is none, and
+ * `author_deleted`, with nothing written, when its author deleted their data.
+ */
+export async function restorePassage(
+  db: Db,
+  passageId: string,
+): Promise<ChangedStoryRow | "author_deleted" | null> {
   const results = await db.batch([
-    db.prepare("UPDATE passages SET removed_at = NULL WHERE id = ?").bind(passageId),
+    db
+      .prepare(`UPDATE passages SET removed_at = NULL WHERE id = ? AND NOT ${AUTHOR_DELETED}`)
+      .bind(passageId),
     selectStoryOf(db, passageId),
+    db.prepare(`SELECT 1 FROM passages WHERE id = ? AND ${AUTHOR_DELETED}`).bind(passageId),
   ]);
   const [row] = rowsAt(results, 1, z.array(changedStoryRowSchema));
+  if (results[2]?.results.length === 1) {
+    return "author_deleted";
+  }
 
   return row ?? null;
 }

@@ -50,6 +50,10 @@ export type ReportsResponse = z.infer<typeof reportsResponseSchema>;
 export const removePassageResponseSchema = z.object({ authorId: z.string() });
 export type RemovePassageResponse = z.infer<typeof removePassageResponseSchema>;
 
+/** The body of a 409 to a restore: the passage's author deleted their data, so no text is left. */
+export const authorDeletedResponseSchema = z.object({ error: z.literal("author_deleted") });
+export type AuthorDeletedResponse = z.infer<typeof authorDeletedResponseSchema>;
+
 /** The body of a 401: the request named no moderator. */
 export const unauthorizedResponseSchema = z.object({ error: z.literal("unauthorized") });
 export type UnauthorizedResponse = z.infer<typeof unauthorizedResponseSchema>;

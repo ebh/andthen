@@ -287,6 +287,17 @@ describe("pnpm moderate", () => {
     expect(result.output).not.toContain("Done");
   });
 
+  it("says why a deleted author's passage can't be restored", async () => {
+    const result = await run(["--env", "local", "restore", ID], {
+      answers: [new Response(null, { status: 409 })],
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.sent).toHaveLength(1);
+    expect(result.output).toContain("Its author deleted their data");
+    expect(result.output).not.toContain("Run the same command again");
+  });
+
   it("says when it can't connect", async () => {
     const result = await run(["--env", "local", "reports"], { answers: [] });
 

@@ -14,6 +14,7 @@ import {
 } from "../shared/api";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../shared/legalDocuments";
 import { TURN_WINDOW_MS } from "../shared/validation";
+import { MODERATION_SECRET } from "./testing/moderator";
 import { signSessionToken, TEST_JWT_KEY } from "./testing/sessionToken";
 
 // The workerd-side socket the harness hands back, which isn't the DOM WebSocket type.
@@ -34,7 +35,9 @@ describe("StoryRoom in workerd", () => {
     const config = await readWranglerConfig();
     // The committed key is a placeholder; the tests sign their tokens with a key made for the run.
     const vars = { ...config.vars, CLERK_JWT_KEY: TEST_JWT_KEY };
-    await server.update({ workers: [{ config: { ...config, vars } }] });
+    // As a secret, so that a `.dev.vars` on the machine can't replace it.
+    const secrets = { MODERATION_SECRET };
+    await server.update({ workers: [{ config: { ...config, vars }, secrets }] });
     const { url } = await server.listen();
     origin = url.origin;
     await server.getWorker().applyD1Migrations("DB");
@@ -84,6 +87,14 @@ describe("StoryRoom in workerd", () => {
       const socket = await openSocket(storyId, cookie);
 
       expect(socket.readyState).toBe(WebSocket.OPEN);
+    });
+  });
+
+  // `timingSafeEqual` is Node's, which workerd provides.
+  describe("moderation secret", () => {
+    it("lets the secret in and no other", async () => {
+      expect((await listReports(MODERATION_SECRET)).status).toBe(200);
+      expect((await listReports(`${MODERATION_SECRET}x`)).status).toBe(401);
     });
   });
 
@@ -335,6 +346,10 @@ describe("StoryRoom in workerd", () => {
     expect(response.status).toBe(201);
 
     return cookieFrom(response.headers.getSetCookie());
+  }
+
+  function listReports(secret: string) {
+    return server.fetch("/api/reports", { headers: { Authorization: `Bearer ${secret}` } });
   }
 
   async function createStory(displayName: string): Promise<{ storyId: string; cookie: string }> {

@@ -8,7 +8,7 @@ import {
   type ReportedPassageRow,
 } from "./rows";
 import type { Db } from "./storyRepo";
-import type { CreatedReport, NewReport } from "./typeSchemas";
+import type { CreatedReport, NewReport, ReportsPage, ReportsPageQuery } from "./typeSchemas";
 
 /** The passage, when it is in the story and not removed. */
 export async function findReportablePassage(
@@ -73,4 +73,47 @@ export async function findOpenReport(db: Db, reportId: string): Promise<ReportDe
   const [row] = z.array(reportDetailsRowSchema).parse(result.results);
 
   return row ?? null;
+}
+
+/** One page of the open reports, oldest first. Null when `after` names no report. */
+export async function listOpenReports(
+  db: Db,
+  { limit, after }: ReportsPageQuery,
+): Promise<ReportsPage | null> {
+  if (after !== null && !(await reportExists(db, after))) {
+    return null;
+  }
+
+  // One more than the page, to tell whether another follows.
+  const rows = await (
+    after === null
+      ? db.prepare(`${OPEN_REPORTS} ORDER BY r.created_at, r.id LIMIT ?`).bind(limit + 1)
+      : db
+          .prepare(
+            `${OPEN_REPORTS} AND (r.created_at, r.id) > (
+               SELECT created_at, id FROM reports WHERE id = ?)
+             ORDER BY r.created_at, r.id LIMIT ?`,
+          )
+          .bind(after, limit + 1)
+  ).all();
+  const found = z.array(reportDetailsRowSchema).parse(rows.results);
+  const reports = found.slice(0, limit);
+
+  return { reports, nextCursor: found.length > limit ? (reports.at(-1)?.id ?? null) : null };
+}
+
+async function reportExists(db: Db, reportId: string): Promise<boolean> {
+  const result = await db.prepare("SELECT id FROM reports WHERE id = ?").bind(reportId).all();
+
+  return result.results.length > 0;
+}
+
+/** False when there is no such report. Closing a closed report changes nothing. */
+export async function closeReport(db: Db, reportId: string): Promise<boolean> {
+  const result = await db
+    .prepare("UPDATE reports SET status = 'closed' WHERE id = ?")
+    .bind(reportId)
+    .run();
+
+  return result.meta.changes === 1;
 }

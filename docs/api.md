@@ -32,6 +32,8 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `PUT /api/store-app-push-tokens/:storeAppPushTokenId`    | 204                                   | Anyone. The ID is the hash of the body's token. See "Push".                                                    |
 | `DELETE /api/store-app-push-tokens/:storeAppPushTokenId` | 204                                   | Anyone. Removes only the caller's own, and answers 204 when there is none.                                     |
 | `GET /api/health`                                        | 200 `{status: "ok"}`                  | Anyone, at any API level. Runs one D1 query.                                                                   |
+| `GET /api/reports`                                       | 200 `{reports, nextCursor}`           | The owner. Open reports, oldest first. See "Moderation".                                                       |
+| `POST /api/reports/:reportId/close`                      | 204                                   | The owner. Safe to repeat.                                                                                     |
 
 The `Location` of a participant, a passage, a block, a report or a legal document acceptance names a path with no `GET` route.
 
@@ -122,6 +124,15 @@ The client sends its API level as `X-Api-Level` on every request. A level below 
 ## Reports
 
 `{passageId, reason}` reports one passage for one of the reasons in `reportReasonSchema`. A user has one report per passage: a repeat answers with the first and keeps its reason, also once it is closed, and sends no email. A missing acceptance of the terms never refuses it, and neither does a suspension. A new report is emailed to the owner once it is saved; a failed email changes nothing in the answer.
+
+## Moderation
+
+The owner acts on reports through routes of their own, which `pnpm moderate` calls. Their schemas are in `src/shared/moderationApi.ts`, which the app never imports.
+
+- **The guards in steps 1 to 4 above run first,** so every `POST` sends `{}` as JSON.
+- **The only credential is `Authorization: Bearer <MODERATION_SECRET>`.** It names no user: the routes never look one up, and a user's route given it answers `invalid_session_token`. A missing or wrong one is 401 `{error: "unauthorized"}`. With no secret, or one under `MODERATION_SECRET_MIN_LENGTH` characters, every request is refused.
+- **`GET /api/reports` takes `limit` and `cursor`,** as "Your stories" does.
+- **Each action logs one line,** with the action, the ID and the outcome.
 
 ## Blocking
 

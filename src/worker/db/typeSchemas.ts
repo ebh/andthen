@@ -7,6 +7,7 @@ import {
   indexRowSchema,
   myStoryRowSchema,
   participantRowSchema,
+  reportDetailsRowSchema,
   passageRowSchema,
   storyPassageRowSchema,
   storyRowSchema,
@@ -214,3 +215,17 @@ const createdReportSchema = z.object({
   created: z.boolean(),
 });
 export type CreatedReport = z.infer<typeof createdReportSchema>;
+
+const reportsPageQuerySchema = z.object({
+  limit: z.number(),
+  /** The last report of the previous page; null for the first page. */
+  after: z.string().nullable(),
+});
+export type ReportsPageQuery = z.infer<typeof reportsPageQuerySchema>;
+
+const reportsPageSchema = z.object({
+  reports: z.array(reportDetailsRowSchema),
+  /** Null on the last page. */
+  nextCursor: z.string().nullable(),
+});
+export type ReportsPage = z.infer<typeof reportsPageSchema>;

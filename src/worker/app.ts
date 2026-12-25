@@ -19,6 +19,7 @@ import { storeAppPushTokenRoutes } from "./routes/storeAppPushTokens";
 import { pushSubscriptionRoutes } from "./routes/pushSubscriptions";
 import { lastReadPassageRoutes } from "./routes/lastReadPassage";
 import { liveRoutes } from "./routes/live";
+import { moderationRoutes } from "./routes/moderation";
 import { participantRoutes } from "./routes/participants";
 import { passageRoutes } from "./routes/passages";
 import { reportRoutes, type ReportDeps } from "./routes/reports";
@@ -69,6 +70,7 @@ export function createApp(
   app.route("/", suggestionRoutes(deps));
   app.route("/", liveRoutes(deps));
   app.route("/", userRoutes(deps));
+  app.route("/", moderationRoutes());
 
   return app;
 }

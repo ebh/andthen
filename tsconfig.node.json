@@ -24,6 +24,7 @@
     "src/shared/legalPageUrl.ts",
     "src/shared/legalPages.ts",
     "src/shared/legalVersionCheck.ts",
+    "src/shared/moderationApi.ts",
     "src/shared/validation.ts"
   ],
   // Typechecked with the Worker tests, which it needs the Worker types for.

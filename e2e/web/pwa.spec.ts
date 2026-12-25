@@ -269,9 +269,11 @@ async function expectOneReload(page: Page): Promise<void> {
       document.body.append(script);
     });
 
+  // Listened for first: until the new page arrives, `waitForLoadState` answers for the old one.
+  const reloaded = page.waitForEvent("load");
   await askForGoneFile();
-  await expect.poll(() => loads).toBe(1);
-  await page.waitForLoadState("load");
+  await reloaded;
+  expect(loads).toBe(1);
   // Asking again must not start a loop.
   await askForGoneFile();
   await page.waitForTimeout(1500);

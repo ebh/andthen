@@ -316,6 +316,15 @@ export const reportReasonSchema = z.enum([
 ]);
 export type ReportReason = z.infer<typeof reportReasonSchema>;
 
+export const createReportRequestSchema = z.object({
+  passageId: idSchema,
+  reason: reportReasonSchema,
+});
+export type CreateReportRequest = z.infer<typeof createReportRequestSchema>;
+
+export const createReportResponseSchema = z.object({ reportId: idSchema });
+export type CreateReportResponse = z.infer<typeof createReportResponseSchema>;
+
 // Every error code the API sends. A suggestions request from a non-holder is `not_your_turn`.
 export const errorCodeSchema = z.enum([
   "bad_request", // malformed JSON or body, or a Content-Type other than application/json

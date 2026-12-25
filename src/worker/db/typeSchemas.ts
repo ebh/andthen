@@ -19,6 +19,7 @@ import {
   participantsTableSchema,
   passagesTableSchema,
   pushSubscriptionsTableSchema,
+  reportsTableSchema,
   storeAppPushTokensTableSchema,
   storiesTableSchema,
   suggestionRequestsTableSchema,
@@ -201,3 +202,15 @@ const databaseDocInputSchema = z.object({
   tableSql: z.array(tableSqlRowSchema),
 });
 export type DatabaseDocInput = z.infer<typeof databaseDocInputSchema>;
+
+const newReportSchema = reportsTableSchema
+  .pick({ id: true, reporterId: true, storyId: true, reason: true, createdAt: true })
+  .extend({ passageId: passagesTableSchema.shape.id });
+export type NewReport = z.infer<typeof newReportSchema>;
+
+const createdReportSchema = z.object({
+  /** The report's ID: the existing report's when the passage was already reported. */
+  id: reportsTableSchema.shape.id,
+  created: z.boolean(),
+});
+export type CreatedReport = z.infer<typeof createdReportSchema>;

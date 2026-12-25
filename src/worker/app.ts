@@ -21,6 +21,7 @@ import { lastReadPassageRoutes } from "./routes/lastReadPassage";
 import { liveRoutes } from "./routes/live";
 import { participantRoutes } from "./routes/participants";
 import { passageRoutes } from "./routes/passages";
+import { reportRoutes } from "./routes/reports";
 import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
 import { suggestionRoutes } from "./routes/suggestions";
@@ -61,6 +62,7 @@ export function createApp(
   app.route("/", participantRoutes(deps));
   app.route("/", passageRoutes(deps));
   app.route("/", lastReadPassageRoutes(deps));
+  app.route("/", reportRoutes(deps));
   app.route("/", skipRoutes(deps));
   app.route("/", suggestionRoutes(deps));
   app.route("/", liveRoutes(deps));

@@ -13,6 +13,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `GET /api/stories/:storyId`                              | 200 `StoryView`                       | Participant.                                                                                                   |
 | `POST /api/stories/:storyId/participants`                | 201 `{participantId}`                 | Anyone not yet in the story who has accepted the terms of service. See "Joining, leaving and rejoining".       |
 | `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | Turn holder who has accepted the terms of service.                                                             |
+| `POST /api/stories/:storyId/reports`                     | 201 `{reportId}`, or 200 for a repeat | A participant. 404 for a passage not in the story or removed, 400 for their own. See "Reports".                |
 | `PUT /api/stories/:storyId/last-read-passage`            | 204                                   | Participant. Only moves forward; a passage no further on still answers 204. A passage of another story is 404. |
 | `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                        |
 | `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                   |
@@ -32,7 +33,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `DELETE /api/store-app-push-tokens/:storeAppPushTokenId` | 204                                   | Anyone. Removes only the caller's own, and answers 204 when there is none.                                     |
 | `GET /api/health`                                        | 200 `{status: "ok"}`                  | Anyone, at any API level. Runs one D1 query.                                                                   |
 
-The `Location` of a participant, a passage, a block or a legal document acceptance names a path with no `GET` route.
+The `Location` of a participant, a passage, a block, a report or a legal document acceptance names a path with no `GET` route.
 
 ## Errors
 
@@ -117,6 +118,10 @@ The client sends its API level as `X-Api-Level` on every request. A level below 
 
 - **The turn is worked out for the moment of the request,** as in the story view, so an expired turn shows its new holder.
 - **The page is bounded and the work is not.** The order depends on whose turn it is now, so the Worker reads every story of the user and then cuts the page. A story can be skipped or repeated when a turn moves between two pages. See "Accepted risks" in `docs/deployment.md`.
+
+## Reports
+
+`{passageId, reason}` reports one passage for one of the reasons in `reportReasonSchema`. A user has one report per passage: a repeat answers with the first and keeps its reason. A missing acceptance of the terms never refuses it, and neither does a suspension.
 
 ## Blocking
 

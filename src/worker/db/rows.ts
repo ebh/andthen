@@ -6,6 +6,7 @@ import {
   participantsTableSchema,
   passagesTableSchema,
   pushSubscriptionsTableSchema,
+  reportsTableSchema,
   storeAppPushTokensTableSchema,
   storiesTableSchema,
   usersTableSchema,
@@ -159,3 +160,9 @@ export const tableSqlRowSchema = z.object({
   sql: z.string(),
 });
 export type TableSqlRow = z.infer<typeof tableSqlRowSchema>;
+
+/** The passage a report is being made about, as far as taking the report needs it. */
+export const reportedPassageRowSchema = passagesTableSchema.pick({ authorId: true });
+export type ReportedPassageRow = z.infer<typeof reportedPassageRowSchema>;
+
+export const reportIdRowSchema = reportsTableSchema.pick({ id: true });

@@ -206,6 +206,23 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
         `UPDATE legal_document_acceptances SET user_id = ? WHERE user_id = ? AND ${nameAsRead}`,
       )
       .bind(intoUserId, from.id, from.id, from.displayNameKey),
+    // A user reports a passage once, so OR IGNORE leaves a report both users made, and the delete
+    // removes it, as for blocks. A closed one of the account user's goes first, to keep an open one.
+    db
+      .prepare(
+        `DELETE FROM reports WHERE reporter_id = ? AND status = 'closed' AND passage_id IN (
+           SELECT passage_id FROM reports WHERE reporter_id = ? AND status = 'open')
+           AND ${nameAsRead}`,
+      )
+      .bind(intoUserId, from.id, from.id, from.displayNameKey),
+    db
+      .prepare(
+        `UPDATE OR IGNORE reports SET reporter_id = ? WHERE reporter_id = ? AND ${nameAsRead}`,
+      )
+      .bind(intoUserId, from.id, from.id, from.displayNameKey),
+    db
+      .prepare(`DELETE FROM reports WHERE reporter_id = ? AND ${nameAsRead}`)
+      .bind(from.id, from.id, from.displayNameKey),
     db
       .prepare(
         `UPDATE users SET display_name = NULL, display_name_key = NULL

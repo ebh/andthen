@@ -151,7 +151,10 @@ test("turns share a paragraph until a writer starts a new one, and each names it
   await expect(whoWroteThis).toHaveCount(0);
 });
 
-test("a suggestion fills the composer but sends nothing", async ({ names, browser }) => {
+test("a suggestion can be reported, and one picked fills the composer but sends nothing", async ({
+  names,
+  browser,
+}) => {
   const ana = await newWriter(browser);
   const ben = await newWriter(browser);
 
@@ -161,7 +164,14 @@ test("a suggestion fills the composer but sends nothing", async ({ names, browse
 
   await ben.getByLabel("Your passage").focus();
   await ben.getByRole("button", { name: "Suggest" }).click();
-  const suggestion = ben.getByRole("list", { name: "Suggestions" }).getByRole("button").first();
+  const list = ben.getByRole("list", { name: "Suggestions" });
+
+  await ben.getByRole("button", { name: "Report suggestion 2" }).click();
+  await ben.getByRole("button", { name: "Something else that breaks the rules" }).click();
+  await expect(ben.getByText("Report sent.").first()).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+
+  const suggestion = list.getByRole("button").first();
   const suggestionText = (await suggestion.textContent()) ?? "";
   expect(suggestionText).not.toBe("");
 

@@ -6,6 +6,8 @@ const raised = {
   pullRequest: { number: 1, id: "PR_kwDOabc", url: "https://github.com/o/r/pull/1" },
 };
 
+const mergedPr = { pullRequest: { ...raised.pullRequest, merged: true } };
+
 function stackFile(branches: Array<Record<string, unknown>>): string {
   return JSON.stringify({ stacks: [{ trunk: { branch: "main" }, branches }] });
 }
@@ -96,6 +98,33 @@ describe("stackPositionIn", () => {
       unraisedAbove: [],
       ambiguous: false,
     });
+  });
+
+  // A squash or rebase merge leaves the branch outside the history of `main`, so git still calls it live.
+  it("skips lower branches whose PR has merged, though git still calls them live", () => {
+    const bottomMerged = stackFile([
+      { branch: "a", ...mergedPr },
+      { branch: "b", ...raised },
+      { branch: "c" },
+    ]);
+    const bothMerged = stackFile([
+      { branch: "a", ...mergedPr },
+      { branch: "b", ...mergedPr },
+      { branch: "c" },
+    ]);
+
+    expect(stackPositionIn(bottomMerged, "b", everythingLive)?.parent).toBe("main");
+    expect(stackPositionIn(bottomMerged, "c", everythingLive)?.parent).toBe("b");
+    expect(stackPositionIn(bothMerged, "c", everythingLive)?.parent).toBe("main");
+  });
+
+  it("does not take a merged mark that is not gh-stack's shape for a merge", () => {
+    const stack = stackFile([
+      { branch: "a", pullRequest: { ...raised.pullRequest, merged: "yes" } },
+      { branch: "b" },
+    ]);
+
+    expect(stackPositionIn(stack, "b", everythingLive)?.parent).toBeUndefined();
   });
 
   it("marks a branch in two stacks as ambiguous, with no parent", () => {

@@ -63,7 +63,9 @@ export function baseRefFor(topLevel: string, branchName: string): string {
   // The remote ref goes stale when the base branch is amended and the branch rebased onto the local one.
   const found = existing.find((ref) => isAncestorOfHead(topLevel, ref));
   if (found === undefined) {
-    throw new Error(`${first} is not an ancestor of HEAD. Rebase this branch onto it first.`);
+    throw new Error(
+      `${first} is not an ancestor of HEAD. Rebase this branch onto it first. If the PR for ${branchName} has merged, run \`gh stack rebase\`, then submit again or use \`--base main\`.`,
+    );
   }
 
   return found;

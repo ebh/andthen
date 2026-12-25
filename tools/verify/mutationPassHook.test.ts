@@ -469,6 +469,23 @@ describe("evaluateStdin on a real repo", () => {
       expect(denyReason(verdict)).toContain("against main");
     });
 
+    it("targets main once the branch below was squash-merged and this one rebased onto it", () => {
+      const { repo } = stackedBranch();
+      writeStackFile(repo, true);
+      repo.git("checkout", "-q", "main");
+      repo.git("merge", "-q", "--squash", "parent");
+      repo.git("commit", "-q", "-m", "squash parent");
+      repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+      repo.git("rebase", "-q", "--onto", "origin/main", "parent", "child");
+      writePassRecord(repo.dir, { base: "origin/main", patchId: patchId(repo.dir, "origin/main") });
+
+      expect(() => raiseAgainst(repo, "gh stack submit --auto")).toThrow("gh stack rebase");
+
+      writeStackFile(repo, true, [], { merged: true });
+
+      expect(raiseAgainst(repo, "gh stack submit --auto")).toEqual({ allow: true });
+    });
+
     it("falls back to main for gh stack submit when no stack file names the branch", () => {
       const { repo, parentTip } = stackedBranch();
       writePassRecord(repo.dir, { base: "origin/parent", patchId: patchId(repo.dir, parentTip) });
@@ -501,11 +518,17 @@ function writeStackFile(
   repo: TestRepo,
   parentHasPullRequest: boolean,
   above: Array<{ branch: string; pullRequest?: unknown }> = [],
+  parentMerge: { merged?: true } = {},
 ): void {
   const parent = parentHasPullRequest
     ? {
         branch: "parent",
-        pullRequest: { number: 1, id: "PR_x", url: "https://github.com/o/r/pull/1" },
+        pullRequest: {
+          number: 1,
+          id: "PR_x",
+          url: "https://github.com/o/r/pull/1",
+          ...parentMerge,
+        },
       }
     : { branch: "parent" };
   repo.write(

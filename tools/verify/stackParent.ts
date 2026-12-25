@@ -16,21 +16,28 @@ export type StackPosition = {
   ambiguous: boolean;
 };
 
-const PullRequest = z.object({ number: z.number(), id: z.string(), url: z.string() });
+const PullRequest = z.object({
+  number: z.number(),
+  id: z.string(),
+  url: z.string(),
+  merged: z.boolean().default(false),
+});
+
+const StackEntry = z.object({ branch: z.string(), pullRequest: z.unknown().optional() });
+
+type StackEntry = z.infer<typeof StackEntry>;
 
 const GhStackFile = z.object({
   stacks: z.array(
-    z.object({
-      trunk: z.object({ branch: z.string() }),
-      branches: z.array(z.object({ branch: z.string(), pullRequest: z.unknown().optional() })),
-    }),
+    z.object({ trunk: z.object({ branch: z.string() }), branches: z.array(StackEntry) }),
   ),
 });
 
 /**
  * Where `branch` sits in the gh-stack stack that holds it, or undefined when it is in no stack.
- * A branch in several stacks has no parent and is marked ambiguous. A branch that is not live, because it is merged or gone, is left out: the parent
- * is the nearest live branch below, else the trunk.
+ * A branch in several stacks has no parent and is marked ambiguous. A branch is left out when it is
+ * not live, or when gh-stack has marked its PR merged. The parent is the nearest remaining branch
+ * below, else the trunk.
  */
 export function stackPositionIn(
   ghStackFile: string,
@@ -47,9 +54,11 @@ export function stackPositionIn(
     return { parent: undefined, unraisedAbove: [], ambiguous: true };
   }
 
+  const isStillToMerge = (entry: StackEntry): boolean =>
+    isLive(entry.branch) && !hasMergedPullRequest(entry);
   const index = stack.branches.findIndex((entry) => entry.branch === branch);
-  const below = stack.branches.slice(0, index).filter((entry) => isLive(entry.branch));
-  const above = stack.branches.slice(index + 1).filter((entry) => isLive(entry.branch));
+  const below = stack.branches.slice(0, index).filter(isStillToMerge);
+  const above = stack.branches.slice(index + 1).filter(isStillToMerge);
   const unraisedAbove = above
     .filter((entry) => !hasPullRequest(entry))
     .map((entry) => entry.branch);
@@ -60,7 +69,11 @@ export function stackPositionIn(
   return { parent, unraisedAbove, ambiguous: false };
 }
 
-function hasPullRequest(entry: { pullRequest?: unknown }): boolean {
+function hasMergedPullRequest(entry: StackEntry): boolean {
+  return PullRequest.safeParse(entry.pullRequest).data?.merged === true;
+}
+
+function hasPullRequest(entry: StackEntry): boolean {
   return PullRequest.safeParse(entry.pullRequest).success;
 }
 

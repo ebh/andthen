@@ -15,6 +15,8 @@ export function focusOrAnnounce(target: unknown, text: string): void {
 
 export function focusHeadingIn(_container: unknown): void {}
 
+export function focusSheetHeadingIfLost(): void {}
+
 export function focusAtEnd(target: unknown): void {
   if (isFocusable(target)) {
     target.focus();

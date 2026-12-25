@@ -18,19 +18,26 @@ export function isSuspensionRefusal(failure: ApiFailure | null): boolean {
   return failure?.type === "rejected" && failure.code === "user_suspended";
 }
 
-/** Plain-language text for a failed call. `byCode` holds the wording for codes this screen expects. */
-export function describeFailure(failure: ApiFailure, byCode: MessagesByCode = {}): string {
+/**
+ * Plain-language text for a failed call. `byCode` holds the wording for codes this screen expects, and
+ * `otherwise` says what failed when nothing more is known.
+ */
+export function describeFailure(
+  failure: ApiFailure,
+  byCode: MessagesByCode = {},
+  otherwise = GENERIC_MESSAGE,
+): string {
   if (failure.type === "network") {
     return "Can’t reach the server. Check your connection and try again.";
   }
   if (failure.type === "rejected") {
-    return byCode[failure.code] ?? MESSAGES[failure.code] ?? GENERIC_MESSAGE;
+    return byCode[failure.code] ?? MESSAGES[failure.code] ?? otherwise;
   }
   if (failure.type === "client_outdated") {
     return "This version of the app is out of date. Reload the page to update.";
   }
 
-  return GENERIC_MESSAGE;
+  return otherwise;
 }
 
 const MESSAGES: MessagesByCode = {

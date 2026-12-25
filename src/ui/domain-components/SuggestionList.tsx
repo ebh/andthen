@@ -13,7 +13,7 @@ import { SuggestionReport } from "./SuggestionReport";
 export const SUGGESTIONS_TOP_ID = "suggestions-top";
 
 interface SuggestionListProps {
-  state: SuggestionsState;
+  state: Exclude<SuggestionsState, { type: "consent" }>;
   draft: string;
   inSheet: boolean;
   onPick: (text: string) => void;

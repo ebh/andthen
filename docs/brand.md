@@ -41,7 +41,7 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 - **No exclamation marks, emoji or jokes.** A joke wears thin by the tenth read; the moments are the delight.
 - **Errors say what failed, then what to do.** No blame, no "Oops", no "please", and never the word "error".
 - **A button starts with a verb and says what will happen**: "Agree and start", "Copy link", "Leave story". Never "OK", "Submit" or "Yes".
-- **Name what a feature does, not how it is built, and never make a tool sound like a person.** Say "AI" where honesty needs it: the store listing and the privacy policy.
+- **Name what a feature does, not how it is built, and never make a tool sound like a person.** Say "AI" where honesty needs it: the store listing, the privacy policy and the request for suggestion consent.
 
 ### Mechanics
 

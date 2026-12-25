@@ -33,6 +33,8 @@ interface StoryPanelsProps {
   writer: string | null;
   onWriterChange: (userId: string | null) => void;
   suggestions: ReactNode;
+  /** The suggestions are asking for consent, a choice a part-height sheet would cut off. */
+  askingConsent: boolean;
   /** The report of a suggestion, which takes the list's place. */
   suggestionReport: SuggestionReportProps | null;
   toast: ReactNode;
@@ -125,7 +127,10 @@ function panelContent(open: OpenPanel, props: StoryPanelsProps): PanelContent {
   return {
     title: TITLES[open],
     showing: `${open} ${writer ?? ""}`,
-    tall: open === "who" || (open === "details" && view.participants.length > MANY_WRITERS),
+    tall:
+      open === "who" ||
+      (open === "details" && view.participants.length > MANY_WRITERS) ||
+      (open === "suggestions" && props.askingConsent),
     header: (
       <>
         <Heading {...parts} />

@@ -8,7 +8,7 @@ import type { RevealedPassages } from "../../client/logic/blocks";
 import type { OpenPanel } from "../../client/logic/pageCover";
 import { ANSWERED_LATE, leaveOutcome, skipOutcome } from "../../client/logic/storyBoard";
 import { storyDock, toolsInPage } from "../../client/logic/storyDock";
-import { suggestionsAnnouncement } from "../../client/logic/suggestions";
+import { SUGGESTION_CONSENT_TITLE, suggestionsAnnouncement } from "../../client/logic/suggestions";
 import {
   headline,
   isMyTurn,
@@ -53,6 +53,7 @@ import {
   focusHeadingIn,
   focusIfLost,
   focusInPlace,
+  focusSheetHeadingIfLost,
   focusStaysIn,
 } from "../../client/platform/platformFocus";
 import { keyboardHeight } from "../../client/platform/platformKeyboard";
@@ -80,6 +81,7 @@ import { StoryText } from "./StoryText";
 import { TermsChangedMessage } from "./TermsChangedAction";
 import { TermsOfServiceGate } from "./TermsOfServiceGate";
 import { listedId } from "./WhoWroteWhat";
+import { SuggestionConsent } from "./SuggestionConsent";
 import { SUGGESTIONS_TOP_ID, SuggestionList } from "./SuggestionList";
 import { TurnBar } from "./TurnBar";
 import { BringBackWords, WritingNote } from "./WritingNotes";
@@ -135,9 +137,17 @@ export function StoryBoard({
     onAnswer: (answer) => {
       if (answer.type === "shown") {
         announce(suggestionsAnnouncement(answer.suggestions.length));
+      } else if (answer.type === "consent") {
+        announce(SUGGESTION_CONSENT_TITLE);
       }
       if (wide) {
         setTimeout(scroll.goToSuggestions, SETTLED_MS);
+      }
+    },
+    onConsentNotSaved: (error) => {
+      if (!isWeb) {
+        // A browser reads an alert that appears. iOS does not.
+        announce(error);
       }
     },
   });
@@ -328,15 +338,30 @@ export function StoryBoard({
     // The sheet must be there first, as a phone's screen reader hears nothing from the page behind it.
     updateThen(suggestions.ask, () => {
       announce("Suggesting…");
-      // A sheet takes focus by itself.
       if (wide) {
         focusHeadingIn(suggestionsInPage.current);
+      } else {
+        // A sheet takes focus as it opens, but "Continue" and "Try again" go from one already open.
+        focusSheetHeadingIfLost();
       }
     });
     if (wide) {
       setTimeout(scroll.goToSuggestions, SETTLED_MS);
     }
   };
+
+  const suggestUnlessConsentSaving = (): void => {
+    const { state } = suggestions;
+    if (state.type !== "consent" || !state.saving) {
+      askForSuggestions();
+    }
+  };
+
+  const askAgain = useLatestCall(() => {
+    if (page.current !== null) {
+      askForSuggestions();
+    }
+  });
 
   const pickSuggestion = (text: string): void => {
     updateThen(
@@ -746,28 +771,39 @@ export function StoryBoard({
         </>
       }
       suggesting={suggestions.state.type === "loading"}
-      onSuggest={askForSuggestions}
+      onSuggest={suggestUnlessConsentSaving}
       addButtonId={addButtonId}
       onAdd={add}
       onWrite={write}
     />
   );
-  const suggestionList = (
-    <SuggestionList
-      state={suggestions.state}
-      draft={writing.draft}
-      inSheet={!wide}
-      onPick={pickSuggestion}
-      onRetry={askForSuggestions}
-      reporting={{
-        report: suggestions.report,
-        stepRef: suggestionReportStep,
-        onOpen: openSuggestionReport,
-        onBack: backToSuggestions,
-        onChoose: sendSuggestionReport,
-      }}
-    />
-  );
+  const suggestionList =
+    suggestions.state.type === "consent" ? (
+      <SuggestionConsent
+        consent={suggestions.state}
+        inSheet={!wide}
+        largeText={layout.largeText}
+        onContinue={() => {
+          suggestions.agree(askAgain);
+        }}
+        onNotNow={wide ? closeSuggestions : closePanel}
+      />
+    ) : (
+      <SuggestionList
+        state={suggestions.state}
+        draft={writing.draft}
+        inSheet={!wide}
+        onPick={pickSuggestion}
+        onRetry={askForSuggestions}
+        reporting={{
+          report: suggestions.report,
+          stepRef: suggestionReportStep,
+          onOpen: openSuggestionReport,
+          onBack: backToSuggestions,
+          onChoose: sendSuggestionReport,
+        }}
+      />
+    );
   const reported = suggestions.report;
   const sheetSuggestionReport =
     reported === null
@@ -1015,6 +1051,7 @@ export function StoryBoard({
         writer={writerShown}
         onWriterChange={setWriterShown}
         suggestions={suggestionList}
+        askingConsent={suggestions.state.type === "consent"}
         suggestionReport={sheetSuggestionReport}
         toast={toastAbove(0)}
         actions={actions}

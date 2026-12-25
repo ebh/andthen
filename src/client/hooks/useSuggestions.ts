@@ -1,8 +1,8 @@
 import { useState } from "react";
 
-import { requestSuggestions } from "../api/api";
-import { suggestionsOutcome, type SuggestionsState } from "../logic/suggestions";
-import { resultWithin } from "../services/requestLimit";
+import { giveSuggestionConsent, requestSuggestions } from "../api/api";
+import { consentNotSaved, suggestionsOutcome, type SuggestionsState } from "../logic/suggestions";
+import { STORY_WAIT_LIMIT_MS, resultWithin } from "../services/requestLimit";
 import type { ReportReason } from "../../shared/api";
 import {
   useSuggestionReport,
@@ -13,6 +13,11 @@ import {
 interface SuggestionsControl {
   state: SuggestionsState;
   ask: () => void;
+  /**
+   * Records the user's yes and then calls `resend`, which asks again. Closing, or losing the turn,
+   * before the answer comes gives up the asking.
+   */
+  agree: (resend: () => void) => void;
   close: () => void;
   /** The report of one of the suggestions on show, and null when none is being made. */
   report: SuggestionReport | null;
@@ -41,7 +46,11 @@ const NOTHING_ASKED: AskedSuggestions = { inFlight: null, state: { type: "idle" 
 export function useSuggestions(
   storyId: string,
   myTurn: boolean,
-  heard: { onTurnLost: () => void; onAnswer: (state: SuggestionsState) => void },
+  heard: {
+    onTurnLost: () => void;
+    onAnswer: (state: SuggestionsState) => void;
+    onConsentNotSaved: (error: string) => void;
+  },
 ): SuggestionsControl {
   const [asked, setAsked] = useState(NOTHING_ASKED);
   const reporting = useSuggestionReport(storyId);
@@ -63,6 +72,37 @@ export function useSuggestions(
     );
 
     return reporting.stopIfAbout(suggestion);
+  };
+
+  const agree = (resend: () => void): void => {
+    if (asked.state.type !== "consent" || asked.state.saving) {
+      return;
+    }
+
+    const saving: SuggestionsState = { type: "consent", saving: true, error: null };
+    setAsked({ inFlight: null, state: saving });
+    void (async () => {
+      const result = await resultWithin(STORY_WAIT_LIMIT_MS, giveSuggestionConsent());
+      const after: SuggestionsState = result.ok
+        ? { type: "loading" }
+        : { type: "consent", saving: false, error: consentNotSaved(result.failure) };
+      const isWanted = await new Promise<boolean>((resolve) => {
+        setAsked((current) => {
+          const unchanged = current.state === saving;
+          resolve(unchanged);
+
+          return unchanged ? { inFlight: null, state: after } : current;
+        });
+      });
+      if (!isWanted) {
+        return;
+      }
+      if (result.ok) {
+        resend();
+      } else {
+        heard.onConsentNotSaved(consentNotSaved(result.failure));
+      }
+    })();
   };
 
   const ask = (): void => {
@@ -102,6 +142,7 @@ export function useSuggestions(
   return {
     state: asked.state,
     ask,
+    agree,
     close: () => {
       reporting.stop();
       setAsked(({ inFlight }) => ({ inFlight, state: NOTHING_ASKED.state }));

@@ -24,7 +24,12 @@ import { requireOrCreateMe, resolveMe, type MeDeps } from "../http/me";
 import type { PushSender } from "../push/push";
 import { buildStoryView, openingAndWriters } from "../stories/storyView";
 import { summariseMyStories } from "../stories/storySummaries";
-import { chooseDisplayNameFor, parseStoryId, requireParticipant } from "../stories/storyRequest";
+import {
+  chooseDisplayNameFor,
+  parseStoryId,
+  requireDisplayName,
+  requireParticipant,
+} from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
 
 export interface StoryDeps extends MeDeps {
@@ -51,6 +56,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
     const now = deps.now();
     const user = await requireOrCreateMe(c, deps);
+    requireDisplayName(user, displayName);
     const creator = { id: newId(), position: 0, userId: user.id };
 
     const storyId = await createUnderFreeId(c.env.DB, deps.newStoryId, STORY_ID_ATTEMPTS, (id) => ({

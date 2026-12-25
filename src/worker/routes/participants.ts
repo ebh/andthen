@@ -14,6 +14,7 @@ import {
   chooseDisplayNameFor,
   findParticipant,
   parseStoryId,
+  requireDisplayName,
   requireParticipant,
   requireStory,
 } from "../stories/storyRequest";
@@ -31,6 +32,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
     const now = deps.now();
     const me = await requireOrCreateMe(c, deps);
+    requireDisplayName(me, displayName);
     const refusal = joinRefusalBeforeWrite({
       alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
       nameHeld: await isHeldByAnotherUser(c.env.DB, displayName, me.id),

@@ -12,6 +12,7 @@ import { keptStories } from "../../client/services/myStories";
 import { setSessionSource } from "../../client/services/sessionToken";
 import { storyStart } from "../../client/services/storyStart";
 import { Home } from "./Home";
+import { Settings } from "./Settings";
 import { push, refocus } from "../testing/routerStub";
 import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import { fakeBlocks, inTheme, renderPage, scrollingElement } from "../testing/testRender";
@@ -81,6 +82,63 @@ describe("Home", () => {
     );
     // Nothing is held of a first visitor, so there is nothing to offer to delete.
     expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+  });
+
+  // Pins that Settings, which holds the policies, can be reached by anyone in any state of the page, by
+  // one link that stays the same element as the stories load, so that it keeps focus.
+  it.each([
+    ["phone", 390, 844],
+    ["tablet", 820, 1180],
+    ["desk", 1280, 800],
+  ])("offers Settings on a %s while stories load, with none and with some", async (_on, w, h) => {
+    setViewport(w, h);
+    const api = stubApi();
+    const stories = inFlight();
+    api.queue("stories", stories.response);
+    const first = renderPage(<Home />);
+    const link = screen.getByRole("link", { name: "Settings" });
+    expect(link).toHaveAttribute("href", "/settings");
+    act(() => {
+      link.focus();
+    });
+
+    stories.finish(jsonResponse(200, { stories: [], nextCursor: null }));
+    await screen.findByRole("heading", { name: PITCH });
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveFocus();
+    first.unmount();
+
+    dropKeptValues();
+    const listed = inFlight();
+    api.queue("stories", listed.response);
+    const second = renderPage(<Home />);
+    act(() => {
+      screen.getByRole("link", { name: "Settings" }).focus();
+    });
+    listed.finish(jsonResponse(200, { stories: [summary({})], nextCursor: null }));
+    await screen.findByRole("region", { name: "Your stories" });
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveFocus();
+    second.unmount();
+
+    dropKeptValues();
+    api.queue("stories", jsonResponse(500, { error: "internal_error" }));
+    renderPage(<Home />);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("puts focus back on Settings after a visit to it, and only then", () => {
+    stubApi();
+    const before = renderPage(<Home />);
+    expect(document.body).toHaveFocus();
+    before.unmount();
+
+    renderPage(<Settings />).unmount();
+    const after = renderPage(<Home />);
+    expect(screen.getByRole("link", { name: "Settings" })).toHaveFocus();
+    after.unmount();
+
+    renderPage(<Home />);
+    expect(document.body).toHaveFocus();
   });
 
   // Pins the whole of a deletion for someone with no account: asked first, safe to back out of,

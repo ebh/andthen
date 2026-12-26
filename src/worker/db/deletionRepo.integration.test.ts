@@ -29,6 +29,7 @@ import {
   saveSuggestionConsent,
   suspendUser,
   unsuspendUser,
+  withdrawSuggestionConsent,
 } from "./userRepo";
 
 const NOW = 1_000;
@@ -251,6 +252,7 @@ describe("deletionRepo", () => {
       }),
     ).toBe(false);
     expect(await saveSuggestionConsent(db, gone, NOW)).toBe(false);
+    expect(await withdrawSuggestionConsent(db, gone)).toBe(false);
     expect(await suspendUser(db, gone, NOW)).toBe(false);
     expect(await unsuspendUser(db, gone)).toBe(false);
     expect(await saveLegalDocumentAcceptance(db, { ...acceptance, storyId: null })).toBe(false);

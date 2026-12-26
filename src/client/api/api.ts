@@ -201,6 +201,11 @@ export function giveSuggestionConsent(): Promise<ApiResult<null>> {
   return call("/api/users/me/suggestion-consent", jsonRequest("PUT", {}), noBodySchema);
 }
 
+/** Takes that yes back, so suggestions are refused until the user agrees again. Safe to repeat. */
+export function withdrawSuggestionConsent(): Promise<ApiResult<null>> {
+  return call("/api/users/me/suggestion-consent", { method: "DELETE" }, noBodySchema);
+}
+
 export function fetchVapidPublicKey(): Promise<ApiResult<VapidPublicKeyResponse>> {
   return call("/api/vapid-public-key", { method: "GET" }, vapidPublicKeyResponseSchema);
 }

@@ -1,0 +1,76 @@
+appId: page.andthen.app
+---
+# The phone agrees to AI suggestions in a story and stops them in Settings, after which the story asks
+# again. The host starts the story and the phone joins it, so the phone holds the turn and can ask.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: host
+      BASE: Host
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: start
+      DEVICE_TOKEN: ${output.hostToken}
+      NAME: ${output.hostName}
+      TEXT: The bell rang in an empty school.
+- runFlow:
+    file: subflows/join-by-app-link.yaml
+    env:
+      STORY_ID: ${output.startedStoryId}
+- extendedWaitUntil:
+    visible: "It’s your turn.*"
+    timeout: 30000
+- tapOn: "Write your passage"
+- tapOn: "Suggest"
+# A run that failed after this step leaves the phone agreed, and then the story does not ask.
+- extendedWaitUntil:
+    visible: "Send story text to AI\\?|Suggestion.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Send story text to AI\\?"
+    commands:
+      - tapOn: "Continue"
+- extendedWaitUntil:
+    notVisible: "Send story text to AI\\?"
+    timeout: 30000
+
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Your stories"
+    timeout: 30000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Stop using AI suggestions"
+    timeout: 30000
+- assertVisible: "Privacy policy"
+- assertVisible: "Terms of service"
+- tapOn: "Stop using AI suggestions"
+- extendedWaitUntil:
+    visible: "You’ve stopped using AI suggestions\\."
+    timeout: 30000
+- assertNotVisible: "Stop using AI suggestions"
+
+# The next visit no longer says what the last one did.
+- tapOn: "Your stories"
+- extendedWaitUntil:
+    notVisible: "Privacy policy"
+    timeout: 10000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "On your turn, you can ask AI for suggestions\\."
+    timeout: 30000
+
+- launchApp:
+    stopApp: true
+- openLink: andthen://${output.startedStoryId}
+- extendedWaitUntil:
+    visible: "It’s your turn.*"
+    timeout: 30000
+- tapOn: "Write your passage"
+- tapOn: "Suggest"
+- extendedWaitUntil:
+    visible: "Send story text to AI\\?"
+    timeout: 30000

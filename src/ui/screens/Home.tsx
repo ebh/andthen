@@ -12,7 +12,9 @@ import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import {
   MARGIN_GAP,
   MARGIN_WIDTH,
+  RAIL_EDGE,
   RAIL_TOP,
+  RAIL_WIDTH,
   STORY_COLUMN,
   pageSides,
   topRoomFor,
@@ -33,12 +35,16 @@ import { PageDock } from "../shell/PageDock";
 import { PageRail } from "../shell/PageRail";
 import { PageScroll } from "../shell/PageScroll";
 import { RouteButtonLink } from "../shell/RouteButtonLink";
+import { SettingsLink } from "../shell/SettingsLink";
 import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
 import { DataDeleted } from "./DataDeleted";
 
 /** How wide the page for someone with no stories runs on a desk. */
 const LANDING_WIDTH = 960;
+
+/** Puts a 44px row's middle level with the wordmark's. */
+const DESK_CORNER_TOP = RAIL_TOP - 8;
 
 const HOW_IT_WORKS = [
   { name: "Start", rest: "with an opening passage" },
@@ -98,6 +104,7 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
   const isNew = !loading && stories.type === "loaded" && stories.stories.length === 0;
   const desk = layout.kind === "desk";
   const phone = layout.kind === "phone";
+  const landing = desk && (loading || isNew);
   const { left, right } = pageSides(layout);
 
   const start = (
@@ -115,28 +122,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
   // state starts the page at its true position.
   const scrollKey = `${isSignedIn === true ? "signed-in" : "signed-out"} ${started.toString()}`;
 
-  if (desk && (loading || isNew)) {
-    return (
-      <PageScroll key={scrollKey}>
-        <Landing
-          left={wordmarkPlace(layout).left}
-          account={isNew && account(true)}
-          settled={!loading}
-        >
-          {loading ? (
-            <LoadingStories />
-          ) : (
-            <>
-              <Pitch />
-              {start}
-              <HowItWorks across />
-            </>
-          )}
-        </Landing>
-      </PageScroll>
-    );
-  }
-
   return (
     <>
       <PageScroll
@@ -146,68 +131,100 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
           keptPlace.keep(y);
         }}
       >
-        <YStack
-          bg="background"
-          grow={1}
-          pl={left}
-          pr={right}
-          pt={isWeb ? topRoomFor(layout, barRoom) : 0}
-          pb="7"
-        >
+        {/* Before the page's own parts and outside what a load changes, so that it holds still and keeps focus. */}
+        {desk && (
+          <XStack
+            position="absolute"
+            z={1}
+            t={DESK_CORNER_TOP}
+            l={layout.sideRoom + RAIL_WIDTH}
+            r={layout.sideRoom + RAIL_EDGE}
+            minH={44}
+            items="center"
+            justify="flex-end"
+            gap="7"
+            pointerEvents="box-none"
+          >
+            {isNew && account(true)}
+            <SettingsLink />
+          </XStack>
+        )}
+        {landing ? (
+          <Landing left={wordmarkPlace(layout).left} settled={!loading}>
+            {loading ? (
+              <LoadingStories />
+            ) : (
+              <>
+                <Pitch />
+                {start}
+                <HowItWorks across />
+              </>
+            )}
+          </Landing>
+        ) : (
           <YStack
-            w="100%"
-            self="center"
-            {...(!phone && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
+            bg="background"
+            grow={1}
+            pl={left}
+            pr={right}
+            pt={isWeb ? topRoomFor(layout, barRoom) : 0}
+            pb="7"
           >
             <YStack
               w="100%"
-              maxW={STORY_COLUMN}
-              self={desk ? "flex-start" : "center"}
-              pt={phone ? "4" : desk ? "0" : "6"}
-              gap="4"
+              self="center"
+              {...(!phone && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
             >
-              {loading && <LoadingStories />}
-              {isNew && (
-                <>
-                  <Pitch />
-                  {!phone && <XStack>{start}</XStack>}
-                  <HowItWorks />
-                </>
-              )}
-              {!loading && !isNew && stories.type === "loaded" && (
-                <MyStories
-                  stories={stories.stories}
-                  hasMore={stories.nextCursor !== null}
-                  moreStatus={moreStatus}
-                  refresh={refresh}
-                  onShowMore={loadMore}
-                  action={layout.kind === "pad" && start}
-                />
-              )}
-              {stories.type === "failed" && (
-                <>
-                  <MyStoriesHeading>{layout.kind === "pad" && start}</MyStoriesHeading>
-                  <YStack role="alert" gap="3" items="flex-start">
-                    <Paragraph>Couldn’t load your stories.</Paragraph>
-                    <Button {...secondaryButton} onPress={reload}>
-                      Try again
-                    </Button>
+              <YStack
+                w="100%"
+                maxW={STORY_COLUMN}
+                self={desk ? "flex-start" : "center"}
+                pt={phone ? "4" : desk ? "0" : "6"}
+                gap="4"
+              >
+                {loading && <LoadingStories />}
+                {isNew && (
+                  <>
+                    <Pitch />
+                    {!phone && <XStack>{start}</XStack>}
+                    <HowItWorks />
+                  </>
+                )}
+                {!loading && !isNew && stories.type === "loaded" && (
+                  <MyStories
+                    stories={stories.stories}
+                    hasMore={stories.nextCursor !== null}
+                    moreStatus={moreStatus}
+                    refresh={refresh}
+                    onShowMore={loadMore}
+                    action={layout.kind === "pad" && start}
+                  />
+                )}
+                {stories.type === "failed" && (
+                  <>
+                    <MyStoriesHeading>{layout.kind === "pad" && start}</MyStoriesHeading>
+                    <YStack role="alert" gap="3" items="flex-start">
+                      <Paragraph>Couldn’t load your stories.</Paragraph>
+                      <Button {...secondaryButton} onPress={reload}>
+                        Try again
+                      </Button>
+                    </YStack>
+                  </>
+                )}
+                {/* A deletion causes loads, and must not leave the page while one runs. */}
+                {!desk && (!loading || deletionShows) && (
+                  <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
+                    {account(false)}
+                    <ContactLink />
+                    <DeleteData settled={!loading} />
                   </YStack>
-                </>
-              )}
-              {/* A deletion causes loads, and must not leave the page while one runs. */}
-              {!desk && (!loading || deletionShows) && (
-                <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
-                  {account(false)}
-                  <ContactLink />
-                  <DeleteData settled={!loading} />
-                </YStack>
-              )}
+                )}
+              </YStack>
             </YStack>
           </YStack>
-        </YStack>
+        )}
       </PageScroll>
-      {desk && (
+      {desk && !landing && (
         <PageRail offset={layout.sideRoom} fillsHeight alone>
           <XStack shrink={0}>{start}</XStack>
           <YStack mt="auto" gap="4" pb="6" shrink={0}>
@@ -218,8 +235,8 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
         </PageRail>
       )}
       {isWeb && !desk && (
-        <PageBar hidden={false} wide={!phone} alone>
-          {null}
+        <PageBar hidden={false} wide={!phone} alone endsInText>
+          <SettingsLink />
         </PageBar>
       )}
       {phone && !loading && <PageDock>{start}</PageDock>}
@@ -229,19 +246,15 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
 
 interface LandingProps {
   left: number;
-  account: ReactNode;
   settled: boolean;
   children: ReactNode;
 }
 
 /** A desk's page for someone with no stories, who has no use for a rail yet. */
-function Landing({ left, account, settled, children }: LandingProps) {
+function Landing({ left, settled, children }: LandingProps) {
   return (
     <YStack bg="background" grow={1} pl={left} pr={left} pt={RAIL_TOP} pb="7">
-      <XStack items="center" justify="space-between">
-        <Wordmark isLink={false} />
-        {account}
-      </XStack>
+      <Wordmark isLink={false} />
       <YStack
         grow={1}
         w="100%"

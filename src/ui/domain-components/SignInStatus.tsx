@@ -49,7 +49,7 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
         <Paragraph {...noteStyle} color="muted">
           {hasStories ? "Use your stories on all your devices" : "Already have stories?"}
         </Paragraph>
-        <RouteLink href="/sign-in" {...linkStyle}>
+        <RouteLink href="/sign-in" {...linkStyle} {...(inline && noteStyle)}>
           Sign in
         </RouteLink>
       </YStack>

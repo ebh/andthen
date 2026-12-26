@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { announcement } from "../../client/platform/platformAnnounce";
+import { setSessionSource } from "../../client/services/sessionToken";
+import { agreeToSuggestions, suggestionsSetting } from "../../client/services/suggestionsSetting";
 import {
   ME,
   OTHER,
@@ -46,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  setSessionSource(null);
   setViewport(0, 0);
 });
 
@@ -73,6 +76,8 @@ describe.each([
     await user.click(suggestButton());
     expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
     expect(announcement.getSnapshot()).toBe(TITLE);
+    // Settings, which can stay open under a story, follows each answer.
+    expect(suggestionsSetting.getSnapshot()).toEqual({ type: "notAgreed" });
     expect(place().getByRole("link", { name: "privacy policy" })).toHaveAttribute(
       "target",
       "_blank",
@@ -104,6 +109,7 @@ describe.each([
       ["PUT", "/api/users/me/suggestion-consent"],
       ["POST", "/api/stories/abc12/suggestions"],
     ]);
+    expect(suggestionsSetting.getSnapshot()).toMatchObject({ type: "agreed" });
   });
 
   // Pins that one press saves the yes once, and that no story text is asked for after the writer
@@ -141,6 +147,34 @@ describe.each([
       expect(screen.queryByText("Suggesting…")).not.toBeInTheDocument();
     },
   );
+});
+
+// Pins that a refusal belongs to whoever asked, so that it can't undo the yes of a user who has
+// signed in since.
+it("leaves the next user's yes alone when the last user's request is refused", async () => {
+  setViewport(1440, 900);
+  const refused = Promise.withResolvers<Response>();
+  const fetchMock = stubFetch();
+  fetchMock.mockReturnValueOnce(refused.promise);
+  renderPage(board(myTurn));
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText("Your passage"));
+  await user.click(suggestButton());
+  await waitFor(() => {
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  setSessionSource({
+    isLoaded: true,
+    isSignedIn: true,
+    getToken: () => Promise.resolve("token"),
+  });
+  fetchMock.mockResolvedValueOnce(noContentResponse());
+  await agreeToSuggestions();
+  refused.resolve(consentMissing());
+  await screen.findByRole("heading", { name: TITLE });
+
+  expect(suggestionsSetting.getSnapshot()).toMatchObject({ type: "agreed" });
 });
 
 // Pins that a phone's focus stays in the sheet when "Try again" goes from under it.

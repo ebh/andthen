@@ -95,13 +95,15 @@ export function runDevices(args: string[], fallback: string | undefined): string
 const DEVICE_FLAG = /^--(device|udid)(=|$)/;
 
 /**
- * `simctl` arguments for three things that can cover the app at a moment no flow can predict:
+ * `simctl` arguments for the things that can cover the app while a flow runs:
  *
  * - iOS's "Speed up your typing" tip, which a new simulator can show at a first use of the
  *   keyboard. This marks it as already shown.
  * - iOS's "Open in “And then”?" prompt, which a new simulator shows for its first andthen:// link.
  *   On a slow machine it came 18 seconds after the link, and a later flow then answered it and was
  *   sent to the wrong story. This records the answer, where iOS keeps it.
+ * - The development build's floating "Tools" button, which stands over the header's right end and
+ *   takes the taps meant for the button there. A release build ignores the setting.
  * - React Native's "Downloading…" and "Refreshing…" banner in a development build. Its window fills
  *   the screen and takes every tap until the banner has gone. `IS_TESTING` puts React Native in its
  *   test mode, which leaves the banner out. That mode also skips animations, the text cursor and
@@ -127,6 +129,16 @@ export function clearScreenArgs(udid: string, isReleaseBuild: boolean): string[]
       "com.apple.launchservices.schemeapproval",
       "com.apple.CoreSimulator.CoreSimulatorBridge-->andthen",
       APP_ID,
+    ],
+    [
+      "spawn",
+      udid,
+      "defaults",
+      "write",
+      APP_ID,
+      "EXDevMenuShowFloatingActionButton",
+      "-bool",
+      "false",
     ],
     isReleaseBuild
       ? endTestModeArgs(udid)

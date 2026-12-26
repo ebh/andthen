@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useTheme } from "tamagui";
 
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -21,6 +21,7 @@ const BRAND_FONT = { fontFamily: "SourceSerif4_600SemiBold" } as const;
  */
 export function AppNavigator() {
   const theme = useTheme();
+  const router = useRouter();
   const { kind } = useStoryLayout();
   const title = { color: theme.color.val };
 
@@ -43,6 +44,21 @@ export function AppNavigator() {
           headerTitleStyle: { ...title, ...BRAND_FONT },
           headerLargeTitleStyle: { ...title, ...BRAND_FONT },
         }}
+      >
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon="gearshape"
+            accessibilityLabel="Settings"
+            tintColor={theme.color.val}
+            onPress={() => {
+              router.navigate("/settings");
+            }}
+          />
+        </Stack.Toolbar>
+      </Stack.Screen>
+      <Stack.Screen
+        name="settings"
+        options={{ title: "Settings", headerBackTitle: "Your stories" }}
       />
       <Stack.Screen
         name="[storyId]"

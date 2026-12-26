@@ -55,6 +55,7 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
       missingLegalDocumentAcceptances: missingLegalDocumentAcceptances(legalDocumentAcceptances),
       // Someone signed in always has something to delete: the account itself.
       holdsData: me !== null || (await findSession(c, deps)) !== null,
+      suggestionConsent: me !== null && me.suggestionConsentAt !== null,
     };
 
     return c.json(response);
@@ -115,6 +116,16 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
     const me = await requireMe(c, deps);
     // A merge can delete the device user after it was read.
     if (!(await userRepo.saveSuggestionConsent(c.env.DB, me.id, deps.now()))) {
+      throw new ApiError("not_found");
+    }
+
+    return c.body(null, 204);
+  });
+
+  routes.delete("/api/users/me/suggestion-consent", async (c) => {
+    const me = await requireMe(c, deps);
+    // A merge can delete the device user after it was read.
+    if (!(await userRepo.withdrawSuggestionConsent(c.env.DB, me.id))) {
       throw new ApiError("not_found");
     }
 

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useWindowDimensions } from "react-native";
-import { YStack, isWeb } from "tamagui";
+import { XStack, YStack, isWeb } from "tamagui";
 
 import { useStore } from "../../client/hooks/useStore";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -51,6 +51,8 @@ interface SimplePageProps {
    * page's own bar. iOS then makes room under it.
    */
   keepsHeader?: boolean;
+  /** Runs into the room beside the text on a wide screen, for a page that sets out its own columns. */
+  fillsColumn?: boolean;
 }
 
 /** A page with one thing to say or ask, laid out in the story page's column. */
@@ -64,12 +66,15 @@ export function SimplePage({
   onPressEmpty,
   alone = false,
   keepsHeader = false,
+  fillsColumn = false,
 }: SimplePageProps) {
   const layout = useStoryLayout();
   const { top, bottom } = useScreenInsets();
   const still = useStore(reduceMotion);
   const desk = layout.kind === "desk";
   const phone = layout.kind === "phone";
+  const topGap = phone ? "2.5" : desk ? "0" : "5";
+  const hasWayBack = isWeb && !desk && !alone;
   const barRoom = usePageBarRoom(!phone);
   const headerKept = keepsHeader && !isWeb;
   // Outside the navigator a store app has no header to clear.
@@ -95,7 +100,7 @@ export function SimplePage({
             {...(title !== undefined && { title })}
             alone={alone}
           >
-            {isWeb && !alone ? <YourStoriesLink /> : null}
+            {null}
           </PageBar>
         )}
         <PageScroll
@@ -119,11 +124,17 @@ export function SimplePage({
               self="center"
               {...(!phone && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
             >
+              {/* Not in the bar's corner, where home has its link to Settings: a second tap would open that. */}
+              {hasWayBack && (
+                <XStack pt={topGap} my="-2">
+                  <YourStoriesLink />
+                </XStack>
+              )}
               <YStack
                 w="100%"
-                maxW={STORY_COLUMN}
+                {...(!fillsColumn && { maxW: STORY_COLUMN })}
                 self={desk ? "flex-start" : "center"}
-                pt={phone ? "2.5" : desk ? "0" : "5"}
+                pt={hasWayBack ? "3.5" : topGap}
                 gap="3.5"
               >
                 {children}

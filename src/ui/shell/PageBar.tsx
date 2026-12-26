@@ -12,13 +12,15 @@ interface PageBarProps {
   title?: string;
   /** Stands over a page there is nowhere to go from. */
   alone?: boolean;
+  /** The last thing in the bar is bare text, which stands at the page's margin. A button has room of its own. */
+  endsInText?: boolean;
   children: ReactNode;
 }
 
 const HEIGHT = 56;
 const ROOM = 64;
 
-export function PageBar({ hidden, alone = false, children }: PageBarProps) {
+export function PageBar({ hidden, alone = false, endsInText = false, children }: PageBarProps) {
   return (
     <Configuration animationDriver={animations}>
       <XStack
@@ -29,7 +31,7 @@ export function PageBar({ hidden, alone = false, children }: PageBarProps) {
         r={0}
         minH={HEIGHT}
         pl={PAGE_EDGE}
-        pr="3"
+        pr={endsInText ? PAGE_EDGE : 12}
         py="1"
         gap="3"
         items="center"

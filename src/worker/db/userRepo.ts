@@ -180,7 +180,8 @@ export async function withdrawSuggestionConsent(db: Db, userId: string): Promise
  * Hands everything `from` has to `intoUserId` and deletes `from`, in one batch. The two users must
  * not both be active in one story: a user has one active participant per story, and the batch fails
  * whole if that would break. The display name of `intoUserId` stays; it takes the name of `from`
- * only when it has none. Repeating it after it succeeded changes nothing.
+ * only when it has none. Suggestion consent is not handed on: the answer of `intoUserId` stands.
+ * Repeating it after it succeeded changes nothing.
  *
  * In a story where `from` has left and `intoUserId` is active, a passage by `from` becomes a passage
  * by the active participant, so the last contributor moves to that participant too. Otherwise the
@@ -250,14 +251,6 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(`DELETE FROM blocks WHERE (user_id = ? OR blocked_user_id = ?) AND ${asRead}`)
       .bind(from.id, from.id, ...readValues),
-    // The earlier of the two times, or the one there is: the aggregate MIN passes over NULL.
-    db
-      .prepare(
-        `UPDATE users SET suggestion_consent_at = (
-           SELECT MIN(suggestion_consent_at) FROM users AS merged WHERE merged.id IN (?, ?))
-         WHERE id = ? AND ${asRead}`,
-      )
-      .bind(from.id, intoUserId, intoUserId, ...readValues),
     db
       .prepare(`UPDATE legal_document_acceptances SET user_id = ? WHERE user_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),

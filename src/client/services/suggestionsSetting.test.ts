@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jsonResponse } from "../testing/testFixtures";
 import { tellDataDeleted } from "./dataDeleted";
-import { dropKeptValues } from "./keptValue";
+import { createKeptValue, dropKeptValues } from "./keptValue";
 import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { setSessionSource } from "./sessionToken";
 import {
@@ -164,6 +164,20 @@ describe("loading the setting", () => {
     await expect.poll(shown).toEqual(NOT_AGREED);
   });
 
+  it("has nothing to tell of a retry whose page has gone", async () => {
+    fetchMock.mockResolvedValueOnce(fails());
+    const page = open();
+    await expect.poll(shown).toEqual(LOAD_FAILED);
+    const answer = inFlight();
+    const retried = suggestionsSetting.retry();
+    page.leave();
+
+    answer(says(true));
+
+    expect(await retried).toBeNull();
+    expect(shown()).toEqual(LOADING);
+  });
+
   it("tells of a retry that failed again", async () => {
     fetchMock.mockResolvedValueOnce(fails());
     open();
@@ -279,13 +293,16 @@ describe("stopping", () => {
     await expect.poll(shown).toEqual(AGREED);
   });
 
-  it("shows nothing of a session that the server refuses", async () => {
+  it("shows and keeps nothing of a session that the server refuses", async () => {
     await openAgreed();
+    const name = createKeptValue<string>();
+    name.keep("Ada");
     fetchMock.mockResolvedValueOnce(refuses());
 
     expect(await suggestionsSetting.stop()).toEqual(LOAD_FAILED);
 
     expect(shown()).toEqual(LOAD_FAILED);
+    expect(name.get()).toBeNull();
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -679,6 +696,142 @@ describe("what happens in a story", () => {
 
     asking(says(true));
     await expect.poll(shown).toEqual(AGREED);
+  });
+
+  // Pins that the page never says a consent is withdrawn while the server may hold a later yes.
+  it.each<[string, () => Response]>([
+    ["the server fails", fails],
+    ["an older Worker does not say", () => says()],
+  ])(
+    "does not claim a withdrawal that a late yes may have undone when %s",
+    async (_case, answer) => {
+      const page = await openAgreed();
+      const agreeing = inFlight();
+      const agreed = agreeToSuggestions();
+      fetchMock.mockResolvedValueOnce(done());
+      await suggestionsSetting.stop();
+      const overtaken = inFlight();
+      agreeing(done());
+      await agreed;
+
+      fetchMock.mockResolvedValueOnce(answer());
+      page.comeBack();
+      overtaken(says(false));
+
+      await expect.poll(shown).toEqual(LOAD_FAILED);
+    },
+  );
+
+  it("does not claim it after a server that never answers either", async () => {
+    await openAgreed();
+    const agreeing = inFlight();
+    const agreed = agreeToSuggestions();
+    fetchMock.mockResolvedValueOnce(done());
+    await suggestionsSetting.stop();
+    vi.useFakeTimers();
+    void inFlight();
+    agreeing(done());
+    await agreed;
+
+    await vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS);
+
+    expect(shown()).toEqual(LOAD_FAILED);
+  });
+
+  it.each<[string, () => Promise<unknown>, object]>([
+    [
+      "the server has answered",
+      async () => {
+        fetchMock.mockResolvedValueOnce(says(true));
+        await suggestionsSetting.retry();
+      },
+      AGREED,
+    ],
+    [
+      "another page has asked",
+      async () => {
+        fetchMock.mockResolvedValueOnce(says(false));
+        await fetchMeForSetting();
+      },
+      NOT_AGREED,
+    ],
+    [
+      "there is a newer yes",
+      async () => {
+        fetchMock.mockResolvedValueOnce(done());
+        await agreeToSuggestions();
+      },
+      AGREED,
+    ],
+  ])("keeps the answer again once %s", async (_case, learn, answer) => {
+    const page = await openAgreed();
+    const agreeing = inFlight();
+    const agreed = agreeToSuggestions();
+    fetchMock.mockResolvedValueOnce(done());
+    await suggestionsSetting.stop();
+    fetchMock.mockResolvedValueOnce(fails());
+    agreeing(done());
+    await agreed;
+    await expect.poll(shown).toEqual(LOAD_FAILED);
+
+    await learn();
+    fetchMock.mockResolvedValueOnce(fails());
+    page.comeBack();
+    await settle();
+
+    expect(shown()).toEqual(answer);
+  });
+
+  it("keeps a withdrawal made after a late yes when it can't be asked for again", async () => {
+    const page = await openAgreed();
+    const agreeing = inFlight();
+    const agreed = agreeToSuggestions();
+    fetchMock.mockResolvedValueOnce(fails());
+    await suggestionsSetting.stop();
+    void inFlight();
+    agreeing(done());
+    await agreed;
+
+    fetchMock.mockResolvedValueOnce(done());
+    await suggestionsSetting.stop();
+    fetchMock.mockResolvedValueOnce(fails());
+    page.comeBack();
+    await settle();
+
+    expect(shown()).toEqual(STOPPED);
+  });
+
+  it("opens afresh after a load that failed with no page open", async () => {
+    const page = await openAgreed();
+    const agreeing = inFlight();
+    const agreed = agreeToSuggestions();
+    fetchMock.mockResolvedValueOnce(done());
+    await suggestionsSetting.stop();
+    page.leave();
+
+    fetchMock.mockResolvedValueOnce(fails());
+    agreeing(done());
+    await agreed;
+    await settle();
+
+    expect(shown()).toEqual(LOADING);
+  });
+
+  it("still says on the next visit that a withdrawal failed when the yes before it stands", async () => {
+    const page = await openAgreed();
+    const agreeing = inFlight();
+    const agreed = agreeToSuggestions();
+    const stopping = inFlight();
+    const stopped = suggestionsSetting.stop();
+    page.leave();
+    agreeing(done());
+    await agreed;
+    fetchMock.mockResolvedValueOnce(says(true));
+    stopping(fails());
+    await stopped;
+    await settle();
+
+    expect(shown()).toEqual(STOP_FAILED);
   });
 
   it("does not take one user's yes for the next", async () => {

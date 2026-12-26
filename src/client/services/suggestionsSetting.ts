@@ -44,6 +44,8 @@ const latest = createLatestRequest();
 let withdrawal: object | null = null;
 let lastWithdrawal: object | null = null;
 let asksAfterWithdrawal = false;
+/** Whether a yes that answered late may have undone the withdrawal on show. Only the server knows. */
+let mayBeUndone = false;
 let isOpen = false;
 /** Whether what is on show was said of someone who has signed out while the page has been open. */
 let isOfSignedOutUser = false;
@@ -127,10 +129,11 @@ export async function agreeToSuggestions(): Promise<ApiResult<null>> {
   if (withdrawalBefore === lastWithdrawal) {
     // Later than any withdrawal still on its way, whose answer is then of no use.
     withdrawal = null;
+    mayBeUndone = false;
     latest.cancel();
     show(() => AGREED);
   } else {
-    // Only the server knows which of the two it took last.
+    mayBeUndone = true;
     ask();
   }
 
@@ -147,7 +150,7 @@ export function suggestionsWereRefused(askedIn: number | null): void {
   }
 
   latest.cancel();
-  show((shown) => afterAnswer(shown, false));
+  showAnswer(false);
 }
 
 /**
@@ -159,8 +162,7 @@ export async function fetchMeForSetting(): Promise<ApiResult<MeResponse>> {
   const isCurrent = withdrawal === null ? latest.join() : () => false;
   const result = await fetchMe();
   if (result.ok && result.value.suggestionConsent !== undefined && isCurrent()) {
-    const { suggestionConsent } = result.value;
-    show((shown) => afterAnswer(shown, suggestionConsent));
+    showAnswer(result.value.suggestionConsent);
   }
 
   return result;
@@ -214,15 +216,28 @@ async function load(): Promise<Outcome> {
   }
 
   if (result.ok) {
-    const { suggestionConsent } = result.value;
-    show((shown) => afterAnswer(shown, suggestionConsent));
+    showAnswer(result.value.suggestionConsent);
   } else if (isRefusedSession(result.failure)) {
     endRefusedSession();
   } else {
-    show(afterAskFailed);
+    showAskFailed();
   }
 
-  return setting.getSnapshot();
+  return takeOutcome();
+}
+
+/** `consent` is undefined from an older Worker, which does not say. */
+function showAnswer(consent: boolean | undefined): void {
+  if (consent === undefined) {
+    showAskFailed();
+  } else {
+    mayBeUndone = false;
+    show((shown) => afterAnswer(shown, consent));
+  }
+}
+
+function showAskFailed(): void {
+  show((shown) => (mayBeUndone ? LOAD_FAILED : afterAskFailed(shown)));
 }
 
 /** What is on show was the ended session's. */
@@ -240,6 +255,7 @@ async function withdraw(): Promise<Outcome> {
   const mine = {};
   withdrawal = mine;
   lastWithdrawal = mine;
+  mayBeUndone = false;
   latest.cancel();
   show(() => ({ type: "agreed", stopping: true, stopFailed: false }));
   const result = await resultWithin(STORY_WAIT_LIMIT_MS, withdrawSuggestionConsent());
@@ -254,14 +270,20 @@ async function withdraw(): Promise<Outcome> {
   } else {
     show(() => (stopped ? { type: "stopped" } : STOP_FAILED));
   }
-  const outcome = setting.getSnapshot();
-  // A failure nobody has seen yet is kept for the next visit.
-  if (!isOpen && outcome.type !== "agreed") {
-    show(afterLeaving);
-  }
+  const outcome = takeOutcome();
   if (asksAfterWithdrawal) {
     asksAfterWithdrawal = false;
     ask();
+  }
+
+  return outcome;
+}
+
+/** With no page open it is over at once, except a failure to stop, which is kept for the next visit. */
+function takeOutcome(): SuggestionsSetting {
+  const outcome = setting.getSnapshot();
+  if (!isOpen && outcome.type !== "agreed") {
+    show(afterLeaving);
   }
 
   return outcome;

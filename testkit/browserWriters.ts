@@ -96,7 +96,8 @@ export async function openWriter(browser: Browser, options: WriterOptions): Prom
 /**
  * Signs the page in through Clerk's own form, as a person does. The address must be a test address
  * (`+clerk_test`) of a user with no password, which Clerk sends a code to, and the code is
- * `SIGN_IN_CODE`. Done when the home page shows its "Sign out" button.
+ * `SIGN_IN_CODE`. Done when the home page opens, once adding the device's stories to the
+ * account has finished or been given up on.
  */
 export async function signIn(page: Page, email: string): Promise<void> {
   await page.goto("/sign-in");
@@ -115,7 +116,7 @@ export async function signIn(page: Page, email: string): Promise<void> {
   }
   await page.getByText(/Resend \(\d+\)/).waitFor();
   await page.keyboard.type(SIGN_IN_CODE);
-  await page.getByRole("button", { name: "Sign out" }).waitFor();
+  await page.waitForURL(({ pathname }) => pathname === "/");
 }
 
 /**

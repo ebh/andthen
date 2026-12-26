@@ -191,11 +191,13 @@ describe("PUT /api/users/me/account", () => {
         displayName: null,
         missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
         holdsData: false,
+        suggestionConsent: false,
       });
       expect(meResponseSchema.parse(await signedInBefore.json())).toEqual({
         displayName: null,
         missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
         holdsData: true,
+        suggestionConsent: false,
       });
       expect([before.headers.getSetCookie(), signedInBefore.headers.getSetCookie()]).toEqual([
         [],
@@ -211,6 +213,7 @@ describe("PUT /api/users/me/account", () => {
         displayName: nameInTest("Ana on phone"),
         missingLegalDocumentAcceptances: [],
         holdsData: true,
+        suggestionConsent: false,
       });
     });
   });

@@ -159,6 +159,11 @@ export const meResponseSchema = z.object({
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
   /** There is something of the user's to delete. An older Worker omits it. */
   holdsData: z.boolean().optional(),
+  /**
+   * The user has given suggestion consent and not withdrawn it. An older Worker omits it, and then
+   * neither answer is known.
+   */
+  suggestionConsent: z.boolean().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

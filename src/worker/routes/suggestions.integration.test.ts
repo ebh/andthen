@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { suggestionsResponseSchema } from "../../shared/api";
+import { meResponseSchema, suggestionsResponseSchema } from "../../shared/api";
 import { createApp } from "../app";
 import { SUGGESTION_LIMIT, SUGGESTION_WINDOW_MS } from "../config";
 import { selectSessionVerifier } from "../http/sessionToken";
@@ -203,15 +203,19 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       clock.now = T0 + MINUTE;
       await giveSuggestionConsent(ben);
 
+      expect(await reportedConsent(ben)).toBe(true);
       expect(await consentOf(testEnv.env.DB, benId)).toEqual([{ at: T0 }]);
       expect((await ask(ben, storyId)).status).toBe(200);
       expect(seen).toEqual(["Opening line."]);
 
+      await giveSuggestionConsent(ana);
       const withdrawn = await ben.delete(CONSENT_PATH);
       const again = await ben.delete(CONSENT_PATH);
       const afterwards = await ask(ben, storyId);
 
       expect([withdrawn.status, again.status]).toEqual([204, 204]);
+      expect(await reportedConsent(ben)).toBe(false);
+      expect(await reportedConsent(ana)).toBe(true);
       expect(await consentOf(testEnv.env.DB, benId)).toEqual([{ at: null }]);
       expect(await readError(afterwards)).toBe("suggestion_consent_missing");
       expect(await requestCount(benId)).toBe(1);
@@ -512,6 +516,12 @@ describe("POST /api/stories/:storyId/suggestions", () => {
     });
   });
 });
+
+async function reportedConsent(browser: Browser): Promise<boolean | undefined> {
+  const response = await browser.get("/api/users/me");
+
+  return meResponseSchema.parse(await response.json()).suggestionConsent;
+}
 
 async function consentOf(db: D1Database, participantId: string): Promise<unknown> {
   const result = await db

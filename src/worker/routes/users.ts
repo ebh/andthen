@@ -55,6 +55,7 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
       missingLegalDocumentAcceptances: missingLegalDocumentAcceptances(legalDocumentAcceptances),
       // Someone signed in always has something to delete: the account itself.
       holdsData: me !== null || (await findSession(c, deps)) !== null,
+      suggestionConsent: me !== null && me.suggestionConsentAt !== null,
     };
 
     return c.json(response);

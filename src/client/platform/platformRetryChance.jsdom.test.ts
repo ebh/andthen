@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isAppHidden, onRetryChance } from "./platformRetryChance";
+import { isAppHidden, isOffline, onRetryChance } from "./platformRetryChance";
 import * as storeApp from "./platformRetryChance.native";
 
 const app = vi.hoisted(() => {
@@ -27,6 +27,13 @@ afterEach(() => {
 });
 
 describe("in a browser", () => {
+  it("knows when it is offline", () => {
+    expect(isOffline()).toBe(false);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+
+    expect(isOffline()).toBe(true);
+  });
+
   it("hears the network and the page come back, until it is stopped", () => {
     const listener = vi.fn<() => void>();
     const stop = onRetryChance(listener);
@@ -57,6 +64,12 @@ describe("in a browser", () => {
 });
 
 describe("in the store app", () => {
+  it("cannot tell that it is offline", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+
+    expect(storeApp.isOffline()).toBe(false);
+  });
+
   it("hears the person come back, until it is stopped", () => {
     const listener = vi.fn<() => void>();
     const stop = storeApp.onRetryChance(listener);

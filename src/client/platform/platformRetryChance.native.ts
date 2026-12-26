@@ -5,6 +5,11 @@ export function isAppHidden(): boolean {
   return AppState.currentState === "background";
 }
 
+/** Never, as iOS does not tell the app about the network without another native package. */
+export function isOffline(): boolean {
+  return false;
+}
+
 /**
  * Calls `listener` when the person comes back to the app, which is when a phone has often found a
  * signal again. iOS does not tell the app about the network without another native package.

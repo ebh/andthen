@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 import type { ClerkClient, ClerkSession, SessionState } from "../../client/services/accountSession";
+import type { EndableClerkClient } from "../../client/services/endSession";
 import { setSessionSource } from "../../client/services/sessionToken";
 import { createStore } from "../../client/services/store";
 import type { SignInAttempt, SignUpAttempt } from "../../client/services/emailSignIn";
@@ -15,6 +16,8 @@ export interface FakeClerk {
   providers: readonly string[];
   getToken: (options?: { skipCache?: boolean }) => Promise<string | null>;
   signOut: (callback?: () => void) => Promise<void>;
+  /** Asks the server to end the session, without letting go of it first. */
+  removeSessions: () => Promise<void>;
   /** What `useSignIn().signIn` hands the email form; every call succeeds until a test says not. */
   signInAttempt: SignInAttempt & { supportedFirstFactors: readonly { strategy: string }[] };
   /** What `useSignUp().signUp` hands the email form. */
@@ -38,6 +41,7 @@ export const clerk: FakeClerk = {
   providers: [],
   getToken: vi.fn<FakeClerk["getToken"]>(() => Promise.resolve(null)),
   signOut: vi.fn<FakeClerk["signOut"]>(() => Promise.resolve()),
+  removeSessions: vi.fn<FakeClerk["removeSessions"]>(() => Promise.resolve()),
   signInAttempt: {
     create: vi.fn<SignInAttempt["create"]>(ok),
     supportedFirstFactors: EMAIL_ACCOUNT_FACTORS,
@@ -95,6 +99,7 @@ export function resetClerk(): void {
   clerk.signInAttempt.supportedFirstFactors = EMAIL_ACCOUNT_FACTORS;
   vi.mocked(clerk.getToken).mockReset().mockResolvedValue(null);
   vi.mocked(clerk.signOut).mockReset().mockResolvedValue(undefined);
+  vi.mocked(clerk.removeSessions).mockReset().mockResolvedValue(undefined);
   for (const call of [
     clerk.signInAttempt.create,
     clerk.signInAttempt.password,
@@ -120,7 +125,8 @@ function currentSession(): ClerkSession | null | undefined {
 
 interface StubbedClerkClient extends ClerkClient, Pick<FakeClerk, "signOut"> {
   readonly loaded: boolean;
-  readonly client: object;
+  readonly client: NonNullable<ClerkClient["client"]> & NonNullable<EndableClerkClient["client"]>;
+  setActive: (options: { session: null }) => Promise<void>;
   readonly user: { id: string | null } | null;
 }
 
@@ -129,7 +135,13 @@ const clerkClient: StubbedClerkClient = {
     return clerk.isLoaded;
   },
   get client() {
-    return { signIn: { id: clerk.attemptIds.signIn }, signUp: { id: clerk.attemptIds.signUp } };
+    return {
+      signIn: { id: clerk.attemptIds.signIn },
+      signUp: { id: clerk.attemptIds.signUp },
+      signedInSessions: clerk.isSignedIn ? [currentSession()] : [],
+      removeSessions: clerk.removeSessions,
+      reload: () => Promise.resolve(),
+    };
   },
   get session() {
     return currentSession();
@@ -138,6 +150,11 @@ const clerkClient: StubbedClerkClient = {
     return clerk.isSignedIn ? { id: clerk.userId } : null;
   },
   signOut: (callback) => clerk.signOut(callback),
+  setActive() {
+    setSignedIn(false);
+
+    return Promise.resolve();
+  },
   addListener(listener) {
     if (clerk.isLoaded) {
       listener({ session: currentSession() });

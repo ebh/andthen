@@ -57,17 +57,18 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
     );
   }
 
-  // Alerts go off while the session can still authorise the Worker to delete this browser's push
-  // subscription; once signed out the Worker could no longer tell whose it is.
   const leave = (): void => {
     setSigningOut(true);
     setFailed(false);
     void (async () => {
       try {
-        if (!(await turnOff())) {
-          throw new Error("Turn notifications are still on");
-        }
-        await end();
+        // Alerts go off while the session can still authorise the Worker to delete this browser's
+        // push subscription; once signed out the Worker could no longer tell whose it is.
+        await end(async () => {
+          if (!(await turnOff())) {
+            throw new Error("Turn notifications are still on");
+          }
+        });
         // Not when a session ends by itself: its writer still finds their words on their return.
         drafts.clearAll();
         dataDeletion.finish();

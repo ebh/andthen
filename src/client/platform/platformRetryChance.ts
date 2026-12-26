@@ -3,6 +3,11 @@ export function isAppHidden(): boolean {
   return document.visibilityState === "hidden";
 }
 
+/** Whether the browser knows that it has no connection. */
+export function isOffline(): boolean {
+  return !navigator.onLine;
+}
+
 /**
  * Calls `listener` when a load that failed is worth another try: the browser says the network is
  * back, or the page is shown again. Returns a function that stops it.

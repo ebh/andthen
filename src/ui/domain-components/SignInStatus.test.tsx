@@ -72,7 +72,7 @@ describe("SignInStatus", () => {
 
         return Promise.resolve(true);
       });
-    vi.mocked(clerk.signOut)
+    vi.mocked(clerk.removeSessions)
       .mockImplementationOnce(() => {
         order.push("sign out");
 
@@ -104,7 +104,7 @@ describe("SignInStatus", () => {
     // Waiting on the alerts: the button is held and Clerk is not asked yet.
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(screen.getByRole("button", { name: "Signing out…" })).toBeDisabled();
-    expect(clerk.signOut).not.toHaveBeenCalled();
+    expect(clerk.removeSessions).not.toHaveBeenCalled();
 
     // Clerk fails: the writer stays signed in, is told, and the page hears nothing.
     alertsOff.resolve(true);
@@ -124,7 +124,6 @@ describe("SignInStatus", () => {
     });
     expect(drafts.read("aaaaa").text).toBe("");
     expect(order).toEqual(["alerts off", "sign out", "alerts off", "sign out", "page told"]);
-    expect(clerk.signOut).toHaveBeenLastCalledWith(expect.any(Function));
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 
@@ -140,7 +139,7 @@ describe("SignInStatus", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(await screen.findByText("Couldn’t sign out. Try again.")).toBeInTheDocument();
-    expect(clerk.signOut).not.toHaveBeenCalled();
+    expect(clerk.removeSessions).not.toHaveBeenCalled();
     expect(onSignedOut).not.toHaveBeenCalled();
   });
 });

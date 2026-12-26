@@ -13,6 +13,8 @@ export interface ClerkSession {
 /** The part of the Clerk client that `createAccountSession` uses. */
 export interface ClerkClient {
   readonly session: ClerkSession | null | undefined;
+  /** Undefined until Clerk has loaded. */
+  readonly client: { reload: () => Promise<unknown> } | undefined;
   /** Calls the listener at once if Clerk has loaded, then on each change. */
   addListener: (
     listener: (resources: { session?: ClerkSession | null | undefined }) => void,
@@ -24,6 +26,8 @@ export interface AccountSessionEnvironment {
   addDeviceUser: () => Promise<void>;
   /** Sends the push registration this device holds to the Worker again. */
   refreshTurnAlerts: () => Promise<void>;
+  /** Calls the listener when a tab of the app has signed out. Returns a function that stops it. */
+  onSignOutInTab: (listener: () => void) => () => void;
 }
 
 /**
@@ -53,12 +57,29 @@ export function createAccountSession(
         void environment.addDeviceUser();
       }
     });
+    const stopHearingTabs = environment.onSignOutInTab(() => {
+      if (clerk.session !== null) {
+        void askAgain(clerk);
+      }
+    });
     void environment.refreshTurnAlerts();
 
-    return stop;
+    return () => {
+      stop();
+      stopHearingTabs();
+    };
   });
 
   return session;
+}
+
+/** Has Clerk ask its server who is signed in. It tells its listeners if that has changed. */
+async function askAgain(clerk: ClerkClient): Promise<void> {
+  try {
+    await clerk.client?.reload();
+  } catch {
+    // Clerk asks again by itself when the reader comes back to the tab.
+  }
 }
 
 /**

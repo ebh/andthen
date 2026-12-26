@@ -16,10 +16,14 @@ function setUp() {
   let session: ClerkSession | null | undefined;
   let tell: Parameters<ClerkClient["addListener"]>[0] | null = null;
   const removeListener = vi.fn<() => void>();
+  let tellOfSignOut: (() => void) | null = null;
+  const stopHearingTabs = vi.fn<() => void>();
+  const reload = vi.fn<() => Promise<void>>(() => Promise.resolve());
   const clerk: ClerkClient = {
     get session() {
       return session;
     },
+    client: { reload },
     addListener: (listener) => {
       tell = listener;
 
@@ -29,6 +33,11 @@ function setUp() {
   const environment = {
     addDeviceUser: vi.fn<() => Promise<void>>(() => Promise.resolve()),
     refreshTurnAlerts: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+    onSignOutInTab: (listener: () => void) => {
+      tellOfSignOut = listener;
+
+      return stopHearingTabs;
+    },
   };
   const accountSession = createAccountSession(clerk, environment);
 
@@ -36,6 +45,9 @@ function setUp() {
     accountSession,
     environment,
     removeListener,
+    stopHearingTabs,
+    reload,
+    signOutInTab: () => tellOfSignOut?.(),
     clerkSays: (next: ClerkSession | null | undefined) => {
       session = next;
       tell?.({ session: next });
@@ -170,5 +182,20 @@ describe("createAccountSession", () => {
     accountSession.subscribe(() => undefined)();
 
     expect(removeListener).toHaveBeenCalledOnce();
+  });
+
+  // Pins that a tab left open beside the one that signed out does not go on showing the account.
+  it("has Clerk look again when a tab signs out, unless nobody is signed in here", () => {
+    const { accountSession, clerkSays, reload, signOutInTab } = setUp();
+    accountSession.subscribe(() => undefined);
+    reload.mockRejectedValue(new Error("offline"));
+
+    clerkSays(activeSession());
+    signOutInTab();
+    expect(reload).toHaveBeenCalledOnce();
+
+    clerkSays(null);
+    signOutInTab();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

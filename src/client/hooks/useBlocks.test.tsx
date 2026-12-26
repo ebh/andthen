@@ -71,13 +71,18 @@ function openWithClerk(...replies: Response[]) {
       get session() {
         return reported;
       },
+      client: undefined,
       addListener: (listener) => {
         tell = listener;
 
         return () => undefined;
       },
     },
-    { addDeviceUser: addDeviceUserToAccount, refreshTurnAlerts: () => Promise.resolve() },
+    {
+      addDeviceUser: addDeviceUserToAccount,
+      refreshTurnAlerts: () => Promise.resolve(),
+      onSignOutInTab: () => () => undefined,
+    },
   );
   accountSession.subscribe(() => undefined);
 

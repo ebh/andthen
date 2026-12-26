@@ -83,7 +83,9 @@ export function DeleteData({ settled }: DeleteDataProps) {
       apple: user?.externalAccounts.some(({ provider }) => provider === "apple") === true,
       signedInUserId: () => clerk.user?.id ?? null,
       forgetAlerts: forget,
-      signOut: end,
+      // The account has gone, so its session goes from here even if Clerk's server can't be asked.
+      // Without a callback Clerk opens the home page.
+      signOut: () => clerk.signOut(() => undefined).catch(() => clerk.setActive({ session: null })),
       recheckAccount: async () => {
         await clerk.user?.reload();
       },

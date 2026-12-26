@@ -246,7 +246,7 @@ describe("Home", () => {
   it("forgets a failed deletion when they sign out themselves", async () => {
     signInAs("user_ana");
     clerk.email = "ana@example.com";
-    vi.mocked(clerk.signOut).mockImplementation(() => {
+    vi.mocked(clerk.removeSessions).mockImplementation(() => {
       signOut();
       clerk.email = null;
 
@@ -271,19 +271,14 @@ describe("Home", () => {
   });
 
   // Pins that the last page outlives the sign-out that the deletion causes, and tells someone who
-  // signed in with Apple what only they can do. A wide screen's empty page offers it too.
+  // signed in with Apple what only they can do. A wide screen's empty page offers it too. The session
+  // of a deleted account must not outlast it, even when Clerk can't be asked to end it.
   it("deletes an account, signs out and says how to remove the app from Apple", async () => {
     setViewport(1440, 900);
     signInAs("user_ana");
     clerk.email = "ana@example.com";
     clerk.providers = ["apple"];
-    vi.mocked(clerk.signOut).mockImplementation(() => {
-      signOut();
-      clerk.email = null;
-
-      return Promise.reject(new Error("The user no longer exists"));
-    });
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.mocked(clerk.signOut).mockRejectedValue(new Error("offline"));
     const api = stubApi();
     renderPage(<Home />);
     const user = userEvent.setup();
@@ -312,6 +307,9 @@ describe("Home", () => {
       "https://support.apple.com/en-us/102571",
     );
     expect(api.sent("delete")).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Go to the home page" }));
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
   });
 
   // Pins that the page never goes quiet in the middle of a deletion: the sign-out it causes reloads
@@ -400,7 +398,7 @@ describe("Home", () => {
     signInAs("user_ana");
     const api = stubApi();
     api.queue("delete", refused(), refused());
-    vi.mocked(clerk.signOut)
+    vi.mocked(clerk.removeSessions)
       .mockRejectedValueOnce(new Error("offline"))
       .mockImplementation(() => {
         signOut();
@@ -425,7 +423,7 @@ describe("Home", () => {
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/sign-in");
     });
-    expect(clerk.signOut).toHaveBeenCalledTimes(2);
+    expect(clerk.removeSessions).toHaveBeenCalledTimes(2);
   });
 
   // Signing in half-way through changes what deleting means, so it is asked again.
@@ -542,7 +540,7 @@ describe("Home", () => {
     setViewport(1440, 900);
     setSignedIn(true);
     clerk.email = "ana@example.com";
-    vi.mocked(clerk.signOut).mockImplementation(() => {
+    vi.mocked(clerk.removeSessions).mockImplementation(() => {
       setSignedIn(false);
 
       return Promise.resolve();
@@ -657,7 +655,7 @@ describe("Home", () => {
     // Signing out: the stories load again for the browser that is left.
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
-    expect(clerk.signOut).toHaveBeenCalledOnce();
+    expect(clerk.removeSessions).toHaveBeenCalledOnce();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "How it works" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Start a story" })).toHaveLength(1);

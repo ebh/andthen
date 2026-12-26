@@ -2,9 +2,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jsonResponse } from "../../client/testing/testFixtures";
+import { inFlight, jsonResponse } from "../../client/testing/testFixtures";
 import type { StorySummary } from "../../shared/api";
-import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
+import { stubApi } from "../testing/apiStub";
+import { clerk, resetClerk, setSignedIn, signInAs, signOut } from "../testing/clerkStub";
 import { dataDeletion } from "../../client/services/dataDeletion";
 import { drafts } from "../../client/services/drafts";
 import { dropKeptValues } from "../../client/services/keptValue";
@@ -702,22 +703,6 @@ describe("Home", () => {
   });
 });
 
-// Clerk tells the page and the API client at once.
-function signInAs(userId: string): void {
-  clerk.userId = userId;
-  setSignedIn(true);
-  setSessionSource({
-    isLoaded: true,
-    isSignedIn: true,
-    getToken: () => Promise.resolve(`token_${userId}`),
-  });
-}
-
-function signOut(): void {
-  setSignedIn(false);
-  setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
-}
-
 const refused = () => jsonResponse(401, { error: "invalid_session_token" });
 const HOLDS_DATA = { displayName: "Ana", holdsData: true };
 const APPLE_HEADING = "Remove And\u00A0then from your Apple Account";
@@ -730,9 +715,6 @@ async function question(title: string) {
   return within(dialog);
 }
 
-type Route = "stories" | "create" | "me" | "delete";
-type Reply = Response | Promise<Response>;
-
 function summary(overrides: Partial<StorySummary>): StorySummary {
   return {
     id: "abc12",
@@ -744,46 +726,4 @@ function summary(overrides: Partial<StorySummary>): StorySummary {
     writerCount: 1,
     ...overrides,
   };
-}
-
-/** Stubs `fetch`. Each route answers its queued replies in order; the list is then empty. */
-function stubApi() {
-  const queued: { [route in Route]: Reply[] } = { stories: [], create: [], me: [], delete: [] };
-  const sent: { route: Route; url: string }[] = [];
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    const route = routeOf(url, init?.method);
-    sent.push({ route, url });
-
-    return Promise.resolve(queued[route].shift() ?? UNQUEUED[route]());
-  });
-
-  return {
-    queue: (route: Route, ...replies: Reply[]) => {
-      queued[route].push(...replies);
-    },
-    sent: (route: Route) => sent.filter((request) => request.route === route),
-  };
-}
-
-/** What each route answers once its queue is empty: nothing to list, and nothing held. */
-const UNQUEUED: { [route in Route]: () => Response } = {
-  stories: () => jsonResponse(200, { stories: [], nextCursor: null }),
-  create: () => jsonResponse(200, { stories: [], nextCursor: null }),
-  me: () => jsonResponse(200, { displayName: null, holdsData: false }),
-  delete: () => new Response(null, { status: 204 }),
-};
-
-function routeOf(url: string, method: string | undefined): Route {
-  if (url === "/api/users/me") {
-    return method === "DELETE" ? "delete" : "me";
-  }
-
-  return method === "POST" ? "create" : "stories";
-}
-
-/** A request the test settles itself, so it can look at the screen while the request is in flight. */
-function inFlight() {
-  const { promise, resolve } = Promise.withResolvers<Response>();
-
-  return { response: promise, finish: resolve };
 }

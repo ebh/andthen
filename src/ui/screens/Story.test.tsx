@@ -6,6 +6,7 @@ import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import {
   ME,
   OTHER,
+  inFlight,
   jsonResponse,
   noContentResponse,
   storyView,
@@ -819,11 +820,4 @@ function defaultReply(route: Route): Response {
   }
 
   return route === "me" ? jsonResponse(200, { displayName: null }) : jsonResponse(200, view);
-}
-
-/** A request the test settles itself, so it can look at the screen while the request is in flight. */
-function inFlight() {
-  const { promise, resolve, reject } = Promise.withResolvers<Response>();
-
-  return { response: promise, finish: resolve, fail: reject };
 }

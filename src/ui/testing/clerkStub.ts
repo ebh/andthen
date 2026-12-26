@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 import type { ClerkClient, ClerkSession, SessionState } from "../../client/services/accountSession";
+import { setSessionSource } from "../../client/services/sessionToken";
 import { createStore } from "../../client/services/store";
 import type { SignInAttempt, SignUpAttempt } from "../../client/services/emailSignIn";
 
@@ -65,6 +66,23 @@ export function setSignedIn(isSignedIn: boolean | undefined): void {
   clerk.isLoaded = isSignedIn !== undefined;
   clerk.isSignedIn = isSignedIn === true;
   accountSession.update(() => ({ isLoaded: clerk.isLoaded, isSignedIn }));
+}
+
+/** Signs someone in, and tells the page and the API client at once, as Clerk does. */
+export function signInAs(userId: string): void {
+  clerk.userId = userId;
+  setSignedIn(true);
+  setSessionSource({
+    isLoaded: true,
+    isSignedIn: true,
+    getToken: () => Promise.resolve(`token_${userId}`),
+  });
+}
+
+/** Ends the session for the page and the API client. */
+export function signOut(): void {
+  setSignedIn(false);
+  setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
 }
 
 /** Puts `clerk` back to a loaded page with nobody signed in. */

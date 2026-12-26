@@ -14,7 +14,9 @@ import {
   createAnonymousUser,
   findUserByBrowserTokenHash,
   findUserByDisplayNameKey,
+  findUserById,
   mergeUserInto,
+  saveSuggestionConsent,
 } from "./userRepo";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { insertBlock } from "../testing/blocks";
@@ -45,6 +47,7 @@ describe("userRepo", () => {
       displayName: null,
       displayNameKey: null,
       suspendedAt: null,
+      suggestionConsentAt: null,
     });
     expect(await findUserByBrowserTokenHash(db, "h1")).toEqual(created);
     expect(await findUserByBrowserTokenHash(db, "unknown")).toBeNull();
@@ -64,6 +67,7 @@ describe("userRepo", () => {
       displayName: null,
       displayNameKey: null,
       suspendedAt: null,
+      suggestionConsentAt: null,
     });
     const stored = await db.prepare("SELECT id FROM users WHERE browser_token_hash = 'race'").all();
     expect(stored.results).toEqual([{ id: "first" }]);
@@ -139,6 +143,40 @@ describe("userRepo", () => {
       expect(await loadStoryLegalDocumentAcceptances(db, "m5-account", "m5d01")).toHaveLength(2);
     });
 
+    // Pins that a merge keeps a yes either user gave, and the earlier time when both did. Without it
+    // signing in would ask someone again, or lose when they first agreed.
+    it.each([
+      { title: "the device user", device: 5, account: null, kept: 5 },
+      { title: "the account user", device: null, account: 7, kept: 7 },
+      { title: "both, the device first", device: 5, account: 7, kept: 5 },
+      { title: "both, the account first", device: 7, account: 5, kept: 5 },
+      { title: "neither", device: null, account: null, kept: null },
+    ])("keeps the suggestion consent given by $title", async ({ title, device, account, kept }) => {
+      const [from, into] = [`consent-device ${title}`, `consent-account ${title}`];
+      await insertUser(db, into);
+      const read = await createAnonymousUser(db, {
+        id: from,
+        browserTokenHash: from,
+        createdAt: 1,
+      });
+      // Saved after `from` was read, as a request on the device can while the merge runs.
+      if (device !== null) {
+        await saveSuggestionConsent(db, from, device);
+      }
+      if (account !== null) {
+        await saveSuggestionConsent(db, into, account);
+      }
+
+      expect(await mergeUserInto(db, read, into)).toBe(true);
+
+      expect((await findUserById(db, into))?.suggestionConsentAt).toBe(kept);
+    });
+
+    // Pins that a yes for a user a merge has just deleted is not reported as saved.
+    it("saves no suggestion consent for a user that is not there", async () => {
+      expect(await saveSuggestionConsent(db, "nobody", 1)).toBe(false);
+    });
+
     it("changes nothing when repeated", async () => {
       await userWhoStarted(db, "m3-account", "m3a01", "Oli");
       const device = await userWhoStarted(db, "m3-device", "m3d01", "Pat");
@@ -156,6 +194,7 @@ describe("userRepo", () => {
     it("refuses a device user named after it was read, and merges once it is read again", async () => {
       await insertUser(db, "m4-account");
       const stale = await userWhoStarted(db, "m4-device", "m4d01", null);
+      await saveSuggestionConsent(db, "m4-device", 1);
       await saveLegalDocumentAcceptance(db, {
         id: "m4-acceptance",
         userId: "m4-device",
@@ -173,6 +212,7 @@ describe("userRepo", () => {
       expect(await authorsOf(db, "m4d01")).toEqual(["m4-device"]);
       expect(await loadPerUserLegalDocumentAcceptances(db, "m4-device")).toHaveLength(1);
       expect((await findUserByDisplayNameKey(db, "quin"))?.id).toBe("m4-device");
+      expect((await findUserById(db, "m4-account"))?.suggestionConsentAt).toBeNull();
 
       const fresh = await userOf(db, "m4-device");
       expect(await mergeUserInto(db, fresh, "m4-account")).toBe(true);

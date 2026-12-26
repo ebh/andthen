@@ -86,6 +86,7 @@ erDiagram
     TEXT display_name
     TEXT display_name_key UK
     INTEGER suspended_at
+    INTEGER suggestion_consent_at
   }
   blocks }o--|| users : "blocked_user_id"
   blocks }o--|| users : "user_id"
@@ -462,15 +463,16 @@ One row per user, found by the hash of its device token or by its Clerk user ID.
 
 ### Columns
 
-| Column               | Type    | Required | Default | Description                                                                                                            |
-| -------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `id`                 | TEXT    | yes      |         | Opaque ID of the user.                                                                                                 |
-| `clerk_user_id`      | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                       |
-| `browser_token_hash` | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                        |
-| `created_at`         | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                |
-| `display_name`       | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                     |
-| `display_name_key`   | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is. |
-| `suspended_at`       | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                  |
+| Column                  | Type    | Required | Default | Description                                                                                                                             |
+| ----------------------- | ------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | TEXT    | yes      |         | Opaque ID of the user.                                                                                                                  |
+| `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                        |
+| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                         |
+| `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                 |
+| `display_name`          | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                                      |
+| `display_name_key`      | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.                  |
+| `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                   |
+| `suggestion_consent_at` | INTEGER | no       |         | When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times. |
 
 ### Indexes
 
@@ -490,7 +492,7 @@ CREATE TABLE users (
   clerk_user_id TEXT UNIQUE,
   browser_token_hash TEXT UNIQUE,
   created_at INTEGER NOT NULL, display_name TEXT, display_name_key TEXT
-  CHECK ((display_name IS NULL) = (display_name_key IS NULL)), suspended_at INTEGER,
+  CHECK ((display_name IS NULL) = (display_name_key IS NULL)), suspended_at INTEGER, suggestion_consent_at INTEGER,
   CHECK (clerk_user_id IS NOT NULL OR browser_token_hash IS NOT NULL)
 )
 ```

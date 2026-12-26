@@ -137,7 +137,12 @@ function setUp() {
   const onTurnLost = vi.fn<() => void>();
   const onAnswer = vi.fn<(state: SuggestionsState) => void>();
   const { result, rerender } = renderHook(
-    ({ myTurn }) => useSuggestions("abc12", myTurn, { onAnswer, onTurnLost }),
+    ({ myTurn }) =>
+      useSuggestions("abc12", myTurn, {
+        onAnswer,
+        onTurnLost,
+        onConsentNotSaved: () => undefined,
+      }),
     { initialProps: { myTurn: true } },
   );
 

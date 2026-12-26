@@ -367,6 +367,8 @@ export const errorCodeSchema = z.enum([
   "legal_document_acceptance_missing",
   // The content filter refused a passage, an opening or a display name; nothing was saved.
   "text_not_allowed",
+  // A suggestions request from a user who has not agreed to send story text to the AI.
+  "suggestion_consent_missing",
   // The user is suspended for breaking the terms of service: they can't write in any story.
   "user_suspended",
   // The user has sent as many reports of suggestions from this story as an hour allows.

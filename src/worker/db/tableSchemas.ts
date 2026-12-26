@@ -114,6 +114,10 @@ export const usersTableSchema = z
       description:
         "When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.",
     }),
+    suggestionConsentAt: countSchema.nullable().meta({
+      description:
+        "When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times.",
+    }),
   })
   .meta({
     description:

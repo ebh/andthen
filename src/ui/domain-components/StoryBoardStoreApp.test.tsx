@@ -146,6 +146,35 @@ describe("StoryBoard in a store app", () => {
     expect(announcement.getSnapshot()).toContain("Couldn’t send your report.");
   });
 
+  // Pins that a yes that was not saved is said aloud, and shows above the buttons at large text, where
+  // the space under them can be off the screen.
+  it("says that consent to suggestions was not saved", async () => {
+    setViewport(390, 844);
+    device.fontScale = 1.5;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((url) =>
+        JSON.stringify(url).includes("/suggestions")
+          ? Promise.resolve(jsonResponse(403, { error: "suggestion_consent_missing" }))
+          : Promise.resolve(jsonResponse(500, { error: "internal_error" })),
+      ),
+    );
+    renderPage(board());
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Your passage"), "Hi");
+    // A press in a store app leaves the focus in the field.
+    fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+
+    await user.click(await screen.findByRole("button", { name: "Continue" }));
+
+    const error = await screen.findByRole("alert");
+    expect(error).toHaveTextContent("Couldn’t save your choice.");
+    expect(announcement.getSnapshot()).toContain("Couldn’t save your choice.");
+    expect(error.compareDocumentPosition(screen.getByRole("button", { name: "Continue" }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   // Pins that a name on a button grows with the text: "Everyone" was cut to "Every…". One passage is
   // enough for the list, which is where a phone's reader blocks its author.
   it("gives the writers' names room at a large text size, and lists even one passage", async () => {

@@ -22,6 +22,7 @@ import {
   T0,
   type Browser,
   type Clock,
+  giveSuggestionConsent,
 } from "../testing/browser";
 import { createFakePushSender } from "../testing/fakePushSender";
 import { createModerator } from "../testing/moderator";
@@ -295,6 +296,7 @@ describe("a removed passage", () => {
     await ben.steps.write(storyId, "Ben’s turn.");
     await act("remove", passageId);
     asked.length = 0;
+    await giveSuggestionConsent(ana);
 
     const response = await suggest(ana, storyId);
 
@@ -305,6 +307,7 @@ describe("a removed passage", () => {
   it("leaves nothing to suggest from when it was the only one, and costs no quota", async () => {
     const { ben, storyId } = await removedStory();
     asked.length = 0;
+    await giveSuggestionConsent(ben);
 
     const response = await suggest(ben, storyId);
 

@@ -151,7 +151,32 @@ test("turns share a paragraph until a writer starts a new one, and each names it
   await expect(whoWroteThis).toHaveCount(0);
 });
 
-test("a suggestion can be reported, and one picked fills the composer but sends nothing", async ({
+// A question has to show both answers, which only a real layout can tell.
+test("a short phone shows both answers to the consent question without scrolling", async ({
+  names,
+  browser,
+}) => {
+  const ana = await newWriter(browser);
+  const ben = await newWriter(browser);
+  const inviteLink = await startStory(ana, names.ana, "The door had no handle.");
+  await joinStory(ben, inviteLink, names.ben);
+  await expectTurn(ben, MY_TURN);
+  await ben.setViewportSize({ width: 375, height: 667 });
+
+  await ben.getByLabel("Your passage").focus();
+  await ben.getByRole("button", { name: "Suggest" }).click();
+
+  const answers = [
+    ben.getByRole("button", { name: "Continue" }),
+    ben.getByRole("button", { name: "Not now" }),
+  ];
+  await Promise.all(answers.map((answer) => expect(answer).toBeInViewport({ ratio: 1 })));
+  await ben.setViewportSize({ width: 320, height: 568 });
+  await Promise.all(answers.map((answer) => expect(answer).toBeInViewport({ ratio: 1 })));
+});
+
+// The one journey through consent: putting it off, then agreeing, against the real Worker.
+test("a suggestion, once agreed to, can be reported, and one picked is not sent", async ({
   names,
   browser,
 }) => {
@@ -163,7 +188,13 @@ test("a suggestion can be reported, and one picked fills the composer but sends 
   await expectTurn(ben, MY_TURN);
 
   await ben.getByLabel("Your passage").focus();
-  await ben.getByRole("button", { name: "Suggest" }).click();
+  const suggest = ben.getByRole("button", { name: "Suggest" });
+  const consent = ben.getByRole("heading", { name: "Send story text to AI?" });
+  await suggest.click();
+  await ben.getByRole("button", { name: "Not now" }).click();
+  await expect(consent).toHaveCount(0);
+  await suggest.click();
+  await ben.getByRole("button", { name: "Continue" }).click();
   const list = ben.getByRole("list", { name: "Suggestions" });
 
   await ben.getByRole("button", { name: "Report suggestion 2" }).click();

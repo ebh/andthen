@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ApiFailure } from "../api/api";
-import { suggestionsAnnouncement, suggestionsOutcome } from "./suggestions";
+import { consentNotSaved, suggestionsAnnouncement, suggestionsOutcome } from "./suggestions";
 
 describe("suggestionsAnnouncement", () => {
   it.each([
@@ -13,12 +13,44 @@ describe("suggestionsAnnouncement", () => {
   });
 });
 
+describe("consentNotSaved", () => {
+  // Pins that a failure with no known cause says that the choice was not kept.
+  it.each<[string, ApiFailure, string]>([
+    [
+      "a server error",
+      { type: "rejected", status: 500, code: "internal_error" },
+      "Couldn’t save your choice. Try again.",
+    ],
+    [
+      "a network failure",
+      { type: "network" },
+      "Can’t reach the server. Check your connection and try again.",
+    ],
+  ])("explains %s", (_name, failure, message) => {
+    expect(consentNotSaved(failure)).toBe(message);
+  });
+});
+
 describe("suggestionsOutcome", () => {
   it("shows the suggestions when the request worked", () => {
     const suggestions: [string, string, string] = ["One.", "Two.", "Three."];
 
     expect(suggestionsOutcome({ ok: true, value: { suggestions } })).toEqual({
       state: { type: "shown", suggestions },
+      refetch: false,
+    });
+  });
+
+  // Pins that the refusal asks for the yes rather than reading as a failure to try again.
+  it("asks for consent when the server wants it", () => {
+    const failure: ApiFailure = {
+      type: "rejected",
+      status: 403,
+      code: "suggestion_consent_missing",
+    };
+
+    expect(suggestionsOutcome({ ok: false, failure })).toEqual({
+      state: { type: "consent", saving: false, error: null },
       refetch: false,
     });
   });

@@ -87,6 +87,7 @@ export const userRowSchema = usersTableSchema.pick({
   displayName: true,
   displayNameKey: true,
   suspendedAt: true,
+  suggestionConsentAt: true,
 });
 export type UserRow = z.infer<typeof userRowSchema>;
 

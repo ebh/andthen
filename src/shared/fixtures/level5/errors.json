@@ -102,5 +102,8 @@
   },
   {
     "error": "too_many_reports"
+  },
+  {
+    "error": "suggestion_consent_missing"
   }
 ]

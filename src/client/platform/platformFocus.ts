@@ -20,6 +20,14 @@ export function focusHeadingIn(container: unknown): void {
   }
 }
 
+/**
+ * For a sheet that shows something else: if the control with focus went with what it showed before,
+ * focus moves to the open sheet's heading.
+ */
+export function focusSheetHeadingIfLost(): void {
+  focusIfLost(() => document.querySelector("dialog[open] h2"));
+}
+
 export function focusAtEnd(target: unknown): void {
   // React may not have put a suggestion's text in the field yet.
   flushSync(() => undefined);

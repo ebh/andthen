@@ -178,6 +178,11 @@ export function requestSuggestions(storyId: string): Promise<ApiResult<Suggestio
   return call(`${storyPath(storyId)}/suggestions`, postJson({}), suggestionsResponseSchema);
 }
 
+/** Records the yes to sending story text to the AI, which suggestions need. Safe to repeat. */
+export function giveSuggestionConsent(): Promise<ApiResult<null>> {
+  return call("/api/users/me/suggestion-consent", jsonRequest("PUT", {}), noBodySchema);
+}
+
 export function fetchVapidPublicKey(): Promise<ApiResult<VapidPublicKeyResponse>> {
   return call("/api/vapid-public-key", { method: "GET" }, vapidPublicKeyResponseSchema);
 }

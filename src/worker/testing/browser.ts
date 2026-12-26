@@ -84,6 +84,14 @@ export const REFUSED_WORD = "turnip";
 export const fakeContentFilter: ContentFilter = ({ text }) =>
   Promise.resolve(text.includes(REFUSED_WORD) ? "refused" : "allowed");
 
+/** Agrees, as this browser's user, to send story text to the AI, which suggestions need. */
+export async function giveSuggestionConsent(browser: Browser): Promise<void> {
+  const response = await browser.put("/api/users/me/suggestion-consent", {});
+  if (response.status !== 204) {
+    throw new Error(`Suggestion consent was refused with ${response.status.toString()}`);
+  }
+}
+
 /** The app with a clock the test moves, story IDs that count up, and stand-ins for the model, the content filter and the push service. */
 export function createTestApp(
   clock: Clock,

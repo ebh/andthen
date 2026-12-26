@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tellDataDeleted } from "../../client/services/dataDeleted";
 import { jsonResponse } from "../../client/testing/testFixtures";
+import { clerk, resetClerk, signInAs, signOut } from "../testing/clerkStub";
 import { renderPage } from "../testing/testRender";
 import { Settings } from "./Settings";
 
@@ -96,6 +97,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
   animation: nothing,
   buttonStyle: nothing,
   contentShape: nothing,
+  disabled: nothing,
   fixedSize: nothing,
   font: nothing,
   foregroundStyle: nothing,
@@ -110,6 +112,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
   scrollContentBackground: nothing,
   shapes: { rectangle: nothing },
 }));
+vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 vi.mock("../shell/SettingsPage", () => import("../shell/SettingsPage.native"));
 vi.mock("../shell/PageBar", () => ({
@@ -128,6 +131,8 @@ const nextGroupAt = (rowTexts: string): number =>
 const STOP_ROW = "Stop using AI suggestionsStopping…";
 
 beforeEach(() => {
+  resetClerk();
+  signOut();
   tellDataDeleted();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
@@ -221,6 +226,25 @@ describe("Settings in a store app", () => {
 
     expect(open).toHaveBeenCalledExactlyOnceWith("mailto:support@andthen.page");
     open.mockRestore();
+  });
+
+  // Pins that a second press of "Sign out" lands on words, which are not in a row of their own.
+  it("puts what is said after a sign-out under the way to sign in", async () => {
+    signInAs("user_ana");
+    vi.mocked(clerk.removeSessions).mockImplementation(() => {
+      signOut();
+
+      return Promise.resolve();
+    });
+    fetchMock.mockImplementation(() => Promise.resolve(says(false)));
+    renderPage(<Settings />);
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Sign out" }));
+
+    const said = await screen.findByText(
+      "You’re signed out. An account keeps your stories on all your devices.",
+    );
+    expect(said.closest("footer")).toBeInTheDocument();
   });
 
   it("opens the policies in the app", async () => {

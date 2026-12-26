@@ -6,6 +6,7 @@ import {
   availabilityOf,
   createTurnAlerts,
   switchFlags,
+  TELL_LIMIT_MS,
   type BrowserFacts,
   type NotificationPermissionState,
   type PushManagerHandle,
@@ -365,6 +366,20 @@ describe("turning off", () => {
 
     await alerts.turnOff();
 
+    expect(alerts.getSnapshot()).toEqual({ type: "ready", on: false, busy: false, failed: false });
+  });
+
+  // Pins that turning off never waits on a server out of reach, as it changes nothing in the browser.
+  it("is off though the Worker never answers", async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.removePushSubscription).mockReturnValue(new Promise(() => undefined));
+    const { alerts } = setUp({ permission: "granted", held: true });
+    await alerts.start();
+
+    const turned = alerts.turnOff();
+    await vi.advanceTimersByTimeAsync(TELL_LIMIT_MS);
+
+    expect(await turned).toBe(true);
     expect(alerts.getSnapshot()).toEqual({ type: "ready", on: false, busy: false, failed: false });
   });
 

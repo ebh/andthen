@@ -20,6 +20,7 @@ import {
   animation,
   buttonStyle,
   contentShape,
+  disabled,
   fixedSize,
   font,
   foregroundStyle,
@@ -34,6 +35,7 @@ import {
   scrollContentBackground,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
+import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Linking, useWindowDimensions } from "react-native";
 import { Theme, useTheme } from "tamagui";
@@ -55,6 +57,10 @@ const EDGE = 16;
 const PROBLEM_GAP = 6;
 /** Makes a line of text 44 points tall to press. */
 const FINGER_ROOM = 11;
+/** What the system leaves above and below the words of a row, and the least height it gives one. */
+const ROW_PADDING = 13.5;
+const ROW_HEIGHT = 52;
+const ONE_LINE = [" "];
 // Inside a button several lines are centred unless told not to be.
 const ROW_TEXT = [font({ textStyle: "body" }), multilineTextAlignment("leading")];
 const NOTE_FONT = font({ textStyle: "footnote" });
@@ -94,6 +100,7 @@ export function SettingsGroup({
   content,
   roomFor = NOTHING_ELSE,
   onAction,
+  linkFirst = false,
   children,
 }: SettingsGroupProps) {
   const theme = useTheme();
@@ -101,6 +108,9 @@ export function SettingsGroup({
   const still = useStore(reduceMotion);
   const side = Math.max(EDGE, (width - STORY_COLUMN) / 2);
   const muted = foregroundStyle(theme.muted.val);
+  const hasLink = Boolean(children);
+  // A row under the link would read as one more thing to press, so what is said there goes below them.
+  const shown = content !== undefined && linkFirst && hasLink ? withLeadBelow(content) : content;
 
   // SwiftUI animates what changes along with a number, so each change of the content gets the next one.
   const said = JSON.stringify(content);
@@ -109,16 +119,16 @@ export function SettingsGroup({
     setChange({ said, count: change.count + 1 });
   }
 
-  // What is under the row makes up for a row that is shorter than the tallest state's, so that nothing
+  // What is under the rows makes up for rows that are shorter than the tallest state's, so that nothing
   // below the group moves as one state takes the place of another.
   const [heights, setHeights] = useState<{ [key: string]: number }>({});
   const size = [width, fontScale].join(" ");
-  const rowKey = `${size} ${content === undefined ? "" : rowWords(content)}`;
+  const rowKey = `${size} ${hasLink ? "link" : ""} ${shown === undefined ? "" : rowWords(shown)}`;
   const tallest = heights[size];
   const row = heights[rowKey];
-  const holdsRoom = content !== undefined && roomFor.length > 0;
+  const holdsRoom = shown !== undefined && roomFor.length > 0;
   const measured = tallest !== undefined && row !== undefined ? tallest - row : null;
-  // A row not measured yet keeps the last one's room, because letting go of it would move what is below.
+  // Rows not measured yet keep the last ones' room, because letting go of it would move what is below.
   const [lastRoom, setLastRoom] = useState<number | null>(null);
   if (measured !== null && measured !== lastRoom) {
     setLastRoom(measured);
@@ -145,7 +155,7 @@ export function SettingsGroup({
         ...(still ? [] : [animation(Animation.default, change.count)]),
       ]}
       header={<Text modifiers={[muted, accessibilityAddTraits(["isHeader"])]}>{title}</Text>}
-      {...(content !== undefined && {
+      {...(shown !== undefined && {
         footer: (
           <ZStack
             alignment="topLeading"
@@ -157,17 +167,17 @@ export function SettingsGroup({
               }),
             ]}
           >
-            <Footer content={content} onPress={act} />
+            <Footer content={shown} onPress={act} />
             {/* Gone once measured, because it would tell of its place on every frame of a scroll. */}
             {holdsRoom && measured === null && (
               <ZStack modifiers={[frame({ height: 0, alignment: "top" }), ...UNSEEN]}>
-                <VStack key={rowKey} modifiers={[OWN_HEIGHT, measure(rowKey)]}>
-                  <RowText texts={rowTexts(content)} />
+                <VStack key={rowKey} spacing={0} modifiers={[OWN_HEIGHT, measure(rowKey)]}>
+                  <RowsRoom rows={[...(hasLink ? [ONE_LINE] : []), ...rowTexts(shown)]} />
                 </VStack>
                 <ZStack key={size} modifiers={[OWN_HEIGHT, measure(size)]}>
                   {roomFor.map((other) => (
                     <VStack key={notesText(other)} spacing={0}>
-                      <RowText texts={rowTexts(other)} />
+                      <RowsRoom rows={rowTexts(other)} />
                       <Footer content={other} onPress={act} />
                     </VStack>
                   ))}
@@ -178,8 +188,9 @@ export function SettingsGroup({
         ),
       })}
     >
-      {content !== undefined && <ContentRow content={content} onPress={act} />}
-      {children}
+      {linkFirst && children}
+      {shown !== undefined && <ContentRows content={shown} onPress={act} />}
+      {!linkFirst && children}
     </Section>
   );
 }
@@ -187,44 +198,87 @@ export function SettingsGroup({
 const UNSEEN = [hidden(true), accessibilityHidden(true)];
 const OWN_HEIGHT = fixedSize({ horizontal: false, vertical: true });
 
+function withLeadBelow(content: SettingsGroupContent): SettingsGroupContent {
+  const { lead, notes } = content;
+
+  return lead === null ? content : { ...content, lead: null, notes: [lead.text, ...notes] };
+}
+
 /**
- * What the one row holds. An action that comes with something said, as "Try again" does, goes under the
- * row, so that a second tap on it can't press the action that comes to the row in its place.
+ * What each row holds. An action that comes with something said, as "Try again" does, goes under the
+ * row, so that a second tap on it can't press the action that comes to the row in its place. A fact
+ * stays, and its action has a row under it.
  */
-function rowTexts({ lead, action }: SettingsGroupContent): readonly string[] {
-  return lead === null ? labelsOf(action) : [lead.text];
+function rowTexts(content: SettingsGroupContent): readonly (readonly string[])[] {
+  const { lead, action } = content;
+
+  return [
+    ...(lead === null ? [] : [[lead.text]]),
+    ...(action !== null && hasActionRow(content) ? [labelsOf(action)] : []),
+  ];
+}
+
+function hasActionRow({ lead }: SettingsGroupContent): boolean {
+  return lead === null || lead.is === "fact";
 }
 
 /** The same for every label an action can show, because its row is then as tall for each. */
-function rowWords({ lead, action }: SettingsGroupContent): string {
-  return lead?.text ?? action?.labels.join(" ") ?? "";
+function rowWords(content: SettingsGroupContent): string {
+  const { lead, action } = content;
+
+  return [lead?.text, ...(hasActionRow(content) ? (action?.labels ?? []) : [])].join(" ");
 }
 
 /** The label on show comes first. */
-function labelsOf(action: SettingsGroupContent["action"]): readonly string[] {
-  return action === null ? [] : [...new Set([action.label, ...action.labels])];
+function labelsOf(action: NonNullable<SettingsGroupContent["action"]>): readonly string[] {
+  return [...new Set([action.label, ...action.labels])];
 }
 
-function ContentRow({ content, onPress }: { content: SettingsGroupContent; onPress: () => void }) {
+/** As tall as `rows` are in the list, which has its own room above and below each. */
+function RowsRoom({ rows }: { rows: readonly (readonly string[])[] }) {
+  return rows.map((texts) => (
+    <VStack
+      key={texts.join(" ")}
+      modifiers={[padding({ vertical: ROW_PADDING }), frame({ minHeight: ROW_HEIGHT })]}
+    >
+      <RowText texts={texts} />
+    </VStack>
+  ));
+}
+
+function ContentRows({ content, onPress }: { content: SettingsGroupContent; onPress: () => void }) {
   const theme = useTheme();
   const { lead, action } = content;
   const isLoading = lead?.is === "loading";
 
-  return action === null || lead !== null ? (
-    <Group modifiers={[listRowBackground(theme.background.val)]}>
-      <RowContent
-        texts={rowTexts(content)}
-        busy={isLoading}
-        color={isLoading ? theme.muted.val : theme.color.val}
-      />
-    </Group>
-  ) : (
-    <Button
-      onPress={onPress}
-      modifiers={[...pressRow(theme.background.val), accessibilityLabel(action.label)]}
-    >
-      <RowContent texts={rowTexts(content)} busy={action.busy} />
-    </Button>
+  return (
+    <>
+      {lead !== null && (
+        <Group modifiers={[listRowBackground(theme.background.val)]}>
+          <RowContent
+            texts={[lead.text]}
+            busy={isLoading}
+            color={isLoading ? theme.muted.val : theme.color.val}
+          />
+        </Group>
+      )}
+      {action !== null && hasActionRow(content) && (
+        <Button
+          onPress={onPress}
+          modifiers={[
+            ...pressRow(theme.background.val),
+            accessibilityLabel(action.label),
+            disabled(action.disabled === true),
+          ]}
+        >
+          <RowContent
+            texts={labelsOf(action)}
+            busy={action.busy}
+            {...(action.destructive === true && { color: theme.error.val })}
+          />
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -278,12 +332,12 @@ function RowText({ texts, color }: { texts: readonly string[]; color?: string })
 
 function Footer({ content, onPress }: { content: SettingsGroupContent; onPress: () => void }) {
   const theme = useTheme();
-  const { lead, action, problem } = content;
+  const { action, problem } = content;
   const notes = notesText(content);
 
   return (
     <VStack alignment="leading" spacing={PROBLEM_GAP} modifiers={[ROW_WIDTH]}>
-      {lead !== null && action !== null && (
+      {action !== null && !hasActionRow(content) && (
         <Button
           onPress={onPress}
           modifiers={[buttonStyle("borderless"), accessibilityLabel(action.label)]}
@@ -308,6 +362,42 @@ function Footer({ content, onPress }: { content: SettingsGroupContent; onPress: 
 /** A row's own background takes away the system's sign of a press. This style dims the words instead. */
 function pressRow(background: string) {
   return [listRowBackground(background), buttonStyle("borderless")];
+}
+
+/** A row that opens another page of the app. */
+export function SettingsRouteLink({ href, label }: { href: string; label: string }) {
+  const theme = useTheme();
+  const router = useRouter();
+
+  return (
+    <Button
+      onPress={() => {
+        router.push(href);
+      }}
+      modifiers={[
+        ...pressRow(theme.background.val),
+        accessibilityLabel(label),
+        accessibilityAddTraits(["isLink"]),
+      ]}
+    >
+      <HStack modifiers={[contentShape(shapes.rectangle())]}>
+        <Text modifiers={ROW_TEXT}>{label}</Text>
+        <Spacer />
+      </HStack>
+    </Button>
+  );
+}
+
+/** A row that opens a page of another website, in the browser. */
+export function SettingsWebLink({ href, label }: { href: string; label: string }) {
+  return (
+    <LeavingRow
+      label={label}
+      onPress={() => {
+        void Linking.openURL(href);
+      }}
+    />
+  );
 }
 
 /** A row that opens a legal page, in a browser over the app. */

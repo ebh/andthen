@@ -20,5 +20,5 @@ Each step ends when its check passes; start the next one after.
 - The page must be reached as `http://localhost:<proxy port>`: only there is the device token cookie plain (`docs/constraints.md`). `openWriter` refuses another origin.
 - Clerk shows the code boxes before it sends the code, and a code typed too early is refused. `signIn` waits for Clerk's `prepare_first_factor` answer; a script that signs in by hand must too.
 - `waitForLoadState("networkidle")` never settles under `pnpm dev`, because of the live socket and Metro. Wait for an element.
-- On the home page wait for the "Sign out" button, not the email: Clerk's card shows the email too.
+- In Settings wait for the "Sign out" button, not the email: Clerk's card shows the email too.
 - A test user has no password, so Clerk sends an email code, always `424242`. Plain `getByRole("button", { name: "Continue" })` also matches "Continue with Google"; use `exact: true`.

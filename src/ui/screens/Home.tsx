@@ -25,9 +25,9 @@ import { createKeptValue } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
 import { onScreenReturn } from "../../client/services/screenReturn";
 import { onStoryStarted, storiesStarted } from "../../client/services/storyStart";
+import { AlreadyHaveStories } from "../domain-components/AlreadyHaveStories";
 import { DeleteData } from "../domain-components/DeleteData";
 import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
-import { SignInStatus } from "../domain-components/SignInStatus";
 import { secondaryButton } from "../shell/buttonStyles";
 import { PageBar, usePageBarRoom } from "../shell/PageBar";
 import { PageDock } from "../shell/PageDock";
@@ -111,9 +111,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
       Start a story
     </RouteButtonLink>
   );
-  const account = (inline: boolean): ReactNode => (
-    <SignInStatus onSignedOut={reload} hasStories={!isNew} inline={inline} />
-  );
 
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something
@@ -144,7 +141,7 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
             gap="7"
             pointerEvents="box-none"
           >
-            {isNew && account(true)}
+            {isNew && <AlreadyHaveStories inline />}
             <SettingsLink />
           </XStack>
         )}
@@ -210,10 +207,10 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
                     </YStack>
                   </>
                 )}
+                {!desk && isNew && <AlreadyHaveStories />}
                 {/* A deletion causes loads, and must not leave the page while one runs. */}
                 {!desk && (!loading || deletionShows) && (
-                  <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
-                    {account(false)}
+                  <YStack mt="4" pt="4" {...(!isNew && { borderTopWidth: 1, borderColor: "soft" })}>
                     <DeleteData settled={!loading} />
                   </YStack>
                 )}
@@ -226,7 +223,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
         <PageRail offset={layout.sideRoom} fillsHeight alone>
           <XStack shrink={0}>{start}</XStack>
           <YStack mt="auto" gap="4" pb="6" shrink={0}>
-            {account(false)}
             <DeleteData settled={!loading} />
           </YStack>
         </PageRail>

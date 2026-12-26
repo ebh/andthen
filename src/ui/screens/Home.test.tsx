@@ -233,35 +233,6 @@ describe("Home", () => {
     expect(api.sent("delete")).toHaveLength(1);
   });
 
-  // Pins that signing out on purpose takes the failure with it, so the next person on the device
-  // is not told to sign in and check someone else's account.
-  it("forgets a failed deletion when they sign out themselves", async () => {
-    signInAs("user_ana");
-    clerk.email = "ana@example.com";
-    vi.mocked(clerk.removeSessions).mockImplementation(() => {
-      signOut();
-      clerk.email = null;
-
-      return Promise.resolve();
-    });
-    const api = stubApi();
-    // The device goes on holding something, however often it is asked.
-    api.queue("me", ...Array.from({ length: 8 }, () => jsonResponse(200, HOLDS_DATA)));
-    api.queue("delete", jsonResponse(500, { error: "internal_error" }));
-    renderPage(<Home />);
-    const user = userEvent.setup();
-
-    await user.click(await screen.findByRole("button", { name: "Delete my account" }));
-    await user.click(
-      (await question("Delete your account?")).getByRole("button", { name: "Delete my account" }),
-    );
-    await screen.findByRole("button", { name: "Try again" });
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
-
-    expect(await screen.findByRole("button", { name: "Delete my data" })).toBeInTheDocument();
-    expect(screen.queryByText(/signed out before/)).not.toBeInTheDocument();
-  });
-
   // Pins that the last page outlives the sign-out that the deletion causes, and tells someone who
   // signed in with Apple what only they can do. A wide screen's empty page offers it too. The session
   // of a deleted account must not outlast it, even when Clerk can't be asked to end it.
@@ -306,7 +277,7 @@ describe("Home", () => {
 
   // Pins that the page never goes quiet in the middle of a deletion: the sign-out it causes reloads
   // the stories, and a phone shows nothing under the spinner of a list that is loading.
-  it("says it is deleting until it says it is done, with signing out held", async () => {
+  it("says it is deleting until it says it is done", async () => {
     signInAs("user_ana");
     const api = stubApi();
     const answer = inFlight();
@@ -324,7 +295,6 @@ describe("Home", () => {
     await user.click(
       (await question("Delete your account?")).getByRole("button", { name: "Delete my account" }),
     );
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeDisabled();
     api.queue("stories", inFlight().response, inFlight().response, inFlight().response);
     await act(async () => {
       answer.finish(new Response(null, { status: 204 }));
@@ -526,17 +496,10 @@ describe("Home", () => {
   });
 
   // Pins what a returning writer sees on a wide screen: their stories in place of the pitch, a
-  // page of them at a time, and a clean slate after signing out. Without it the list, its status
-  // lines or the reload after sign-out could break unnoticed.
-  it("lists a signed-in writer's stories on a wide screen, pages through them, then signs out", async () => {
+  // page of them at a time, and a clean slate once their session ends, wherever they signed out.
+  it("lists a signed-in writer's stories on a wide screen, pages through them, until they sign out", async () => {
     setViewport(1440, 900);
-    setSignedIn(true);
-    clerk.email = "ana@example.com";
-    vi.mocked(clerk.removeSessions).mockImplementation(() => {
-      setSignedIn(false);
-
-      return Promise.resolve();
-    });
+    signInAs("user_ana");
     const api = stubApi();
     const failedPage = inFlight();
     api.queue(
@@ -613,7 +576,6 @@ describe("Home", () => {
     expect(links[2]).toHaveTextContent("Waiting for someone to join");
     expect(screen.queryByRole("heading", { name: PITCH })).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Start a story" })).toHaveLength(1);
-    expect(screen.getByText("ana@example.com")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
     // Deleting the account is the last thing on the page.
     expect(screen.getAllByRole("button").at(-1)).toHaveTextContent("Delete my account");
@@ -644,15 +606,14 @@ describe("Home", () => {
       "/api/stories?cursor=c1",
     ]);
 
-    // Signing out: the stories load again for the browser that is left.
-    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    // They sign out, in Settings or in another tab: the stories load again for the browser that is left.
+    act(() => {
+      signOut();
+    });
     expect(await screen.findByRole("heading", { name: PITCH })).toBeInTheDocument();
-    expect(clerk.removeSessions).toHaveBeenCalledOnce();
     expect(screen.queryByRole("region", { name: "Your stories" })).not.toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "How it works" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Start a story" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    expect(screen.queryByText("ana@example.com")).not.toBeInTheDocument();
     expect(api.sent("stories")).toHaveLength(4);
   });
 

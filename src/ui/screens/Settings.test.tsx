@@ -9,6 +9,7 @@ import { renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { Settings } from "./Settings";
 
+vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 
 vi.setConfig({ testTimeout: 15_000 });

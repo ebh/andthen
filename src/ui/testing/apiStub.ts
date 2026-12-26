@@ -32,7 +32,7 @@ const noStories = () => jsonResponse(200, { stories: [], nextCursor: null });
 const UNQUEUED: { [route in Route]: () => Response } = {
   stories: noStories,
   create: noStories,
-  me: () => jsonResponse(200, { displayName: null, holdsData: false }),
+  me: () => jsonResponse(200, { displayName: null, holdsData: false, suggestionConsent: false }),
   delete: () => new Response(null, { status: 204 }),
 };
 

@@ -2,7 +2,8 @@ import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 import { MY_TURN, PHONE, apiWriter, expectTurn, joinStory, newWriter, test } from "./writers.ts";
 
-const NARROW_PHONE = { width: 320, height: 568 };
+// Tall enough for the whole page: places are measured in the window, which a scroll would move.
+const NARROW_PHONE = { width: 320, height: 1200 };
 const DESK = { width: 1280, height: 800 };
 
 // The one journey through a withdrawal, against the real Worker.
@@ -106,6 +107,7 @@ for (const [size, viewport] of Object.entries({
     const seen: Controls[] = [];
 
     await page.goto("/settings");
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     seen.push(await controlsOf(page));
@@ -134,6 +136,7 @@ for (const [size, viewport] of Object.entries({
     expect([...new Set(all.map(({ name }) => name))].toSorted()).toEqual([
       "And then…",
       "Privacy policy",
+      "Sign in",
       "Stop using AI suggestions",
       "Terms of service",
       "Try again",

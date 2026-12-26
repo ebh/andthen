@@ -258,7 +258,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] With "Notify me when it’s my turn" on in one window, another passes it the turn, and the push arrives.
 - [ ] `/legal/privacy-policy` and `/legal/privacy-policy/v1` load while signed out.
 - [ ] `/support` and `/delete-account` load while signed out and show `support@andthen.page`. If a file were missing, the app would answer there with a 200.
-- [ ] Sign in from the home page. The stories started before are still listed, and a second browser signed in to the same account lists them too. Sign out, and the list is empty.
+- [ ] Sign in from Settings. The stories started before are still listed on the home page, and a second browser signed in to the same account lists them too. Sign out in Settings, and the home page lists nothing.
 - [ ] Leave a window idle for a few minutes, then have the other write. The idle one still updates.
 - [ ] The Workers logs show no `internal_error`, "Turn push failed" or `Push to … answered` line.
 

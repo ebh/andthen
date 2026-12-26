@@ -10,6 +10,7 @@ import {
   createPassage,
   listBlocks,
   unblockUser,
+  withdrawSuggestionConsent,
   fetchMe,
   fetchVapidPublicKey,
   createStory,
@@ -322,6 +323,16 @@ describe("blocking", () => {
 
     expect(await unblockUser("b1")).toEqual({ ok: true, value: null });
     expect(fetchMock).toHaveBeenCalledWith("/api/users/me/blocks/b1", {
+      method: "DELETE",
+      headers: { "X-Api-Level": String(API_LEVEL) },
+    });
+  });
+
+  it("deletes the suggestion consent and accepts a 204", async () => {
+    const fetchMock = stubFetch(noContentResponse());
+
+    expect(await withdrawSuggestionConsent()).toEqual({ ok: true, value: null });
+    expect(fetchMock).toHaveBeenCalledWith("/api/users/me/suggestion-consent", {
       method: "DELETE",
       headers: { "X-Api-Level": String(API_LEVEL) },
     });

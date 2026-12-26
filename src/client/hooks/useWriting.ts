@@ -12,6 +12,7 @@ import {
   type SendOutcome,
 } from "../logic/storyBoard";
 import { isMyTurn } from "../logic/storyRules";
+import { lacksLegalDocumentAcceptance } from "../logic/termsOfService";
 import { announce } from "../platform/platformAnnounce";
 import { tellPassageAdded } from "../services/addedPassages";
 import { drafts, EMPTY_DRAFT, wasAdded } from "../services/drafts";
@@ -40,6 +41,8 @@ export interface Writing {
   setStartsParagraph: (starts: boolean) => void;
   setFocused: (focused: boolean) => void;
   send: () => void;
+  /** The same again, after the terms of service were accepted. */
+  sendAgreed: () => void;
   pick: (suggestion: string) => void;
   restore: () => void;
   discard: () => void;
@@ -56,9 +59,14 @@ interface WritingStory {
   view: StoryView;
   refetch: () => void;
   now: number;
+  /** Called when the write is refused for a legal document acceptance that may be given now. */
+  onTermsMissing: () => void;
+  /** Called when a write is refused for one even though it has just been given. */
+  onTermsRefusedAgain: () => void;
 }
 
-export function useWriting({ storyId, view, refetch, now }: WritingStory): Writing {
+export function useWriting(story: WritingStory): Writing {
+  const { storyId, view, refetch, now, onTermsMissing, onTermsRefusedAgain } = story;
   const myTurn = isMyTurn(view);
   const [kept] = useState(() => drafts.read(view.me));
   const [{ draft, replacedDraft }, setDraftState] = useState<DraftState>({
@@ -140,7 +148,7 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
     });
   };
 
-  const send = (): void => {
+  const sendDraft = (agreed: boolean): void => {
     if (sending || !myTurn) {
       return;
     }
@@ -154,6 +162,7 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
 
     const session = currentSession();
     const lastPassageId = view.passages.at(-1)?.id ?? null;
+    const sentBefore = sentAfter;
     setSending(true);
     setError(null);
     setSentAfter(lastPassageId);
@@ -163,6 +172,8 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
       sentAfter: lastPassageId,
       replacedDraft,
     });
+    // Empty where the browser refuses storage, which must not read as a change made elsewhere.
+    const storedAsSent = drafts.read(view.me).text;
     const added = (passageId: string): void => {
       drafts.clearIfStill(view.me, draft);
       tellPassageAdded({
@@ -195,6 +206,36 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
         setSentPassageId(result.value.passageId);
         added(result.value.passageId);
       }
+      if (!limit.passed && !result.ok && lacksLegalDocumentAcceptance(result.failure)) {
+        // The story doesn't have these words, so they must not be looked for in it.
+        setSending(false);
+        if (agreed) {
+          onTermsRefusedAgain();
+        }
+        const stored = drafts.read(view.me);
+        // Another tab may have saved other words meanwhile, or a sign-out cleared them.
+        if (stored.text !== storedAsSent) {
+          setDraftState({ draft: stored.text, replacedDraft: stored.replacedDraft ?? null });
+          setStartsParagraph(stored.startsParagraph);
+          setSentAfter(stored.sentAfter);
+          if (!agreed && stored.text !== "") {
+            setError(sendErrorFor(NOT_ADDED, view.turn.version));
+          }
+          return;
+        }
+
+        setSentAfter(sentBefore);
+        drafts.save(view.me, {
+          text: draft,
+          startsParagraph,
+          sentAfter: sentBefore,
+          replacedDraft,
+        });
+        if (!agreed) {
+          onTermsMissing();
+        }
+        return;
+      }
       if (outcome.type === "failed") {
         setSending(false);
         setError(failure);
@@ -209,11 +250,22 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
         if (late.ok) {
           added(late.value.passageId);
         } else if (late.failure.type !== "network") {
-          const refusal = sendOutcome(late);
+          // Too late to ask for the terms, as the words may have changed. Adding again asks.
+          const forTerms = lacksLegalDocumentAcceptance(late.failure);
+          const refusal = forTerms && !agreed ? NOT_ADDED : sendOutcome(late);
+          // The page says that the terms have changed, so no line here says it again.
+          const saidByPage = forTerms && agreed;
+          if (saidByPage) {
+            onTermsRefusedAgain();
+          }
           // An edit or another send has cleared the line that this one takes the place of.
-          setError((shown) =>
-            shown === failure ? sendErrorFor(refusal, view.turn.version) : shown,
-          );
+          setError((shown) => {
+            if (shown !== failure) {
+              return shown;
+            }
+
+            return saidByPage ? null : sendErrorFor(refusal, view.turn.version);
+          });
           if (refusal.type === "failed" && refusal.refetch) {
             refetch();
           }
@@ -251,7 +303,12 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
       change({ draft, replacedDraft }, starts);
     },
     setFocused,
-    send,
+    send: () => {
+      sendDraft(false);
+    },
+    sendAgreed: () => {
+      sendDraft(true);
+    },
     pick: (suggestion) => {
       if (!sending) {
         setPicked(suggestion);
@@ -268,6 +325,12 @@ export function useWriting({ storyId, view, refetch, now }: WritingStory): Writi
     },
   };
 }
+
+const NOT_ADDED: SendOutcome = {
+  type: "failed",
+  refetch: false,
+  notice: "Couldn’t add your passage. Try again.",
+};
 
 function sendErrorFor(outcome: SendOutcome, turnVersion: number): SendError | null {
   return outcome.type === "sent"

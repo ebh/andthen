@@ -20,6 +20,7 @@ import {
 
 const LINE_HEIGHT = 32;
 const SIDEWAYS_PHONE = { width: 844, height: 390 };
+const SHORT_PHONE = { width: 375, height: 407 };
 
 test("two writers take turns and each sees the other's passage live", async ({
   names,
@@ -512,9 +513,32 @@ test("the keyboard in a phone's browser covers neither the name field nor the bu
   await ben.goto("/new-story");
   await ben.getByRole("textbox", { name: "Opening" }).fill("The boats sat in the road. ".repeat(9));
   await ben.getByRole("button", { name: "Add your name" }).click();
-  await expectNameAboveKeyboard(ben, keyboardTop, "Start the story");
+  await expectNameAboveKeyboard(ben, keyboardTop, "Agree and start");
   await ben.goto(inviteLink);
-  await expectNameAboveKeyboard(ben, keyboardTop, "Join the story");
+  await expectNameAboveKeyboard(ben, keyboardTop, "Agree and join");
+});
+
+test("a short phone screen keeps the name field above the dock as the dock grows", async ({
+  names,
+  page,
+}) => {
+  await page.setViewportSize(SHORT_PHONE);
+  const ownName = page.waitForResponse((response) => response.url().endsWith("/api/users/me"));
+  await page.goto("/new-story");
+  await ownName;
+  await page
+    .getByRole("textbox", { name: "Opening" })
+    .fill("The boats sat in the road. ".repeat(9));
+  await page.getByRole("button", { name: "Add your name" }).click();
+  const name = page.getByRole("textbox", { name: "Your name" });
+  await expect(name).toBeFocused();
+  await expectAboveDock(name);
+
+  await name.fill(names.ana);
+  await page.route("**/api/stories", (route) => route.abort());
+  await page.getByRole("button", { name: "Agree and start" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expectAboveDock(name);
 });
 
 test("a writer whose turn is skipped while they type keeps their text and cannot add it", async ({
@@ -581,6 +605,25 @@ async function expectCaretLineAbove(page: Page, below: Locator): Promise<void> {
       return lineBottom - LINE_HEIGHT >= barBottom && lineBottom <= (await topOf(below));
     })
     .toBe(true);
+}
+
+/** The dock starts where the part of the page that scrolls ends. */
+async function expectAboveDock(field: Locator): Promise<void> {
+  await expect
+    .poll(async () =>
+      field.evaluate((input) => {
+        let scroller = input.parentElement;
+        while (scroller !== null && getComputedStyle(scroller).overflowY !== "auto") {
+          scroller = scroller.parentElement;
+        }
+
+        return (
+          input.getBoundingClientRect().bottom - (scroller?.getBoundingClientRect().bottom ?? 0)
+        );
+      }),
+    )
+    .toBeLessThanOrEqual(0);
+  await expect(field).toBeInViewport({ ratio: 1 });
 }
 
 async function openKeyboard(page: Page, keyboardTop: number): Promise<void> {

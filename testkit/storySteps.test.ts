@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../src/shared/legalDocuments.ts";
 import { storySteps, type Transport } from "./storySteps.ts";
 
 interface Sent {
@@ -40,11 +41,22 @@ function recording(...answers: Response[]): { send: Transport; sent: Sent[] } {
 
 const json = (status: number, body: unknown) => Response.json(body, { status });
 const noContent = () => new Response(null, { status: 204 });
+const accepted = () => json(201, { legalDocumentAcceptanceId: "a1" });
+
+const ACCEPTANCE = {
+  path: "/api/users/me/legal-document-acceptances",
+  body: {
+    legalDocumentId: "terms-of-service",
+    version: currentVersion("terms-of-service").version,
+  },
+};
 
 describe("storySteps", () => {
-  it("starts a story, sending the name only when given, and returns its ID", async () => {
+  it("starts a story, accepting the terms first and sending the name only when given, and returns its ID", async () => {
     const { send, sent } = recording(
+      accepted(),
       json(201, { storyId: "abc12" }),
+      accepted(),
       json(201, { storyId: "abc13" }),
     );
     const steps = storySteps({ origin: "http://example.test", send });
@@ -52,25 +64,24 @@ describe("storySteps", () => {
     expect(await steps.start("Once.", "Ana")).toBe("abc12");
     expect(await steps.start("Twice.")).toBe("abc13");
 
-    expect(sent).toEqual([
+    const copyrightTermsVersion = currentVersion(COPYRIGHT_TERMS_ID).version;
+    expect(sent.map(({ path, body }) => ({ path, body }))).toEqual([
+      ACCEPTANCE,
       {
-        method: "POST",
         path: "/api/stories",
-        contentType: "application/json",
-        body: { displayName: "Ana", opening: "Once." },
+        body: { copyrightTermsVersion, displayName: "Ana", opening: "Once." },
       },
-      {
-        method: "POST",
-        path: "/api/stories",
-        contentType: "application/json",
-        body: { opening: "Twice." },
-      },
+      ACCEPTANCE,
+      { path: "/api/stories", body: { copyrightTermsVersion, opening: "Twice." } },
     ]);
+    expect(sent.every(({ contentType }) => contentType === "application/json")).toBe(true);
   });
 
   it("joins a story, sending the name only when given, and returns the participant's ID", async () => {
     const { send, sent } = recording(
+      accepted(),
       json(201, { participantId: "p2" }),
+      accepted(),
       json(201, { participantId: "p3" }),
     );
     const steps = storySteps({ origin: "http://example.test", send });
@@ -78,9 +89,13 @@ describe("storySteps", () => {
     expect(await steps.join("abc12", "Ben")).toBe("p2");
     expect(await steps.join("abc12")).toBe("p3");
 
+    const participants = "/api/stories/abc12/participants";
+    const copyrightTermsVersion = currentVersion(COPYRIGHT_TERMS_ID).version;
     expect(sent.map(({ path, body }) => ({ path, body }))).toEqual([
-      { path: "/api/stories/abc12/participants", body: { displayName: "Ben" } },
-      { path: "/api/stories/abc12/participants", body: {} },
+      ACCEPTANCE,
+      { path: participants, body: { copyrightTermsVersion, displayName: "Ben" } },
+      ACCEPTANCE,
+      { path: participants, body: { copyrightTermsVersion } },
     ]);
   });
 
@@ -134,7 +149,7 @@ describe("storySteps", () => {
   });
 
   it("throws with the route, both statuses and the body when the server answers another status", async () => {
-    const { send } = recording(json(409, { error: "name_taken" }));
+    const { send } = recording(accepted(), json(409, { error: "name_taken" }));
 
     await expect(
       storySteps({ origin: "http://example.test", send }).join("abc12", "Ben"),
@@ -144,7 +159,7 @@ describe("storySteps", () => {
   });
 
   it("throws when an answer does not match its schema", async () => {
-    const { send } = recording(json(201, { storyId: "" }));
+    const { send } = recording(accepted(), json(201, { storyId: "" }));
 
     await expect(
       storySteps({ origin: "http://example.test", send }).start("Once."),

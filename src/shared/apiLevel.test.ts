@@ -7,9 +7,9 @@ describe("API level constants", () => {
     expect(API_LEVEL).toBeGreaterThanOrEqual(MIN_API_LEVEL);
   });
 
-  it("is at level 4, with level 3 clients locked out, and names the header", () => {
-    expect(API_LEVEL).toBe(4);
-    expect(MIN_API_LEVEL).toBe(4);
+  it("is at level 5, with level 4 clients locked out, and names the header", () => {
+    expect(API_LEVEL).toBe(5);
+    expect(MIN_API_LEVEL).toBe(5);
     expect(API_LEVEL_HEADER).toBe("X-Api-Level");
   });
 });

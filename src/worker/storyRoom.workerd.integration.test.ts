@@ -12,6 +12,7 @@ import {
   storyViewSchema,
   type StoryView,
 } from "../shared/api";
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../shared/legalDocuments";
 import { TURN_WINDOW_MS } from "../shared/validation";
 import { signSessionToken, TEST_JWT_KEY } from "./testing/sessionToken";
 
@@ -22,6 +23,7 @@ type Socket = NonNullable<Awaited<ReturnType<TestHarness["fetch"]>>["webSocket"]
 // load `cloudflare:workers`. Stryker doesn't mutate storyRoom.ts and index.ts, so this is their
 // only coverage.
 describe("StoryRoom in workerd", () => {
+  const copyrightTermsVersion = currentVersion(COPYRIGHT_TERMS_ID).version;
   // Configured in beforeAll, from wrangler.jsonc.
   const server = createTestHarness();
   // The harness serves on a random port, and the same-origin check compares against it.
@@ -114,9 +116,14 @@ describe("StoryRoom in workerd", () => {
 
     it("answers the live subprotocol alone, and lets a signed-in participant in by token", async () => {
       const token = await signSessionToken("user_workerd_live", origin);
+      await acceptTerms({ Authorization: `Bearer ${token}` });
       const created = await post(
         "/api/stories",
-        { displayName: uniqueName("Ana"), opening: "Once upon a time." },
+        {
+          copyrightTermsVersion,
+          displayName: uniqueName("Ana"),
+          opening: "Once upon a time.",
+        },
         { Authorization: `Bearer ${token}` },
       );
       const { storyId } = createStoryResponseSchema.parse(await created.json());
@@ -318,24 +325,41 @@ describe("StoryRoom in workerd", () => {
     return `${displayName} ${String(namesMade)}`;
   }
 
+  // Accepts the terms of service as a new user, or as the one `headers` name, and returns the cookie.
+  async function acceptTerms(headers: Record<string, string> = {}): Promise<string> {
+    const response = await post(
+      "/api/users/me/legal-document-acceptances",
+      { legalDocumentId: "terms-of-service", version: currentVersion("terms-of-service").version },
+      headers,
+    );
+    expect(response.status).toBe(201);
+
+    return cookieFrom(response.headers.getSetCookie());
+  }
+
   async function createStory(displayName: string): Promise<{ storyId: string; cookie: string }> {
-    const response = await post("/api/stories", {
-      displayName: uniqueName(displayName),
-      opening: "Once upon a time.",
-    });
+    const cookie = await acceptTerms();
+    const response = await post(
+      "/api/stories",
+      { copyrightTermsVersion, displayName: uniqueName(displayName), opening: "Once upon a time." },
+      cookie,
+    );
     expect(response.status).toBe(201);
     const { storyId } = createStoryResponseSchema.parse(await response.json());
 
-    return { storyId, cookie: cookieFrom(response.headers.getSetCookie()) };
+    return { storyId, cookie };
   }
 
   async function join(storyId: string, displayName: string): Promise<{ cookie: string }> {
-    const response = await post(`/api/stories/${storyId}/participants`, {
-      displayName: uniqueName(displayName),
-    });
+    const cookie = await acceptTerms();
+    const response = await post(
+      `/api/stories/${storyId}/participants`,
+      { copyrightTermsVersion, displayName: uniqueName(displayName) },
+      cookie,
+    );
     expect(response.status).toBe(201);
 
-    return { cookie: cookieFrom(response.headers.getSetCookie()) };
+    return { cookie };
   }
 
   async function readStory(storyId: string, cookie: string): Promise<StoryView> {

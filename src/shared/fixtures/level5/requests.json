@@ -1,0 +1,40 @@
+{
+  "createStory": {
+    "copyrightTermsVersion": 1,
+    "displayName": "Ana",
+    "opening": "Once upon a time."
+  },
+  "join": {
+    "copyrightTermsVersion": 1
+  },
+  "rejoin": {
+    "copyrightTermsVersion": 1
+  },
+  "rejoinWithoutCopyrightTerms": {},
+  "createPassage": {
+    "text": "Then the door opened.",
+    "turnVersion": 1,
+    "startsParagraph": false
+  },
+  "skip": {
+    "turnVersion": 1
+  },
+  "empty": {},
+  "blockUser": {
+    "blockedUserId": "u2"
+  },
+  "pushSubscription": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+    "keys": {
+      "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+      "auth": "aaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "createLegalDocumentAcceptance": {
+    "legalDocumentId": "terms-of-service",
+    "version": 1
+  },
+  "saveLastReadPassage": {
+    "passageId": "c1"
+  }
+}

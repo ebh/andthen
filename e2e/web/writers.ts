@@ -5,6 +5,7 @@ import { expect, test as base } from "@playwright/test";
 
 import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel.ts";
 import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
+import { currentVersion } from "../../src/shared/legalDocuments.ts";
 import { storySteps, type StorySteps } from "../../testkit/storySteps.ts";
 import { e2ePort } from "../../tools/dev/e2ePort.ts";
 
@@ -69,6 +70,26 @@ export function apiWriter(): StorySteps {
   });
 }
 
+/**
+ * Accepts the terms of service for the page's writer, from the page so that it goes with the
+ * writer's cookie. For tests of anything but the terms page.
+ */
+async function acceptTerms(page: Page): Promise<void> {
+  const status = await page.evaluate(
+    async ({ headers, body }) =>
+      (await fetch("/api/users/me/legal-document-acceptances", { method: "POST", headers, body }))
+        .status,
+    {
+      headers: { "Content-Type": "application/json", [API_LEVEL_HEADER]: API_LEVEL.toString() },
+      body: JSON.stringify({
+        legalDocumentId: "terms-of-service",
+        version: currentVersion("terms-of-service").version,
+      }),
+    },
+  );
+  expect(status).toBe(201);
+}
+
 /** Starts a story and returns its invite link. */
 export async function startStory(page: Page, name: string, opening: string): Promise<string> {
   const ownName = page.waitForResponse((response) => response.url().endsWith("/api/users/me"));
@@ -84,20 +105,22 @@ export async function startStory(page: Page, name: string, opening: string): Pro
 
 /** Fills in the start page and sends it. Only a writer's first story or join asks for a name. */
 export async function writeOpening(page: Page, name: string, opening: string): Promise<void> {
+  await acceptTerms(page);
   await page.getByRole("textbox", { name: "Opening" }).fill(opening);
-  await page.getByRole("button", { name: /^(Add your name|Start the story)$/ }).click();
+  await page.getByRole("button", { name: /^(Add your name|Agree and start)$/ }).click();
   const field = page.getByLabel("Your name");
   await expect(field.or(storyText(page))).toBeVisible();
   if (await field.isVisible()) {
     await field.fill(name);
-    await page.getByRole("button", { name: "Start the story" }).click();
+    await page.getByRole("button", { name: "Agree and start" }).click();
   }
 }
 
 export async function joinStory(page: Page, inviteLink: string, name: string): Promise<void> {
   await page.goto(inviteLink);
+  await acceptTerms(page);
   await fillNameIfAsked(page, name, page.getByRole("heading", { name: "Join this story" }));
-  await page.getByRole("button", { name: "Join the story" }).click();
+  await page.getByRole("button", { name: "Agree and join" }).click();
 
   await expect(storyText(page)).toBeVisible();
 }

@@ -14,6 +14,7 @@ import {
 /** Records each call as "<actor>: <call>" in one shared log. */
 function recordingWriters(log: string[]): Record<SeedActor, StorySteps> {
   const writer = (actor: SeedActor): StorySteps => ({
+    acceptTerms: () => Promise.resolve(),
     start: (opening, name) => {
       log.push(`${actor}: start ${opening.slice(0, 8)} as ${name ?? "-"}`);
 

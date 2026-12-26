@@ -14,18 +14,21 @@ import {
 import { SuggestSign } from "../shell/SuggestSign";
 import { LengthBar } from "./LengthBar";
 import { NewParagraph } from "./NewParagraph";
+import { TermsChangedButton } from "./TermsChangedAction";
 
 interface WritingToolsProps {
   writing: Writing;
   layout: StoryLayout;
   place: "page" | "bar";
   lengthLabelId: string;
+  addButtonId: string;
   idle: boolean;
   notes: ReactNode;
   suggesting: boolean;
   onSuggest: () => void;
   onWrite: () => void;
-  onAdd: () => void;
+  /** Undefined once the terms have changed under this build: the way to a newer one takes its place. */
+  onAdd: (() => void) | undefined;
 }
 
 const ONE_ROW_ON_A_PHONE = { maxFontSizeMultiplier: 1.2 } as const;
@@ -34,6 +37,7 @@ const ONE_ROW_ON_A_TABLET = { maxFontSizeMultiplier: 1.6 } as const;
 
 export function WritingTools(props: WritingToolsProps) {
   const { writing, layout, place, lengthLabelId, notes, onSuggest, onAdd } = props;
+  const { addButtonId } = props;
   const { length, myTurn, sending, ready, startsParagraph, setStartsParagraph } = writing;
   const phone = layout.kind === "phone";
   const desk = layout.kind === "desk";
@@ -53,38 +57,44 @@ export function WritingTools(props: WritingToolsProps) {
     );
   }
 
-  const add = (
-    <Button
-      key="add"
-      {...(ready || sending ? primaryButton : notReadyButton)}
-      px={phone ? (isWeb ? 13 : 15) : 20}
-      // On a line of its own it fills the line. Beside the count, the count takes the room.
-      grow={phone ? 1 : stretch}
-      shrink={0}
-      aria-busy={sending}
-      onPress={onAdd}
-      {...keepsFieldFocus}
-    >
-      <YStack
-        items="center"
-        // "Adding…" is shorter, and the button would shrink under the pointer that pressed it.
-        minW={sending ? labelWidth : 0}
-        onLayout={(event) => {
-          if (!sending) {
-            setLabelWidth(event.nativeEvent.layout.width);
-          }
-        }}
-      >
-        <Button.Text
-          {...oneRow}
-          {...buttonTextStyle}
-          color={ready || sending ? "on-primary" : "muted"}
-        >
-          {sending ? "Adding…" : "Add to the story"}
-        </Button.Text>
+  const add =
+    onAdd === undefined ? (
+      <YStack key="add" grow={phone ? 1 : stretch} shrink={0} maxW="100%" gap="2">
+        <TermsChangedButton />
       </YStack>
-    </Button>
-  );
+    ) : (
+      <Button
+        key="add"
+        id={addButtonId}
+        {...(ready || sending ? primaryButton : notReadyButton)}
+        px={phone ? (isWeb ? 13 : 15) : 20}
+        // On a line of its own it fills the line. Beside the count, the count takes the room.
+        grow={phone ? 1 : stretch}
+        shrink={0}
+        aria-busy={sending}
+        onPress={onAdd}
+        {...keepsFieldFocus}
+      >
+        <YStack
+          items="center"
+          // "Adding…" is shorter, and the button would shrink under the pointer that pressed it.
+          minW={sending ? labelWidth : 0}
+          onLayout={(event) => {
+            if (!sending) {
+              setLabelWidth(event.nativeEvent.layout.width);
+            }
+          }}
+        >
+          <Button.Text
+            {...oneRow}
+            {...buttonTextStyle}
+            color={ready || sending ? "on-primary" : "muted"}
+          >
+            {sending ? "Adding…" : "Add to the story"}
+          </Button.Text>
+        </YStack>
+      </Button>
+    );
   const suggest = myTurn && (
     <Button
       key="suggest"
@@ -139,7 +149,7 @@ export function WritingTools(props: WritingToolsProps) {
         items="center"
         gap={gap}
         rowGap={6}
-        flexWrap={phone || stretch === 1 ? "wrap" : "nowrap"}
+        flexWrap={phone || stretch === 1 || onAdd === undefined ? "wrap" : "nowrap"}
       >
         {desk && add}
         {suggest}
@@ -159,7 +169,7 @@ export function WritingTools(props: WritingToolsProps) {
             onChange={setStartsParagraph}
           />
         )}
-        {desk && ready && (
+        {desk && ready && onAdd !== undefined && (
           <Paragraph
             aria-hidden
             display="flex touchable:none"

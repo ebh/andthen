@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-import { test, writeOpening } from "./writers.ts";
+import { storyText, test, writeOpening } from "./writers.ts";
 
 test("a writer starts a story, the Worker creates it, and the browser's back button returns to their stories", async ({
   names,
@@ -25,4 +25,32 @@ test("a writer starts a story, the Worker creates it, and the browser's back but
   await expect(page.getByRole("region", { name: "Your stories" })).toContainText(
     "The lighthouse went dark at noon.",
   );
+});
+
+test("a new writer agrees to the terms of service on the way to their first story, and can turn back", async ({
+  names,
+  page,
+}) => {
+  const opening = "The lighthouse went dark at noon.";
+  const ownName = page.waitForResponse((response) => response.url().endsWith("/api/users/me"));
+  await page.goto("/new-story");
+  await ownName;
+  await page.getByRole("textbox", { name: "Opening" }).fill(opening);
+  await page.getByRole("button", { name: "Add your name" }).click();
+  await page.getByLabel("Your name").fill(names.ana);
+  const start = page.getByRole("button", { name: "Agree and start" });
+  const terms = page.getByRole("heading", { name: "Terms of service" });
+
+  await start.click();
+  await expect(terms).toBeFocused();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(terms).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Opening" })).toHaveValue(opening);
+  await expect(page.getByLabel("Your name")).toHaveValue(names.ana);
+
+  await start.click();
+  await page.getByRole("button", { name: "Agree and continue" }).click();
+
+  await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);
+  await expect(storyText(page)).toContainText(opening);
 });

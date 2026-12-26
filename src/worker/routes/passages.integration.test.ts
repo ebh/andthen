@@ -10,6 +10,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  accepting,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { TURN_WINDOW_MS } from "../../shared/validation";
@@ -267,7 +269,7 @@ describe("concurrent writes to one story", () => {
   it("fails a contribution that raced a join, because the join changes the turn order", async () => {
     const { as, storyId } = await storyWith([nameInTest("Ben")]);
     const ben = as(nameInTest("Ben"));
-    const cat = newBrowser();
+    const cat = await accepting(newBrowser());
     const gate = gated(2);
 
     const { statuses } = await raced([
@@ -278,7 +280,11 @@ describe("concurrent writes to one story", () => {
           gate,
         ),
       () =>
-        cat.post(`/api/stories/${storyId}/participants`, { displayName: nameInTest("Cat") }, gate),
+        cat.post(
+          `/api/stories/${storyId}/participants`,
+          { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName: nameInTest("Cat") },
+          gate,
+        ),
     ]);
 
     // Either the join won (three participants) or the contribution did (two passages).

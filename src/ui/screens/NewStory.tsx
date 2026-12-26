@@ -1,13 +1,15 @@
 import { useNavigation, useRouter } from "expo-router";
 import { useContext, useId, useRef, useState } from "react";
-import { Keyboard } from "react-native";
+import { Keyboard, useWindowDimensions } from "react-native";
 import { Button, H2, Paragraph, VisuallyHidden, XStack, YStack, isWeb } from "tamagui";
 
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { MAX_PASSAGE_LENGTH, passageLength } from "../../shared/validation";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useNameEntry, type NameEntry } from "../../client/hooks/useNameEntry";
 import { useOpeningDraft } from "../../client/hooks/useOpeningDraft";
 import { useStore } from "../../client/hooks/useStore";
+import { useTermsOfService } from "../../client/hooks/useTermsOfService";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useUserName } from "../../client/hooks/useUserName";
 import {
@@ -20,24 +22,30 @@ import {
 import { passageType } from "../../client/logic/passageFieldHeight";
 import { lengthAnnouncement } from "../../client/logic/passageLength";
 import { SIGN_IN_FROM_NEW_STORY } from "../../client/logic/signInPath";
+import { PAGE_EDGE, STORY_COLUMN } from "../../client/logic/storyLayout";
 import { nameRefusal } from "../../client/logic/userName";
+import { lacksLegalDocumentAcceptance } from "../../client/logic/termsOfService";
 import { isSubmitChord } from "../../client/logic/submitChord";
 import { announce } from "../../client/platform/platformAnnounce";
 import { updateThen } from "../../client/platform/platformCommit";
 import { focusAtEnd } from "../../client/platform/platformFocus";
 import { onStoryStarted, storyStart } from "../../client/services/storyStart";
+import { CopyrightTermsSummary } from "../domain-components/CopyrightTermsSummary";
 import { LengthBar } from "../domain-components/LengthBar";
 import { NameField } from "../domain-components/NameField";
+import { TermsChangedAction } from "../domain-components/TermsChangedAction";
+import { TermsOfServiceGate } from "../domain-components/TermsOfServiceGate";
 import { WritingField } from "../domain-components/WritingField";
 import { AnnouncementRegion } from "../shell/AnnouncementRegion";
 import {
+  DOCKED_BUTTON_TEXT,
   buttonTextStyle,
   keepsFieldFocus,
   notYetButton,
   primaryButton,
 } from "../shell/buttonStyles";
 import { PageFieldsContext } from "../shell/PageFieldsContext";
-import { SimplePage, useIsActionDocked } from "../shell/SimplePage";
+import { SimplePage, useIsActionDocked, useIsDockCrowded } from "../shell/SimplePage";
 import { noteStyle, sectionTitleStyle } from "../shell/textStyles";
 
 const TITLE = "New story";
@@ -59,6 +67,8 @@ export function NewStory() {
   const [nameAsked, setNameAsked] = useState(false);
   const field = useRef<unknown>(null);
   const desk = layout.kind === "desk";
+  const buttonId = useId();
+  const terms = useTermsOfService(buttonId);
   const form: NewStoryForm = {
     length: passageLength(opening),
     nameStep: name.step,
@@ -66,6 +76,12 @@ export function NewStory() {
     nameAsked,
   };
   const asksName = nameAsked && name.step !== "known";
+  // Said with the button that accepts them, once there is an opening for it to start a story with.
+  const offersTerms =
+    !terms.outdated && form.length > 0 && newStoryButton(form).label === "Agree and start";
+  const warnsOfAnEarlierTry = earlier === "unanswered" && failure !== null;
+  const crowded = useIsDockCrowded(warnsOfAnEarlierTry);
+  const summaryInPage = offersTerms && crowded;
   // Set when the page that sent the name had closed before the answer came.
   const refusedName = failure === null ? null : nameRefusal(failure, isSignedIn === true);
   if (refusedName !== null && !nameAsked) {
@@ -77,13 +93,26 @@ export function NewStory() {
     focusAtEnd(field.current);
   };
 
-  const send = async (request: { displayName?: string }): Promise<void> => {
+  /** `agreed` when the terms were just accepted, so that a second refusal is not asked about again. */
+  const send = async (request: { displayName?: string }, agreed: boolean): Promise<void> => {
     setSentHere(true);
     // A refusal over the name is told beside its field, which is gone once the page has closed.
     const result = await storyStart.send(
-      { ...request, opening },
+      { ...request, copyrightTermsVersion: currentVersion(COPYRIGHT_TERMS_ID).version, opening },
       account,
-      (refusal) => field.current !== null && name.refused(refusal),
+      (refusal) => {
+        // Never kept for a later visit, where it would say the terms changed to someone never asked.
+        if (lacksLegalDocumentAcceptance(refusal)) {
+          if (agreed) {
+            terms.refusedAgain();
+          } else if (field.current !== null) {
+            terms.ask();
+          }
+          return true;
+        }
+
+        return field.current !== null && name.refused(refusal);
+      },
     );
 
     // The writer may have gone elsewhere meanwhile, and the story then waits in their list.
@@ -95,8 +124,8 @@ export function NewStory() {
     }
   };
 
-  const press = (): void => {
-    if (sending) {
+  const press = (agreed = false): void => {
+    if (sending || terms.outdated) {
       return;
     }
 
@@ -128,7 +157,7 @@ export function NewStory() {
       case "send": {
         const request = name.forRequest();
         if (request !== null) {
-          void send(request);
+          void send(request, agreed);
         }
       }
     }
@@ -149,6 +178,10 @@ export function NewStory() {
     return true;
   };
 
+  const pressButton = (): void => {
+    press();
+  };
+
   const nameEntry: NameEntry = {
     ...name,
     problem: name.problem ?? nameProblem,
@@ -158,7 +191,7 @@ export function NewStory() {
     },
   };
 
-  return (
+  const page = (
     <SimplePage
       title={TITLE}
       rail={
@@ -171,12 +204,15 @@ export function NewStory() {
       }
       action={
         <StartTools
+          buttonId={buttonId}
           form={form}
           sending={sending}
+          outdated={terms.outdated}
+          showsTerms={offersTerms && !summaryInPage}
           error={sending || nameEntry.problem !== null ? null : startProblem(failure, earlier)}
           noteId={lengthLabelId}
           startedLate={earlier === "started"}
-          onPress={press}
+          onPress={pressButton}
         />
       }
       actionHasEdge
@@ -195,7 +231,7 @@ export function NewStory() {
           field.current = node;
         }}
         lengthLabelId={lengthLabelId}
-        onSubmit={press}
+        onSubmit={pressButton}
       />
       {!desk && opening === "" && !asksName && (
         <Paragraph {...noteStyle} color="muted">
@@ -206,14 +242,27 @@ export function NewStory() {
         <YStack mt="2" pt="4" borderTopWidth={1} borderColor="soft">
           <NameField
             entry={nameEntry}
-            onSubmit={press}
+            onSubmit={pressButton}
             submitting={sending}
             signInHref={SIGN_IN_FROM_NEW_STORY}
           />
         </YStack>
       )}
+      {summaryInPage && <CopyrightTermsSummary />}
       <AnnouncementRegion />
     </SimplePage>
+  );
+
+  return (
+    <TermsOfServiceGate
+      terms={terms}
+      action="start"
+      onAgreed={() => {
+        press(true);
+      }}
+    >
+      {page}
+    </TermsOfServiceGate>
   );
 }
 
@@ -279,12 +328,12 @@ function OpeningField({
   );
 }
 
-/** Leaves room above a phone's keyboard for the words being written. */
-const LARGEST_TEXT = { maxFontSizeMultiplier: 1.6 } as const;
-
 interface StartToolsProps {
+  buttonId: string;
   form: NewStoryForm;
   sending: boolean;
+  outdated: boolean;
+  showsTerms: boolean;
   error: string | null;
   startedLate: boolean;
   noteId: string;
@@ -292,19 +341,25 @@ interface StartToolsProps {
 }
 
 /** How long the opening is, the button, and what is missing. */
-function StartTools({ form, sending, error, startedLate, noteId, onPress }: StartToolsProps) {
+function StartTools(props: StartToolsProps) {
+  const { buttonId, form, sending, outdated, showsTerms, error } = props;
+  const { startedLate, noteId, onPress } = props;
   const layout = useStoryLayout();
   const docked = useIsActionDocked();
   const phone = layout.kind === "phone";
+  // A dock wider than the story's column sets this in by itself, level with the page.
+  const insetByColumn = useWindowDimensions().width >= STORY_COLUMN + 2 * PAGE_EDGE;
+  const edgeToEdge = docked && phone && !insetByColumn;
   const over = form.length > MAX_PASSAGE_LENGTH;
   const { label, ready } = newStoryButton(form);
   const looksReady = ready || sending;
   // The length bar runs to the edges of a phone's dock, and what is under it lines up with the page.
-  const rowInset = docked && phone ? ({ px: "1" } as const) : {};
+  const rowInset = edgeToEdge ? ({ px: "2" } as const) : {};
 
   const button = (
     <Button
       key="start"
+      id={buttonId}
       {...(looksReady ? primaryButton : notYetButton)}
       shrink={0}
       aria-busy={sending}
@@ -312,7 +367,7 @@ function StartTools({ form, sending, error, startedLate, noteId, onPress }: Star
       {...keepsFieldFocus}
     >
       <Button.Text
-        {...LARGEST_TEXT}
+        {...DOCKED_BUTTON_TEXT}
         {...buttonTextStyle}
         color={looksReady ? "on-primary" : "muted"}
       >
@@ -332,15 +387,15 @@ function StartTools({ form, sending, error, startedLate, noteId, onPress }: Star
       shrink={0}
       maxW="100%"
       {...(docked && { grow: 1 })}
-      {...LARGEST_TEXT}
+      {...DOCKED_BUTTON_TEXT}
     >
       {newStoryNote(form, !phone && !layout.largeText)}
     </Paragraph>
   );
 
   return (
-    <YStack w="100%" {...(docked && { px: phone ? 12 : "5" })}>
-      <LengthBar length={form.length} phone={phone} gapBelow={docked ? 10 : 12} />
+    <YStack w="100%" {...(docked && !insetByColumn && { px: phone ? 12 : "5" })}>
+      <LengthBar length={form.length} phone={edgeToEdge} gapBelow={docked ? 10 : 12} />
       {/* Always there, because a screen reader often misses a status that appears whole. */}
       <YStack role="status">
         {startedLate && (
@@ -349,32 +404,50 @@ function StartTools({ form, sending, error, startedLate, noteId, onPress }: Star
           </Paragraph>
         )}
       </YStack>
-      {error !== null && (
-        <Paragraph role="alert" {...noteStyle} color="error" mb="2" {...rowInset}>
+      {showsTerms && (
+        <YStack mb="2" {...rowInset}>
+          <CopyrightTermsSummary />
+        </YStack>
+      )}
+      {error !== null && !outdated && (
+        <Paragraph
+          role="alert"
+          {...noteStyle}
+          {...DOCKED_BUTTON_TEXT}
+          color="error"
+          mb="2"
+          {...rowInset}
+        >
           {error}
         </Paragraph>
       )}
-      <XStack
-        items="center"
-        gap="3"
-        rowGap={6}
-        flexWrap="wrap"
-        {...(docked && { justify: "flex-end" })}
-        {...rowInset}
-      >
-        {docked ? [note, button] : [button, note]}
-        {layout.kind === "desk" && ready && !sending && (
-          <Paragraph
-            aria-hidden
-            display="flex touchable:none"
-            color="muted"
-            fontSize={14}
-            lineHeight="18px"
-          >
-            ⌘↵
-          </Paragraph>
-        )}
-      </XStack>
+      {outdated ? (
+        <YStack gap="2" {...(!docked && { items: "flex-start" })} {...rowInset}>
+          <TermsChangedAction />
+        </YStack>
+      ) : (
+        <XStack
+          items="center"
+          gap="3"
+          rowGap={6}
+          flexWrap="wrap"
+          {...(docked && { justify: "flex-end" })}
+          {...rowInset}
+        >
+          {docked ? [note, button] : [button, note]}
+          {layout.kind === "desk" && ready && !sending && (
+            <Paragraph
+              aria-hidden
+              display="flex touchable:none"
+              color="muted"
+              fontSize={14}
+              lineHeight="18px"
+            >
+              ⌘↵
+            </Paragraph>
+          )}
+        </XStack>
+      )}
     </YStack>
   );
 }

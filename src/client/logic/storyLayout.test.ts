@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { storyLayout, wordmarkPlace, pageSides, topRoomFor } from "./storyLayout";
+import { storyLayout, wordmarkPlace, pageSides, topRoomFor, isDockCrowded } from "./storyLayout";
 
 const at = (width: number, height: number, isWeb: boolean, textScale = 1) =>
   storyLayout({ width, height, isWeb, textScale });
@@ -77,5 +77,21 @@ describe("the room around a page's text", () => {
   it("clears the bar, and on a desk, which has none, leaves a set height", () => {
     expect(topRoomFor(at(375, 667, true), 64)).toBe(64);
     expect(topRoomFor(at(1440, 900, true), 64)).toBe(40);
+  });
+});
+
+describe("isDockCrowded", () => {
+  // Pins when the words above a docked button move into the page, so that the field stays in view.
+  it.each<[string, number, number, boolean, boolean]>([
+    ["a tall screen", 800, 1, false, false],
+    ["a short screen that still has room", 400, 1, false, false],
+    ["a screen with no room left", 399, 1, false, true],
+    ["a long error on a screen with room for it", 460, 1, true, false],
+    ["a long error on a screen without", 459, 1, true, true],
+    ["large text", 800, 1.25, false, true],
+  ])("answers for %s", (_screen, roomHeight, textScale, hasLongError, crowded) => {
+    const layout = storyLayout({ isWeb: true, width: 375, height: 800, textScale });
+
+    expect(isDockCrowded(layout, roomHeight, hasLongError)).toBe(crowded);
   });
 });

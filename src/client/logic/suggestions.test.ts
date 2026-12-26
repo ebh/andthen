@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import type { ApiFailure } from "../api/api";
-import { suggestionsOutcome } from "./suggestions";
+import { suggestionsAnnouncement, suggestionsOutcome } from "./suggestions";
+
+describe("suggestionsAnnouncement", () => {
+  it.each([
+    [1, "1 suggestion"],
+    [2, "2 suggestions"],
+    [3, "3 suggestions"],
+  ])("says how many arrived: %i", (count, said) => {
+    expect(suggestionsAnnouncement(count)).toBe(said);
+  });
+});
 
 describe("suggestionsOutcome", () => {
   it("shows the suggestions when the request worked", () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, H2, Paragraph, Text, YStack } from "tamagui";
 
 import { joinStory, type ApiFailure } from "../../client/api/api";
@@ -11,17 +11,29 @@ import { describeFailure } from "../../client/logic/messages";
 import { SIGN_IN_FROM_STORY } from "../../client/logic/signInPath";
 import { passageType } from "../../client/logic/passageFieldHeight";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
+import { useTermsOfService } from "../../client/hooks/useTermsOfService";
+import { lacksLegalDocumentAcceptance } from "../../client/logic/termsOfService";
 import type { OpeningAndWriters } from "../../client/services/story";
 import { storyAfterSignIn } from "../../client/services/storyAfterSignIn";
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
-import { keepsFieldFocus, notYetButton, primaryButton } from "../shell/buttonStyles";
+import {
+  DOCKED_BUTTON_TEXT,
+  buttonTextStyle,
+  keepsFieldFocus,
+  notYetButton,
+  primaryButton,
+} from "../shell/buttonStyles";
 import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { RouteLink } from "../shell/RouteLink";
-import { SimplePage, useIsActionDocked } from "../shell/SimplePage";
+import { SimplePage, useIsActionDocked, useIsDockCrowded } from "../shell/SimplePage";
 import { bodyTextStyle, linkStyle, noteStyle, pageTitleStyle } from "../shell/textStyles";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
+import { CopyrightTermsSummary } from "./CopyrightTermsSummary";
 import { NameField } from "./NameField";
 import { Opening } from "./Opening";
+import { TermsChangedAction } from "./TermsChangedAction";
+import { TermsOfServiceGate } from "./TermsOfServiceGate";
 
 interface JoinStoryProps {
   storyId: string;
@@ -40,6 +52,7 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
   const { isSignedIn } = useAccountSession();
   const name = useNameEntry(useUserName(), isSignedIn === true);
   const docked = useIsActionDocked();
+  const scrollsWithPage = useIsDockCrowded();
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [refusedAsFull, setRefusedAsFull] = useState(false);
@@ -55,8 +68,12 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
   };
   const full = refusedAsFull || (story !== null && isStoryFull(story.writerNames));
 
-  const join = (): void => {
-    if (submitting || name.step === "loading" || name.step === "failed") {
+  const buttonId = useId();
+  const terms = useTermsOfService(buttonId);
+
+  const join = (agreed = false): void => {
+    const waits = submitting || name.step === "loading" || name.step === "failed";
+    if (waits || terms.outdated) {
       return;
     }
 
@@ -68,10 +85,18 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
 
     setSubmitting(true);
     void (async () => {
-      const outcome = joinOutcome(await joinStory(storyId, request));
+      const { version } = currentVersion(COPYRIGHT_TERMS_ID);
+      const sent = { ...request, copyrightTermsVersion: version };
+      const outcome = joinOutcome(await joinStory(storyId, sent));
       setSubmitting(false);
       if (outcome.type !== "failed") {
         onJoined();
+      } else if (lacksLegalDocumentAcceptance(outcome.failure)) {
+        if (agreed) {
+          terms.refusedAgain();
+        } else {
+          terms.ask();
+        }
       } else if (!outcome.canRetry) {
         setRefusedAsFull(true);
       } else if (!name.refused(outcome.failure)) {
@@ -80,37 +105,56 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
     })();
   };
 
+  const pressJoin = (): void => {
+    join();
+  };
+
   const keepStory = (): void => {
     storyAfterSignIn.keep(storyId);
   };
 
-  return (
+  const addsName =
+    docked && name.step === "ask" && name.typed.trim() === "" && error === null && !full;
+  // Nothing is agreed to where there is no button to agree with.
+  const offersTerms = !full && !terms.outdated;
+  const nameHint = addsName && !terms.outdated && (
+    <Paragraph {...noteStyle} color="muted">
+      Add your name to join.
+    </Paragraph>
+  );
+
+  const page = (
     <SimplePage
       action={
         <>
-          {error !== null && (
-            <Paragraph role="alert" {...noteStyle} color="error">
+          {offersTerms && !scrollsWithPage && <CopyrightTermsSummary ruled={!docked} />}
+          {error !== null && !terms.outdated && (
+            <Paragraph role="alert" {...noteStyle} {...DOCKED_BUTTON_TEXT} color="error">
               {error}
             </Paragraph>
           )}
+          {!scrollsWithPage && nameHint}
           {full ? (
             <RouteButtonLink href="/new-story">Start a story</RouteButtonLink>
+          ) : terms.outdated ? (
+            <TermsChangedAction />
           ) : (
-            <>
-              {docked && name.step === "ask" && name.typed.trim() === "" && error === null && (
-                <Paragraph {...noteStyle} color="muted">
-                  Add your name to join.
-                </Paragraph>
-              )}
-              <Button
-                {...(name.ready || submitting ? primaryButton : notYetButton)}
-                aria-busy={submitting}
-                onPress={join}
-                {...keepsFieldFocus}
+            <Button
+              id={buttonId}
+              {...(name.ready || submitting ? primaryButton : notYetButton)}
+              {...(docked && { self: "stretch" })}
+              aria-busy={submitting}
+              onPress={pressJoin}
+              {...keepsFieldFocus}
+            >
+              <Button.Text
+                {...DOCKED_BUTTON_TEXT}
+                {...buttonTextStyle}
+                color={name.ready || submitting ? "on-primary" : "muted"}
               >
-                {submitting ? "Joining…" : "Join the story"}
-              </Button>
-            </>
+                {submitting ? "Joining…" : "Agree and join"}
+              </Button.Text>
+            </Button>
           )}
         </>
       }
@@ -149,14 +193,28 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
           )}
           <NameField
             entry={nameEntry}
-            onSubmit={join}
+            onSubmit={pressJoin}
             submitting={submitting}
             signInHref={SIGN_IN_FROM_STORY}
             onSignIn={keepStory}
           />
+          {scrollsWithPage && nameHint}
+          {scrollsWithPage && offersTerms && <CopyrightTermsSummary />}
         </>
       )}
     </SimplePage>
+  );
+
+  return (
+    <TermsOfServiceGate
+      terms={terms}
+      action="join"
+      onAgreed={() => {
+        join(true);
+      }}
+    >
+      {page}
+    </TermsOfServiceGate>
   );
 }
 

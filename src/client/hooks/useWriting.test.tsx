@@ -177,6 +177,115 @@ describe("useWriting", () => {
     expect(announcement.getSnapshot()).toBe("Over the limit by 1.");
   });
 
+  describe("a passage refused for the terms of service", () => {
+    it("asks for them, keeps the words and does not count them as sent", async () => {
+      vi.stubGlobal("fetch", refuseForTerms());
+      const { writing, onTermsMissing } = setUp(myTurn);
+      act(() => {
+        writing().edit("The gate creaked");
+      });
+
+      await act(async () => {
+        writing().send();
+        await Promise.resolve();
+      });
+
+      expect(onTermsMissing).toHaveBeenCalledOnce();
+      expect(writing()).toMatchObject({ draft: "The gate creaked", sending: false, error: null });
+      expect(drafts.read(myTurn.me)).toMatchObject({ text: "The gate creaked", sentAfter: null });
+    });
+
+    it("sends nothing after agreeing if the turn has passed, and keeps the words", async () => {
+      const fetchMock = refuseForTerms();
+      vi.stubGlobal("fetch", fetchMock);
+      const { writing, show } = setUp(myTurn);
+      act(() => {
+        writing().edit("The gate creaked");
+      });
+      await act(async () => {
+        writing().send();
+        await Promise.resolve();
+      });
+
+      show(theirTurn);
+      act(() => {
+        writing().sendAgreed();
+      });
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(writing()).toMatchObject({ draft: "The gate creaked", sending: false });
+      expect(writing().turnLost).not.toBeNull();
+    });
+
+    it("asks no more when refused again after agreeing", async () => {
+      const fetchMock = refuseForTerms();
+      vi.stubGlobal("fetch", fetchMock);
+      const { writing, onTermsMissing, onTermsRefusedAgain } = setUp(myTurn);
+      act(() => {
+        writing().edit("The gate creaked");
+      });
+
+      await act(async () => {
+        writing().sendAgreed();
+        await Promise.resolve();
+      });
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(onTermsMissing).not.toHaveBeenCalled();
+      expect(onTermsRefusedAgain).toHaveBeenCalledOnce();
+      expect(writing()).toMatchObject({ draft: "The gate creaked", error: null, sending: false });
+      expect(drafts.read(ME).sentAfter).toBeNull();
+    });
+
+    // Pins that a refusal never puts words back over what has happened to the draft meanwhile.
+    it.each([
+      {
+        name: "another tab saved newer words",
+        meanwhile: () => {
+          drafts.save(ME, { text: "Newer words", startsParagraph: true, sentAfter: null });
+        },
+        left: "Newer words",
+        error: "Couldn’t add your passage. Try again.",
+      },
+      {
+        name: "a sign-out cleared the drafts",
+        meanwhile: () => {
+          drafts.clearAll();
+        },
+        left: "",
+        error: null,
+      },
+    ])("keeps what is stored, and asks for nothing, when $name", async (step) => {
+      const reply = Promise.withResolvers<Response>();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(() => reply.promise),
+      );
+      const { writing, onTermsMissing } = setUp(myTurn);
+      act(() => {
+        writing().edit("The gate creaked");
+      });
+      act(() => {
+        writing().send();
+      });
+      act(step.meanwhile);
+
+      await act(async () => {
+        reply.resolve(
+          Response.json({ error: "legal_document_acceptance_missing" }, { status: 403 }),
+        );
+        await Promise.resolve();
+      });
+
+      await waitFor(() => {
+        expect(writing().sending).toBe(false);
+      });
+      expect(writing()).toMatchObject({ draft: step.left, error: step.error });
+      expect(drafts.read(ME).text).toBe(step.left);
+      expect(onTermsMissing).not.toHaveBeenCalled();
+    });
+  });
+
   it.each([
     { name: "an empty passage", view: myTurn, text: "   " },
     { name: "a passage past the limit", view: myTurn, text: "x".repeat(283) },
@@ -492,6 +601,30 @@ describe("useWriting", () => {
       expect(writing()).toMatchObject({ draft: "", composing: false, error: null });
     });
 
+    // The writer may be typing by then, so no terms page opens under them.
+    it("asks for no terms when the refusal for them comes after the limit", async () => {
+      const { writing, answer, onTermsMissing } = await sendAndWait();
+
+      await answer(0, jsonResponse(403, { error: "legal_document_acceptance_missing" }));
+
+      expect(onTermsMissing).not.toHaveBeenCalled();
+      expect(writing()).toMatchObject({
+        draft: "The gate creaked",
+        error: "Couldn’t add your passage. Try again.",
+      });
+    });
+
+    // Pins that the page says the terms have changed once, where it offers the newer build, and not again
+    // as a failure to add the passage.
+    it("leaves the words about changed terms to the page when the resend is refused late", async () => {
+      const { writing, answer, onTermsRefusedAgain } = await sendAndWait({ agreed: true });
+
+      await answer(0, jsonResponse(403, { error: "legal_document_acceptance_missing" }));
+
+      expect(onTermsRefusedAgain).toHaveBeenCalledOnce();
+      expect(writing()).toMatchObject({ draft: "The gate creaked", error: null });
+    });
+
     it("takes an answer that comes after the limit", async () => {
       const { writing, answer, refetch, show } = await sendAndWait();
 
@@ -616,16 +749,32 @@ describe("useWriting", () => {
   });
 });
 
+const refuseForTerms = () =>
+  vi.fn<typeof fetch>(() =>
+    Promise.resolve(Response.json({ error: "legal_document_acceptance_missing" }, { status: 403 })),
+  );
+
 function setUp(view: StoryView, now = Date.now()) {
   const refetch = vi.fn<() => void>();
+  const onTermsMissing = vi.fn<() => void>();
+  const onTermsRefusedAgain = vi.fn<() => void>();
   let shown = view;
   const { result, rerender, unmount } = renderHook(() =>
-    useWriting({ storyId: "abc12", refetch, now, view: shown }),
+    useWriting({
+      storyId: "abc12",
+      refetch,
+      onTermsMissing,
+      onTermsRefusedAgain,
+      now,
+      view: shown,
+    }),
   );
 
   return {
     writing: () => result.current,
     refetch,
+    onTermsMissing,
+    onTermsRefusedAgain,
     unmount,
     show: (next: StoryView) => {
       shown = next;
@@ -635,7 +784,7 @@ function setUp(view: StoryView, now = Date.now()) {
 }
 
 /** Sends "The gate creaked" and waits past the limit, with each send's reply held. */
-async function sendAndWait() {
+async function sendAndWait({ agreed } = { agreed: false }) {
   const replies = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
   const sent: unknown[] = [];
   vi.stubGlobal("fetch", (_url: string, init?: RequestInit) => {
@@ -648,7 +797,11 @@ async function sendAndWait() {
     page.writing().edit("The gate creaked");
   });
   act(() => {
-    page.writing().send();
+    if (agreed) {
+      page.writing().sendAgreed();
+    } else {
+      page.writing().send();
+    }
   });
   await act(() => vi.advanceTimersByTimeAsync(STORY_WAIT_LIMIT_MS - 1));
   expect(page.writing().sending).toBe(true);

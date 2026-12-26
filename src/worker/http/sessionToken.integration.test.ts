@@ -13,6 +13,7 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { signSessionToken, type SessionTokenOptions } from "../testing/sessionToken";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
@@ -60,7 +61,10 @@ describe("session tokens", () => {
 
       const storyId = await createStory(first);
       // The account user already has a name from the first story, so this one sends none.
-      const again = await second.post("/api/stories", { opening: "Once more." });
+      const again = await second.post("/api/stories", {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+        opening: "Once more.",
+      });
       expect(again.status).toBe(201);
 
       expect(first.cookies.size).toBe(0);
@@ -192,6 +196,7 @@ describe("session tokens", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
       const response = await browser.post("/api/stories", {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
         displayName: nameInTest("Ana"),
         opening: "Once upon a time.",
       });

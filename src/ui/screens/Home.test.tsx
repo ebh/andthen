@@ -88,14 +88,14 @@ describe("Home", () => {
     expect(scrollingElement().scrollTop).toBe(300);
     second.unmount();
 
-    await storyStart.send({ opening: "It began." }, null);
+    await storyStart.send({ copyrightTermsVersion: 1, opening: "It began." }, null);
     const third = renderPage(<Home />);
     expect(scrollingElement().scrollTop).toBe(0);
 
     // Left open under the new story, as in a store app, the page goes to its top too.
     fireEvent.scroll(scrollingElement(), { target: { scrollTop: 300 } });
     api.queue("create", jsonResponse(201, { storyId: "abc13" }));
-    await act(() => storyStart.send({ opening: "Again." }, null));
+    await act(() => storyStart.send({ copyrightTermsVersion: 1, opening: "Again." }, null));
     expect(scrollingElement().scrollTop).toBe(0);
     third.unmount();
   });

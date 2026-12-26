@@ -9,6 +9,7 @@ import {
   isLegalDocumentId,
   LEGAL_DOCUMENTS,
   legalDocumentPath,
+  missingCopyrightTermsLegalDocumentAcceptances,
   missingLegalDocumentAcceptances,
   type LegalDocument,
   type LegalDocumentId,
@@ -142,6 +143,25 @@ describe("missingLegalDocumentAcceptances", () => {
     expect(missingLegalDocumentAcceptances([])).toEqual([
       { legalDocumentId: "terms-of-service", version: 4 },
     ]);
+  });
+});
+
+describe("missingCopyrightTermsLegalDocumentAcceptances", () => {
+  const current = {
+    legalDocumentId: "copyright-terms/equal-shares",
+    version: currentVersion("copyright-terms/equal-shares").version,
+  };
+
+  it.each([
+    ["nothing", []],
+    ["another version", [{ ...current, version: current.version + 1 }]],
+    ["another legal document", [{ ...current, legalDocumentId: "terms-of-service" }]],
+  ])("lists the current copyright terms when the story's rows hold %s", (_held, rows) => {
+    expect(missingCopyrightTermsLegalDocumentAcceptances(rows)).toEqual([current]);
+  });
+
+  it("lists nothing once the current version is held", () => {
+    expect(missingCopyrightTermsLegalDocumentAcceptances([current])).toEqual([]);
   });
 });
 

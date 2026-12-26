@@ -1,3 +1,4 @@
+import { currentVersion } from "../../shared/legalDocuments";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MAX_BODY_BYTES } from "../config";
 import {
@@ -12,6 +13,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  accepting,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import {
@@ -69,15 +72,17 @@ describe("story journeys", () => {
 
   it("points a Location header at the story and the participant it creates", async () => {
     clock.now = T0;
-    const ana = newBrowser();
-    const ben = newBrowser();
+    const ana = await accepting(newBrowser());
+    const ben = await accepting(newBrowser());
 
     const created = await ana.post("/api/stories", {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Ana"),
       opening: "Once.",
     });
     const { storyId } = createStoryResponseSchema.parse(await created.json());
     const joined = await ben.post(`/api/stories/${storyId}/participants`, {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Ben"),
     });
     const { participantId } = joinResponseSchema.parse(await joined.json());
@@ -217,7 +222,9 @@ describe("story IDs", () => {
       ),
     );
     const app = createTestApp({ now: T0 }, () => "full0");
-    const response = await createBrowser(app, testEnv.env).post("/api/stories", {
+    const zed = await accepting(createBrowser(app, testEnv.env));
+    const response = await zed.post("/api/stories", {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Zed"),
       opening: "Hi.",
     });
@@ -238,7 +245,9 @@ describe("story IDs", () => {
       return "toolong";
     });
 
-    const response = await createBrowser(app, testEnv.env).post("/api/stories", {
+    const zed = await accepting(createBrowser(app, testEnv.env));
+    const response = await zed.post("/api/stories", {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Zed"),
       opening: "Hi.",
     });
@@ -260,12 +269,12 @@ describe("cookies", () => {
     await testEnv.dispose();
   });
 
-  it("gives an anonymous create a device token cookie", async () => {
+  it("gives an anonymous first write a device token cookie", async () => {
     const browser = createBrowser(createTestApp({ now: T0 }), testEnv.env);
 
-    const response = await browser.post("/api/stories", {
-      displayName: nameInTest("Ana"),
-      opening: "Hi.",
+    const response = await browser.post("/api/users/me/legal-document-acceptances", {
+      legalDocumentId: "terms-of-service",
+      version: currentVersion("terms-of-service").version,
     });
 
     const cookie = response.headers.get("Set-Cookie") ?? "";
@@ -644,15 +653,23 @@ describe("story access", () => {
 
     it("answers 413 to a body over the size cap, and accepts one exactly at it", async () => {
       const displayName = newDisplayName();
-      const envelope = JSON.stringify({ displayName, opening: "Hi.", pad: "" });
-      const atCap = JSON.stringify({
+      const fields = {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
         displayName,
         opening: "Hi.",
+      };
+      const envelope = JSON.stringify({ ...fields, pad: "" });
+      const atCap = JSON.stringify({
+        ...fields,
         pad: "p".repeat(MAX_BODY_BYTES - envelope.length),
       });
       expect(new TextEncoder().encode(atCap)).toHaveLength(MAX_BODY_BYTES);
 
-      const accepted = await newBrowser().post("/api/stories", undefined, { rawBody: atCap });
+      const accepted = await (
+        await accepting(newBrowser())
+      ).post("/api/stories", undefined, {
+        rawBody: atCap,
+      });
       const refused = await newBrowser().post("/api/stories", undefined, { rawBody: `${atCap} ` });
 
       expect(accepted.status).toBe(201);
@@ -703,10 +720,19 @@ describe("story access", () => {
       const responses = [
         await ana.get(`/api/stories/${storyId}`),
         await newBrowser().get(`/api/stories/${storyId}`),
-        await newBrowser().post(`/api/stories/${storyId}/participants`, {
+        await (
+          await accepting(newBrowser())
+        ).post(`/api/stories/${storyId}/participants`, {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
           displayName: newDisplayName(),
         }),
-        await newBrowser().post("/api/stories", { displayName: nameInTest("Zed"), opening: "Hi." }),
+        await (
+          await accepting(newBrowser())
+        ).post("/api/stories", {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName: nameInTest("Zed"),
+          opening: "Hi.",
+        }),
         await ben.post(`/api/stories/${storyId}/passages`, {
           text: "Hi.",
           turnVersion: 1,
@@ -732,7 +758,12 @@ describe("story access", () => {
       ];
 
       for (const [displayName, opening, code] of cases) {
-        const response = await newBrowser().post("/api/stories", { displayName, opening });
+        const browser = await accepting(newBrowser());
+        const response = await browser.post("/api/stories", {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName,
+          opening,
+        });
 
         expect(response.status).toBe(400);
         expect(await readError(response)).toBe(code);
@@ -746,8 +777,15 @@ describe("story access", () => {
 
       const view = await readStory(ana, second);
       const refusals = [
-        await ana.post("/api/stories", { displayName: nameInTest("Anna"), opening: "Hi." }),
-        await ana.post(`/api/stories/${other}/participants`, { displayName: nameInTest("Anna") }),
+        await ana.post("/api/stories", {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName: nameInTest("Anna"),
+          opening: "Hi.",
+        }),
+        await ana.post(`/api/stories/${other}/participants`, {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName: nameInTest("Anna"),
+        }),
       ];
 
       expect(view.passages.map((p) => p.authorName)).toEqual([ana.displayName]);
@@ -761,8 +799,15 @@ describe("story access", () => {
       const displayName = (ana.displayName ?? "").toUpperCase();
       const elsewhere = await createStory(newBrowser());
 
-      const created = await newBrowser().post("/api/stories", { displayName, opening: "Hi." });
-      const joined = await newBrowser().post(`/api/stories/${elsewhere}/participants`, {
+      const creator = await accepting(newBrowser());
+      const created = await creator.post("/api/stories", {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+        displayName,
+        opening: "Hi.",
+      });
+      const joiner = await accepting(newBrowser());
+      const joined = await joiner.post(`/api/stories/${elsewhere}/participants`, {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
         displayName,
       });
 

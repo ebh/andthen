@@ -290,6 +290,8 @@ function setUp(view: StoryView) {
         storyId: "abc12",
         view: shown,
         refetch: () => undefined,
+        onTermsMissing: () => undefined,
+        onTermsRefusedAgain: () => undefined,
         now: 0,
       }),
     { initialProps: view },

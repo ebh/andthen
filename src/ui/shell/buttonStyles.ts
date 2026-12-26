@@ -68,3 +68,6 @@ export const keepsFieldFocus = isWeb
       },
     }
   : {};
+
+/** For the text of a button that can be docked: it leaves a phone room for what is written above. */
+export const DOCKED_BUTTON_TEXT = { maxFontSizeMultiplier: 1.6 } as const;

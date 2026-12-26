@@ -33,10 +33,13 @@ appId: page.andthen.app
       TEXT: ${OPENING}
 # The page asks for a name once there is an opening. The keyboard stays up: the page keeps the button
 # above it.
+# Set for a writer with no name yet, who has never agreed to the terms of service.
+- evalScript: ${output.newWriter = false}
 - runFlow:
     when:
       visible: "Add your name"
     commands:
+      - evalScript: ${output.newWriter = true}
       - tapOn: "Add your name"
       - extendedWaitUntil:
           visible: "Your name"
@@ -46,7 +49,23 @@ appId: page.andthen.app
           env:
             LABEL: Your name
             TEXT: ${output.phoneName}
-- tapOn: "Start the story"
+- tapOn: "Agree and start"
+# A new writer must be asked. One with a name may have to agree again, to a newer version.
+- runFlow:
+    when:
+      true: ${output.newWriter}
+    commands:
+      - extendedWaitUntil:
+          visible: "Agree and continue"
+          timeout: 30000
+- extendedWaitUntil:
+    visible: "Terms of service|Waiting for someone to join.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Agree and continue"
+    commands:
+      - tapOn: "Agree and continue"
 - extendedWaitUntil:
     visible: "Waiting for someone to join.*"
     timeout: 30000

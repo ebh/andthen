@@ -43,6 +43,7 @@ describe("joinOutcome", () => {
         opening: "Once.",
         openingAuthorId: "u1",
         openingIsMine: false,
+        needsCopyrightTerms: false,
       },
       true,
     ],

@@ -8,6 +8,7 @@ import type { RevealedPassages } from "../../client/logic/blocks";
 import type { OpenPanel } from "../../client/logic/pageCover";
 import { ANSWERED_LATE, leaveOutcome, skipOutcome } from "../../client/logic/storyBoard";
 import { storyDock, toolsInPage } from "../../client/logic/storyDock";
+import { suggestionsAnnouncement } from "../../client/logic/suggestions";
 import {
   headline,
   isMyTurn,
@@ -34,6 +35,7 @@ import { usePageCover } from "../../client/hooks/usePageCover";
 import { useStore } from "../../client/hooks/useStore";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useStoryReading, type PassagesOnScreen } from "../../client/hooks/useStoryReading";
+import { useTermsOfService } from "../../client/hooks/useTermsOfService";
 import { useSuggestions } from "../../client/hooks/useSuggestions";
 import { useToast } from "../../client/hooks/useToast";
 import { useWriting } from "../../client/hooks/useWriting";
@@ -70,6 +72,8 @@ import { StoryFrame } from "./StoryFrame";
 import { StoryPanels } from "./StoryPanels";
 import { StoryRail } from "./StoryRail";
 import { StoryText } from "./StoryText";
+import { TermsChangedMessage } from "./TermsChangedAction";
+import { TermsOfServiceGate } from "./TermsOfServiceGate";
 import { listedId } from "./WhoWroteWhat";
 import { SuggestionList } from "./SuggestionList";
 import { TurnBar } from "./TurnBar";
@@ -116,12 +120,22 @@ export function StoryBoard({
   const headlineNow = headline(view, holder === null ? null : isolated(holder.displayName));
 
   const toast = useToast();
-  const writing = useWriting({ storyId, view, refetch, now });
+  const addButtonId = useId();
+  const terms = useTermsOfService(addButtonId);
+  const writing = useWriting({
+    storyId,
+    view,
+    refetch,
+    now,
+    onTermsMissing: terms.ask,
+    onTermsRefusedAgain: terms.refusedAgain,
+  });
+  const add = terms.outdated ? undefined : writing.send;
   const suggestions = useSuggestions(storyId, myTurn, {
     onTurnLost: refetch,
     onAnswer: (answer) => {
       if (answer.type === "shown") {
-        announce(`${answer.suggestions.length.toString()} suggestions`);
+        announce(suggestionsAnnouncement(answer.suggestions.length));
       }
       if (wide) {
         setTimeout(scroll.goToSuggestions, SETTLED_MS);
@@ -187,7 +201,7 @@ export function StoryBoard({
     toolsInPage: inPage,
     draftIsEmpty: writing.draft === "",
     headline: headlineNow,
-    storyCovered: cover.coversStory,
+    storyCovered: cover.coversStory || terms.asking,
     inFront,
     onOwnPassageAdded: unpick,
     focusEnd: () => {
@@ -227,7 +241,7 @@ export function StoryBoard({
     arrived: arrivals.offScreen !== null,
     myTurn,
     hasDraft: writing.draft.trim() !== "",
-    sendFailed: writing.error !== null,
+    sendFailed: writing.error !== null || terms.outdated,
   });
 
   const pick = (passageId: string): void => {
@@ -549,7 +563,16 @@ export function StoryBoard({
     onInvite: share,
   };
 
-  const notes = <WritingNote writing={writing} />;
+  const notes = (
+    <>
+      <WritingNote writing={writing} />
+      {terms.outdated && (
+        <YStack pb={10}>
+          <TermsChangedMessage />
+        </YStack>
+      )}
+    </>
+  );
   const bringBack = <BringBackWords writing={writing} onRestore={restoreWords} />;
   const tools = (
     <WritingTools
@@ -566,7 +589,8 @@ export function StoryBoard({
       }
       suggesting={suggestions.state.type === "loading"}
       onSuggest={askForSuggestions}
-      onAdd={writing.send}
+      addButtonId={addButtonId}
+      onAdd={add}
       onWrite={write}
     />
   );
@@ -594,7 +618,7 @@ export function StoryBoard({
     />
   );
 
-  return (
+  const board = (
     <YStack
       ref={pageRef}
       flex={1}
@@ -702,7 +726,7 @@ export function StoryBoard({
                   writing.setFocused(false);
                   scroll.leaveCaret();
                 }}
-                onAdd={writing.send}
+                onAdd={add ?? doNothing}
                 offersParagraph={inPage && !idle}
                 onCaretLine={scroll.caretLineAt}
                 onType={() => {
@@ -844,6 +868,12 @@ export function StoryBoard({
       )}
     </YStack>
   );
+
+  return (
+    <TermsOfServiceGate terms={terms} action="passage" onAgreed={writing.sendAgreed}>
+      {board}
+    </TermsOfServiceGate>
+  );
 }
 
 /** Holds a message at the bottom of the story's column, above the dock and the keyboard. */
@@ -900,6 +930,8 @@ function Behind({ inert, children }: { inert: boolean; children: ReactNode }) {
     children
   );
 }
+
+function doNothing(): void {}
 
 /** The list may have closed over the page, or opened over it, since the place was noted. */
 function keepFocusAt(placeId: string, passageId: string): void {

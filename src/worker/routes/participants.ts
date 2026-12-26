@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 
-import { emptyRequestSchema, joinRequestSchema, type JoinResponse } from "../../shared/api";
+import {
+  emptyRequestSchema,
+  joinRequestSchema,
+  rejoinRequestSchema,
+  type JoinResponse,
+} from "../../shared/api";
 import { onJoin, onRejoin } from "../../shared/turnOrder";
 import { joinRefusalBeforeWrite, MAX_PARTICIPANTS } from "../../shared/validation";
 import { addParticipant, isHeldByAnotherUser, rejoinStory } from "../db/storyRepo";
@@ -9,12 +14,17 @@ import { newId } from "../ids";
 import { leaveAsParticipant } from "../stories/leave";
 import { rejoinRefusalBeforeWrite } from "../stories/rejoinRefusal";
 import { notifyRoom } from "../http/live";
-import { requireOrCreateMe, resolveMe } from "../http/me";
+import {
+  copyrightTermsLegalDocumentAcceptance,
+  missingStoryLegalDocumentAcceptances,
+  requireCurrentCopyrightTerms,
+  requireTermsOfServiceLegalDocumentAcceptance,
+  requireTermsOfServiceLegalDocumentAcceptanceOf,
+} from "../stories/legalDocumentAcceptance";
 import {
   chooseDisplayNameFor,
   findParticipant,
   parseStoryId,
-  requireDisplayName,
   requireParticipant,
   requireStory,
 } from "../stories/storyRequest";
@@ -28,11 +38,11 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const storyId = parseStoryId(c.req.param("storyId"));
     const body = await parseJsonBody(c, joinRequestSchema);
     const loaded = await requireStory(c, storyId);
-    const displayName = chooseDisplayNameFor(await resolveMe(c, deps), body.displayName);
+    const me = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
+    requireCurrentCopyrightTerms(body.copyrightTermsVersion);
+    const displayName = chooseDisplayNameFor(me, body.displayName);
 
     const now = deps.now();
-    const me = await requireOrCreateMe(c, deps);
-    requireDisplayName(me, displayName);
     const refusal = joinRefusalBeforeWrite({
       alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
       nameHeld: await isHeldByAnotherUser(c.env.DB, displayName, me.id),
@@ -51,6 +61,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       participant,
       displayName,
       joinedAt: now,
+      legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(me.id, storyId, now),
     });
     if (saved === "name_taken") {
       throw new ApiError("name_taken");
@@ -90,7 +101,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
   routes.post("/api/stories/:storyId/rejoin", async (c) => {
     const storyId = parseStoryId(c.req.param("storyId"));
-    await parseJsonBody(c, emptyRequestSchema);
+    const body = await parseJsonBody(c, rejoinRequestSchema);
     const loaded = await requireStory(c, storyId);
     const check = rejoinRefusalBeforeWrite({
       participant: await findParticipant(c, deps, loaded),
@@ -100,6 +111,11 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       throw new ApiError(check.refusal);
     }
     const me = check.participant;
+    await requireTermsOfServiceLegalDocumentAcceptanceOf(c.env.DB, me.userId);
+    const missing = await missingStoryLegalDocumentAcceptances(c.env.DB, me.userId, storyId);
+    if (missing.length > 0) {
+      requireCurrentCopyrightTerms(body.copyrightTermsVersion);
+    }
 
     const now = deps.now();
     const next = onRejoin(
@@ -113,6 +129,10 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       next,
       participantId: me.id,
       position: loaded.nextPosition,
+      legalDocumentAcceptance:
+        missing.length === 0
+          ? null
+          : copyrightTermsLegalDocumentAcceptance(me.userId, storyId, now),
     });
     if (!saved) {
       throw await joinRefusal(c, storyId);

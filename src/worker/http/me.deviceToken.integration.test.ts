@@ -15,6 +15,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  accepting,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { signSessionToken } from "../testing/sessionToken";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
@@ -58,10 +60,11 @@ describe("a request with a device token and no Origin (the store apps)", () => {
   }
 
   it("lists, creates, joins and writes, and is never given a cookie", async () => {
-    const ana = phone();
-    const ben = phone();
+    const ana = await accepting(phone());
+    const ben = await accepting(phone());
 
     const created = await ana.post("/api/stories", {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Ana"),
       opening: "Once upon a time.",
     });
@@ -73,6 +76,7 @@ describe("a request with a device token and no Origin (the store apps)", () => {
     expect(myStoriesResponseSchema.parse(await listed.json()).stories).toHaveLength(1);
 
     const joined = await ben.post(`/api/stories/${storyId}/participants`, {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
       displayName: nameInTest("Ben"),
     });
     expect(joined.status).toBe(201);
@@ -151,10 +155,15 @@ describe("a request with a device token and no Origin (the store apps)", () => {
   it("passes the Origin guard with only a session token", async () => {
     const ana = web();
     ana.sessionToken = await signSessionToken("clerk-ana", ORIGIN);
+    await accepting(ana);
 
     const response = await ana.post(
       "/api/stories",
-      { displayName: nameInTest("Ana"), opening: "Once upon a time." },
+      {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+        displayName: nameInTest("Ana"),
+        opening: "Once upon a time.",
+      },
       { origin: null },
     );
 

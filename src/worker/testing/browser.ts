@@ -5,6 +5,7 @@ import { storySteps, type StorySteps, type Transport } from "../../../testkit/st
 import { errorBodySchema, type StoryView } from "../../shared/api";
 import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
+import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { createApp } from "../app";
 import type { PushSender } from "../push/push";
 import { selectSessionVerifier } from "../http/sessionToken";
@@ -13,6 +14,9 @@ import type { SuggestionProvider } from "../suggestions/provider";
 import { createFakePushSender } from "./fakePushSender";
 
 export const T0 = 1_700_000_000_000;
+
+/** What a raw create or join sends to accept the copyright terms. */
+export const COPYRIGHT_TERMS_VERSION = currentVersion(COPYRIGHT_TERMS_ID).version;
 
 export interface Clock {
   now: number;
@@ -270,6 +274,13 @@ export function nameInTest(first: string): string {
   namesInTests.set(key, name);
 
   return name;
+}
+
+/** `browser`, once its user has accepted the terms of service: for a test that sends a raw request. */
+export async function accepting(browser: Browser): Promise<Browser> {
+  await browser.steps.acceptTerms();
+
+  return browser;
 }
 
 /**

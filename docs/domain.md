@@ -76,7 +76,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Copyright model:** one set of copyright terms a story can follow. Today there is one, `equal-shares`: every passage author may use the whole story, and money from commercial use is split equally. A change to what a model means is a new model, not a new version.
 - **Legal document acceptance:** one user's recorded yes to one version of one legal document and, for one accepted per story, the story. Every name built on this term uses the full phrase, never "acceptance" or "accepted" alone, because the privacy policy is a legal document that is shown and never accepted.
   - **Legal document acceptance required:** how often a legal document needs one: `per-user` is once per user (terms of service), `per-story` is once per story (copyright terms) and `none` is never (privacy policy).
-  - **Missing legal document acceptances:** the current version of every `per-user` legal document that a user has not accepted. A new version is missing for everyone again.
+  - **Missing legal document acceptances:** the current version of every `per-user` legal document that a user has not accepted, and, for one story, the copyright terms they have not accepted for it. A new version is missing for everyone again.
 - **Passage author:** a person who wrote at least one passage in a story, including one who has left. Only passage authors hold authorship of the story for copyright; once edits, comments and votes exist, taking part in those ways will not make someone a passage author.
 
 ## Reserved

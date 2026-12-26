@@ -16,6 +16,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  accepting,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { gateLoads } from "../testing/gatedDb";
 import { signSessionToken } from "../testing/sessionToken";
@@ -284,11 +286,11 @@ describe("GET /api/stories/:storyId/live", () => {
     it("sends the new turn version after a join, a contribution and a skip", async () => {
       const { ana, ben, storyId } = await twoPersonStory();
       const rooms = fakeRooms();
-      const carol = newBrowser();
+      const carol = await accepting(newBrowser());
 
       await carol.post(
         `/api/stories/${storyId}/participants`,
-        { displayName: nameInTest("Carol") },
+        { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName: nameInTest("Carol") },
         {
           env: rooms.env,
         },
@@ -322,11 +324,14 @@ describe("GET /api/stories/:storyId/live", () => {
       const env = { env: rooms.env };
       const post = (browser: Browser, path: string, body: object) =>
         browser.post(`/api/stories/${storyId}/${path}`, body, env);
-      const carol = newBrowser();
+      const carol = await accepting(newBrowser());
 
       // A join keeps the running turn, so its deadline stays Ben's.
       clock.now = T0 + 1000;
-      await post(carol, "participants", { displayName: nameInTest("Carol") });
+      await post(carol, "participants", {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+        displayName: nameInTest("Carol"),
+      });
       // A contribution starts the next writer's window now.
       clock.now = T0 + 2000;
       await post(ben, "passages", {
@@ -381,14 +386,20 @@ describe("GET /api/stories/:storyId/live", () => {
       const { storyId } = await twoPersonStory();
       const rooms = fakeRooms();
       const env = { ...rooms.env, DB: gateLoads(testEnv.env.DB, 2) };
-      const joiners = [nameInTest("Carol"), nameInTest("Dee")].map((displayName) => ({
-        displayName,
-        browser: newBrowser(),
-      }));
+      const joiners = await Promise.all(
+        [nameInTest("Carol"), nameInTest("Dee")].map(async (displayName) => ({
+          displayName,
+          browser: await accepting(newBrowser()),
+        })),
+      );
 
       const responses = await Promise.all(
         joiners.map(({ browser, displayName }) =>
-          browser.post(`/api/stories/${storyId}/participants`, { displayName }, { env }),
+          browser.post(
+            `/api/stories/${storyId}/participants`,
+            { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION, displayName },
+            { env },
+          ),
         ),
       );
 

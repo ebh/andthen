@@ -72,6 +72,16 @@ const newDisplayNameSchema = z.object({
 });
 export type NewDisplayName = z.infer<typeof newDisplayNameSchema>;
 
+const newLegalDocumentAcceptanceSchema = legalDocumentAcceptancesTableSchema.pick({
+  id: true,
+  userId: true,
+  legalDocumentId: true,
+  version: true,
+  storyId: true,
+  acceptedAt: true,
+});
+export type NewLegalDocumentAcceptance = z.infer<typeof newLegalDocumentAcceptanceSchema>;
+
 const createStoryInputSchema = z.object({
   storyId: storiesTableSchema.shape.id,
   now: z.number(),
@@ -81,6 +91,8 @@ const createStoryInputSchema = z.object({
   /** Null when the creator's user already has a name. */
   displayName: newDisplayNameSchema.nullable(),
   opening: passagesTableSchema.pick({ id: true, text: true }),
+  /** The creator's yes to the copyright terms, for this story. */
+  legalDocumentAcceptance: newLegalDocumentAcceptanceSchema,
 });
 export type CreateStoryInput = z.infer<typeof createStoryInputSchema>;
 
@@ -112,6 +124,8 @@ const rejoinStoryInputSchema = z.object({
   participantId: participantsTableSchema.shape.id,
   /** The place at the end of the turn order: `LoadedStory.nextPosition`. */
   position: participantsTableSchema.shape.position,
+  /** Null when the rejoiner already has one of the current copyright terms for this story. */
+  legalDocumentAcceptance: newLegalDocumentAcceptanceSchema.nullable(),
 });
 export type RejoinStoryInput = z.infer<typeof rejoinStoryInputSchema>;
 
@@ -123,6 +137,8 @@ const addParticipantInputSchema = z.object({
   /** Null when the joiner's user already has a name. */
   displayName: newDisplayNameSchema.nullable(),
   joinedAt: participantsTableSchema.shape.joinedAt,
+  /** The joiner's yes to the copyright terms, for this story. */
+  legalDocumentAcceptance: newLegalDocumentAcceptanceSchema,
 });
 export type AddParticipantInput = z.infer<typeof addParticipantInputSchema>;
 
@@ -166,16 +182,6 @@ const createdBlockSchema = z.object({
   created: z.boolean(),
 });
 export type CreatedBlock = z.infer<typeof createdBlockSchema>;
-
-const newLegalDocumentAcceptanceSchema = legalDocumentAcceptancesTableSchema.pick({
-  id: true,
-  userId: true,
-  legalDocumentId: true,
-  version: true,
-  storyId: true,
-  acceptedAt: true,
-});
-export type NewLegalDocumentAcceptance = z.infer<typeof newLegalDocumentAcceptanceSchema>;
 
 const suggestionReservationSchema = suggestionRequestsTableSchema
   .pick({ id: true, participantId: true })

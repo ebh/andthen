@@ -4,17 +4,16 @@ import { legalDocumentAcceptanceRowSchema, type LegalDocumentAcceptanceRow } fro
 import type { Db } from "./storyRepo";
 import type { NewLegalDocumentAcceptance } from "./typeSchemas";
 
+const INSERT_COLUMNS = `INSERT INTO legal_document_acceptances
+  (id, user_id, legal_document_id, version, story_id, accepted_at)`;
+
 /** Records one legal document acceptance. Rows are never updated or deleted. */
 export async function saveLegalDocumentAcceptance(
   db: Db,
   input: NewLegalDocumentAcceptance,
 ): Promise<void> {
   await db
-    .prepare(
-      `INSERT INTO legal_document_acceptances
-         (id, user_id, legal_document_id, version, story_id, accepted_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
+    .prepare(`${INSERT_COLUMNS} VALUES (?, ?, ?, ?, ?, ?)`)
     .bind(
       input.id,
       input.userId,
@@ -24,6 +23,53 @@ export async function saveLegalDocumentAcceptance(
       input.acceptedAt,
     )
     .run();
+}
+
+/**
+ * The insert of a story's legal document acceptance, for the batch that writes the participant. It
+ * writes a row only while that participant is in the story and the story is still at
+ * `loadedVersion`, so it goes after the participant's write and before the turn's.
+ */
+export function insertStoryLegalDocumentAcceptance(
+  db: Db,
+  acceptance: NewLegalDocumentAcceptance,
+  participantId: string,
+  loadedVersion: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `${INSERT_COLUMNS}
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM participants p JOIN stories s ON s.id = p.story_id
+         WHERE p.id = ? AND p.left_at IS NULL AND s.turn_version = ?)`,
+    )
+    .bind(
+      acceptance.id,
+      acceptance.userId,
+      acceptance.legalDocumentId,
+      acceptance.version,
+      acceptance.storyId,
+      acceptance.acceptedAt,
+      participantId,
+      loadedVersion,
+    );
+}
+
+/** The legal document acceptances a user gave for one story. */
+export async function loadStoryLegalDocumentAcceptances(
+  db: Db,
+  userId: string,
+  storyId: string,
+): Promise<LegalDocumentAcceptanceRow[]> {
+  const result = await db
+    .prepare(
+      `SELECT legal_document_id AS legalDocumentId, version FROM legal_document_acceptances
+       WHERE user_id = ? AND story_id = ?`,
+    )
+    .bind(userId, storyId)
+    .all();
+
+  return z.array(legalDocumentAcceptanceRowSchema).parse(result.results);
 }
 
 /** The legal document acceptances a user gave with no story, so for per-user legal documents. */

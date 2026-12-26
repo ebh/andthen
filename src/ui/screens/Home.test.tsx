@@ -543,7 +543,7 @@ describe("Home", () => {
     setSignedIn(true);
     clerk.email = "ana@example.com";
     vi.mocked(clerk.signOut).mockImplementation(() => {
-      clerk.isSignedIn = false;
+      setSignedIn(false);
 
       return Promise.resolve();
     });

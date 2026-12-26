@@ -30,7 +30,7 @@ export function inTheme(page: ReactElement, blocks: BlocksValue = fakeBlocks()):
 function FakeAccountSession({ children }: { children: ReactNode }) {
   const state = useSyncExternalStore(accountSession.subscribe, accountSession.getSnapshot);
   const value = useMemo(
-    () => ({ ...state, session: accountSession, end: () => clerk.signOut() }),
+    () => ({ ...state, session: accountSession, end: () => clerk.signOut(() => undefined) }),
     [state],
   );
 

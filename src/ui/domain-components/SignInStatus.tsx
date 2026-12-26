@@ -1,7 +1,8 @@
-import { useAuth, useUser } from "@clerk/expo";
+import { useUser } from "@clerk/expo";
 import { useState } from "react";
 import { Button, Paragraph, YStack } from "tamagui";
 
+import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useStore } from "../../client/hooks/useStore";
 import { dataDeletion } from "../../client/services/dataDeletion";
 import { drafts } from "../../client/services/drafts";
@@ -32,7 +33,7 @@ const ON_ONE_LINE = {
  * which keeps what is around it from shifting when the answer arrives.
  */
 export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignInStatusProps) {
-  const { isLoaded, isSignedIn, signOut } = useAuth();
+  const { isLoaded, isSignedIn, end } = useAccountSession();
   const { user } = useUser();
   const { turnOff } = useTurnAlerts();
   const [signingOut, setSigningOut] = useState(false);
@@ -43,7 +44,7 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
     return <YStack minH={48} />;
   }
 
-  if (!isSignedIn) {
+  if (isSignedIn !== true) {
     return (
       <YStack minH={48} items="flex-start" {...(inline && ON_ONE_LINE)}>
         <Paragraph {...noteStyle} color="muted">
@@ -66,7 +67,7 @@ export function SignInStatus({ onSignedOut, hasStories, inline = false }: SignIn
         if (!(await turnOff())) {
           throw new Error("Turn notifications are still on");
         }
-        await signOut();
+        await end();
         // Not when a session ends by itself: its writer still finds their words on their return.
         drafts.clearAll();
         dataDeletion.finish();

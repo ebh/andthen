@@ -1,10 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { drafts } from "../../client/services/drafts";
 import { SignInStatus } from "./SignInStatus";
-import { clerk, resetClerk } from "../testing/clerkStub";
+import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { inTheme, renderPage } from "../testing/testRender";
 
 const alerts = vi.hoisted(() => ({ turnOff: vi.fn<() => Promise<boolean>>() }));
@@ -31,15 +31,16 @@ describe("SignInStatus", () => {
   // tell a signed-out visitor from a signed-in one. Without it a signed-in writer would first be
   // offered a sign-in link.
   it("shows nothing until Clerk has loaded, then offers sign-in to someone signed out", () => {
-    clerk.isLoaded = false;
+    setSignedIn(undefined);
     const onSignedOut = vi.fn<() => void>();
     const { rerender } = renderPage(<SignInStatus hasStories onSignedOut={onSignedOut} />);
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
-    clerk.isLoaded = true;
-    rerender(inTheme(<SignInStatus hasStories onSignedOut={onSignedOut} />));
+    act(() => {
+      setSignedIn(false);
+    });
 
     expect(screen.getByText("Use your stories on all your devices")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
@@ -52,9 +53,10 @@ describe("SignInStatus", () => {
   // Pins the order that keeps a browser from being left subscribed: alerts go off while the
   // session can still authorise the Worker, then Clerk signs out, then the page is told. It also
   // pins that a failed sign-out leaves the writer signed in with a message, that trying again clears
-  // the message, and that their drafts leave the device only once they are signed out.
+  // the message, that their drafts leave the device only once they are signed out, and that Clerk
+  // does not open another page.
   it("turns alerts off, then signs out, then tells the page, and recovers from a failed sign-out", async () => {
-    clerk.isSignedIn = true;
+    setSignedIn(true);
     clerk.userId = "user_1";
     const order: string[] = [];
     const alertsOff = Promise.withResolvers<boolean>();
@@ -122,13 +124,14 @@ describe("SignInStatus", () => {
     });
     expect(drafts.read("aaaaa").text).toBe("");
     expect(order).toEqual(["alerts off", "sign out", "alerts off", "sign out", "page told"]);
+    expect(clerk.signOut).toHaveBeenLastCalledWith(expect.any(Function));
     expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 
   // Pins that a phone whose alerts could not be switched off stays signed in: signing out first
   // would leave the Worker pushing the account's turns to a signed-out phone.
   it("stays signed in, and says so, when alerts could not be turned off", async () => {
-    clerk.isSignedIn = true;
+    setSignedIn(true);
     clerk.userId = "user_1";
     alerts.turnOff.mockResolvedValue(false);
     const onSignedOut = vi.fn<() => void>();

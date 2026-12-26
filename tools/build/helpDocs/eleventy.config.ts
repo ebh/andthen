@@ -1,4 +1,4 @@
-import { basename, dirname, relative } from "node:path";
+import { basename, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { IdAttributePlugin, type UserConfig } from "@11ty/eleventy";
 import { marked, Renderer, type Tokens } from "marked";
@@ -60,11 +60,10 @@ export default function eleventyConfig(config: UserConfig) {
     pkg: z.unknown(),
   });
 
-  // The layouts sit beside this file, so that the input folder holds only docs. Eleventy takes the
+  // The layouts sit outside the input folder, so that it holds only docs. Eleventy takes their
   // folder relative to the input folder.
-  config.setIncludesDirectory(
-    relative(config.directories.input, dirname(fileURLToPath(import.meta.url))),
-  );
+  const layouts = fileURLToPath(new URL("../layouts", import.meta.url));
+  config.setIncludesDirectory(relative(config.directories.input, layouts));
 
   config.addPlugin(IdAttributePlugin, {
     // An apostrophe vanishes, so "It’s" gives `its` and not `it-s`.

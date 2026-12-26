@@ -2,7 +2,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ME, OTHER, passageBy, storyView } from "../../client/testing/testFixtures";
+import { ME, OTHER, jsonResponse, passageBy, storyView } from "../../client/testing/testFixtures";
+import { announcement } from "../../client/platform/platformAnnounce";
 import type { Store } from "../../client/services/store";
 import { inTheme, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
@@ -28,6 +29,7 @@ afterEach(() => {
   device.fontScale = 1;
   device.keyboard.update(() => 0);
   window.localStorage.clear();
+  vi.unstubAllGlobals();
   setViewport(0, 0);
 });
 
@@ -118,6 +120,30 @@ describe("StoryBoard in a store app", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: /Story details$/ }));
 
     expect(await screen.findByRole("heading", { name: "The story" })).toBeInTheDocument();
+  });
+
+  // Pins that a store app says a failure aloud: iOS does not read an alert that appears.
+  it("announces a report of a suggestion that did not go", async () => {
+    setViewport(390, 844);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((url) =>
+        JSON.stringify(url).includes("/suggestions")
+          ? Promise.resolve(jsonResponse(200, { suggestions: ["A bell."] }))
+          : Promise.reject(new TypeError("offline")),
+      ),
+    );
+    renderPage(board());
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Your passage"), "Hi");
+    // A press in a store app leaves the focus in the field.
+    fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
+    await user.click(await screen.findByRole("button", { name: "Report suggestion 1" }));
+
+    await user.click(screen.getByRole("button", { name: "Sexual content" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t send your report.");
+    expect(announcement.getSnapshot()).toContain("Couldn’t send your report.");
   });
 
   // Pins that a name on a button grows with the text: "Everyone" was cut to "Every…". One passage is

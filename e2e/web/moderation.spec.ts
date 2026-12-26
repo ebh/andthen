@@ -64,11 +64,13 @@ function moderator(path: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
-/** The open report about the story at `link`. Every test shares one database. */
+/** The open report of a passage in the story at `link`. Every test shares one database. */
 async function openReportIn(link: string) {
   const response = await moderator("reports");
   const { reports } = reportsResponseSchema.parse(await response.json());
-  const report = reports.find(({ storyId }) => link.endsWith(`/${storyId}`));
+  const report = reports
+    .filter((open) => "passageId" in open)
+    .find(({ storyId }) => link.endsWith(`/${storyId}`));
   if (report === undefined) {
     throw new Error("The report is not open.");
   }

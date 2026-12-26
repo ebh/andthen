@@ -99,5 +99,8 @@
   },
   {
     "error": "user_suspended"
+  },
+  {
+    "error": "too_many_reports"
   }
 ]

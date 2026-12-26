@@ -4,6 +4,14 @@ import { expect, it } from "vitest";
 import { renderPage } from "../testing/testRender";
 import { SuggestionList } from "./SuggestionList";
 
+const reporting = {
+  report: null,
+  stepRef: null,
+  onOpen: () => undefined,
+  onBack: () => undefined,
+  onChoose: () => undefined,
+};
+
 // Pins that nothing is offered, not even the line about picking one, until suggestions are asked for.
 it("shows nothing before suggestions are asked for", () => {
   renderPage(
@@ -13,6 +21,7 @@ it("shows nothing before suggestions are asked for", () => {
       inSheet
       onPick={() => undefined}
       onRetry={() => undefined}
+      reporting={reporting}
     />,
   );
 
@@ -21,7 +30,8 @@ it("shows nothing before suggestions are asked for", () => {
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
-// The content filter can drop a suggestion, so the list takes fewer than three.
+// The content filter can drop a suggestion, so the list takes fewer than three. Pins too that each
+// has a Report of its own, outside the button that picks it, with a name that tells which.
 it.each([[["A knock."]], [["A knock.", "A bell."]]])("lists %j", (suggestions) => {
   renderPage(
     <SuggestionList
@@ -30,10 +40,17 @@ it.each([[["A knock."]], [["A knock.", "A bell."]]])("lists %j", (suggestions) =
       inSheet
       onPick={() => undefined}
       onRetry={() => undefined}
+      reporting={reporting}
     />,
   );
 
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(suggestions);
+  const buttons = screen.getAllByRole("button");
+  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(
+    suggestions.flatMap((suggestion, index) => [
+      suggestion,
+      `Report suggestion ${(index + 1).toString()}`,
+    ]),
+  );
 });
 
 // Pins that a list of one offers no choice between them, and says nothing of any that were dropped.
@@ -48,6 +65,7 @@ it.each([
       inSheet={false}
       onPick={() => undefined}
       onRetry={() => undefined}
+      reporting={reporting}
     />,
   );
 

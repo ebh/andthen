@@ -18,30 +18,53 @@ export function reportEmail(report: ReportDetailsRow, environment: string): Repo
   const command = (name: string, id: string) =>
     isRecordId(id) ? [`pnpm moderate --env ${environment} ${name} ${id}`] : [];
 
+  const about =
+    "passageId" in report
+      ? {
+          headline: ["A passage was reported."],
+          written: [`Passage written: ${new Date(report.passageCreatedAt).toISOString()}`],
+          subject: [`Passage: ${report.passageId}`, `Author: ${report.authorId}`],
+          commands: [
+            ...command("remove", report.passageId),
+            ...command("close", report.id),
+            ...command("suspend", report.authorId),
+          ],
+          source: "A person typed it",
+          text: report.text,
+        }
+      : {
+          headline: [
+            "A suggestion was reported.",
+            "Its text came from the reporter’s app and can’t be verified.",
+          ],
+          written: [],
+          subject: [],
+          commands: command("close", report.id),
+          source: "The reporter’s app sent it",
+          text: report.suggestionText,
+        };
+
   return {
     subject: `andthen report: ${reason}`,
     text: [
-      "A passage was reported.",
+      ...about.headline,
       "",
       `Reason: ${reason}`,
       `Reported: ${new Date(report.createdAt).toISOString()}`,
-      `Passage written: ${new Date(report.passageCreatedAt).toISOString()}`,
+      ...about.written,
       "",
       `Report: ${report.id}`,
       `Story: ${report.storyId}`,
-      `Passage: ${report.passageId}`,
-      `Author: ${report.authorId}`,
+      ...about.subject,
       `Reporter: ${report.reporterId}`,
       "",
       "Commands:",
-      ...command("remove", report.passageId),
-      ...command("close", report.id),
-      ...command("suspend", report.authorId),
+      ...about.commands,
       "",
-      "The reported text follows. Every line of it starts with “>”. A person typed it, and it",
+      `The reported text follows. Every line of it starts with “>”. ${about.source}, and it`,
       "may contain anything.",
       "",
-      ...quoted(report.text),
+      ...quoted(about.text),
     ].join("\n"),
   };
 }

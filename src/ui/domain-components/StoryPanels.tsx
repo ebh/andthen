@@ -13,6 +13,12 @@ import { Chevron } from "../shell/Chevron";
 import { PanelHeading } from "../shell/PanelHeading";
 import { RaisedPanel, type PanelContent } from "../shell/RaisedPanel";
 import { StoryDetails, type StoryActions } from "./StoryDetails";
+import {
+  SuggestionReportChoices,
+  SuggestionReportHeading,
+  SuggestionReportIntro,
+  type SuggestionReportProps,
+} from "./SuggestionReport";
 import { PassageList, WriterFilter } from "./WhoWroteWhat";
 
 interface StoryPanelsProps {
@@ -27,6 +33,8 @@ interface StoryPanelsProps {
   writer: string | null;
   onWriterChange: (userId: string | null) => void;
   suggestions: ReactNode;
+  /** The report of a suggestion, which takes the list's place. */
+  suggestionReport: SuggestionReportProps | null;
   toast: ReactNode;
   actions: StoryActions;
   onBack: () => void;
@@ -110,6 +118,10 @@ function panelContent(open: OpenPanel, props: StoryPanelsProps): PanelContent {
   const { view, now, blocks, writer } = props;
   const parts = { ...props, open, column: null };
 
+  if (open === "suggestions" && props.suggestionReport !== null) {
+    return suggestionReportContent(props.suggestionReport, props);
+  }
+
   return {
     title: TITLES[open],
     showing: `${open} ${writer ?? ""}`,
@@ -130,6 +142,36 @@ function panelContent(open: OpenPanel, props: StoryPanelsProps): PanelContent {
       </>
     ),
     foot: props.toast,
+  };
+}
+
+function suggestionReportContent(
+  { report, stepRef, onBack, onChoose }: SuggestionReportProps,
+  { layout, toast, onClose }: StoryPanelsProps,
+): PanelContent {
+  const intro = <SuggestionReportIntro error={report.error} />;
+
+  return {
+    // The sheet keeps its name: a new one would take focus to its heading on the way back too.
+    title: TITLES.suggestions,
+    showing: "suggestion report",
+    tall: false,
+    // At a large text size the message would leave the reasons no room above the list.
+    header: (
+      <>
+        <SuggestionReportHeading onBack={onBack} onClose={onClose} />
+        {!layout.largeText && <YStack pb={8}>{intro}</YStack>}
+      </>
+    ),
+    body: (
+      <SuggestionReportChoices
+        report={report}
+        stepRef={stepRef}
+        intro={layout.largeText && intro}
+        onChoose={onChoose}
+      />
+    ),
+    foot: toast,
   };
 }
 

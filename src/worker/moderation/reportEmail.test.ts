@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ReportDetailsRow } from "../db/rows";
 import { reportEmail } from "./reportEmail";
 
-const report: ReportDetailsRow = {
+const report: Extract<ReportDetailsRow, { passageId: string }> = {
   id: "11111111-1111-4111-8111-111111111111",
   reporterId: "22222222-2222-4222-8222-222222222222",
   storyId: "abc12",
@@ -48,6 +48,34 @@ The reported text follows. Every line of it starts with “>”. A person typed 
 may contain anything.
 
 > Once upon a time.`,
+    });
+  });
+
+  // Pins that a suggestion's report says its text is unproven and offers no command on a passage
+  // or a writer, as there is none.
+  it("says where a suggestion's text came from, and gives only the command to close it", () => {
+    const { id, reporterId, storyId, reason, createdAt } = report;
+    const suggestion = { id, reporterId, storyId, reason, createdAt, suggestionText: "A knock." };
+
+    expect(reportEmail(suggestion, "production")).toEqual({
+      subject: "andthen report: Copies someone else’s work",
+      text: `A suggestion was reported.
+Its text came from the reporter’s app and can’t be verified.
+
+Reason: Copies someone else’s work
+Reported: 2027-01-02T03:04:05.000Z
+
+Report: ${report.id}
+Story: abc12
+Reporter: ${report.reporterId}
+
+Commands:
+pnpm moderate --env production close ${report.id}
+
+The reported text follows. Every line of it starts with “>”. The reporter’s app sent it, and it
+may contain anything.
+
+> A knock.`,
     });
   });
 

@@ -15,6 +15,7 @@ import {
   type Clock,
 } from "../testing/browser";
 import { createModerator, MODERATION_SECRET } from "../testing/moderator";
+import { userIdOf } from "../testing/users";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 describe("moderating reports", () => {
@@ -70,7 +71,7 @@ describe("moderating reports", () => {
 
     expect(page.reports.map((report) => report.id)).toEqual([first.reportId, second.reportId]);
     expect(page.nextCursor).toBe(second.reportId);
-    expect(rest.reports.map((report) => report.text)).toEqual(["Opening three."]);
+    expect(rest.reports).toEqual([expect.objectContaining({ text: "Opening three." })]);
     expect(rest.nextCursor).toBeNull();
     expect((await openReports("?limit=3")).nextCursor).toBeNull();
 
@@ -89,6 +90,33 @@ describe("moderating reports", () => {
       id: second.reportId,
       outcome: "done",
     });
+  });
+
+  // Pins that the list holds a report with no passage, which a join on passages would drop.
+  it("lists a suggestion's report with the text the reporter sent", async () => {
+    const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    onTestFinished(() => {
+      logged.mockRestore();
+    });
+    const ana = newBrowser();
+    const storyId = await createStory(ana, nameInTest("Ana suggested"));
+    clock.now += 1;
+    const response = await ana.post(`/api/stories/${storyId}/reports`, {
+      suggestionText: "A knock.",
+      reason: "other",
+    });
+    const { reportId } = createReportResponseSchema.parse(await response.json());
+
+    expect((await openReports()).reports.at(-1)).toEqual({
+      id: reportId,
+      reason: "other",
+      createdAt: clock.now,
+      storyId,
+      reporterId: await userIdOf(testEnv.env.DB, ana),
+      suggestionText: "A knock.",
+    });
+    // The list holds every open report, so one left open would show up in the other tests.
+    expect((await moderator().post(`/api/reports/${reportId}/close`, {})).status).toBe(204);
   });
 
   it("does not find a report that isn't there", async () => {

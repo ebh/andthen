@@ -176,15 +176,29 @@ export type ReportedPassageRow = z.infer<typeof reportedPassageRowSchema>;
 
 export const reportIdRowSchema = reportsTableSchema.pick({ id: true });
 
-/** A report with the passage it is about, raw text included: the owner reads what was reported. */
-export const reportDetailsRowSchema = reportsTableSchema
-  .pick({ id: true, reporterId: true, storyId: true, reason: true, createdAt: true })
-  .extend({
+const reportColumnsSchema = reportsTableSchema.pick({
+  id: true,
+  reporterId: true,
+  storyId: true,
+  reason: true,
+  createdAt: true,
+});
+
+/**
+ * A report with what it is about: a passage, raw text included because the owner reads what was
+ * reported, or the text of a suggestion.
+ */
+export const reportDetailsRowSchema = z.union([
+  reportColumnsSchema.extend({
     passageId: passagesTableSchema.shape.id,
     authorId: passagesTableSchema.shape.authorId,
     text: passagesTableSchema.shape.text,
     passageCreatedAt: passagesTableSchema.shape.createdAt,
-  });
+  }),
+  reportColumnsSchema.extend({
+    suggestionText: reportsTableSchema.shape.suggestionText.unwrap(),
+  }),
+]);
 export type ReportDetailsRow = z.infer<typeof reportDetailsRowSchema>;
 
 /** The story a moderation action changed, to tell its open pages. */

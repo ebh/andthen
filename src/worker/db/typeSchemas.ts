@@ -209,6 +209,16 @@ const newReportSchema = reportsTableSchema
   .extend({ passageId: passagesTableSchema.shape.id });
 export type NewReport = z.infer<typeof newReportSchema>;
 
+const newSuggestionReportSchema = reportsTableSchema
+  .pick({ id: true, reporterId: true, storyId: true, reason: true, createdAt: true })
+  .extend({
+    suggestionText: reportsTableSchema.shape.suggestionText.unwrap(),
+    windowMs: z.number(),
+    /** The most reports of suggestions the user may make from the story in the window. */
+    limit: z.number(),
+  });
+export type NewSuggestionReport = z.infer<typeof newSuggestionReportSchema>;
+
 const createdReportSchema = z.object({
   /** The report's ID: the existing report's when the passage was already reported. */
   id: reportsTableSchema.shape.id,

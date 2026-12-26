@@ -6,38 +6,38 @@ What the routes promise, and the choices behind them that no single file shows. 
 
 "Participant" means a caller who is in the story and has not left it. "Creates the user" means the route makes a user for a caller who has none, and gives an anonymous browser its cookie.
 
-| Route                                                    | Success                               | Who may call it, and what to know                                                                              |
-| -------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /api/stories`                                       | 200 `{stories, nextCursor}`           | Anyone; no user gets an empty list. See "Your stories".                                                        |
-| `POST /api/stories`                                      | 201 `{storyId}`                       | Anyone who has accepted the terms of service. See "Display names" and "Legal document acceptances".            |
-| `GET /api/stories/:storyId`                              | 200 `StoryView`                       | Participant.                                                                                                   |
-| `POST /api/stories/:storyId/participants`                | 201 `{participantId}`                 | Anyone not yet in the story who has accepted the terms of service. See "Joining, leaving and rejoining".       |
-| `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | Turn holder who has accepted the terms of service.                                                             |
-| `POST /api/stories/:storyId/reports`                     | 201 `{reportId}`, or 200 for a repeat | A participant. 404 for a passage not in the story or removed, 400 for their own. See "Reports".                |
-| `PUT /api/stories/:storyId/last-read-passage`            | 204                                   | Participant. Only moves forward; a passage no further on still answers 204. A passage of another story is 404. |
-| `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                        |
-| `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                   |
-| `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".         |
-| `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder. The body is ignored. See "Suggestions".                                                           |
-| `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                               |
-| `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing.                                     |
-| `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                   |
-| `POST /api/users/me/legal-document-acceptances`          | 201 `{legalDocumentAcceptanceId}`     | Anyone. Creates the user. See "Legal document acceptances".                                                    |
-| `GET /api/users/me/blocks`                               | 200 `{blocks: [{id, blockedUserId}]}` | Anyone; no user gets an empty list. See "Blocking".                                                            |
-| `POST /api/users/me/blocks`                              | 201 `{blockId}`, or 200 for a repeat  | Any user. 404 when the caller or `blockedUserId` is no user.                                                   |
-| `DELETE /api/users/me/blocks/:blockId`                   | 204                                   | The user who holds the block; anyone else gets 404.                                                            |
-| `GET /api/vapid-public-key`                              | 200 `{publicKey}`                     | Anyone.                                                                                                        |
-| `PUT /api/push-subscriptions/:pushSubscriptionId`        | 204                                   | Anyone. The ID is the hash of the body's endpoint. See "Push".                                                 |
-| `DELETE /api/push-subscriptions/:pushSubscriptionId`     | 204                                   | Anyone. Removes only the caller's own, and answers 204 when there is none.                                     |
-| `PUT /api/store-app-push-tokens/:storeAppPushTokenId`    | 204                                   | Anyone. The ID is the hash of the body's token. See "Push".                                                    |
-| `DELETE /api/store-app-push-tokens/:storeAppPushTokenId` | 204                                   | Anyone. Removes only the caller's own, and answers 204 when there is none.                                     |
-| `GET /api/health`                                        | 200 `{status: "ok"}`                  | Anyone, at any API level. Runs one D1 query.                                                                   |
-| `GET /api/reports`                                       | 200 `{reports, nextCursor}`           | The owner. Open reports, oldest first. See "Moderation".                                                       |
-| `POST /api/reports/:reportId/close`                      | 204                                   | The owner. Safe to repeat.                                                                                     |
-| `POST /api/passages/:passageId/remove`                   | 200 `{authorId}`                      | The owner. Safe to repeat. Closes the open reports of the passage.                                             |
-| `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat.                                                                                     |
-| `POST /api/users/:userId/suspend`                        | 204                                   | The owner. Safe to repeat. 409 when it couldn’t finish taking them out of their stories.                       |
-| `POST /api/users/:userId/unsuspend`                      | 204                                   | The owner. Safe to repeat.                                                                                     |
+| Route                                                    | Success                               | Who may call it, and what to know                                                                                              |
+| -------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/stories`                                       | 200 `{stories, nextCursor}`           | Anyone; no user gets an empty list. See "Your stories".                                                                        |
+| `POST /api/stories`                                      | 201 `{storyId}`                       | Anyone who has accepted the terms of service. See "Display names" and "Legal document acceptances".                            |
+| `GET /api/stories/:storyId`                              | 200 `StoryView`                       | Participant.                                                                                                                   |
+| `POST /api/stories/:storyId/participants`                | 201 `{participantId}`                 | Anyone not yet in the story who has accepted the terms of service. See "Joining, leaving and rejoining".                       |
+| `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | Turn holder who has accepted the terms of service.                                                                             |
+| `POST /api/stories/:storyId/reports`                     | 201 `{reportId}`, or 200 for a repeat | A participant. 404 for a passage not in the story or removed, 400 for their own, 429 past the suggestion limit. See "Reports". |
+| `PUT /api/stories/:storyId/last-read-passage`            | 204                                   | Participant. Only moves forward; a passage no further on still answers 204. A passage of another story is 404.                 |
+| `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                                        |
+| `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                                   |
+| `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".                         |
+| `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder. The body is ignored. See "Suggestions".                                                                           |
+| `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                                               |
+| `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing.                                                     |
+| `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                                   |
+| `POST /api/users/me/legal-document-acceptances`          | 201 `{legalDocumentAcceptanceId}`     | Anyone. Creates the user. See "Legal document acceptances".                                                                    |
+| `GET /api/users/me/blocks`                               | 200 `{blocks: [{id, blockedUserId}]}` | Anyone; no user gets an empty list. See "Blocking".                                                                            |
+| `POST /api/users/me/blocks`                              | 201 `{blockId}`, or 200 for a repeat  | Any user. 404 when the caller or `blockedUserId` is no user.                                                                   |
+| `DELETE /api/users/me/blocks/:blockId`                   | 204                                   | The user who holds the block; anyone else gets 404.                                                                            |
+| `GET /api/vapid-public-key`                              | 200 `{publicKey}`                     | Anyone.                                                                                                                        |
+| `PUT /api/push-subscriptions/:pushSubscriptionId`        | 204                                   | Anyone. The ID is the hash of the body's endpoint. See "Push".                                                                 |
+| `DELETE /api/push-subscriptions/:pushSubscriptionId`     | 204                                   | Anyone. Removes only the caller's own, and answers 204 when there is none.                                                     |
+| `PUT /api/store-app-push-tokens/:storeAppPushTokenId`    | 204                                   | Anyone. The ID is the hash of the body's token. See "Push".                                                                    |
+| `DELETE /api/store-app-push-tokens/:storeAppPushTokenId` | 204                                   | Anyone. Removes only the caller's own, and answers 204 when there is none.                                                     |
+| `GET /api/health`                                        | 200 `{status: "ok"}`                  | Anyone, at any API level. Runs one D1 query.                                                                                   |
+| `GET /api/reports`                                       | 200 `{reports, nextCursor}`           | The owner. Open reports, oldest first. See "Moderation".                                                                       |
+| `POST /api/reports/:reportId/close`                      | 204                                   | The owner. Safe to repeat.                                                                                                     |
+| `POST /api/passages/:passageId/remove`                   | 200 `{authorId}`                      | The owner. Safe to repeat. Closes the open reports of the passage.                                                             |
+| `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat.                                                                                                     |
+| `POST /api/users/:userId/suspend`                        | 204                                   | The owner. Safe to repeat. 409 when it couldn’t finish taking them out of their stories.                                       |
+| `POST /api/users/:userId/unsuspend`                      | 204                                   | The owner. Safe to repeat.                                                                                                     |
 
 The `Location` of a participant, a passage, a block, a report or a legal document acceptance names a path with no `GET` route.
 
@@ -127,7 +127,10 @@ The client sends its API level as `X-Api-Level` on every request. A level below 
 
 ## Reports
 
-`{passageId, reason}` reports one passage for one of the reasons in `reportReasonSchema`. A user has one report per passage: a repeat answers with the first and keeps its reason, also once it is closed, and sends no email. A missing acceptance of the terms never refuses it, and neither does a suspension. A new report is emailed to the owner once it is saved; a failed email changes nothing in the answer.
+A report names one of the reasons in `reportReasonSchema` and either a passage or an AI suggestion. A body with both, or with neither, is 400. A missing acceptance of the terms never refuses it, and neither does a suspension. A new report is emailed to the owner once it is saved; a failed email changes nothing in the answer.
+
+- **`{passageId, reason}` reports one passage.** A user has one report per passage: a repeat answers with the first and keeps its reason, also once it is closed, and sends no email.
+- **`{suggestionText, reason}` reports a suggestion,** which isn't stored, so the request carries its text. It is trimmed, and 400 when empty or longer than a passage. The turn doesn't matter. Each request is a report of its own, `SUGGESTION_REPORT_LIMIT` at most for one user and story in any `SUGGESTION_REPORT_WINDOW_MS`, and then 429 `too_many_reports`.
 
 ## Moderation
 

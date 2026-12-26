@@ -31,6 +31,15 @@ export const SUGGESTION_LIMIT = 3;
 
 export const SUGGESTION_WINDOW_MS = 60 * 60 * 1000;
 
+/**
+ * Reports of suggestions one user may make from one story in any rolling
+ * SUGGESTION_REPORT_WINDOW_MS. Their text can't be checked, so this bounds what a made-up one
+ * can send to the owner's inbox.
+ */
+export const SUGGESTION_REPORT_LIMIT = 10;
+
+export const SUGGESTION_REPORT_WINDOW_MS = 60 * 60 * 1000;
+
 /** How long a request waits for the model, including its one retry. */
 export const SUGGESTION_TIMEOUT_MS = 25_000;
 

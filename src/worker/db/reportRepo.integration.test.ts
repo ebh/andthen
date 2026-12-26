@@ -41,6 +41,22 @@ describe("reportRepo", () => {
     expect(await findReportablePassage(db, "other", "o-rep01")).toBeNull();
   });
 
+  // Pins the table's own rule, which keeps a row that is about nothing, or about two things, out.
+  it.each([
+    ["both a passage and a suggestion", "o-rep01", "A knock."],
+    ["neither a passage nor a suggestion", null, null],
+  ])("refuses a row about %s", async (_case, passageId, suggestionText) => {
+    const insert = db
+      .prepare(
+        `INSERT INTO reports
+           (id, reporter_id, story_id, passage_id, suggestion_text, reason, status, created_at)
+         VALUES ('both', 'reader', 'rep01', ?, ?, 'other', 'open', 0)`,
+      )
+      .bind(passageId, suggestionText);
+
+    await expect(insert.run()).rejects.toThrow("CHECK constraint failed");
+  });
+
   it("writes nothing when the passage was removed after it was found", async () => {
     await startStory("rep02");
     await db.prepare("UPDATE passages SET removed_at = 1 WHERE id = 'o-rep02'").run();

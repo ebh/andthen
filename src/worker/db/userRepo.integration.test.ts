@@ -77,10 +77,18 @@ describe("userRepo", () => {
   ) {
     await db
       .prepare(
-        `INSERT INTO reports (id, reporter_id, story_id, passage_id, reason, status, created_at)
-         VALUES (?, ?, (SELECT story_id FROM passages WHERE id = ?), ?, 'other', ?, 0)`,
+        `INSERT INTO reports
+           (id, reporter_id, story_id, passage_id, suggestion_text, reason, status, created_at)
+         VALUES (?, ?, (SELECT story_id FROM passages WHERE id = ?), ?, ?, 'other', ?, 0)`,
       )
-      .bind(id, reporterId, passageId ?? "o-mr-author", passageId, status)
+      .bind(
+        id,
+        reporterId,
+        passageId ?? "o-mr-author",
+        passageId,
+        passageId === null ? "A knock." : null,
+        status,
+      )
       .run();
   }
 
@@ -180,7 +188,9 @@ describe("userRepo", () => {
       await userWhoStarted(db, "mr-author", "mra01", "Rex");
       const device = await insertedUser(db, "mr-device");
       await insertUser(db, "mr-account");
+      // Two of suggestions, which no rule of one per passage may drop.
       await insertReport("mr-moved", "mr-device", null);
+      await insertReport("mr-moved-too", "mr-device", null);
       await insertReport("mr-dropped", "mr-device", "o-mr-author");
       await insertReport("mr-kept", "mr-account", "o-mr-author");
 
@@ -194,6 +204,7 @@ describe("userRepo", () => {
       expect(reports.results).toEqual([
         { id: "mr-kept", reporterId: "mr-account" },
         { id: "mr-moved", reporterId: "mr-account" },
+        { id: "mr-moved-too", reporterId: "mr-account" },
       ]);
     });
 

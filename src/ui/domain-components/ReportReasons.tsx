@@ -2,14 +2,13 @@ import { Button, Paragraph, XStack, YStack } from "tamagui";
 
 import type { Report } from "../../client/hooks/useReport";
 import { REPORT_NOT_SENT, REPORT_PASSAGE_GONE } from "../../client/logic/report";
-import { isolated } from "../../client/logic/turnSummary";
 import { reportReasonSchema, type ReportReason } from "../../shared/api";
 import { REPORT_REASON_LABELS } from "../../shared/reports";
 import { buttonTextStyle, secondaryButton } from "../shell/buttonStyles";
 import { noteStyle } from "../shell/textStyles";
 
 interface ReportReasonsProps {
-  report: Report;
+  report: Pick<Report, "sending">;
   /** The passage has gone since the report was opened. */
   gone: boolean;
   onChoose: (reason: ReportReason) => void;
@@ -69,28 +68,40 @@ function ReasonOrSending({ label, sending }: { label: string; sending: boolean }
 
 /**
  * What choosing a reason does, or why the last one did not go. They share one place, which also
- * holds room for the usual failure, so that nothing under it moves when a send fails. Each is moved
- * by a transform because a store app leaves a child pulled over by a negative margin out of the
- * height.
+ * holds room for the usual failure and for `longerErrors`, so that nothing under it moves when a
+ * send fails. Each is moved by a transform because a store app leaves a child pulled over by a
+ * negative margin out of the height.
  */
 export function ReportIntroOrError({
-  writerName,
+  intro,
   error,
+  longerErrors = USUAL_ONLY,
 }: {
-  /** Who wrote the reported passage. */
-  writerName: string;
+  intro: string;
   error: string | null;
+  /** Failures that can take more lines here than the usual one. */
+  longerErrors?: string[];
 }) {
+  const kept = [REPORT_NOT_SENT, ...longerErrors];
+
   return (
     <XStack pt={8}>
       <Paragraph {...place} {...noteStyle} color="muted" {...(error !== null && unseen)}>
-        {`Choosing a reason sends your report. ${isolated(writerName)} isn’t told.`}
+        {intro}
       </Paragraph>
-      <Paragraph {...place} {...noteStyle} {...unseen} x="-100%">
-        {REPORT_NOT_SENT}
-      </Paragraph>
+      {kept.map((message, index) => (
+        <Paragraph key={message} {...place} {...noteStyle} {...unseen} x={overFirst(index + 1)}>
+          {message}
+        </Paragraph>
+      ))}
       {error !== null && (
-        <Paragraph role="alert" {...place} {...noteStyle} x="-200%" color="error">
+        <Paragraph
+          role="alert"
+          {...place}
+          {...noteStyle}
+          x={overFirst(kept.length + 1)}
+          color="error"
+        >
           {error}
         </Paragraph>
       )}
@@ -98,7 +109,10 @@ export function ReportIntroOrError({
   );
 }
 
+const USUAL_ONLY: string[] = [];
 const place = { width: "100%", shrink: 0 } as const;
 const reasonText = { ...place, color: "color", text: "left" } as const;
+/** The move that puts the child `index` places along over the first one. */
+const overFirst = (index: number) => `-${(index * 100).toString()}%` as const;
 // An element with no opacity is still drawn over its neighbours, where it would take their presses.
 const unseen = { opacity: 0, pointerEvents: "none", "aria-hidden": true } as const;

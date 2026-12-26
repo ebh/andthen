@@ -21,6 +21,12 @@ describe("reportFailure", () => {
       refetch: true,
     },
     {
+      title: "too many reports of suggestions",
+      failure: rejected("too_many_reports"),
+      message: "You’ve sent all the reports of suggestions you can this hour. Try again later.",
+      refetch: false,
+    },
+    {
       title: "no connection",
       failure: { type: "network" } as const,
       message: REPORT_NOT_SENT,

@@ -19,17 +19,24 @@ export const reportsQuerySchema = z.object({
   cursor: z.string().min(1).optional(),
 });
 
-export const openReportSchema = z.object({
+const openReportColumnsSchema = z.object({
   id: z.string(),
   reason: reportReasonSchema,
   createdAt: z.number(),
   storyId: z.string(),
-  passageId: z.string(),
-  authorId: z.string(),
   reporterId: z.string(),
-  passageCreatedAt: z.number(),
-  text: z.string(),
 });
+
+/** A report of a passage, or of a suggestion, whose text is as the reporter's app sent it. */
+export const openReportSchema = z.union([
+  openReportColumnsSchema.extend({
+    passageId: z.string(),
+    authorId: z.string(),
+    passageCreatedAt: z.number(),
+    text: z.string(),
+  }),
+  openReportColumnsSchema.extend({ suggestionText: z.string() }),
+]);
 export type OpenReport = z.infer<typeof openReportSchema>;
 
 /** Open reports, oldest first. `nextCursor` is null on the last page. */

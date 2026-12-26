@@ -1,7 +1,11 @@
 import { Hono } from "hono";
 
 import { createReportRequestSchema, type CreateReportResponse } from "../../shared/api";
-import { createReport, findReportablePassage } from "../db/reportRepo";
+import { validatePassage } from "../../shared/validation";
+import { SUGGESTION_REPORT_LIMIT, SUGGESTION_REPORT_WINDOW_MS } from "../config";
+import { createReport, createSuggestionReport, findReportablePassage } from "../db/reportRepo";
+import type { Db } from "../db/storyRepo";
+import type { CreatedReport, NewReport } from "../db/typeSchemas";
 import { ApiError, parseJsonBody } from "../http/http";
 import type { MeDeps } from "../http/me";
 import { newId } from "../ids";
@@ -23,25 +27,13 @@ export function reportRoutes(deps: ReportDeps): Hono<{ Bindings: Env }> {
     const body = await parseJsonBody(c, createReportRequestSchema);
     const loaded = await requireStory(c, storyId);
     const me = await requireParticipant(c, deps, loaded);
-    const passage = await findReportablePassage(c.env.DB, storyId, body.passageId);
-    if (passage === null) {
-      throw new ApiError("not_found");
-    }
-    if (passage.authorId === me.userId) {
-      throw new ApiError("bad_request");
-    }
+    const about = { id: newId(), reporterId: me.userId, storyId, reason: body.reason };
+    const input = { ...about, createdAt: deps.now() };
 
-    const report = await createReport(c.env.DB, {
-      id: newId(),
-      reporterId: me.userId,
-      storyId,
-      passageId: body.passageId,
-      reason: body.reason,
-      createdAt: deps.now(),
-    });
-    if (report === null) {
-      throw new ApiError("not_found");
-    }
+    const report =
+      body.passageId === undefined
+        ? await reportSuggestion(c.env.DB, input, body.suggestionText)
+        : await reportPassage(c.env.DB, input, body.passageId);
 
     // After the report is saved, so that a failed or slow send changes nothing for the reporter.
     if (report.created) {
@@ -61,4 +53,48 @@ export function reportRoutes(deps: ReportDeps): Hono<{ Bindings: Env }> {
   });
 
   return routes;
+}
+
+type ReportInput = Omit<NewReport, "passageId">;
+
+async function reportPassage(
+  db: Db,
+  input: ReportInput,
+  passageId: string,
+): Promise<CreatedReport> {
+  const passage = await findReportablePassage(db, input.storyId, passageId);
+  if (passage === null) {
+    throw new ApiError("not_found");
+  }
+  if (passage.authorId === input.reporterId) {
+    throw new ApiError("bad_request");
+  }
+
+  const report = await createReport(db, { ...input, passageId });
+  if (report === null) {
+    throw new ApiError("not_found");
+  }
+
+  return report;
+}
+
+// Each is a report of its own: without a stored suggestion there is nothing to tell a repeat by.
+async function reportSuggestion(db: Db, input: ReportInput, sent: string): Promise<CreatedReport> {
+  // A suggestion is cut to a passage's length before it is sent, so anything longer is not one.
+  const text = validatePassage(sent);
+  if (!text.ok) {
+    throw new ApiError("bad_request");
+  }
+
+  const saved = await createSuggestionReport(db, {
+    ...input,
+    suggestionText: text.value,
+    windowMs: SUGGESTION_REPORT_WINDOW_MS,
+    limit: SUGGESTION_REPORT_LIMIT,
+  });
+  if (!saved) {
+    throw new ApiError("too_many_reports");
+  }
+
+  return { id: input.id, created: true };
 }

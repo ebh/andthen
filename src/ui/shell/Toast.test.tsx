@@ -5,6 +5,8 @@ import { expect, it, vi } from "vitest";
 import { renderPage } from "../testing/testRender";
 import { Toast } from "./Toast";
 
+vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
+
 // Pins that "Undo" can be seen. The message is drawn in the page's colours turned round, and a
 // button does not pass a text colour on to its label.
 it("draws Undo in the message's own colour, and undoes once pressed", async () => {

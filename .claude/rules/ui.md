@@ -43,7 +43,7 @@ The app exists to be read. Every visual decision serves the story text first.
 - A page with one thing to say or ask (new story, join, not found) is a `SimplePage`, in the story page's frame. Its `action` holds its main action and what is said about it, such as why it failed. An error at a story's address is an `EmptyStoryPage` (`Story.tsx`).
 - The page is flat. A region is set apart by a `border-color` hairline or the `level2` tint, never by a shadow. Only what floats over the page, such as a dialog, a menu or a sheet, is raised: `theme="level2"` with the `background` fill, and a `soft` hairline on a panel, a bar or a menu.
 - A notice from the app, not from the page, sits in a bar under the page and takes its own space, so it never covers the text.
-- A short message (`Toast`) covers nothing a person has to press.
+- A short message (`Toast`) covers nothing a person has to press. One that stays until it is closed may lie over the foot of a page that scrolls, if the page can be scrolled clear of it.
 - What opens over the story is held by `usePageCover`. `StoryPanels` draws a panel, and `Question` a confirmation.
 - A dialog never opens from inside a sheet, because the web sheet makes everything outside itself inert. Close the sheet and ask on the page.
 - Render a sheet only while it is open: the web sheet never unmounts by itself, and then blocks the page ([#365](https://github.com/ebh/andthen/issues/365)).

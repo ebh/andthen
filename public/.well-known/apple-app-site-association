@@ -6,6 +6,8 @@
         "components": [
           { "/": "/api/*", "exclude": true },
           { "/": "/legal/*", "exclude": true },
+          { "/": "/docs", "exclude": true },
+          { "/": "/docs/*", "exclude": true },
           { "/": "/_expo*", "exclude": true },
           { "/": "/sw.js", "exclude": true },
           { "/": "/?????" }

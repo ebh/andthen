@@ -2,6 +2,9 @@
 paths:
   - "src/worker/**"
   - "src/shared/api.ts"
+  - "src/shared/apiLevel.ts"
+  - "src/shared/compat.test.ts"
+  - "src/shared/validation.ts"
   - "src/client/api/api.ts"
 ---
 
@@ -11,7 +14,7 @@ What every route must look like: the usual REST conventions, plus the choices th
 
 ## Paths
 
-- **Every path starts with `/api/`.** There is no version in the URL. The client sends `X-Api-Level` instead (`docs/api.md`, "Versioning"), and a change that breaks shipped clients bumps `API_LEVEL` in `src/shared/apiLevel.ts`.
+- **Every path starts with `/api/`.** There is no version in the URL. The client sends `X-Api-Level` instead (`docs/api.md`, "Versioning").
 - **Path words are terms from `docs/domain.md`**, lowercase kebab-case: `/push-subscriptions`, never `/pushSubscriptions`.
 - **A collection is a plural noun and a member is its ID under it**: `/api/stories`, `/api/stories/:storyId`.
 - **A path parameter is named after its resource**: `:storyId`, `:participantId`, never `:id`.
@@ -38,6 +41,18 @@ What every route must look like: the usual REST conventions, plus the choices th
 - **Request and response schemas go in `src/shared/api.ts`**, parsed with Zod on both sides.
 - **Field names are camelCase and name a term from `docs/domain.md`.** An ID is `<term>Id`.
 - **An error body is `{error: <code>}`.** Codes are snake_case, name a cause from `docs/domain.md`, and are added to `errorCodeSchema` in `src/shared/api.ts`, with their status in `ERROR_STATUS` in `src/worker/http/http.ts`. One code per cause a client acts on differently.
+
+## What must stay compatible
+
+A store build can't be made to update quickly, so an old build may call the current Worker for days. A merge to `main` ships, once CI passes.
+
+- **What has shipped keeps its name and its meaning**: a route with its method and success status, a request or response field, and an error code. `docs/api.md` ("Versioning") says which changes only add.
+- **Any other change is breaking, and needs a compatibility step and an `API_LEVEL` bump** (`src/shared/apiLevel.ts`). The bump alone protects nobody: the Worker refuses only a level below `MIN_API_LEVEL`. The step is:
+  1. Add the new form beside the old one, and keep the old one working. Where an answer can't carry both, such as a renamed error code, choose by the request's `X-Api-Level`.
+  2. Raise `API_LEVEL` in the change that moves the app to the new form.
+  3. Remove the old form only when `MIN_API_LEVEL` is above every level that uses it.
+- **A newly required request field or a tighter limit is breaking too.** An old build goes on sending what it always sent.
+- **The D1 schema and the stored data have their own rule**, in `.claude/rules/migrations.md`.
 
 ## Done means
 

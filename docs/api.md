@@ -129,9 +129,9 @@ A request is identified in one of three ways, tried in this order. The first tha
 
 The client sends its API level as `X-Api-Level` on every request. A level below `MIN_API_LEVEL` is 426 `client_outdated`, and the app replaces the page with an update screen. A request with no header is accepted, so curl and uptime checks work.
 
-- **Keep the level for a change that only adds:** an optional response field, a route or an error code. A client ignores a field it doesn't know, treats an unknown code as the failure `unknown_code` with a general message, and refetches on a live message of any shape.
+- **Keep the level for a change that only adds:** an optional request or response field, a route or an error code. A client ignores a field it doesn't know, treats an unknown code as the failure `unknown_code` with a general message, and refetches on a live message of any shape.
 - **Make an added field optional in the schema, even though the Worker always sends it.** The app may meet an older Worker, and the messages in the newest folder of `src/shared/fixtures/` must still parse. Say in the schema what its absence means.
-- **Raise `API_LEVEL` for anything else.** If a message changed, add a `src/shared/fixtures/level<N>/` folder with the new ones and point `src/shared/compat.test.ts` at it. Leave the older folders alone. Raise `MIN_API_LEVEL` only when old clients must be locked out ("Raising `MIN_API_LEVEL`" in `docs/deployment.md`).
+- **Raise `API_LEVEL` for anything else.** If a message changed, add a `src/shared/fixtures/level<N>/` folder with the new ones and test it in `src/shared/compat.test.ts`. Leave the older folders alone, and for every level from `MIN_API_LEVEL` up keep testing that its requests are accepted and that the Worker's answers still carry what it reads. The compatibility step a breaking change needs is in `.claude/rules/api.md`. Raise `MIN_API_LEVEL` only when old clients must be locked out ("Raising `MIN_API_LEVEL`" in `docs/deployment.md`).
 - **A live socket carries no level,** because a browser can't set a header on one, and an open socket is never rechecked. The refetch a client makes on every open carries the level instead.
 
 ## Your stories

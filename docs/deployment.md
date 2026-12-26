@@ -229,7 +229,7 @@ The redirect works only for `https://` addresses. To make it again, in the dashb
 
 ## Deploying
 
-`deploy.yml` deploys a pull request to preview, and `main` to production once CI passes. It migrates the database before the new Worker goes out, so write a migration that the previous Worker can still run against.
+`deploy.yml` deploys a pull request to preview, and `main` to production once CI passes. It migrates the database before the new Worker goes out, so the previous Worker runs against the new schema for a while (`.claude/rules/migrations.md`).
 
 **The first deploy** needs the Cloudflare, push key and Clerk setup above. Open a pull request, run the preview smoke tests, merge, add the apex redirect, then run the production smoke tests.
 

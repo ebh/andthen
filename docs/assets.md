@@ -15,6 +15,7 @@ public/         served at the web root unchanged
   icon.svg, favicon.ico, icon-*.png, apple-touch-icon.png    generated, not in git
 tools/build/renderIcons.ts, tools/build/icons.ts    make every generated file
 dist/legal/     the legal pages: made by `pnpm build`, not in git
+dist/docs/      the help docs: made by `pnpm build` from `help-docs/`, not in git
 src/ui/         an image that one screen shows sits beside that screen
 ```
 
@@ -39,7 +40,7 @@ The sizes are in `tools/build/icons.ts`. What uses each output:
 
 Keep the glyph inside the centre two thirds of the square, which Android's mask keeps; `tools/build/icons.test.ts` checks it. Keep it also inside a centred circle 80% as wide as the square, which a maskable web icon keeps; no test checks that.
 
-The paper colour behind the glyph, `#f6f1e7`, is `BACKGROUND_COLOUR` in `tools/build/icons.ts`. It is repeated in `app.json`, `public/manifest.json`, `public/index.html`, `public/support.html`, `public/delete-account.html`, `src/shared/legalPages.ts` and `tamagui.config.ts`, and no test compares them. Change them together until [#138](https://github.com/ebh/andthen/issues/138) gives it one home.
+The paper colour behind the glyph, `#f6f1e7`, is `BACKGROUND_COLOUR` in `tools/build/icons.ts`. It is repeated in `app.json`, `public/manifest.json`, `public/index.html`, `public/support.html`, `public/delete-account.html`, `src/shared/legalPages.ts`, `tools/build/helpDocs/page.njk` and `tamagui.config.ts`, and no test compares them. Change them together until [#138](https://github.com/ebh/andthen/issues/138) gives it one home.
 
 ## When you add a file
 

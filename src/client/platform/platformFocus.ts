@@ -51,6 +51,13 @@ export function focusIfLost(find: () => unknown): void {
   }
 }
 
+/** Whether nothing has focus, or the element named `id` has it. */
+export function focusIsLostOrOn(id: string): boolean {
+  const active = document.activeElement;
+
+  return active === null || active === document.body || active.id === id;
+}
+
 /** Whether focus, as it leaves an element, stays in one of `places`. */
 export function focusStaysIn(event: unknown, places: readonly unknown[]): boolean {
   const goesTo =

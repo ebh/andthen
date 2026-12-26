@@ -15,6 +15,7 @@ import {
   nameInTest,
   accepting,
   COPYRIGHT_TERMS_VERSION,
+  REFUSED_WORD,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import {
@@ -44,6 +45,26 @@ describe("story journeys", () => {
   });
 
   const newBrowser = () => createBrowser(app, testEnv.env);
+
+  // Pins that both of a create's texts are filtered, ahead of every write.
+  it("refuses an opening or a display name the content filter refuses, and writes nothing", async () => {
+    const ana = await accepting(newBrowser());
+    const create = (opening: string, displayName: string) =>
+      ana.post("/api/stories", {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+        displayName,
+        opening,
+      });
+
+    const opening = await create(`A ${REFUSED_WORD}.`, nameInTest("Ana"));
+    const name = await create("Once upon a time.", `${nameInTest("Ana")} ${REFUSED_WORD}`);
+
+    expect([opening.status, name.status]).toEqual([400, 400]);
+    expect(await opening.json()).toEqual({ error: "text_not_allowed", field: "opening" });
+    expect(await name.json()).toEqual({ error: "text_not_allowed", field: "displayName" });
+    expect(await (await ana.get("/api/stories")).json()).toEqual({ stories: [], nextCursor: null });
+    expect(await (await ana.get("/api/users/me")).json()).toMatchObject({ displayName: null });
+  });
 
   it("creates a story that waits for a joiner", async () => {
     clock.now = T0;

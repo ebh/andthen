@@ -7,7 +7,7 @@ A group writes a story together, one passage each, in turns.
 - The home page lists the stories you're in, a page at a time, so you don't need to keep the links. You can leave a story and rejoin it later from its link.
 - Every open page updates live, with no reload.
 - Signing in is optional. A signed-in writer sees the same stories, and gets the same "your turn" notifications, on every device.
-- The writer whose turn it is can ask for three AI suggestions. A suggestion only fills the text box; the writer decides what to send.
+- The writer whose turn it is can ask for up to three AI suggestions. A suggestion only fills the text box; the writer decides what to send.
 
 It runs on Cloudflare: one Worker (Hono) serves `/api/*` and the React app's static files, D1 stores the stories, and a Durable Object (`StoryRoom`) pushes live updates. Suggestions come from Workers AI.
 

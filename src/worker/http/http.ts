@@ -9,6 +9,7 @@ import type {
   LeftStoryErrorBody,
   NotParticipantErrorBody,
   PlainErrorCode,
+  TextNotAllowedErrorBody,
 } from "../../shared/api";
 import { API_LEVEL_HEADER, parseApiLevel } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
@@ -71,11 +72,22 @@ export class NotParticipantError extends Error {
   }
 }
 
+/** Thrown for a text the content filter refused. `field` names it when the request has more than one. */
+export class TextNotAllowedError extends Error {
+  readonly field: TextNotAllowedErrorBody["field"] | undefined;
+
+  constructor(field: TextNotAllowedErrorBody["field"] | undefined) {
+    super("text_not_allowed");
+    this.field = field;
+  }
+}
+
 // Every code has exactly one status, and every status here belongs to one code.
 const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   bad_request: 400,
   invalid_passage: 400,
   invalid_display_name: 400,
+  text_not_allowed: 400,
   forbidden_origin: 403,
   legal_document_acceptance_missing: 403,
   not_participant: 403,
@@ -236,6 +248,14 @@ export function handleError(error: Error, c: AppContext): Response {
   if (error instanceof NotParticipantError) {
     const body: NotParticipantErrorBody = { error: "not_participant", ...error.details };
     return c.json(body, ERROR_STATUS.not_participant);
+  }
+
+  if (error instanceof TextNotAllowedError) {
+    const body: ErrorBody =
+      error.field === undefined
+        ? errorBody("text_not_allowed")
+        : { error: "text_not_allowed", field: error.field };
+    return c.json(body, ERROR_STATUS.text_not_allowed);
   }
 
   console.error(error);

@@ -5,7 +5,10 @@ import { describeFailure } from "./messages";
  * A failed send says whether to reload the story and what to tell the writer. The caller keeps
  * the draft on a failure: after a 409 or 403 the turn may come back, and the text took effort.
  */
-export type SendOutcome = { type: "sent" } | { type: "failed"; refetch: boolean; notice: string };
+export type SendOutcome =
+  | { type: "sent" }
+  // `refusesText` is for the content filter, whose refusal is about what was written.
+  | { type: "failed"; refetch: boolean; notice: string; refusesText?: true };
 
 /** The board always reloads the story after a skip, so a skip carries only a notice. */
 export interface SkipOutcome {
@@ -39,6 +42,8 @@ export function sendOutcome(result: ApiResult<unknown>, timedOut = false): SendO
       result.failure.type === "network"
         ? "Couldn’t add your passage. Check your connection and try again."
         : describeFailure(result.failure, CONTRIBUTE_MESSAGES),
+    ...(result.failure.type === "rejected" &&
+      result.failure.code === "text_not_allowed" && { refusesText: true }),
   };
 }
 
@@ -118,6 +123,8 @@ const CONTRIBUTE_MESSAGES = {
   not_your_turn: "It’s no longer your turn. Your text is kept in case the turn comes back to you.",
   not_participant: "You’re not part of this story. Join it to write.",
   invalid_passage: "That passage can’t be sent. Check that it isn’t empty or too long.",
+  text_not_allowed:
+    "Couldn’t add your passage. Part of it breaks the rules. Change it and try again.",
 };
 
 const LEAVE_MESSAGES = {

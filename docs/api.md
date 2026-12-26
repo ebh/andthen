@@ -17,7 +17,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                        |
 | `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                   |
 | `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".         |
-| `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, s, s]}`        | Turn holder. The body is ignored. See "Suggestions".                                                           |
+| `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder. The body is ignored. See "Suggestions".                                                           |
 | `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                               |
 | `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing.                                     |
 | `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                   |
@@ -36,7 +36,7 @@ The `Location` of a participant, a passage, a block or a legal document acceptan
 
 ## Errors
 
-An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Two carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, including the copyright terms still to accept, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `not_participant` from any other route is the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
+An error body is `{error: <code>}`, and `ERROR_STATUS` in `src/worker/http/http.ts` gives each code its one status. Three carry more, so that the page needs no second request: `left_story` has what it takes to offer the way back, including the copyright terms still to accept, and `not_participant` from `GET /api/stories/:storyId` has the opening passage, its author's user ID and the names of the writers who have not left. `text_not_allowed` from a create or a join has `field`, the text the content filter refused. From any other route, `not_participant` and `text_not_allowed` are the code alone. A live request without `Upgrade: websocket` is a 426 in plain text, not `client_outdated`.
 
 A write to a story is checked in this order, and the first failure answers:
 
@@ -134,6 +134,10 @@ The server hides nothing. It lists the caller's blocks, and the client matches e
 
 A user sends `displayName` with their first story or join, and never again. Sending one later is 400 `bad_request`, because a rename would rewrite the name on every old passage. `GET /api/users/me` says whether they have one.
 
+## Content filter
+
+A create, a join and a passage pass their text to the content filter before anything is written, after its length is checked. A refused request writes nothing.
+
 ## Legal document acceptances
 
 - **Only the current version of a `per-user` legal document can be accepted.** Anything else is 400, so nobody accepts a text that no longer applies.
@@ -153,6 +157,7 @@ A user sends `displayName` with their first story or join, and never again. Send
 
 - **The limit is `SUGGESTION_LIMIT` per participant, so per story,** in any rolling hour. A person with a new cookie who joins again gets a fresh limit, and nobody deletes old `suggestion_requests` rows.
 - **A request takes its place before the model is called** and gives it back only when the call threw. Output that can't be used and a timeout may have been billed, so they keep it.
+- **Each suggestion passes the content filter,** so one to three are sent. When it refuses them all, the answer is `ai_unavailable` and the place stays taken.
 - **The story is untrusted input.** It goes to the model inside tags it can't forge (`src/worker/suggestions/prompt.ts`).
 
 ## Live updates

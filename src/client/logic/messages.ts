@@ -5,6 +5,13 @@ import type { ApiFailure } from "../api/api";
 /** Messages for specific error codes in one place; anything not listed gets a generic one. */
 export type MessagesByCode = { [code in PlainErrorCode]?: string };
 
+/** The text of a create or a join that the content filter refused, where that is the failure. */
+export function refusedTextField(
+  failure: ApiFailure | null,
+): "opening" | "displayName" | undefined {
+  return failure?.type === "rejected" ? failure.field : undefined;
+}
+
 /** Plain-language text for a failed call. `byCode` holds the wording for codes this screen expects. */
 export function describeFailure(failure: ApiFailure, byCode: MessagesByCode = {}): string {
   if (failure.type === "network") {

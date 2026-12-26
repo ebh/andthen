@@ -2,6 +2,7 @@ import { Hono } from "hono";
 
 import type { HealthResponse } from "../shared/api";
 import { MIN_API_LEVEL } from "../shared/apiLevel";
+import { wordListFilter } from "./contentFilter/wordListFilter";
 import {
   guardMutation,
   handleError,
@@ -72,6 +73,7 @@ export const app = createApp({
   now: () => Date.now(),
   newStoryId: () => newStoryId(),
   suggestionProvider: selectSuggestionProvider,
+  contentFilter: () => wordListFilter,
   pushSender: selectPushSender,
   sessionVerifier: selectSessionVerifier,
 });

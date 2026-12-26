@@ -43,6 +43,22 @@ describe("createFieldInView", () => {
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ y: 300 - 60 - 100, animated: true });
   });
 
+  // Pins that what is said under a field shows with it, unless it is too far under the caret.
+  it.each<[string, number, number]>([
+    ["keeps what is said under the field in view too", 300 + 2 * LINE, 364 + 66 + 12 - 230],
+    ["lets go of what is too far under the caret's line", 2000, 364 + 12 - 230],
+  ])("%s", (_does, underTop, y) => {
+    const { inView, scrollTo } = page(230);
+
+    inView.fields.focused(() => ({
+      field: box(300, 2 * LINE),
+      caret: { text: box(300, 2 * LINE), lineHeight: LINE },
+      under: box(underTop, 66),
+    }));
+
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ y, animated: true });
+  });
+
   // Pins that a writer who goes back to an early line of a long opening keeps that line in view, and is
   // not sent to the end of the field.
   it.each<[string, number, number | null]>([

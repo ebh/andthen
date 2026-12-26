@@ -12,6 +12,7 @@ import {
   nameInTest,
   accepting,
   COPYRIGHT_TERMS_VERSION,
+  REFUSED_WORD,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { TURN_WINDOW_MS } from "../../shared/validation";
@@ -94,6 +95,27 @@ describe("POST /api/stories/:storyId/passages", () => {
 
       expect(response.status).toBe(400);
       expect(await readError(response)).toBe("invalid_passage");
+    });
+
+    it("answers 400 text_not_allowed for a passage the content filter refuses, and writes nothing", async () => {
+      const { ben, storyId } = await twoPersonStory();
+      const send = (text: string) =>
+        ben.post(`/api/stories/${storyId}/passages`, {
+          text,
+          turnVersion: 1,
+          startsParagraph: false,
+        });
+
+      const response = await send(`A ${REFUSED_WORD}.`);
+      // The length is checked first, so a text that is also too long says that.
+      const tooLong = await send(`${REFUSED_WORD} `.repeat(100));
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "text_not_allowed" });
+      expect(await readError(tooLong)).toBe("invalid_passage");
+      const view = await readStory(ben, storyId);
+      expect(view.passages).toHaveLength(1);
+      expect(view.turn.version).toBe(1);
     });
 
     it("answers 404 for an unknown story", async () => {

@@ -695,6 +695,47 @@ describe("useWriting", () => {
       expect(writing().error).toBeNull();
     });
 
+    it("says a late refusal of the text once the page shows it", async () => {
+      const { writing, answer, onTextRefused } = await sendAndWait();
+
+      await answer(0, jsonResponse(400, { error: "text_not_allowed" }));
+
+      expect(writing().textRefused).toBe(true);
+      expect(onTextRefused).toHaveBeenCalledOnce();
+    });
+
+    // Pins that focus is not moved to the words for a refusal that no line tells.
+    it.each<{ since: string; happens: (page: Awaited<ReturnType<typeof sendAndWait>>) => void }>([
+      {
+        since: "the words changed",
+        happens: ({ writing }) => {
+          writing().edit("The gate creaked twice");
+        },
+      },
+      {
+        since: "they were sent again",
+        happens: ({ writing }) => {
+          writing().send();
+        },
+      },
+      {
+        since: "the turn passed",
+        happens: ({ show }) => {
+          show(theirTurn);
+        },
+      },
+    ])("says no late refusal of the text once $since", async ({ happens }) => {
+      const page = await sendAndWait();
+      act(() => {
+        happens(page);
+      });
+
+      await page.answer(0, jsonResponse(400, { error: "text_not_allowed" }));
+
+      expect(page.writing().textRefused).toBe(false);
+      expect(page.onTextRefused).not.toHaveBeenCalled();
+    });
+
     // Pins that a second try cannot add the passage twice: it names the turn the first one named, so the
     // server refuses whichever comes second, and the story then shows the one that is there.
     it.each([
@@ -749,6 +790,35 @@ describe("useWriting", () => {
   });
 });
 
+// Pins that a refusal of the words stays with them, whatever else about the passage changes.
+it("keeps a refusal of the passage until its text changes", async () => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(Response.json({ error: "text_not_allowed" }, { status: 400 })),
+  );
+  const { writing, onTextRefused } = setUp(myTurn);
+  act(() => {
+    writing().edit("The gate creaked");
+  });
+  await act(async () => {
+    writing().send();
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    expect(writing().textRefused).toBe(true);
+  });
+  expect(onTextRefused).toHaveBeenCalledOnce();
+
+  act(() => {
+    writing().setStartsParagraph(true);
+  });
+  expect(writing().textRefused).toBe(true);
+  act(() => {
+    writing().edit("The gate creaked open");
+  });
+
+  expect(writing()).toMatchObject({ error: null, textRefused: false });
+});
+
 const refuseForTerms = () =>
   vi.fn<typeof fetch>(() =>
     Promise.resolve(Response.json({ error: "legal_document_acceptance_missing" }, { status: 403 })),
@@ -758,6 +828,7 @@ function setUp(view: StoryView, now = Date.now()) {
   const refetch = vi.fn<() => void>();
   const onTermsMissing = vi.fn<() => void>();
   const onTermsRefusedAgain = vi.fn<() => void>();
+  const onTextRefused = vi.fn<() => void>();
   let shown = view;
   const { result, rerender, unmount } = renderHook(() =>
     useWriting({
@@ -765,6 +836,7 @@ function setUp(view: StoryView, now = Date.now()) {
       refetch,
       onTermsMissing,
       onTermsRefusedAgain,
+      onTextRefused,
       now,
       view: shown,
     }),
@@ -775,6 +847,7 @@ function setUp(view: StoryView, now = Date.now()) {
     refetch,
     onTermsMissing,
     onTermsRefusedAgain,
+    onTextRefused,
     unmount,
     show: (next: StoryView) => {
       shown = next;

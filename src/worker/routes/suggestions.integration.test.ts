@@ -18,6 +18,8 @@ import {
   type Browser,
   type Clock,
   nameInTest,
+  REFUSED_WORD,
+  fakeContentFilter,
 } from "../testing/browser";
 import { createFakePushSender } from "../testing/fakePushSender";
 import { gateLoads } from "../testing/gatedDb";
@@ -234,6 +236,26 @@ describe("POST /api/stories/:storyId/suggestions", () => {
   });
 
   describe("the hourly limit", () => {
+    // Pins that the model's answers pass the content filter, and that dropping them all keeps the
+    // slot, or a story that draws refused text could ask the model without limit.
+    it("drops the suggestions the content filter refuses, and keeps the slot when none are left", async () => {
+      const { storyId, ben, benId } = await twoPersonStory();
+      answer = () => ({ ok: true, suggestions: ["One.", `A ${REFUSED_WORD}.`, "Three."] });
+
+      const some = await ask(ben, storyId);
+      answer = () => ({
+        ok: true,
+        suggestions: [`${REFUSED_WORD} one.`, `${REFUSED_WORD} two.`, `${REFUSED_WORD} three.`],
+      });
+      const none = await ask(ben, storyId);
+
+      expect(some.status).toBe(200);
+      expect(await some.json()).toEqual({ suggestions: ["One.", "Three."] });
+      expect(none.status).toBe(503);
+      expect(await readError(none)).toBe("ai_unavailable");
+      expect(await requestCount(benId)).toBe(2);
+    });
+
     it("allows three requests and answers the fourth with 429", async () => {
       const { storyId, ben, benId } = await twoPersonStory();
 
@@ -395,6 +417,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       },
       suggestionProvider: selectSuggestionProvider,
       pushSender: () => createFakePushSender(),
+      contentFilter: () => fakeContentFilter,
       sessionVerifier: selectSessionVerifier,
     });
 

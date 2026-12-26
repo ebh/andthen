@@ -52,9 +52,7 @@ export function SuggestionList({ state, draft, inSheet, onPick, onRetry }: Sugge
         </YStack>
       )}
       <Paragraph color="muted" fontSize={16} lineHeight="24px">
-        {typed === ""
-          ? "Pick one to start your passage. You can change it before you add it."
-          : "Picking one replaces your words. You can bring them back."}
+        {pickingLine(state.suggestions.length, typed === "")}
       </Paragraph>
       <YStack role="list" aria-label="Suggestions">
         {state.suggestions.map((suggestion, index) => (
@@ -83,4 +81,15 @@ export function SuggestionList({ state, draft, inSheet, onPick, onRetry }: Sugge
       </YStack>
     </YStack>
   );
+}
+
+function pickingLine(count: number, isEmpty: boolean): string {
+  if (isEmpty) {
+    const pick = count === 1 ? "Use this" : "Pick one";
+
+    return `${pick} to start your passage. You can change it before you add it.`;
+  }
+  const picking = count === 1 ? "Using this" : "Picking one";
+
+  return `${picking} replaces your words. You can bring them back.`;
 }

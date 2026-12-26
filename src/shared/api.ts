@@ -332,6 +332,8 @@ export const errorCodeSchema = z.enum([
   "cannot_block_self", // a user asked to block themselves
   // The user has not accepted the current terms of service, or the copyright terms sent are not current.
   "legal_document_acceptance_missing",
+  // The content filter refused a passage, an opening or a display name; nothing was saved.
+  "text_not_allowed",
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -371,10 +373,21 @@ export const notParticipantErrorBodySchema = z.object({
 });
 export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;
 
+/**
+ * Sent with 400 `text_not_allowed` by a create or a join: which of the request's texts was refused.
+ * A passage's refusal is the code alone.
+ */
+export const textNotAllowedErrorBodySchema = z.object({
+  error: z.literal("text_not_allowed"),
+  field: z.enum(["opening", "displayName"]),
+});
+export type TextNotAllowedErrorBody = z.infer<typeof textNotAllowedErrorBodySchema>;
+
 export const errorBodySchema = z.union([
   leftStoryErrorBodySchema,
   // Before the plain code, which also fits this body and would drop what it carries.
   notParticipantErrorBodySchema,
+  textNotAllowedErrorBodySchema,
   z.object({ error: plainErrorCodeSchema }),
 ]);
 export type ErrorBody = z.infer<typeof errorBodySchema>;

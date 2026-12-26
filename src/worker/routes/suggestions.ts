@@ -7,6 +7,7 @@ import { releaseSuggestion, reserveSuggestion } from "../db/suggestionRepo";
 import { loadStoryWithPassages, type Db } from "../db/storyRepo";
 import { ApiError } from "../http/http";
 import { newId } from "../ids";
+import { allowedSuggestions } from "../stories/allowedText";
 import { parseStoryId, requireParticipant } from "../stories/storyRequest";
 import { storyTextWithParagraphBreaks } from "../suggestions/prompt";
 import { askProvider, failureRefundsQuotaSlot } from "../suggestions/provider";
@@ -32,6 +33,7 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
     // Built before reserving, so a bad AI config fails the request without using up quota.
     const provider = deps.suggestionProvider(c.env);
+    const filter = deps.contentFilter(c.env);
     const request = { id: newId(), participantId: me.id, now };
     const reserved = await reserveSuggestion(c.env.DB, {
       ...request,
@@ -49,7 +51,12 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       }
       throw new ApiError("ai_unavailable");
     }
-    const response: SuggestionsResponse = { suggestions: result.suggestions };
+    const suggestions = await allowedSuggestions(filter, result.suggestions);
+    // The model answered and may have billed for it, so the slot stays taken.
+    if (suggestions.length === 0) {
+      throw new ApiError("ai_unavailable");
+    }
+    const response: SuggestionsResponse = { suggestions };
 
     return c.json(response);
   });

@@ -61,6 +61,34 @@ describe("nameRefusal", () => {
     });
   });
 
+  it("says a name the content filter refused breaks the rules, and keeps the field", () => {
+    const failure: ApiFailure = {
+      type: "rejected",
+      status: 400,
+      code: "text_not_allowed",
+      field: "displayName",
+    };
+
+    expect(nameRefusal(failure, false)).toEqual({
+      problem: {
+        message: "That name breaks the rules. Pick another.",
+        offersSignIn: false,
+      },
+      isStale: false,
+    });
+  });
+
+  it("leaves a refused opening to the form", () => {
+    const failure: ApiFailure = {
+      type: "rejected",
+      status: 400,
+      code: "text_not_allowed",
+      field: "opening",
+    };
+
+    expect(nameRefusal(failure, false)).toBeNull();
+  });
+
   it.each(["bad_request", "invalid_display_name"] as const)(
     "takes %s to mean that the form was wrong about the name",
     (code) => {

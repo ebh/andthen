@@ -12,6 +12,7 @@ import {
   nameInTest,
   accepting,
   COPYRIGHT_TERMS_VERSION,
+  REFUSED_WORD,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { leftStoryErrorBodySchema } from "../../shared/api";
@@ -639,6 +640,21 @@ describe("joining a story", () => {
       expect(response.status).toBe(409);
       expect(await readError(response)).toBe("name_taken");
       expect((await readStory(ana, storyId)).participants).toHaveLength(2);
+    });
+
+    it("answers 400 text_not_allowed for a name the content filter refuses, and joins nobody", async () => {
+      const { ana, storyId } = await twoPersonStory();
+      const cat = await accepting(newBrowser());
+
+      const response = await cat.post(joinPath(storyId), {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+        displayName: `${nameInTest("Cat")} ${REFUSED_WORD}`,
+      });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "text_not_allowed", field: "displayName" });
+      expect((await readStory(ana, storyId)).participants).toHaveLength(2);
+      expect(await (await cat.get("/api/users/me")).json()).toMatchObject({ displayName: null });
     });
   });
 

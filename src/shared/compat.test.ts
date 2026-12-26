@@ -102,12 +102,13 @@ describe("level 5 responses", () => {
 });
 
 describe("level 5 errors", () => {
-  it("has one fixture per code, and more for left_story and not_participant, whose bodies vary", () => {
+  it("has one fixture per code, and more for those whose bodies vary", () => {
     const codes = errorFixtures.map((body) => errorBodySchema.parse(body).error);
 
     expect(codes.filter((code) => code === "left_story")).toHaveLength(3);
     expect(codes.filter((code) => code === "not_participant")).toHaveLength(2);
-    expect(new Set(codes).size).toBe(codes.length - 3);
+    expect(codes.filter((code) => code === "text_not_allowed")).toHaveLength(2);
+    expect(new Set(codes).size).toBe(codes.length - 4);
   });
 
   it("includes client_outdated, and left_story and not_participant with their extra fields", () => {

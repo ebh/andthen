@@ -89,5 +89,12 @@
     "missingLegalDocumentAcceptances": [
       { "legalDocumentId": "copyright-terms/equal-shares", "version": 1 }
     ]
+  },
+  {
+    "error": "text_not_allowed",
+    "field": "opening"
+  },
+  {
+    "error": "text_not_allowed"
   }
 ]

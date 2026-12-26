@@ -1,4 +1,4 @@
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useNavigation } from "expo-router";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { TextInputInstance } from "react-native";
 import { YStack, isWeb, type TamaguiElement } from "tamagui";
@@ -39,10 +39,12 @@ import { useTermsOfService } from "../../client/hooks/useTermsOfService";
 import { useSuggestions } from "../../client/hooks/useSuggestions";
 import { useToast } from "../../client/hooks/useToast";
 import { useWriting } from "../../client/hooks/useWriting";
+import { useLatestCall } from "../../client/hooks/useLatestCall";
 import { announce } from "../../client/platform/platformAnnounce";
 import { updateThen } from "../../client/platform/platformCommit";
 import {
   focusAtEnd,
+  focusIsLostOrOn,
   focusById,
   focusByIdIfLost,
   focused,
@@ -122,15 +124,8 @@ export function StoryBoard({
   const toast = useToast();
   const addButtonId = useId();
   const terms = useTermsOfService(addButtonId);
-  const writing = useWriting({
-    storyId,
-    view,
-    refetch,
-    now,
-    onTermsMissing: terms.ask,
-    onTermsRefusedAgain: terms.refusedAgain,
-  });
-  const add = terms.outdated ? undefined : writing.send;
+  const refusalId = useId();
+  const navigation = useNavigation();
   const suggestions = useSuggestions(storyId, myTurn, {
     onTurnLost: refetch,
     onAnswer: (answer) => {
@@ -144,6 +139,22 @@ export function StoryBoard({
   });
   const suggesting = suggestions.state.type !== "idle";
   const cover = usePageCover({ layout, turnVersion: view.turn.version, suggesting });
+  const focusRefused = useLatestCall(() => {
+    const covered = cover.panel !== null || cover.question !== null || terms.asking;
+    if (!covered && navigation.isFocused() && focusIsLostOrOn(addButtonId)) {
+      focusAtEnd(field.current);
+    }
+  });
+  const writing = useWriting({
+    storyId,
+    view,
+    refetch,
+    now,
+    onTermsMissing: terms.ask,
+    onTermsRefusedAgain: terms.refusedAgain,
+    onTextRefused: focusRefused,
+  });
+  const add = terms.outdated ? undefined : writing.send;
 
   const [writerShown, setWriterShown] = useState<string | null>(null);
   const [pickedPassageId, setPickedPassageId] = useState<string | null>(null);
@@ -563,9 +574,18 @@ export function StoryBoard({
     onInvite: share,
   };
 
+  const refusalUnderField = wide && inPage && writing.textRefused && writing.turnLost === null;
+  const note = (
+    <WritingNote
+      writing={writing}
+      refusalId={refusalId}
+      inBar={!inPage}
+      underField={refusalUnderField}
+    />
+  );
   const notes = (
     <>
-      <WritingNote writing={writing} />
+      {!refusalUnderField && note}
       {terms.outdated && (
         <YStack pb={10}>
           <TermsChangedMessage />
@@ -716,6 +736,8 @@ export function StoryBoard({
                 placeRef={scroll.fieldRef}
                 caretRef={scroll.caretRef}
                 lengthLabelId={lengthLabelId}
+                {...(writing.textRefused && writing.turnLost === null && { refusalId })}
+                refusal={refusalUnderField && note}
                 onFocus={() => {
                   writing.setFocused(true);
                   unpick();

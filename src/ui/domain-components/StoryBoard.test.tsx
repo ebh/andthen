@@ -246,8 +246,9 @@ describe("StoryBoard", () => {
     await user.click(screen.getByRole("button", { name: "Add to the story" }));
     expect(await screen.findByRole("button", { name: "Adding…" })).toBeEnabled();
     expect(screen.queryByText(/The story changed/)).not.toBeInTheDocument();
-    rejectedSend.finish(jsonResponse(400, { error: "invalid_passage" }));
-    expect(await screen.findByText(/That passage can’t be sent/)).toHaveAttribute("role", "alert");
+    rejectedSend.finish(jsonResponse(400, { error: "text_not_allowed" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Part of it breaks the rules.");
+    expect(field).toHaveValue("My own words");
     expect(refetch).toHaveBeenCalledOnce();
 
     await user.click(screen.getByRole("button", { name: "Add to the story" }));

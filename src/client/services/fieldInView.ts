@@ -8,6 +8,8 @@ export interface FieldPlace {
   field: unknown;
   /** For a field of many lines: the text up to the caret laid out again, and the height of one line. */
   caret?: { text: unknown; lineHeight: number };
+  /** What is said under the field about it, which shows with the caret's line if both fit. */
+  under?: unknown;
 }
 
 /** What a field tells the page around it. */
@@ -55,15 +57,20 @@ export function createFieldInView(scroller: PageScroller): FieldInView {
     const height = heightOf(place.field);
     const bottom = top + Math.min(heightOf(place.caret?.text) || height, height);
     const lineHeight = place.caret?.lineHeight ?? height;
-    const downToAction = (topWithin(action, body) ?? bottom) + heightOf(action) - bottom;
     // `caretScroll` keeps the line above in view too.
     const room = viewportHeight - page.coveredAbove - 2 * lineHeight - ROOM_BELOW;
+    // How far under the caret's line each thing ends, and nothing for one too far down to show with it.
+    const downTo = (node: unknown): number => {
+      const down = (topWithin(node, body) ?? bottom) + heightOf(node) - bottom;
+
+      return down <= room ? Math.max(0, down) : 0;
+    };
     const target = caretScroll({
       caret: { top: bottom - lineHeight, bottom },
       scrolledTo: scroller.headingTo(),
       viewportHeight,
       covered: { top: page.coveredAbove, bottom: 0 },
-      below: ROOM_BELOW + (downToAction <= room ? Math.max(0, downToAction) : 0),
+      below: ROOM_BELOW + Math.max(downTo(place.under), downTo(action)),
     });
     if (target !== null) {
       scroller.scrollTo(target, page.animates);

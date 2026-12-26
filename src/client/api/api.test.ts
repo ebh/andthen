@@ -85,6 +85,15 @@ describe("error mapping", () => {
     });
   });
 
+  it("keeps which text a create or join was refused for", async () => {
+    stubFetch(jsonResponse(400, { error: "text_not_allowed", field: "displayName" }));
+
+    expect(await joinStory("abc12", { copyrightTermsVersion: 1, displayName: "Sam" })).toEqual({
+      ok: false,
+      failure: { type: "rejected", status: 400, code: "text_not_allowed", field: "displayName" },
+    });
+  });
+
   it("maps a 409 story_full to its code", async () => {
     stubFetch(jsonResponse(409, { error: "story_full" }));
 

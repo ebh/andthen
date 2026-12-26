@@ -54,6 +54,7 @@ export function renderLegalPage(id: LegalDocumentId, version: number, markdown: 
 </head>
 <body>
 <main>
+${WAY_BACK}
 ${body}
 <footer>
 <h2>All versions</h2>
@@ -80,7 +81,13 @@ function versionLinks(id: LegalDocumentId, shown: number): string {
     .join("\n");
 }
 
-const STYLE = `body{margin:0;background:#f6f1e7;color:#2b2622;font:1.0625rem/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1,h2,h3{line-height:1.25}a{color:#7a3b12}footer{margin-top:3rem;border-top:1px solid #d8cfbd}`;
+/**
+ * The installed web app opens a page in its own window, with no browser buttons to leave it by. An
+ * ordinary tab has those, and so has the browser a store app opens over itself.
+ */
+const WAY_BACK = `<nav><a href="/">Back to And then</a></nav>`;
+
+const STYLE = `body{margin:0;background:#f6f1e7;color:#2b2622;font:1.0625rem/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1,h2,h3{line-height:1.25}a{color:#7a3b12}footer{margin-top:3rem;border-top:1px solid #d8cfbd}nav{display:none}nav a{display:inline-block;padding:.5rem 0}@media (display-mode:standalone){nav{display:block}}`;
 
 function fileStem(id: LegalDocumentId): string {
   return `legal/${id}`;

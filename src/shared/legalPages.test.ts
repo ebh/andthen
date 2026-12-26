@@ -119,6 +119,14 @@ describe("renderLegalPage", () => {
     );
   });
 
+  // Pins the way out of the installed web app's window, and that no other window shows it: a tab has
+  // its own, and a store app's reader would open the website inside the app.
+  it("links back to the app, shown only in the installed web app", () => {
+    expect(page).toContain('<nav><a href="/">Back to And then</a></nav>');
+    expect(page).toContain("}nav{display:none}");
+    expect(page).toContain("@media (display-mode:standalone){nav{display:block}}");
+  });
+
   it("loads nothing from outside", () => {
     expect(page).not.toContain("http://");
     expect(page).not.toContain("https://");

@@ -79,6 +79,10 @@ function signIn(): void {
   setSessionSource({ isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("token") });
 }
 
+function signOut(): void {
+  setSessionSource({ isLoaded: true, isSignedIn: false, getToken: () => Promise.resolve(null) });
+}
+
 const says = (suggestionConsent?: boolean): Response =>
   jsonResponse(200, {
     displayName: null,
@@ -139,6 +143,7 @@ describe("loading the setting", () => {
     expect(await retried).toEqual(AGREED);
     expect(shown()).toEqual(AGREED);
     expect(await suggestionsSetting.retry()).toBeNull();
+    await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -241,6 +246,7 @@ describe("stopping", () => {
     await expect.poll(shown).toEqual(NOT_AGREED);
 
     expect(await suggestionsSetting.stop()).toBeNull();
+    await settle();
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
@@ -424,6 +430,42 @@ describe("whose answer it is", () => {
 
     expect(shown()).toEqual(LOADING);
     await expect.poll(shown).toEqual(NOT_AGREED);
+  });
+
+  // Pins that the page holds still for whoever signs out on it, and that nothing of theirs outlasts the
+  // reply about whoever is left.
+  it("stays on show after a sign-out until the next answer, or the lack of one", async () => {
+    signIn();
+    await openAgreed();
+    const next = inFlight();
+    signOut();
+    expect(shown()).toEqual(AGREED);
+    expect(await suggestionsSetting.stop()).toBeNull();
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    next(says(false));
+    await expect.poll(shown).toEqual(NOT_AGREED);
+
+    fetchMock.mockResolvedValueOnce(fails());
+    signIn();
+    await expect.poll(shown).toEqual(LOAD_FAILED);
+    fetchMock.mockResolvedValueOnce(says(true));
+    await suggestionsSetting.retry();
+    fetchMock.mockResolvedValueOnce(fails());
+    signOut();
+    expect(shown()).toEqual(AGREED);
+    await expect.poll(shown).toEqual(LOAD_FAILED);
+  });
+
+  it("does not outlast the page after a sign-out", async () => {
+    signIn();
+    const page = await openAgreed();
+    void inFlight();
+    signOut();
+
+    page.leave();
+
+    expect(shown()).toEqual(LOADING);
   });
 
   it("is forgotten with no page open, and not asked for", async () => {

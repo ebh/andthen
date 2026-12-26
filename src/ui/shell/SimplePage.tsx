@@ -51,6 +51,8 @@ interface SimplePageProps {
    * page's own bar. iOS then makes room under it.
    */
   keepsHeader?: boolean;
+  /** Runs into the room beside the text on a wide screen, for a page that sets out its own columns. */
+  fillsColumn?: boolean;
 }
 
 /** A page with one thing to say or ask, laid out in the story page's column. */
@@ -64,6 +66,7 @@ export function SimplePage({
   onPressEmpty,
   alone = false,
   keepsHeader = false,
+  fillsColumn = false,
 }: SimplePageProps) {
   const layout = useStoryLayout();
   const { top, bottom } = useScreenInsets();
@@ -121,7 +124,7 @@ export function SimplePage({
               self="center"
               {...(!phone && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
             >
-              {/* Not in the bar's corner: a second tap would land on what home has there. */}
+              {/* Not in the bar's corner, where home has its link to Settings: a second tap would open that. */}
               {hasWayBack && (
                 <XStack pt={topGap} my="-2">
                   <YourStoriesLink />
@@ -129,7 +132,7 @@ export function SimplePage({
               )}
               <YStack
                 w="100%"
-                maxW={STORY_COLUMN}
+                {...(!fillsColumn && { maxW: STORY_COLUMN })}
                 self={desk ? "flex-start" : "center"}
                 pt={hasWayBack ? "3.5" : topGap}
                 gap="3.5"

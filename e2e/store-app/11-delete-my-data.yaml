@@ -1,0 +1,50 @@
+# Deletes everything the device user holds, so it has to run last: the flows after it would find a
+# device with no name and no stories.
+appId: page.andthen.app
+---
+- runFlow:
+    file: subflows/start-story.yaml
+    env:
+      OPENING: The tide took the last page.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: ".*The tide took the last page.*"
+    timeout: 30000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Delete my data"
+    timeout: 30000
+- tapOn: "Delete my data"
+- extendedWaitUntil:
+    visible: "Delete your data?"
+    timeout: 10000
+# The alert's button has the words of the row under it.
+- tapOn:
+    text: "Delete my data"
+    above: "Cancel"
+- extendedWaitUntil:
+    visible: "Your data is deleted"
+    timeout: 60000
+# The button ignores a press in its first moments.
+- repeat:
+    times: 3
+    while:
+      visible: "Your data is deleted"
+    commands:
+      - tapOn: "Go to the home page"
+      - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Write it together.*"
+    timeout: 30000
+- assertNotVisible: ".*The tide took the last page.*"
+# The page that says so was for once: Settings is itself again, with nothing left to offer.
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Terms of service"
+    timeout: 10000
+- assertNotVisible: "Your data is deleted"
+# The offer would be under the last group, which can be below the window.
+- swipe:
+    direction: UP
+- assertNotVisible: "Delete my data"

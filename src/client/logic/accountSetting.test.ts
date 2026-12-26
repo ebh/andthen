@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { TALLEST_ACCOUNT_VIEWS, accountSettingView, type AccountSetting } from "./accountSetting";
+import {
+  TALLEST_ACCOUNT_VIEWS,
+  accountSettingView,
+  signOutOutcome,
+  type AccountSetting,
+} from "./accountSetting";
 
 const SIGNED_IN: Extract<AccountSetting, { type: "signedIn" }> = {
   type: "signedIn",
@@ -70,5 +75,18 @@ describe("accountSettingView", () => {
         problem: "Couldn’t sign out. Try again.",
       },
     ]);
+  });
+});
+
+describe("signOutOutcome", () => {
+  it("says on another page that signing out failed, and what it took with it", () => {
+    expect(signOutOutcome({ type: "failed", alertsLost: false })).toEqual({
+      text: "Couldn’t sign out.",
+      link: "Open Settings",
+    });
+    expect(signOutOutcome({ type: "failed", alertsLost: true })?.text).toBe(
+      "Couldn’t sign out. Your turn notifications are now off.",
+    );
+    expect(signOutOutcome({ type: "signingOut" })).toBeNull();
   });
 });

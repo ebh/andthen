@@ -1,5 +1,5 @@
 import { useNavigation } from "expo-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, H2, Paragraph, Spinner, Text, XStack, YStack, isWeb } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH } from "../../shared/validation";
@@ -28,6 +28,7 @@ import { createStore, type WritableStore } from "../../client/services/store";
 import { onStoryStarted, storiesStarted } from "../../client/services/storyStart";
 import { AlreadyHaveStories } from "../domain-components/AlreadyHaveStories";
 import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
+import { SettingsOutcome } from "../domain-components/SettingsOutcome";
 import { secondaryButton } from "../shell/buttonStyles";
 import { PageBar, usePageBarRoom } from "../shell/PageBar";
 import { PageDock } from "../shell/PageDock";
@@ -37,6 +38,9 @@ import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { SettingsLink } from "../shell/SettingsLink";
 import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
+
+/** Any height but none: iOS hides from VoiceOver what is inside a view with no height. */
+const OUTCOME_ROOM = 400;
 
 /** How wide the page for someone with no stories runs on a desk. */
 const LANDING_WIDTH = 960;
@@ -100,6 +104,7 @@ export function Home() {
   const phone = layout.kind === "phone";
   const landing = desk && (loading || isNew);
   const { left, right } = pageSides(layout);
+  const [outcomeHeight, setOutcomeHeight] = useState(0);
 
   const start = (
     <RouteButtonLink href="/new-story" look={isNew ? "filled" : "outlined"}>
@@ -210,6 +215,8 @@ export function Home() {
                 {!desk && isNew && <AlreadyHaveStories />}
               </YStack>
             </YStack>
+            {/* Lets the foot of the page be scrolled clear of the message laid over it. */}
+            <YStack h={outcomeHeight} />
           </YStack>
         )}
       </PageScroll>
@@ -223,6 +230,34 @@ export function Home() {
           <SettingsLink />
         </PageBar>
       )}
+      {/* Laid over the foot of the page, so that it moves nothing. */}
+      <YStack
+        position="relative"
+        z={30}
+        h={OUTCOME_ROOM}
+        mt={-OUTCOME_ROOM}
+        // A page with no rail has its content in the middle.
+        pl={phone || landing ? 0 : left}
+        pr={phone || landing ? 0 : right}
+        justify="flex-end"
+        pointerEvents="box-none"
+      >
+        <YStack
+          w="100%"
+          self="center"
+          pointerEvents="box-none"
+          {...(!phone && !landing && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
+        >
+          <YStack
+            w="100%"
+            self={desk && !landing ? "flex-start" : "center"}
+            maxW={STORY_COLUMN}
+            pointerEvents="box-none"
+          >
+            <SettingsOutcome aboveOther={phone && !loading} onHeight={setOutcomeHeight} />
+          </YStack>
+        </YStack>
+      </YStack>
       {phone && !loading && <PageDock>{start}</PageDock>}
     </>
   );

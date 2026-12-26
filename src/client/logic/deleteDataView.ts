@@ -113,8 +113,10 @@ export function deletionOutcome(deletion: DeletionState): SettingsOutcome | null
         link: deletion.apple ? "See details" : null,
       };
     }
+    case "signedOut": {
+      return { text: `${UNCONFIRMED_TITLE}.`, link: OPEN_SETTINGS };
+    }
     case "failed":
-    case "signedOut":
     case "signedInMeanwhile": {
       return { text: `${FAILED_TITLE}.`, link: OPEN_SETTINGS };
     }

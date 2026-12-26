@@ -12,6 +12,7 @@ import { dismissTo, push, setFocused } from "../testing/routerStub";
 import { renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { HOLD_MS } from "./DataDeleted";
+import { Home } from "./Home";
 import { Settings } from "./Settings";
 
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
@@ -114,6 +115,63 @@ describe("Your data in Settings", () => {
     renderPage(<Settings />);
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Your data" })).not.toBeInTheDocument();
+  });
+
+  // Pins that someone who leaves while it runs is told how it ended where they are, once, and that the
+  // settings then say the rest.
+  it("says on the home page how a deletion ended for someone who left the settings", async () => {
+    const api = stubApi();
+    api.queue("me", jsonResponse(200, HOLDS_DATA), jsonResponse(200, HOLDS_DATA));
+    const failing = inFlight();
+    const failingAgain = inFlight();
+    const finishing = inFlight();
+    api.queue("delete", failing.response, failingAgain.response, finishing.response);
+    const user = userEvent.setup();
+    const first = renderPage(<Settings />);
+    await user.click(await screen.findByRole("button", { name: "Delete my data" }));
+    await user.click(
+      (await question("Delete your data?")).getByRole("button", { name: "Delete my data" }),
+    );
+    first.unmount();
+    const home = renderPage(<Home />);
+    await screen.findByRole("link", { name: "Start a story" });
+    expect(screen.queryByRole("link", { name: "Open Settings" })).not.toBeInTheDocument();
+
+    failing.finish(jsonResponse(500, { error: "internal_error" }));
+    const failed = await screen.findByText("Couldn’t finish deleting.");
+    expect(failed.closest("[aria-live=polite]")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Settings" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    home.unmount();
+
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    const second = renderPage(<Settings />);
+    expect(screen.getByText(UNFINISHED)).toBeInTheDocument();
+    expect(scrolled).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    second.unmount();
+
+    // It ends on the visit after the one that started it, whose own group comes into view.
+    const third = renderPage(<Settings />);
+    scrolled.mockClear();
+    failingAgain.finish(jsonResponse(500, { error: "internal_error" }));
+    expect(await screen.findByText(UNFINISHED)).toBeInTheDocument();
+    expect(scrolled.mock.contexts).toEqual([screen.getByRole("group", { name: "Your data" })]);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    third.unmount();
+    const homeAgain = renderPage(<Home />);
+    expect(screen.queryByText("Couldn’t finish deleting.")).not.toBeInTheDocument();
+    finishing.finish(new Response(null, { status: 204 }));
+    expect(await screen.findByText("Your data is deleted.")).toBeInTheDocument();
+    homeAgain.unmount();
+
+    const fourth = renderPage(<Settings />);
+    expect(screen.getByRole("heading", { name: "Your data is deleted" })).toBeInTheDocument();
+    fourth.unmount();
+    renderPage(<Home />);
+    expect(screen.queryByText("Your data is deleted.")).not.toBeInTheDocument();
   });
 
   // A failed deletion stays on the page, and the next person to use it must not retry it unasked.

@@ -120,7 +120,10 @@ describe("deletionOutcome", () => {
     // Only what the person must do at Apple is left to read.
     expect(deletionOutcome({ ...done, account: true, apple: true })?.link).toBe("See details");
     expect(deletionOutcome(failed)).toEqual(unfinished);
-    expect(deletionOutcome(signedOut)).toEqual(unfinished);
+    // Signed out before the answer, so it may well have gone through.
+    const unconfirmed = { text: "Couldn’t confirm the deletion.", link: "Open Settings" };
+    expect(deletionOutcome(signedOut)).toEqual(unconfirmed);
+    expect(deletionOutcome(deviceSignedOut)).toEqual(unconfirmed);
     expect(deletionOutcome({ type: "signedInMeanwhile" })).toEqual(unfinished);
     expect(deletionOutcome({ type: "idle" })).toBeNull();
     expect(deletionOutcome({ type: "deleting" })).toBeNull();

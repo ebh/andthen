@@ -7,6 +7,7 @@ import { setSessionSource } from "../../client/services/sessionToken";
 import { stubApi } from "../testing/apiStub";
 import { clerk, resetClerk, setSignedIn, signInAs, signOut } from "../testing/clerkStub";
 import { renderPage } from "../testing/testRender";
+import { Home } from "./Home";
 import { Settings } from "./Settings";
 
 const alerts = vi.hoisted(() => ({ turnOff: vi.fn<() => Promise<boolean>>() }));
@@ -130,6 +131,40 @@ describe("Account in Settings", () => {
 
     expect(await account().findByRole("alert")).toHaveTextContent(FAILED);
     expect(clerk.removeSessions).not.toHaveBeenCalled();
+  });
+
+  // Whoever goes home while it runs must not think they are signed out, on a device others use.
+  it("says on the home page, and still in the settings, that a sign-out failed for someone who left", async () => {
+    signInAs("user_ana");
+    const failing = Promise.withResolvers<undefined>();
+    vi.mocked(clerk.removeSessions).mockReturnValueOnce(failing.promise);
+    const first = renderPage(<Settings />);
+    await userEvent.setup().click(account().getByRole("button", { name: "Sign out" }));
+    // A deletion needs the session that this ends.
+    expect(await screen.findByRole("button", { name: "Delete my account" })).toBeDisabled();
+    first.unmount();
+
+    const second = renderPage(<Settings />);
+    expect(account().getByRole("button", { name: "Signing out…" })).toBeInTheDocument();
+    second.unmount();
+    const home = renderPage(<Home />);
+    failing.reject(new Error("offline"));
+    expect(await screen.findByText("Couldn’t sign out.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Settings" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    home.unmount();
+
+    const third = renderPage(<Settings />);
+    expect(account().getByRole("alert")).toHaveTextContent(FAILED);
+    expect(await screen.findByRole("button", { name: "Delete my account" })).toBeEnabled();
+    third.unmount();
+    const fourth = renderPage(<Settings />);
+    expect(account().queryByRole("alert")).not.toBeInTheDocument();
+    fourth.unmount();
+    renderPage(<Home />);
+    expect(screen.queryByText("Couldn’t sign out.")).not.toBeInTheDocument();
   });
 
   // Pins that whoever comes back while it runs is told that it worked, as whoever stayed is.

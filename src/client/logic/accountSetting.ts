@@ -1,5 +1,6 @@
 import type { SignOutState } from "../services/signOut";
 import type { SettingsGroupContent } from "./settingsGroup";
+import { OPEN_SETTINGS, type SettingsOutcome } from "./settingsOutcome";
 
 /** What the settings page knows of who is signed in. */
 export type AccountSetting =
@@ -60,6 +61,18 @@ export function signOutProblem(signOut: SignOutState): string | null {
   }
 
   return [FAILED, "Try again.", ...(signOut.alertsLost ? [ALERTS_LOST] : [])].join(" ");
+}
+
+/** The same for someone on another page. */
+export function signOutOutcome(signOut: SignOutState): SettingsOutcome | null {
+  if (signOut.type !== "failed") {
+    return null;
+  }
+
+  return {
+    text: [FAILED, ...(signOut.alertsLost ? [ALERTS_LOST] : [])].join(" "),
+    link: OPEN_SETTINGS,
+  };
 }
 
 const NOTHING: SettingsGroupContent = { lead: null, notes: [], action: null, problem: null };

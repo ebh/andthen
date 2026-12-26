@@ -7,6 +7,7 @@ import type { StorySummary } from "../../shared/api";
 import { stubApi } from "../testing/apiStub";
 import { resetClerk, signInAs, signOut } from "../testing/clerkStub";
 import { dropKeptValues } from "../../client/services/keptValue";
+import { dataDeletion, type Deleter } from "../../client/services/dataDeletion";
 import { keptStories } from "../../client/services/myStories";
 import { storyStart } from "../../client/services/storyStart";
 import { Home } from "./Home";
@@ -24,7 +25,20 @@ vi.setConfig({ testTimeout: 15_000 });
 const HOUR_MS = 60 * 60 * 1000;
 const PITCH = /write it together/i;
 
+const nothing = (): Promise<void> => Promise.resolve();
+/** Someone with no account, who deletes what their device holds. */
+const DEVICE: Deleter = {
+  account: false,
+  userId: null,
+  apple: false,
+  signedInUserId: () => null,
+  forgetAlerts: nothing,
+  signOut: nothing,
+  recheckAccount: nothing,
+};
+
 beforeEach(() => {
+  dataDeletion.finish();
   resetClerk();
   dropKeptValues();
   signOut();
@@ -167,6 +181,27 @@ describe("Home", () => {
 
   // Pins that news of a deletion moves nothing under the finger of someone reading their list, and that
   // it can be put away.
+  it("says how a deletion ended over the foot of the page, until it is closed", async () => {
+    keptStories.keep({ type: "loaded", stories: [summary({ id: "aaaaa" })], nextCursor: null });
+    stubApi().queue("delete", jsonResponse(500, {}));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderPage(<Home />);
+    const listScroller = scrollingElement();
+    fireEvent.scroll(listScroller, { target: { scrollTop: 300 } });
+
+    await act(() => dataDeletion.run(DEVICE));
+
+    const said = screen.getByText("Couldn’t finish deleting.");
+    expect(listScroller).not.toContainElement(said);
+    expect(scrollingElement()).toBe(listScroller);
+    expect(listScroller.scrollTop).toBe(300);
+    expect(scrolled).not.toHaveBeenCalled();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Close message" }));
+    expect(said).not.toBeInTheDocument();
+  });
+
+  // Pins that Settings opens with what it knows of the user, and not with room for what may come.
   it("asks for what Settings shows as soon as it opens", async () => {
     const api = stubApi();
     api.queue("stories", inFlight().response);
@@ -177,6 +212,24 @@ describe("Home", () => {
     });
   });
 
+  it("tells nobody that the account they have just signed in to is deleted", async () => {
+    const api = stubApi();
+    api.queue("delete", new Response(null, { status: 204 }));
+    renderPage(<Home />);
+    await act(() => dataDeletion.run(DEVICE));
+    expect(await screen.findByText("Your data is deleted.")).toBeInTheDocument();
+    // There is nothing more to see of it.
+    expect(screen.queryByRole("link", { name: /details|Open Settings/ })).not.toBeInTheDocument();
+
+    act(() => {
+      signInAs("user_ben");
+    });
+
+    expect(screen.queryByText("Your data is deleted.")).not.toBeInTheDocument();
+  });
+
+  // Pins that a list that may be out of date says so, stays, and puts itself right. The region is there
+  // first, as a screen reader announces only a change inside one it knows.
   it("says when the list could not be refreshed, until it has been", async () => {
     const api = stubApi();
     keptStories.keep({ type: "loaded", stories: [summary({ id: "aaaaa" })], nextCursor: null });

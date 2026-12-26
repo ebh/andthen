@@ -176,3 +176,4 @@ A UI change is done when:
 - every component use fits the "Components" section
 - every control that changes the route is a link, and every other control is a button
 - the checks in `CLAUDE.md` pass, and so does `pnpm e2e`
+- every help doc that describes a control or screen you changed is right again (search `help-docs/` for its name)

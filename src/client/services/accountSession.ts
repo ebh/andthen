@@ -1,5 +1,6 @@
 import { setSessionSource, type SessionSource } from "./sessionToken";
 import { createStore, type Store } from "./store";
+import { withinTime } from "./withinTime";
 
 /** Whether someone is signed in, as far as Clerk has said. */
 export type SessionState = Pick<SessionSource, "isLoaded" | "isSignedIn">;
@@ -13,8 +14,16 @@ export interface ClerkSession {
 /** The part of the Clerk client that `createAccountSession` uses. */
 export interface ClerkClient {
   readonly session: ClerkSession | null | undefined;
-  /** Undefined until Clerk has loaded. */
-  readonly client: { reload: () => Promise<unknown> } | undefined;
+  /** What Clerk's server last said of this device. Undefined until Clerk has loaded. */
+  readonly client:
+    | {
+        /** A new list for each answer. */
+        readonly sessions: readonly unknown[];
+        readonly signedInSessions: readonly unknown[];
+        reload: () => Promise<unknown>;
+      }
+    | undefined;
+  setActive: (options: { session: null }) => Promise<void>;
   /** Calls the listener at once if Clerk has loaded, then on each change. */
   addListener: (
     listener: (resources: { session?: ClerkSession | null | undefined }) => void,
@@ -73,13 +82,44 @@ export function createAccountSession(
   return session;
 }
 
-/** Has Clerk ask its server who is signed in. It tells its listeners if that has changed. */
-async function askAgain(clerk: ClerkClient): Promise<void> {
+/** How long to wait for Clerk's server to answer. */
+export const ANSWER_LIMIT_MS = 10_000;
+
+/**
+ * Has Clerk ask its server who is signed in, takes a session that has ended off this page, and says
+ * what the server answered.
+ */
+export async function askAgain(clerk: ClerkClient): Promise<"ended" | "signedIn" | "noAnswer"> {
+  const known = clerk.client?.sessions;
   try {
-    await clerk.client?.reload();
+    if (clerk.client !== undefined) {
+      await withinTime(clerk.client.reload(), ANSWER_LIMIT_MS);
+    }
   } catch {
     // Clerk asks again by itself when the reader comes back to the tab.
   }
+  if (await dropEndedSession(clerk)) {
+    return "ended";
+  }
+
+  // With no connection a reload can resolve too, and changes nothing.
+  return clerk.client?.sessions === known ? "noAnswer" : "signedIn";
+}
+
+/**
+ * Takes the session off this page once Clerk's server lists none, and says whether that is so. An
+ * answer from the server alone changes what Clerk knows and not what it shows, unless it holds a
+ * `client` of its own: the reply to a reload never does.
+ */
+export async function dropEndedSession(clerk: ClerkClient): Promise<boolean> {
+  if (clerk.client === undefined || clerk.client.signedInSessions.length > 0) {
+    return false;
+  }
+  if ((clerk.session ?? null) !== null) {
+    await clerk.setActive({ session: null });
+  }
+
+  return true;
 }
 
 /**

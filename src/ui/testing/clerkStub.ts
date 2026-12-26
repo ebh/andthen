@@ -138,6 +138,7 @@ const clerkClient: StubbedClerkClient = {
     return {
       signIn: { id: clerk.attemptIds.signIn },
       signUp: { id: clerk.attemptIds.signUp },
+      sessions: clerk.isSignedIn ? [currentSession()] : [],
       signedInSessions: clerk.isSignedIn ? [currentSession()] : [],
       removeSessions: clerk.removeSessions,
       reload: () => Promise.resolve(),

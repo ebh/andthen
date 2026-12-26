@@ -1,8 +1,10 @@
+import { ANSWER_LIMIT_MS, askAgain, dropEndedSession, type ClerkClient } from "./accountSession";
+import { withinTime } from "./withinTime";
+
 /** The part of the Clerk client that `endSession` uses. */
-export interface EndableClerkClient {
-  /** Undefined until Clerk has loaded. */
+export interface EndableClerkClient extends ClerkClient {
   readonly client:
-    | { readonly signedInSessions: readonly unknown[]; removeSessions: () => Promise<unknown> }
+    | (NonNullable<ClerkClient["client"]> & { removeSessions: () => Promise<unknown> })
     | undefined;
 }
 
@@ -13,9 +15,12 @@ export interface EndSessionEnvironment {
   tellOtherTabs: () => void;
 }
 
+/** Neither the request nor the question after it was answered, so the session may have ended. */
+export class NoAnswerError extends Error {}
+
 /**
- * Signs out, and stays on the page. Rejects when Clerk's server did not end the session, and leaves
- * the person signed in here too. `beforehand` runs first, unless the device is offline.
+ * Signs out, and stays on the page. Rejects unless Clerk's server says that the session has ended, and
+ * then leaves the person signed in here too. `beforehand` runs first, unless the device is offline.
  *
  * Clerk's own `signOut` ends the session on this device before it asks the server. With no
  * connection it then resolves, and the session is back at the next load, or it rejects and reports
@@ -30,11 +35,22 @@ export async function endSession(
   if (isOffline()) {
     throw new Error("There is no connection to sign out over");
   }
+  if (clerk.client === undefined) {
+    throw new Error("Clerk has not loaded");
+  }
   await beforehand?.();
-  await clerk.client?.removeSessions();
+  try {
+    await withinTime(clerk.client.removeSessions(), ANSWER_LIMIT_MS);
+  } catch {
+    // The session may have ended before, or the answer that it has may be what was lost.
+  }
   // With no connection the request resolves too, and changes nothing.
-  if (clerk.client === undefined || clerk.client.signedInSessions.length > 0) {
-    throw new Error("The server did not end the session");
+  const answer = (await dropEndedSession(clerk)) ? "ended" : await askAgain(clerk);
+  if (answer === "noAnswer") {
+    throw new NoAnswerError("Nobody said whether the session has ended");
+  }
+  if (answer === "signedIn") {
+    throw new Error("The person is still signed in");
   }
   tellOtherTabs();
 }

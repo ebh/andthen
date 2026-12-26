@@ -4,6 +4,7 @@ import { pushSubscriptionSchema } from "../../shared/api";
 import { fetchVapidPublicKey, removePushSubscription, savePushSubscription } from "../api/api";
 import { isAppleTouchDevice, isInstalled } from "../logic/browserFacts";
 import { appTurnAlerts } from "../platform/platformTurnAlerts";
+import { withinTime } from "./withinTime";
 
 /** What a page needs to know about "your turn" alerts, and how to switch them on and off. */
 export interface TurnAlerts {
@@ -351,19 +352,4 @@ function browserEnvironment(): TurnAlertsEnvironment {
     requestPermission: () => Notification.requestPermission(),
     pushManager: async () => (await navigator.serviceWorker.ready).pushManager,
   };
-}
-
-async function withinTime<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`No answer within ${ms.toString()} ms`));
-    }, ms);
-  });
-
-  try {
-    return await Promise.race([promise, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
 }

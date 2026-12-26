@@ -18,12 +18,31 @@ function setUp() {
   const removeListener = vi.fn<() => void>();
   let tellOfSignOut: (() => void) | null = null;
   const stopHearingTabs = vi.fn<() => void>();
-  const reload = vi.fn<() => Promise<void>>(() => Promise.resolve());
+  // What the server lists, and what Clerk has heard of that.
+  let onServer: unknown[] = ["session"];
+  let signedInSessions = onServer;
+  const reload = vi.fn<() => Promise<void>>(() => {
+    signedInSessions = onServer;
+
+    return Promise.resolve();
+  });
+  const setActive = vi.fn<() => Promise<void>>(() => {
+    say(null);
+
+    return Promise.resolve();
+  });
+  const say = (next: ClerkSession | null | undefined): void => {
+    session = next;
+    tell?.({ session: next });
+  };
   const clerk: ClerkClient = {
     get session() {
       return session;
     },
-    client: { reload },
+    get client() {
+      return { sessions: signedInSessions, signedInSessions, reload };
+    },
+    setActive,
     addListener: (listener) => {
       tell = listener;
 
@@ -48,10 +67,11 @@ function setUp() {
     stopHearingTabs,
     reload,
     signOutInTab: () => tellOfSignOut?.(),
-    clerkSays: (next: ClerkSession | null | undefined) => {
-      session = next;
-      tell?.({ session: next });
+    setActive,
+    endOnServer: () => {
+      onServer = [];
     },
+    clerkSays: say,
   };
 }
 
@@ -176,26 +196,41 @@ describe("createAccountSession", () => {
     expect(environment.refreshTurnAlerts).toHaveBeenCalledOnce();
   });
 
-  it("stops listening to Clerk when the last subscriber leaves", () => {
-    const { accountSession, removeListener } = setUp();
+  it("stops listening to Clerk and to other tabs when the last subscriber leaves", () => {
+    const { accountSession, removeListener, stopHearingTabs } = setUp();
 
     accountSession.subscribe(() => undefined)();
 
     expect(removeListener).toHaveBeenCalledOnce();
+    expect(stopHearingTabs).toHaveBeenCalledOnce();
   });
 
   // Pins that a tab left open beside the one that signed out does not go on showing the account.
-  it("has Clerk look again when a tab signs out, unless nobody is signed in here", () => {
-    const { accountSession, clerkSays, reload, signOutInTab } = setUp();
+  // Clerk's answer to a reload changes what it knows, and not the session that it shows.
+  it("signs out when a tab has, once Clerk's server says that the session has ended", async () => {
+    const { accountSession, clerkSays, endOnServer, reload, setActive, signOutInTab } = setUp();
     accountSession.subscribe(() => undefined);
-    reload.mockRejectedValue(new Error("offline"));
-
     clerkSays(activeSession());
-    signOutInTab();
-    expect(reload).toHaveBeenCalledOnce();
 
-    clerkSays(null);
+    reload.mockRejectedValueOnce(new Error("offline"));
     signOutInTab();
-    expect(reload).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(reload).toHaveBeenCalledOnce();
+    });
+    signOutInTab();
+    await vi.waitFor(() => {
+      expect(reload).toHaveBeenCalledTimes(2);
+    });
+    expect(accountSession.getSnapshot()).toEqual(SIGNED_IN);
+
+    endOnServer();
+    signOutInTab();
+    await vi.waitFor(() => {
+      expect(accountSession.getSnapshot()).toEqual(SIGNED_OUT);
+    });
+    expect(setActive).toHaveBeenCalledExactlyOnceWith({ session: null });
+
+    signOutInTab();
+    expect(reload).toHaveBeenCalledTimes(3);
   });
 });

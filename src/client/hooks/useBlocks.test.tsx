@@ -72,6 +72,7 @@ function openWithClerk(...replies: Response[]) {
         return reported;
       },
       client: undefined,
+      setActive: () => Promise.resolve(),
       addListener: (listener) => {
         tell = listener;
 

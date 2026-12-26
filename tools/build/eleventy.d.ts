@@ -10,6 +10,7 @@ declare module "@11ty/eleventy" {
     getFilter(name: "slugify"): (text: string) => string;
     setLibrary(extension: string, library: { render(text: string): string }): void;
     addGlobalData(key: string, value: unknown): void;
+    addTemplate(inputPath: string, content: string, data: Record<string, unknown>): void;
   };
 
   export const IdAttributePlugin: (

@@ -3,7 +3,7 @@ paths:
   - "src/app/**"
   - "src/ui/**"
   - "src/client/**"
-  - "src/shared/legalPages.ts"
+  - "tools/build/layouts/**"
   - "public/support.html"
 ---
 

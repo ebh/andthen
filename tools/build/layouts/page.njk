@@ -50,6 +50,25 @@ header a {
   display: inline-block;
   padding-block: .75rem;
 }
+{#
+  The installed web app opens a page in its own window, with no browser buttons to leave it by. An
+  ordinary tab has those, and so has the browser a store app opens over itself.
+#}
+.installed-only {
+  display: none;
+}
+/* With no link above it, the title needs its own space from the top. */
+.installed-only + main {
+  padding-top: 24px;
+}
+@media (display-mode: standalone) {
+  .installed-only {
+    display: block;
+  }
+  .installed-only + main {
+    padding-top: 0;
+  }
+}
 h1, h2, h3 {
   line-height: 1.25;
   scroll-margin-top: 1rem;
@@ -184,10 +203,16 @@ hr {
 footer {
   margin-top: 3rem;
 }
-footer p {
+footer p, .versions {
   margin: 0;
   padding: 1rem 0 3rem;
   border-top: 1px solid var(--rule);
+}
+.versions h2 {
+  margin-top: 0;
+}
+.versions li {
+  text-wrap: balance;
 }
 </style>
 </head>

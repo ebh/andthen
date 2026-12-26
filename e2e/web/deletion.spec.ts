@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Response } from "@playwright/test";
 
 import {
   MY_TURN,
@@ -28,7 +28,7 @@ test("a writer with no account deletes their data, and it goes from the other wr
   await joinStory(ben, link, names.ben);
   await tagPage(ben);
 
-  await ana.goto("/");
+  await ana.goto("/settings");
   await ana.getByRole("button", { name: "Delete my data" }).click();
   await ana
     .getByRole("alertdialog", { name: "Delete your data?" })
@@ -43,8 +43,21 @@ test("a writer with no account deletes their data, and it goes from the other wr
   await expectTurn(ben, MY_TURN);
   await expectPageNotReloaded(ben);
 
-  await ana.getByRole("button", { name: "Go to the home page" }).click();
-  await expect(ana.getByRole("link", { name: "Start a story" })).toBeVisible();
+  const homeAsked = ana.waitForResponse(isAboutMe);
+  // The way home ignores a press in its first moments.
+  await expect(async () => {
+    await ana.getByRole("button", { name: "Go to the home page" }).click({ timeout: 1000 });
+    await expect(ana.getByRole("heading", { name: /^Write it together/ })).toBeVisible();
+  }).toPass();
+  await homeAsked;
+  // Two groups ask: whether suggestions may be used, and whether anything is held to delete.
+  let answers = 0;
+  ana.on("response", (response) => {
+    answers += isAboutMe(response) ? 1 : 0;
+  });
+  await ana.getByRole("link", { name: "Settings" }).click();
+  await expect.poll(() => answers).toBe(2);
+  await expect(ana.getByRole("group", { name: "Help" })).toBeVisible();
   await expect(ana.getByRole("button", { name: /^Delete my/ })).toHaveCount(0);
 });
 
@@ -57,7 +70,7 @@ test("on a small phone, a failed deletion leaves its retry in view", async ({ na
       : route.continue(),
   );
 
-  await ana.goto("/");
+  await ana.goto("/settings");
   await ana.getByRole("button", { name: "Delete my data" }).click();
   const dialog = ana.getByRole("alertdialog");
   const agree = dialog.getByRole("button", { name: "Delete my data" });
@@ -72,3 +85,7 @@ test("on a small phone, a failed deletion leaves its retry in view", async ({ na
   await expect(ana.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
   await expect(ana.getByText("Couldn’t finish deleting.")).toBeInViewport({ ratio: 1 });
 });
+
+function isAboutMe(response: Response): boolean {
+  return new URL(response.url()).pathname === "/api/users/me";
+}

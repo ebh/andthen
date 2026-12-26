@@ -111,7 +111,8 @@ for (const [size, viewport] of Object.entries({
     await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     seen.push(await controlsOf(page));
-    await load.reply({ status: 500, json: { error: "internal_error" } });
+    // The page asks twice: for the suggestions, and whether there is anything to delete.
+    await load.reply({ status: 500, json: { error: "internal_error" } }, 2);
     await page.getByRole("button", { name: "Try again" }).hover();
     seen.push(await controlsOf(page));
     await page.getByRole("button", { name: "Try again" }).click();
@@ -198,7 +199,7 @@ function overlap(one: Control, other: Control): boolean {
   );
 }
 
-/** Holds each request for `url`. `reply` answers the oldest, once there is one. */
+/** Holds each request for `url`. `reply` answers the oldest, one or more, once they are there. */
 async function holdReplies(page: Page, url: string) {
   const held: Route[] = [];
   await page.route(url, (route) => {
@@ -206,9 +207,9 @@ async function holdReplies(page: Page, url: string) {
   });
 
   return {
-    reply: async (answer: { status?: number; json?: object }): Promise<void> => {
-      await expect.poll(() => held.length).toBeGreaterThan(0);
-      await held.shift()?.fulfill(answer);
+    reply: async (answer: { status?: number; json?: object }, count = 1): Promise<void> => {
+      await expect.poll(() => held.length).toBeGreaterThanOrEqual(count);
+      await Promise.all(held.splice(0, count).map((route) => route.fulfill(answer)));
     },
   };
 }

@@ -1,12 +1,14 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tellDataDeleted } from "../../client/services/dataDeleted";
+import { dataDeletion } from "../../client/services/dataDeletion";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import { clerk, resetClerk, signInAs, signOut } from "../testing/clerkStub";
+import { push } from "../testing/routerStub";
 import { renderPage } from "../testing/testRender";
 import { Settings } from "./Settings";
 
@@ -112,11 +114,21 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
   scrollContentBackground: nothing,
   shapes: { rectangle: nothing },
 }));
+/** The page asks it whether there is anything to delete, with a request like the suggestions' own. */
+vi.mock("../../client/services/heldData", async () => {
+  const { createStore } = await import("../../client/services/store");
+
+  return { createHeldData: () => createStore(false) };
+});
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 vi.mock("../shell/SettingsPage", () => import("../shell/SettingsPage.native"));
 vi.mock("../shell/PageBar", () => ({
   PageBar: ({ title }: { title: string }) => <h1>{title}</h1>,
+}));
+vi.mock("tamagui", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("tamagui")>()),
+  isWeb: false,
 }));
 vi.mock("../../client/platform/platformLegalPage", () => ({ openLegalPage }));
 vi.mock("../../client/platform/platformAnnounce", () => ({ announce }));
@@ -124,6 +136,8 @@ vi.mock("../../client/platform/platformAnnounce", () => ({ announce }));
 const fetchMock = vi.fn<typeof fetch>();
 const says = (suggestionConsent: boolean): Response =>
   jsonResponse(200, { displayName: null, suggestionConsent });
+
+const fails = (): Response => jsonResponse(500, { error: "internal_error" });
 
 /** Where the next group starts: under the row, whose texts are given, and the notes held open below it. */
 const nextGroupAt = (rowTexts: string): number =>
@@ -133,8 +147,10 @@ const STOP_ROW = "Stop using AI suggestionsStopping…";
 beforeEach(() => {
   resetClerk();
   signOut();
+  dataDeletion.finish();
   tellDataDeleted();
   fetchMock.mockReset();
+  announce.mockClear();
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -228,6 +244,49 @@ describe("Settings in a store app", () => {
     open.mockRestore();
   });
 
+  // Pins that a failure is in view wherever the list is scrolled to, once for each failure, and that
+  // VoiceOver hears of a deletion that ended once its reader had gone back home.
+  it("says in an alert that a deletion failed, at once or on the next visit", async () => {
+    signInAs("user_ana");
+    const third = Promise.withResolvers<Response>();
+    const answers = [Promise.resolve(fails()), Promise.resolve(fails()), third.promise];
+    fetchMock.mockImplementation((_url, init) =>
+      init?.method === "DELETE"
+        ? (answers.shift() ?? Promise.reject(new Error("one deletion too many")))
+        : Promise.resolve(says(false)),
+    );
+    const page = renderPage(<Settings />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete my account" }));
+    await user.click(
+      (await alert("Delete your account?")).getByRole("button", { name: "Delete my account" }),
+    );
+    const failed = await alert("Couldn’t finish deleting");
+    expect(failed.getByText("Some of it may already be gone.")).toBeInTheDocument();
+    expect(announce).not.toHaveBeenCalled();
+
+    await user.click(failed.getByRole("button", { name: "Try again" }));
+    await user.click(
+      (await alert("Couldn’t finish deleting")).getByRole("button", { name: "Cancel" }),
+    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Couldn’t finish deleting. Some of it may already be gone. Try again."),
+    ).toBeInTheDocument();
+    page.unmount();
+    const read = renderPage(<Settings />);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    read.unmount();
+    third.resolve(fails());
+    await waitFor(() => {
+      expect(announce).toHaveBeenLastCalledWith("Couldn’t finish deleting.");
+    });
+    renderPage(<Settings />);
+    expect(await alert("Couldn’t finish deleting")).toBeDefined();
+  });
+
   // Pins that a second press of "Sign out" lands on words, which are not in a row of their own.
   it("puts what is said after a sign-out under the way to sign in", async () => {
     signInAs("user_ana");
@@ -247,6 +306,44 @@ describe("Settings in a store app", () => {
     expect(said.closest("footer")).toBeInTheDocument();
   });
 
+  // Pins the ways on from an account whose session ended before its deletion was confirmed: to sign in,
+  // and to what only the person can do at Apple.
+  it("offers a sign-in and Apple's help page once the session of a failed deletion ends", async () => {
+    signInAs("user_ana");
+    clerk.email = "ana@example.com";
+    clerk.providers = ["apple"];
+    fetchMock.mockResolvedValue(jsonResponse(500, { error: "internal_error" }));
+    const open = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    renderPage(<Settings />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Delete my account" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Delete my account",
+      }),
+    );
+    await user.click(
+      (await alert("Couldn’t finish deleting")).getByRole("button", { name: "Cancel" }),
+    );
+    act(() => {
+      signOut();
+    });
+    // They have read that it failed.
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: "Apple’s help page" }));
+    expect(open).toHaveBeenCalledExactlyOnceWith("https://support.apple.com/en-us/102571");
+    push.mockClear();
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(push).toHaveBeenLastCalledWith("/sign-in?from=settings");
+    await user.click(screen.getByRole("button", { name: "Sign in to check" }));
+    await waitFor(() => {
+      expect(push).toHaveBeenLastCalledWith("/sign-in");
+    });
+    open.mockRestore();
+  });
+
   it("opens the policies in the app", async () => {
     fetchMock.mockResolvedValueOnce(says(false));
     renderPage(<Settings />);
@@ -256,3 +353,7 @@ describe("Settings in a store app", () => {
     expect(openLegalPage).toHaveBeenCalledExactlyOnceWith("/legal/terms-of-service");
   });
 });
+
+async function alert(title: string) {
+  return within(await screen.findByRole("alertdialog", { name: title }));
+}

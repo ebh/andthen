@@ -139,6 +139,58 @@ describe("createDataDeletion", () => {
     expect(service.getSnapshot().type).toBe("done");
   });
 
+  // Pins that nobody who leaves in the middle misses how it ended, and that nobody is told twice.
+  it("says it ended unseen only while the page that shows it is gone", async () => {
+    const { service, deleter } = deletion([OFFLINE, OFFLINE]);
+    service.pageShown();
+    await service.run(deleter);
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+    expect(service.wasLeft()).toBe(false);
+    service.markLeft();
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+    expect(service.wasLeft()).toBe(true);
+
+    service.pageShown();
+    const failing = service.run(deleter);
+    service.markLeft();
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+    await failing;
+    expect(service.endedUnseen.getSnapshot()).toBe(true);
+    expect(service.wasLeft()).toBe(false);
+    service.pageShown();
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+
+    const finishing = service.run(deleter);
+    service.markLeft();
+    await finishing;
+    expect(service.endedUnseen.getSnapshot()).toBe(true);
+    service.finish();
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+  });
+
+  it("keeps a failure for its own page once another page's word of it is put away", async () => {
+    const { service, deleter } = deletion([OFFLINE]);
+    await service.run(deleter);
+
+    service.putAway();
+
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+    expect(service.getSnapshot().type).toBe("failed");
+    expect(service.wasLeft()).toBe(true);
+  });
+
+  // Pins that nobody is told that the account they have just signed in to is deleted.
+  it("puts away how a deletion ended once someone else signs in", async () => {
+    const { service, deleter } = deletion();
+    await service.run(deleter);
+    expect(service.endedUnseen.getSnapshot()).toBe(true);
+
+    setSessionSource({ isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("ben") });
+
+    expect(service.getSnapshot()).toEqual({ type: "idle" });
+    expect(service.endedUnseen.getSnapshot()).toBe(false);
+  });
+
   it("ignores a second press while it is deleting", async () => {
     const { service, steps, deleter } = deletion();
 
@@ -246,6 +298,7 @@ describe("an account’s deletion", () => {
     await test.service.run(test.deleter);
 
     expect(test.service.getSnapshot()).toEqual({ type: "idle" });
+    expect(test.service.endedUnseen.getSnapshot()).toBe(false);
     expect(test.authorizations).toHaveLength(1);
   });
 

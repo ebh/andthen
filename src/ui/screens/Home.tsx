@@ -20,13 +20,13 @@ import {
   topRoomFor,
   wordmarkPlace,
 } from "../../client/logic/storyLayout";
-import { dataDeletion } from "../../client/services/dataDeletion";
-import { createKeptValue } from "../../client/services/keptValue";
+import { createKeptValue, onKeptValuesDropped } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
+import { createHeldData } from "../../client/services/heldData";
 import { onScreenReturn } from "../../client/services/screenReturn";
+import { createStore, type WritableStore } from "../../client/services/store";
 import { onStoryStarted, storiesStarted } from "../../client/services/storyStart";
 import { AlreadyHaveStories } from "../domain-components/AlreadyHaveStories";
-import { DeleteData } from "../domain-components/DeleteData";
 import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
 import { secondaryButton } from "../shell/buttonStyles";
 import { PageBar, usePageBarRoom } from "../shell/PageBar";
@@ -37,7 +37,6 @@ import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { SettingsLink } from "../shell/SettingsLink";
 import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
-import { DataDeleted } from "./DataDeleted";
 
 /** How wide the page for someone with no stories runs on a desk. */
 const LANDING_WIDTH = 960;
@@ -59,30 +58,26 @@ onStoryStarted(() => {
   keptPlace.drop();
 });
 
+// The settings then open with what they have to ask the server for.
+const askedForSettings = createHeldData(() => () => undefined);
+
+/** How many times the page has had to start again at its top while it has been open. */
+const timesRestarted: WritableStore<number> = createStore(0, () => {
+  const stops = [onKeptValuesDropped(restart), askedForSettings.subscribe(() => undefined)];
+
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
+});
+
+function restart(): void {
+  timesRestarted.update((count) => count + 1);
+}
+
 /** `/`: the reader's stories, or what the app is for someone who has none, and the way to start one. */
 export function Home() {
-  const deletion = useStore(dataDeletion);
-
-  // Above everything that changes with who is signed in, which signing out is about to do.
-  return deletion.type === "done" ? (
-    <DataDeleted account={deletion.account} apple={deletion.apple} />
-  ) : (
-    <>
-      <HomePage deletionShows={deletion.type !== "idle"} />
-      {/* Removed only as the reader goes to another page: what is above changes around it. */}
-      {isWeb && <YStack ref={noteLeftPage} />}
-    </>
-  );
-}
-
-// Outside the component, so that it runs as the marker comes and goes and not on each render.
-function noteLeftPage(marker: unknown): void {
-  if (marker === null) {
-    dataDeletion.markLeft();
-  }
-}
-
-function HomePage({ deletionShows }: { deletionShows: boolean }) {
   const layout = useStoryLayout();
   const navigation = useNavigation();
   const { isSignedIn } = useAccountSession();
@@ -112,11 +107,16 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
     </RouteButtonLink>
   );
 
+  const restarted = useStore(timesRestarted);
+
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something
   // scrolls it, so the first tap lands on nothing. A new scroll view on each change of sign-in
-  // state starts the page at its true position.
-  const scrollKey = `${isSignedIn === true ? "signed-in" : "signed-out"} ${started.toString()}`;
+  // state starts the page at its true position. So does one when what is kept is dropped, as a
+  // deletion in Settings does: the list then loads under that page, the button docked here goes
+  // while it does, and iOS leaves the large title collapsed on a scroll view that changes height
+  // out of sight.
+  const scrollKey = `${isSignedIn === true ? "signed-in" : "signed-out"} ${started.toString()} ${restarted.toString()}`;
 
   return (
     <>
@@ -146,7 +146,7 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
           </XStack>
         )}
         {landing ? (
-          <Landing left={wordmarkPlace(layout).left} settled={!loading}>
+          <Landing left={wordmarkPlace(layout).left}>
             {loading ? (
               <LoadingStories />
             ) : (
@@ -208,12 +208,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
                   </>
                 )}
                 {!desk && isNew && <AlreadyHaveStories />}
-                {/* A deletion causes loads, and must not leave the page while one runs. */}
-                {!desk && (!loading || deletionShows) && (
-                  <YStack mt="4" pt="4" {...(!isNew && { borderTopWidth: 1, borderColor: "soft" })}>
-                    <DeleteData settled={!loading} />
-                  </YStack>
-                )}
               </YStack>
             </YStack>
           </YStack>
@@ -222,9 +216,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
       {desk && !landing && (
         <PageRail offset={layout.sideRoom} fillsHeight alone>
           <XStack shrink={0}>{start}</XStack>
-          <YStack mt="auto" gap="4" pb="6" shrink={0}>
-            <DeleteData settled={!loading} />
-          </YStack>
         </PageRail>
       )}
       {isWeb && !desk && (
@@ -239,12 +230,11 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
 
 interface LandingProps {
   left: number;
-  settled: boolean;
   children: ReactNode;
 }
 
 /** A desk's page for someone with no stories, who has no use for a rail yet. */
-function Landing({ left, settled, children }: LandingProps) {
+function Landing({ left, children }: LandingProps) {
   return (
     <YStack bg="background" grow={1} pl={left} pr={left} pt={RAIL_TOP} pb="7">
       <Wordmark isLink={false} />
@@ -260,7 +250,6 @@ function Landing({ left, settled, children }: LandingProps) {
       >
         {children}
       </YStack>
-      <DeleteData settled={settled} />
     </YStack>
   );
 }

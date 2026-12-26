@@ -103,7 +103,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
   - Its items are direct children of `Menu.Content`.
   - An item that applies at once needs no confirm dialog when one tap undoes it, such as Block and Unblock.
 - A `Question` confirms an action that can't be undone in one tap. In the store apps it is the platform's own alert, so its description is one string.
-  - Every button closes it, so a failure shows on the page, not in the dialog.
+  - Every button closes it, so a failure shows on the page, not in the dialog. A store app's settings list can't be scrolled to it, so there a failed deletion is also a `Question` of its own.
   - A question about a turn closes when that turn passes.
 
 ### Buttons

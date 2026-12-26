@@ -9,6 +9,12 @@ import { renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { Settings } from "./Settings";
 
+/** The page asks it whether there is anything to delete, with a request like the suggestions' own. */
+vi.mock("../../client/services/heldData", async () => {
+  const { createStore } = await import("../../client/services/store");
+
+  return { createHeldData: () => createStore(false) };
+});
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 

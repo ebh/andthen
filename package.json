@@ -30,6 +30,7 @@
     "moderate": "node tools/moderate/moderate.ts",
     "legal:check": "node tools/verify/checkLegalVersions.ts",
     "help-docs:dev": "eleventy --config=tools/build/helpDocs/eleventy.config.ts --input=help-docs --output=dist --serve",
+    "legal:reviewed": "node tools/verify/recordLegalReview.ts",
     "icons": "node tools/build/renderIcons.ts",
     "postinstall": "node tools/build/renderIcons.ts",
     "eas-build-post-install": "node tools/build/ensureGeneratedCss.ts"

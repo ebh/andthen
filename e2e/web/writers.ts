@@ -6,6 +6,7 @@ import { expect, test as base } from "@playwright/test";
 import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel.ts";
 import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
 import { currentVersion } from "../../src/shared/legalDocuments.ts";
+import { deviceTokenCookie } from "../../testkit/browserWriters.ts";
 import { storySteps, type StorySteps } from "../../testkit/storySteps.ts";
 import { e2ePort } from "../../tools/dev/e2ePort.ts";
 
@@ -19,10 +20,18 @@ export const PHONE: Viewport = { width: 375, height: 800 };
 
 /**
  * A writer is a page in its own browser context, so it has its own cookie jar: one context is one
- * participant. Each test starts its own story, so tests never share state.
+ * participant. Each test starts its own story, so tests never share state. With the `deviceToken` of
+ * an `apiWriter`, the page is that writer's from its first request.
  */
-export async function newWriter(browser: Browser, viewport?: Viewport): Promise<Page> {
+export async function newWriter(
+  browser: Browser,
+  viewport?: Viewport,
+  deviceToken?: string,
+): Promise<Page> {
   const context = await browser.newContext(viewport === undefined ? {} : { viewport });
+  if (deviceToken !== undefined) {
+    await context.addCookies([deviceTokenCookie(e2eOrigin(), deviceToken)]);
+  }
 
   return context.newPage();
 }
@@ -49,14 +58,13 @@ export const test = base.extend<{ names: WriterNames }>({
 
 /**
  * A writer with no browser: the story steps sent to the e2e server with a device token of their
- * own, as a store app sends them. Use it for a writer whose pages the test never looks at. A user
- * names themselves once, so only the writer's first `start` or `join` takes a name.
+ * own, as a store app sends them. Use it for a writer whose pages the test never looks at, or give
+ * `newWriter` the same token to open their pages. A user names themselves once, so only the
+ * writer's first `start` or `join` takes a name.
  */
-export function apiWriter(): StorySteps {
-  const deviceToken = randomBytes(32).toString("hex");
-
+export function apiWriter(deviceToken = newDeviceToken()): StorySteps {
   return storySteps({
-    origin: `http://localhost:${e2ePort(process.env).toString()}`,
+    origin: e2eOrigin(),
     send: async (request) =>
       fetch(request.url, {
         method: request.method,
@@ -68,6 +76,14 @@ export function apiWriter(): StorySteps {
         body: request.method === "GET" ? null : await request.text(),
       }),
   });
+}
+
+export function newDeviceToken(): string {
+  return randomBytes(32).toString("hex");
+}
+
+function e2eOrigin(): string {
+  return `http://localhost:${e2ePort(process.env).toString()}`;
 }
 
 /**

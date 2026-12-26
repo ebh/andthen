@@ -7,6 +7,7 @@ import { API_LEVEL, API_LEVEL_HEADER } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { createApp } from "../app";
+import type { ClerkUserDeleter } from "../http/clerkUsers";
 import type { ContentFilter } from "../contentFilter/contentFilter";
 import type { PushSender } from "../push/push";
 import { selectSessionVerifier } from "../http/sessionToken";
@@ -101,6 +102,7 @@ export function createTestApp(
   pushSender: PushSender = createFakePushSender(),
   contentFilter: ContentFilter = fakeContentFilter,
   reportMailer: ReportMailer | null = createFakeReportMailer(),
+  clerkUserDeleter: ClerkUserDeleter | null = () => Promise.resolve(true),
 ): TestApp {
   let counter = 0;
 
@@ -117,6 +119,7 @@ export function createTestApp(
     contentFilter: () => contentFilter,
     sessionVerifier: selectSessionVerifier,
     reportMailer: () => reportMailer,
+    clerkUserDeleter: () => clerkUserDeleter,
     minApiLevel,
   });
 }

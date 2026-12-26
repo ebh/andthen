@@ -43,9 +43,9 @@ export type Db = Pick<D1Database, "prepare" | "batch">;
 
 /**
  * `id_taken`: the story ID is already stored. `name_taken`: another user holds the display name.
- * `suspended`: the creator was suspended since they were read.
+ * `refused`: the creator was suspended or deleted since they were read.
  */
-export type CreateStoryResult = "created" | "id_taken" | "name_taken" | "suspended";
+export type CreateStoryResult = "created" | "id_taken" | "name_taken" | "refused";
 
 /** `refused`: the story moved on or is full. `name_taken`: another user holds the display name. */
 export type AddParticipantResult = "saved" | "refused" | "name_taken";
@@ -54,8 +54,13 @@ const STORY_COLUMNS = `id, created_at AS createdAt, current_position AS currentP
   turn_started_at AS turnStartedAt, turn_version AS turnVersion,
   last_contributor_position AS lastContributorPosition`;
 
-const PARTICIPANT_COLUMNS = `p.id, u.display_name AS displayName, p.position, p.user_id AS userId,
-  p.left_at AS leftAt, p.last_read_passage_id AS lastReadPassageId`;
+// A deleted user has no name. Every query that joins `users` for one takes it from here.
+function shownName(users: string): string {
+  return `CASE WHEN ${users}.deleted_at IS NULL THEN ${users}.display_name ELSE 'Deleted user' END`;
+}
+
+const PARTICIPANT_COLUMNS = `p.id, ${shownName("u")} AS displayName, p.position,
+  p.user_id AS userId, p.left_at AS leftAt, p.last_read_passage_id AS lastReadPassageId`;
 
 /** The story and its participants from one snapshot, or null for an unknown ID. */
 export async function loadStory(db: Db, storyId: string): Promise<LoadedStory | null> {
@@ -77,7 +82,8 @@ export async function loadStoryWithPassages(
     selectParticipants(db, storyId),
     db
       .prepare(
-        `SELECT p.id, p.author_id AS authorId, u.display_name AS authorName,
+        `SELECT p.id, p.author_id AS authorId, ${shownName("u")} AS authorName,
+           u.deleted_at IS NOT NULL AS authorDeleted,
            ${readerText("p")} AS text, ${isRemoved("p")} AS removed,
            p.starts_paragraph AS startsParagraph, p.created_at AS createdAt
          FROM passages p JOIN users u ON u.id = p.author_id
@@ -97,8 +103,9 @@ export async function loadStoryWithPassages(
 }
 
 // The guarded writes of a new story, passage or participant test this, so that a request that read
-// the user before they were suspended writes nothing.
-const USER_MAY_WRITE = "EXISTS (SELECT 1 FROM users WHERE id = ? AND suspended_at IS NULL)";
+// the user before they were suspended or deleted writes nothing.
+const USER_MAY_WRITE = `EXISTS (
+  SELECT 1 FROM users WHERE id = ? AND suspended_at IS NULL AND deleted_at IS NULL)`;
 
 // Every query that reads a passage's text for someone in the app goes through these two, so that a
 // removed passage's text never leaves the database for a reader.
@@ -128,7 +135,7 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
       .bind(userId, userId),
     db
       .prepare(
-        `SELECT p.story_id AS storyId, u.display_name AS displayName, p.position
+        `SELECT p.story_id AS storyId, ${shownName("u")} AS displayName, p.position
          FROM participants p JOIN users u ON u.id = p.user_id
          WHERE p.left_at IS NULL AND p.story_id IN (${STORIES_OF_USER})
          ORDER BY p.story_id, p.position`,
@@ -211,7 +218,7 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
     throw error;
   }
 
-  return written === 1 ? "created" : "suspended";
+  return written === 1 ? "created" : "refused";
 }
 
 /** Appends a passage and saves the turn that follows it. False when the story moved on. */
@@ -338,7 +345,8 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
            AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
            AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?
            AND EXISTS (SELECT 1 FROM users
-             WHERE users.id = participants.user_id AND users.suspended_at IS NULL)`,
+             WHERE users.id = participants.user_id AND users.suspended_at IS NULL
+               AND users.deleted_at IS NULL)`,
       )
       .bind(position, participantId, storyId, loadedVersion, storyId, MAX_PARTICIPANTS),
     ...(legalDocumentAcceptance === null

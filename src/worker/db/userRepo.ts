@@ -64,25 +64,25 @@ export async function findUserById(db: Db, userId: string): Promise<UserRow | nu
   return row ?? null;
 }
 
+const CLERK_USER_NOT_DELETED = `NOT EXISTS (
+  SELECT 1 FROM deleted_clerk_users WHERE clerk_user_id_hash = ?)`;
+
 /**
  * Creates the account user for a Clerk user id. When a concurrent request already created one,
- * that user is returned and `input.id` is not stored.
+ * that user is returned and `input.id` is not stored. Null, and nothing written, when that Clerk
+ * user was deleted.
  */
-export async function createAccountUser(db: Db, input: NewAccountUser): Promise<UserRow> {
+export async function createAccountUser(db: Db, input: NewAccountUser): Promise<UserRow | null> {
   await db
     .prepare(
-      `INSERT INTO users (id, clerk_user_id, created_at) VALUES (?, ?, ?)
+      `INSERT INTO users (id, clerk_user_id, created_at)
+       SELECT ?, ?, ? WHERE ${CLERK_USER_NOT_DELETED}
        ON CONFLICT (clerk_user_id) DO NOTHING`,
     )
-    .bind(input.id, input.clerkUserId, input.createdAt)
+    .bind(input.id, input.clerkUserId, input.createdAt, input.clerkUserIdHash)
     .run();
 
-  const user = await findUserByClerkUserId(db, input.clerkUserId);
-  if (user === null) {
-    throw new Error("Account user missing right after its insert");
-  }
-
-  return user;
+  return findUserByClerkUserId(db, input.clerkUserId);
 }
 
 /** The user who holds this display name key, or null when nobody does. */
@@ -101,17 +101,24 @@ export async function findUserByDisplayNameKey(
 
 /**
  * Makes `userId`, an anonymous user, the holder of `clerkUserId` and drops its browser token, so
- * the cookie names no user from now on. False when `userId` is not anonymous or somebody else
- * already holds `clerkUserId`; nothing is written then.
+ * the cookie names no user from now on. False when `userId` is not anonymous or is deleted,
+ * somebody else already holds `clerkUserId`, or that Clerk user was deleted; nothing is written
+ * then.
  */
-export async function attachAccount(db: Db, userId: string, clerkUserId: string): Promise<boolean> {
+export async function attachAccount(
+  db: Db,
+  userId: string,
+  clerkUserId: string,
+  clerkUserIdHash: string,
+): Promise<boolean> {
   const result = await db
     .prepare(
       `UPDATE users SET clerk_user_id = ?, browser_token_hash = NULL
-       WHERE id = ? AND clerk_user_id IS NULL
-         AND NOT EXISTS (SELECT 1 FROM users WHERE clerk_user_id = ?)`,
+       WHERE id = ? AND clerk_user_id IS NULL AND deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM users WHERE clerk_user_id = ?)
+         AND ${CLERK_USER_NOT_DELETED}`,
     )
-    .bind(clerkUserId, userId, clerkUserId)
+    .bind(clerkUserId, userId, clerkUserId, clerkUserIdHash)
     .run();
 
   return result.meta.changes === 1;
@@ -142,12 +149,13 @@ export async function storiesWithBothActive(
 
 /**
  * Keeps the time the user first agreed to send story text to the AI. False when there is no such
- * user.
+ * user, or they are deleted.
  */
 export async function saveSuggestionConsent(db: Db, userId: string, now: number): Promise<boolean> {
   const result = await db
     .prepare(
-      "UPDATE users SET suggestion_consent_at = COALESCE(suggestion_consent_at, ?) WHERE id = ?",
+      `UPDATE users SET suggestion_consent_at = COALESCE(suggestion_consent_at, ?)
+       WHERE id = ? AND deleted_at IS NULL`,
     )
     .bind(now, userId)
     .run();
@@ -167,23 +175,26 @@ export async function saveSuggestionConsent(db: Db, userId: string, now: number)
  *
  * `from` is the row as read before the batch: its name is cleared first, because the key is unique,
  * and then handed on from the values read. False when `from` no longer has the name it was read
- * with, when just one of the two users is suspended, or when `from` is gone; nothing is written
- * then, and the caller reads both again.
+ * with, when just one of the two users is suspended, when either is deleted, or when `from` is
+ * gone; nothing is written then, and the caller reads both again.
  */
 export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): Promise<boolean> {
   // Every step before the name moves runs only while `from` still has the name it was read with,
-  // and while either both users are suspended or neither is. A user's name only ever goes from none
-  // to one, so the first catches `from` being named by a join or start that ran after the read. The
-  // second catches a suspension that would leave one of them in a story, so the caller takes both
-  // out first. The steps after the name go only once it is gone.
+  // while either both users are suspended or neither is, and while neither is deleted. A user's
+  // name only ever goes from none to one until they are deleted, so the first catches `from` being
+  // named by a join or start that ran after the read. The second catches a suspension that would
+  // leave one of them in a story, so the caller takes both out first. The third keeps what belongs
+  // to a deleted user from moving. The steps after the name go only once it is gone.
   const bothOrNeitherSuspended = `(SELECT suspended_at IS NULL FROM users WHERE id = ?)
-    IS (SELECT suspended_at IS NULL FROM users WHERE id = ?)`;
+    IS (SELECT suspended_at IS NULL FROM users WHERE id = ?)
+    AND NOT EXISTS (SELECT 1 FROM users WHERE id IN (?, ?) AND deleted_at IS NOT NULL)`;
   const asRead = `EXISTS (SELECT 1 FROM users WHERE id = ? AND display_name_key IS ?)
     AND ${bothOrNeitherSuspended}`;
-  const readValues = [from.id, from.displayNameKey, from.id, intoUserId];
+  const pairValues = [from.id, intoUserId, from.id, intoUserId];
+  const readValues = [from.id, from.displayNameKey, ...pairValues];
   const nameCleared = `EXISTS (SELECT 1 FROM users WHERE id = ? AND display_name_key IS NULL)
     AND ${bothOrNeitherSuspended}`;
-  const clearedValues = [from.id, from.id, intoUserId];
+  const clearedValues = [from.id, ...pairValues];
 
   const results = await db.batch([
     db
@@ -257,7 +268,7 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
         `UPDATE users SET display_name = NULL, display_name_key = NULL
          WHERE id = ? AND display_name_key IS ? AND ${bothOrNeitherSuspended}`,
       )
-      .bind(from.id, from.displayNameKey, from.id, intoUserId),
+      .bind(from.id, from.displayNameKey, ...pairValues),
     db
       .prepare(
         `UPDATE users SET display_name = ?, display_name_key = ?
@@ -275,20 +286,26 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
   return deleted.meta.changes === 1;
 }
 
-/** Marks a user suspended, keeping the time of an earlier suspension. False when there is none. */
+/**
+ * Marks a user suspended, keeping the time of an earlier suspension. False when there is no such
+ * user, or they are deleted.
+ */
 export async function suspendUser(db: Db, userId: string, now: number): Promise<boolean> {
   const result = await db
-    .prepare("UPDATE users SET suspended_at = COALESCE(suspended_at, ?) WHERE id = ?")
+    .prepare(
+      `UPDATE users SET suspended_at = COALESCE(suspended_at, ?)
+       WHERE id = ? AND deleted_at IS NULL`,
+    )
     .bind(now, userId)
     .run();
 
   return result.meta.changes === 1;
 }
 
-/** Clears a user's suspension. False when there is no such user. */
+/** Clears a user's suspension. False when there is no such user, or they are deleted. */
 export async function unsuspendUser(db: Db, userId: string): Promise<boolean> {
   const result = await db
-    .prepare("UPDATE users SET suspended_at = NULL WHERE id = ?")
+    .prepare("UPDATE users SET suspended_at = NULL WHERE id = ? AND deleted_at IS NULL")
     .bind(userId)
     .run();
 

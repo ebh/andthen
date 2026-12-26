@@ -1,5 +1,6 @@
 import { saveLastReadPassage, type ApiResult } from "../api/api";
 import { onLeavingApp } from "../platform/platformLeavingApp";
+import { onDataDeleted } from "./dataDeleted";
 import { onSessionEnd } from "./sessionToken";
 
 export interface LastReadPassage {
@@ -14,6 +15,7 @@ interface Environment {
   save: (storyId: string, passageId: string) => Promise<ApiResult<null>>;
   onLeavingApp: (listener: () => void) => void;
   onSessionEnd: (listener: () => void) => void;
+  onDataDeleted: (listener: () => void) => void;
 }
 
 export const SAVE_AFTER_MS = 2000;
@@ -43,11 +45,13 @@ export function createLastReadPassage(environment: Environment): LastReadPassage
   };
 
   environment.onLeavingApp(saveAll);
-  environment.onSessionEnd(() => {
+  const dropUnsaved = (): void => {
     clearTimeout(timer);
     timer = undefined;
     unsaved.clear();
-  });
+  };
+  environment.onSessionEnd(dropUnsaved);
+  environment.onDataDeleted(dropUnsaved);
 
   return {
     reach(storyId, passageId, storyPassageIds) {
@@ -80,4 +84,5 @@ export const lastReadPassage = createLastReadPassage({
   save: saveLastReadPassage,
   onLeavingApp,
   onSessionEnd,
+  onDataDeleted,
 });

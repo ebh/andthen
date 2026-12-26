@@ -391,6 +391,36 @@ describe("turning off", () => {
   });
 });
 
+describe("forgetting, once the Worker holds nothing", () => {
+  it("unsubscribes the browser and tells the Worker nothing", async () => {
+    const { alerts, subscription } = setUp({ permission: "granted", held: true });
+    await alerts.start();
+
+    await alerts.forget();
+
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(api.removePushSubscription).not.toHaveBeenCalled();
+    expect(alerts.getSnapshot()).toEqual({ type: "ready", on: false, busy: false, failed: false });
+  });
+
+  it("says so when the browser will not unsubscribe", async () => {
+    const { alerts } = setUp({ permission: "granted", held: true, unsubscribeResult: false });
+    await alerts.start();
+
+    await alerts.forget();
+
+    expect(alerts.getSnapshot()).toEqual({ type: "ready", on: true, busy: false, failed: true });
+  });
+
+  it("does nothing when alerts are not offered here", async () => {
+    const { alerts, environment } = setUp({ availability: "unavailable" });
+
+    await alerts.forget();
+
+    expect(environment.pushManager).not.toHaveBeenCalled();
+  });
+});
+
 describe("start, on every app load", () => {
   it("sends a subscription the browser holds to the Worker again and shows alerts on", async () => {
     const { alerts } = setUp({ permission: "granted", held: true });

@@ -5,8 +5,16 @@ import { focusInPlace } from "../../client/platform/platformFocus";
 import { primaryButton, secondaryButton } from "./buttonStyles";
 import { sectionTitleStyle } from "./textStyles";
 
-/** Side by side and equal on a phone, each as wide as its words on a wide screen. */
-const buttonWidth = { flex: "1 md:none", flexBasis: "0 md:auto" } as const;
+/**
+ * Side by side on a phone, and equal where both labels fit in half. Labels too long to share a
+ * line take a row each, Cancel first. On a wide screen each is as wide as its words.
+ */
+const buttonLayout = {
+  flex: "1 md:none",
+  flexBasis: "0 md:auto",
+  minW: "max-content",
+  textProps: { fontWeight: "600", textAlign: "center" },
+} as const;
 
 interface QuestionProps {
   open: boolean;
@@ -66,7 +74,7 @@ export function Question(props: QuestionProps) {
           </AlertDialog.Description>
           <XStack flexWrap="wrap" justify="flex-end" gap={10} mt={12}>
             <AlertDialog.Cancel asChild aria-label="Cancel">
-              <Button {...secondaryButton} {...buttonWidth}>
+              <Button {...secondaryButton} {...buttonLayout}>
                 Cancel
               </Button>
             </AlertDialog.Cancel>
@@ -80,7 +88,7 @@ export function Question(props: QuestionProps) {
             >
               <Button
                 {...primaryButton}
-                {...buttonWidth}
+                {...buttonLayout}
                 {...(destructive && isWeb && { bg: "error hover:error press:error focus:error" })}
               >
                 {agree}

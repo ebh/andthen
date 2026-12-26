@@ -3,6 +3,7 @@ import { createMiddleware } from "hono/factory";
 
 import {
   reportsQuerySchema,
+  type AuthorDeletedResponse,
   type RemovePassageResponse,
   type ReportsResponse,
   type UnauthorizedResponse,
@@ -72,6 +73,12 @@ export function moderationRoutes(deps: LeaveDeps): Hono<{ Bindings: Env }> {
   routes.post("/api/passages/:passageId/restore", requireModerator, async (c) => {
     const passageId = c.req.param("passageId");
     const story = await restorePassage(c.env.DB, passageId);
+    if (story === "author_deleted") {
+      console.log("Moderation", { action: "restore", id: passageId, outcome: "author_deleted" });
+      const body: AuthorDeletedResponse = { error: "author_deleted" };
+
+      return c.json(body, 409);
+    }
     done("restore", passageId, story !== null);
     tell(c, story);
 

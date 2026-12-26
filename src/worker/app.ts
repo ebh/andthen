@@ -13,6 +13,7 @@ import {
 } from "./http/http";
 import { newStoryId } from "./ids";
 import { selectPushSender } from "./push/push";
+import { selectClerkUserDeleter } from "./http/clerkUsers";
 import { selectSessionVerifier } from "./http/sessionToken";
 import { blockRoutes } from "./routes/blocks";
 import { storeAppPushTokenRoutes } from "./routes/storeAppPushTokens";
@@ -27,12 +28,13 @@ import { selectReportMailer } from "./moderation/reportMailer";
 import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
 import { suggestionRoutes } from "./routes/suggestions";
-import { userRoutes } from "./routes/users";
+import { userRoutes, type UserDeps } from "./routes/users";
 import { selectSuggestionProvider } from "./suggestions/select";
 
 export function createApp(
   deps: StoryDeps &
-    ReportDeps & {
+    ReportDeps &
+    UserDeps & {
       /** The oldest client API level to serve; tests raise it to exercise `client_outdated`. */
       minApiLevel?: number | undefined;
     },
@@ -83,4 +85,5 @@ export const app = createApp({
   pushSender: selectPushSender,
   sessionVerifier: selectSessionVerifier,
   reportMailer: selectReportMailer,
+  clerkUserDeleter: selectClerkUserDeleter,
 });

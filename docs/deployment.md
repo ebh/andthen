@@ -37,7 +37,7 @@ Raising it in `src/shared/apiLevel.ts` locks out every client below it: the next
 
 - **Never add a `_headers` rule that caches `/sw.js`.** Browsers would keep an old build. Cloudflare's default, `max-age=0, must-revalidate`, is what it needs.
 - **A missing file answers 200 with `index.html`,** because of the single-page fallback, so a broken deploy looks healthy. A build step that writes a file the app needs must fail when the file is missing, as `buildServiceWorker.ts` and `buildLegalPages.ts` do.
-- **The legal pages and the support page (`/support`) are static files,** not app routes, and need the network. `/support` is the support URL for the app store listings. `pnpm dev` does not serve the legal pages. The bare path `/legal` is a valid story ID.
+- **The legal pages, the support page (`/support`) and the page on deleting an account (`/delete-account`) are static files,** not app routes, and need the network. `/support` is the support URL for the app store listings. `/delete-account` says how to delete an account without first signing in to the app. `pnpm dev` does not serve the legal pages. The bare path `/legal` is a valid story ID.
 
 ## First-time Cloudflare setup
 
@@ -113,13 +113,22 @@ To set up the email, once:
 
 ## Clerk accounts
 
-Two Clerk instances serve the three setups: the development instance serves local and preview, and the production instance serves `app.andthen.page`. A fresh clone needs no Clerk setup, and its sign-ups land in the project's development instance. The Worker and the apps use no Clerk secret key; only the dev tools take one, the development instance's (`.dev.vars.example`).
+Two Clerk instances serve the three setups: the development instance serves local and preview, and the production instance serves `app.andthen.page`. A fresh clone needs no Clerk setup, and its sign-ups land in the project's development instance. The apps use no Clerk secret key. The Worker uses one for a single call, deleting the Clerk user of someone who deletes their account, and the dev tools take the development instance's (`.dev.vars.example`).
 
 | Key                                  | Development and preview                            | Production                                                                  |
 | ------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------- |
 | Publishable key, web                 | `.env`                                             | The variable `CLERK_PUBLISHABLE_KEY` on the GitHub `production` environment |
 | Publishable key, store apps          | `.env`                                             | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in the EAS `production` environment     |
 | Instance public key, `CLERK_JWT_KEY` | Local and `env.preview` `vars` in `wrangler.jsonc` | `env.production` `vars` in `wrangler.jsonc`                                 |
+
+**The secret key** is a Worker secret in each of `preview` and `production`, with that environment's instance selected in the Clerk dashboard, under API keys. Paste it at the prompt:
+
+```sh
+pnpm wrangler secret put CLERK_SECRET_KEY --env preview
+pnpm wrangler secret put CLERK_SECRET_KEY --env production
+```
+
+Without it, nobody signed in can delete their account: the request answers 500, nothing is deleted, and the Workers log names the missing secret. Deleting data without an account still works.
 
 First-time Clerk setup:
 
@@ -248,7 +257,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] A third window joins and skips the turn holder.
 - [ ] With "Notify me when it’s my turn" on in one window, another passes it the turn, and the push arrives.
 - [ ] `/legal/privacy-policy` and `/legal/privacy-policy/v1` load while signed out.
-- [ ] `/support` loads while signed out and shows `support@andthen.page`. If the file were missing, the app would answer there with a 200.
+- [ ] `/support` and `/delete-account` load while signed out and show `support@andthen.page`. If a file were missing, the app would answer there with a 200.
 - [ ] Sign in from the home page. The stories started before are still listed, and a second browser signed in to the same account lists them too. Sign out, and the list is empty.
 - [ ] Leave a window idle for a few minutes, then have the other write. The idle one still updates.
 - [ ] The Workers logs show no `internal_error`, "Turn push failed" or `Push to … answered` line.
@@ -295,6 +304,8 @@ AI_REMOTE=1 pnpm dev
 - **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.
 - **A report of a suggestion can carry made-up text,** because suggestions aren't stored. `SUGGESTION_REPORT_LIMIT` caps one user in one story, so someone who joins many stories, or clears cookies and joins again, can send more.
 - **A suspended anonymous user can come back** by clearing cookies or reinstalling the app, which makes them a new user.
+- **A suspended user can delete everything and come back,** with or without an account. Deleting clears the suspension with the rest, and nothing ties a later sign-up to it.
+- **An acceptance of the terms in flight while its sender deletes their data can leave a new user** with no name and no text.
 - **A store app push token is the only credential for it.** Anyone who holds one can replace it, delete it or push to that phone ([#278](https://github.com/ebh/andthen/issues/278)).
 - **`/api/health` runs a D1 query for any caller,** so a monitor can use it.
 - **The preview Worker is public and calls the real Workers AI.** Its database is its own, so it can't touch production stories.
@@ -306,13 +317,14 @@ AI_REMOTE=1 pnpm dev
 
 - **On Cloudflare's Free plan the app stops working rather than run up a bill.** Past the allowances of Workers, D1, Durable Objects and Workers AI, requests fail. A paid plan has no hard spending cap, so before moving to one, add a daily cap on all suggestion requests.
 - **The list of stories reads every story the user is in,** and pages only the response ([#134](https://github.com/ebh/andthen/issues/134)).
-- **`suggestion_requests` rows are never deleted.** The table needs a cleanup job before heavy use.
+- **Old `suggestion_requests` rows are not cleaned up;** they go only with their user's data. The table needs a cleanup job before heavy use.
 - **Preview's Clerk development instance is small.** It allows 100 users, and [100 emails and 20 text messages a month](https://clerk.com/docs/guides/development/testing/test-emails-and-phones). Past a limit, sign-up and sign-in can fail.
 
 ### What a person can lose
 
 - **Clearing cookies loses an anonymous user's stories.** The cookie is the only link between them. The stories stay, and the writer can come back only as a new participant, through an invite link.
 - **A story with no writers left is on no one's list.** Only someone who holds the link can reach it.
+- **A deletion that Clerk didn't finish leaves an account that signs in but can't write,** because our data has already gone. Pressing "Delete my account" again finishes it.
 - **A session lasts at most 7 days,** however active the user is. A longer one needs a paid Clerk plan.
 - **Hiding your email from Apple makes a separate account.** Clerk joins sign-ins by email address, and Apple's "Hide My Email" gives another one.
 - **An Apple Account with no email address probably can't sign in,** because both Clerk instances require one.

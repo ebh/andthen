@@ -11,6 +11,7 @@ import {
 import { jsonResponse, noContentResponse } from "../testing/testFixtures";
 import { setSessionSource } from "../services/sessionToken";
 import { BLOCKS_WAIT_LIMIT_MS } from "../services/blockList";
+import { tellDataDeleted } from "../services/dataDeleted";
 import { BlocksProvider, useBlocks } from "./useBlocks";
 
 afterEach(() => {
@@ -92,6 +93,25 @@ function openWithClerk(...replies: Response[]) {
 }
 
 describe("useBlocks", () => {
+  // Pins that someone with no account does not go on seeing the blocks of the data they deleted.
+  it("drops the list and loads it again once the user's data is deleted", async () => {
+    const { result, fetchMock } = openSignedOut(listOf(ben), listOf());
+    await waitFor(() => {
+      expect(result.current.blockIdFor(ben)).toBe("b1");
+    });
+
+    act(() => {
+      tellDataDeleted();
+    });
+
+    expect(result.current.status).toBe("loading");
+    expect(result.current.blockIdFor(ben)).toBeNull();
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+    expect(calls(fetchMock)).toHaveLength(2);
+  });
+
   it("throws outside a BlocksProvider", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 

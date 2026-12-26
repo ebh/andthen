@@ -18,10 +18,12 @@ import {
   topRoomFor,
   wordmarkPlace,
 } from "../../client/logic/storyLayout";
+import { dataDeletion } from "../../client/services/dataDeletion";
 import { createKeptValue } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
 import { onScreenReturn } from "../../client/services/screenReturn";
 import { onStoryStarted, storiesStarted } from "../../client/services/storyStart";
+import { DeleteData } from "../domain-components/DeleteData";
 import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
 import { SignInStatus } from "../domain-components/SignInStatus";
 import { secondaryButton } from "../shell/buttonStyles";
@@ -33,6 +35,7 @@ import { PageScroll } from "../shell/PageScroll";
 import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
+import { DataDeleted } from "./DataDeleted";
 
 /** How wide the page for someone with no stories runs on a desk. */
 const LANDING_WIDTH = 960;
@@ -53,6 +56,28 @@ onStoryStarted(() => {
 
 /** `/`: the reader's stories, or what the app is for someone who has none, and the way to start one. */
 export function Home() {
+  const deletion = useStore(dataDeletion);
+
+  // Above everything that changes with who is signed in, which signing out is about to do.
+  return deletion.type === "done" ? (
+    <DataDeleted account={deletion.account} apple={deletion.apple} />
+  ) : (
+    <>
+      <HomePage deletionShows={deletion.type !== "idle"} />
+      {/* Removed only as the reader goes to another page: what is above changes around it. */}
+      {isWeb && <YStack ref={noteLeftPage} />}
+    </>
+  );
+}
+
+// Outside the component, so that it runs as the marker comes and goes and not on each render.
+function noteLeftPage(marker: unknown): void {
+  if (marker === null) {
+    dataDeletion.markLeft();
+  }
+}
+
+function HomePage({ deletionShows }: { deletionShows: boolean }) {
   const layout = useStoryLayout();
   const navigation = useNavigation();
   const { isSignedIn } = useAccountSession();
@@ -93,7 +118,11 @@ export function Home() {
   if (desk && (loading || isNew)) {
     return (
       <PageScroll key={scrollKey}>
-        <Landing left={wordmarkPlace(layout).left} account={isNew && account(true)}>
+        <Landing
+          left={wordmarkPlace(layout).left}
+          account={isNew && account(true)}
+          settled={!loading}
+        >
           {loading ? (
             <LoadingStories />
           ) : (
@@ -166,10 +195,12 @@ export function Home() {
                   </YStack>
                 </>
               )}
-              {!desk && !loading && (
+              {/* A deletion causes loads, and must not leave the page while one runs. */}
+              {!desk && (!loading || deletionShows) && (
                 <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
                   {account(false)}
                   <ContactLink />
+                  <DeleteData settled={!loading} />
                 </YStack>
               )}
             </YStack>
@@ -182,6 +213,7 @@ export function Home() {
           <YStack mt="auto" gap="4" pb="6" shrink={0}>
             {account(false)}
             <ContactLink />
+            <DeleteData settled={!loading} />
           </YStack>
         </PageRail>
       )}
@@ -198,11 +230,12 @@ export function Home() {
 interface LandingProps {
   left: number;
   account: ReactNode;
+  settled: boolean;
   children: ReactNode;
 }
 
 /** A desk's page for someone with no stories, who has no use for a rail yet. */
-function Landing({ left, account, children }: LandingProps) {
+function Landing({ left, account, settled, children }: LandingProps) {
   return (
     <YStack bg="background" grow={1} pl={left} pr={left} pt={RAIL_TOP} pb="7">
       <XStack items="center" justify="space-between">
@@ -221,7 +254,10 @@ function Landing({ left, account, children }: LandingProps) {
       >
         {children}
       </YStack>
-      <ContactLink inline />
+      <YStack gap="4">
+        <ContactLink inline />
+        <DeleteData settled={settled} />
+      </YStack>
     </YStack>
   );
 }

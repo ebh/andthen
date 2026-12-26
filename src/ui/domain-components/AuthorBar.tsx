@@ -34,6 +34,7 @@ export function AuthorBar({
   const offer = blockOffer({
     authorId,
     authorName,
+    authorDeleted: passage.authorDeleted,
     myUserId,
     blockId: blocks.blockIdFor(authorId),
   });

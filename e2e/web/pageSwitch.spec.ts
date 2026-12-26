@@ -103,7 +103,7 @@ test.describe("a reader part way down the home page", () => {
   });
 });
 
-/** Opens a home page too long for its window, and scrolls it so that the story listed is at the top. */
+/** Opens a home page too long for its window, and scrolls it until the story listed is near the top. */
 async function scrolledHome(browser: Browser, names: { ana: string; ben: string }) {
   const storyId = await apiWriter().start(OPENING, names.ben);
   const page = await newWriter(browser, { width: PHONE.width, height: 400 });
@@ -111,6 +111,8 @@ async function scrolledHome(browser: Browser, names: { ana: string; ben: string 
   await openHome(page);
   const atTheTop = await storyInList(page).boundingBox();
   await storyInList(page).evaluate((link) => {
+    // Clear of the top bar: a click on a link under it scrolls the page before it lands.
+    link.style.scrollMarginTop = "80px";
     link.scrollIntoView({ block: "start" });
   });
   const left = await storyInList(page).boundingBox();

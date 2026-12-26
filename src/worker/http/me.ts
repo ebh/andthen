@@ -1,6 +1,11 @@
 import { DEVICE_TOKEN_HEADER, deviceTokenSchema } from "../../shared/deviceToken";
 import { readOfferedSubprotocols } from "../../shared/liveSubprotocol";
-import { hashBrowserToken, readDeviceToken, readOrIssueDeviceToken } from "./cookies";
+import {
+  hashBrowserToken,
+  hashClerkUserId,
+  readDeviceToken,
+  readOrIssueDeviceToken,
+} from "./cookies";
 import {
   createAccountUser,
   createAnonymousUser,
@@ -32,7 +37,7 @@ export interface VerifiedSession {
  * token that is present and bad.
  */
 export async function resolveMe(c: AppContext, deps: MeDeps): Promise<UserRow | null> {
-  const session = await verifiedSession(c, deps);
+  const session = await findSession(c, deps);
   if (session !== null) {
     return findUserByClerkUserId(c.env.DB, session.clerkUserId);
   }
@@ -43,18 +48,15 @@ export async function resolveMe(c: AppContext, deps: MeDeps): Promise<UserRow | 
 /**
  * The user making the request, created when there is none yet. A session token makes an account
  * user; no token makes an anonymous user and issues the browser token in a `Set-Cookie` header
- * when the browser has none. For writes that may start a person's history.
+ * when the browser has none. For writes that may start a person's history. Throws
+ * `invalid_session_token` for the session of a deleted account, which may still verify.
  */
 export async function requireOrCreateMe(c: AppContext, deps: MeDeps): Promise<UserRow> {
-  const session = await verifiedSession(c, deps);
+  const session = await findSession(c, deps);
   if (session !== null) {
     return (
       (await findUserByClerkUserId(c.env.DB, session.clerkUserId)) ??
-      createAccountUser(c.env.DB, {
-        id: newId(),
-        clerkUserId: session.clerkUserId,
-        createdAt: deps.now(),
-      })
+      newAccountUser(c, deps, session)
     );
   }
 
@@ -64,6 +66,24 @@ export async function requireOrCreateMe(c: AppContext, deps: MeDeps): Promise<Us
     (await findUserByBrowserTokenHash(c.env.DB, browserTokenHash)) ??
     createAnonymousUser(c.env.DB, { id: newId(), browserTokenHash, createdAt: deps.now() })
   );
+}
+
+async function newAccountUser(
+  c: AppContext,
+  deps: MeDeps,
+  { clerkUserId }: VerifiedSession,
+): Promise<UserRow> {
+  const user = await createAccountUser(c.env.DB, {
+    id: newId(),
+    clerkUserId,
+    clerkUserIdHash: await hashClerkUserId(clerkUserId),
+    createdAt: deps.now(),
+  });
+  if (user === null) {
+    throw new ApiError("invalid_session_token");
+  }
+
+  return user;
 }
 
 /**
@@ -81,7 +101,7 @@ export async function requireMe(c: AppContext, deps: MeDeps): Promise<UserRow> {
 
 /** The verified session token of a request that must be signed in; throws 401 when it has none. */
 export async function requireSession(c: AppContext, deps: MeDeps): Promise<VerifiedSession> {
-  const session = await verifiedSession(c, deps);
+  const session = await findSession(c, deps);
   if (session === null) {
     throw new ApiError("invalid_session_token", NO_TOKEN_CHALLENGE);
   }
@@ -102,8 +122,11 @@ export async function findDeviceUser(c: AppContext): Promise<UserRow | null> {
   return findUserByBrowserTokenHash(c.env.DB, await hashBrowserToken(token));
 }
 
-// Null when the request carries no session token. A token that is present and bad throws.
-async function verifiedSession(c: AppContext, deps: MeDeps): Promise<VerifiedSession | null> {
+/**
+ * The request's verified session token, or null when it carries none. A token that is present and
+ * bad throws `invalid_session_token`.
+ */
+export async function findSession(c: AppContext, deps: MeDeps): Promise<VerifiedSession | null> {
   const token = readSessionToken(c);
   if (token === null) {
     return null;

@@ -29,6 +29,11 @@ describe("blockOffer", () => {
       author: { ...ben, authorId: "u1", authorName: "Ana", blockId: null },
       offer: { type: "none" },
     },
+    {
+      title: "offers nothing on an author who deleted their data",
+      author: { ...ben, authorDeleted: true, blockId: null },
+      offer: { type: "none" },
+    },
   ])("$title", ({ author, offer }) => {
     expect(blockOffer(author)).toEqual(offer);
   });

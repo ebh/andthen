@@ -65,6 +65,9 @@ describe("departedWriters", () => {
     expect(departedWriters({ ...view, passages: [passage, { ...passage, id: "c2" }] })).toEqual([
       { userId: passage.authorId, displayName: "Sam", initials: "S" },
     ]);
+    expect(departedWriters({ ...view, passages: [{ ...passage, authorDeleted: true }] })).toEqual(
+      [],
+    );
     expect(departedWriters(viewOf([ME, OTHER], ME))).toEqual([]);
   });
 });

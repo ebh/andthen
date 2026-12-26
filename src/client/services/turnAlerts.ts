@@ -23,6 +23,11 @@ export interface TurnAlerts {
    * off, so a caller about to end the session can stop.
    */
   turnOff: () => Promise<boolean>;
+  /**
+   * Switches alerts off on this device without telling the Worker, for after the Worker has deleted
+   * all it held about the user.
+   */
+  forget: () => Promise<void>;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => TurnAlertsState;
 }
@@ -172,6 +177,16 @@ export function createTurnAlerts(environment: TurnAlertsEnvironment): TurnAlerts
     return unsubscribed;
   }
 
+  async function forget(): Promise<void> {
+    if (state.type !== "ready") {
+      return;
+    }
+
+    const held = await currentSubscription();
+    const off = held === undefined || (await held.unsubscribe().catch(() => false));
+    setReady({ on: !off, busy: false, failed: !off });
+  }
+
   async function subscribeAndSave(): Promise<boolean> {
     const key = publicKey ?? (await loadPublicKey());
     if (key === undefined) {
@@ -240,6 +255,7 @@ export function createTurnAlerts(environment: TurnAlertsEnvironment): TurnAlerts
     start,
     turnOn,
     turnOff,
+    forget,
     subscribe(listener) {
       listeners.add(listener);
 
@@ -289,11 +305,12 @@ export function useTurnAlerts(): {
   state: TurnAlertsState;
   turnOn: () => Promise<void>;
   turnOff: () => Promise<boolean>;
+  forget: () => Promise<void>;
 } {
   const alerts = browserTurnAlerts();
   const state = useSyncExternalStore(alerts.subscribe, alerts.getSnapshot);
 
-  return { state, turnOn: alerts.turnOn, turnOff: alerts.turnOff };
+  return { state, turnOn: alerts.turnOn, turnOff: alerts.turnOff, forget: alerts.forget };
 }
 
 function initialState(environment: TurnAlertsEnvironment): TurnAlertsState {

@@ -11,18 +11,23 @@ import {
   missingLegalDocumentAcceptances,
 } from "../../shared/legalDocuments";
 import { MERGE_ATTEMPTS } from "../config";
+import { isDeletedClerkUser } from "../db/deletionRepo";
 import {
   loadPerUserLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
 } from "../db/legalDocumentAcceptanceRepo";
 import * as userRepo from "../db/userRepo";
 import type { UserRow } from "../db/rows";
+import type { ClerkUserDeleter } from "../http/clerkUsers";
+import { expireBrowserToken, hashClerkUserId } from "../http/cookies";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
+import { eraseRequester } from "../stories/eraseRequester";
 import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
 import { leaveEveryStory } from "../stories/suspend";
 import {
   findDeviceUser,
+  findSession,
   requireMe,
   requireOrCreateMe,
   requireSession,
@@ -30,7 +35,11 @@ import {
   type MeDeps,
 } from "../http/me";
 
-export type UserDeps = MeDeps & LeaveDeps;
+export type UserDeps = MeDeps &
+  LeaveDeps & {
+    /** The deleter for this request's bindings, or null when they can't delete a Clerk user. */
+    clerkUserDeleter: (env: Env) => ClerkUserDeleter | null;
+  };
 
 export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
   const routes = new Hono<{ Bindings: Env }>();
@@ -44,9 +53,28 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
     const response: MeResponse = {
       displayName: me?.displayName ?? null,
       missingLegalDocumentAcceptances: missingLegalDocumentAcceptances(legalDocumentAcceptances),
+      // Someone signed in always has something to delete: the account itself.
+      holdsData: me !== null || (await findSession(c, deps)) !== null,
     };
 
     return c.json(response);
+  });
+
+  // Deletes what we hold of whoever asks. The Clerk user ID comes from the session and never from
+  // our row, so that a repeat still deletes the Clerk user once the row is empty.
+  routes.delete("/api/users/me", async (c) => {
+    const session = await findSession(c, deps);
+    const account =
+      session === null ? null : { session, deleteClerkUser: requireClerkUserDeleter(c, deps) };
+
+    await eraseRequester(c, deps, session);
+    expireBrowserToken(c);
+    // Our data is gone by now, so this answer asks for the call again.
+    if (account !== null && !(await account.deleteClerkUser(account.session.clerkUserId))) {
+      throw new ApiError("internal_error");
+    }
+
+    return c.body(null, 204);
   });
 
   // The body is checked before the user is looked up, so a refused request creates no user. Nothing
@@ -62,7 +90,7 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
 
     const me = await requireOrCreateMe(c, deps);
     const legalDocumentAcceptanceId = newId();
-    await saveLegalDocumentAcceptance(c.env.DB, {
+    const saved = await saveLegalDocumentAcceptance(c.env.DB, {
       id: legalDocumentAcceptanceId,
       userId: me.id,
       legalDocumentId,
@@ -70,6 +98,10 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
       storyId: null,
       acceptedAt: deps.now(),
     });
+    // They deleted their data after they were read.
+    if (!saved) {
+      throw new ApiError("not_found");
+    }
     const response: CreateLegalDocumentAcceptanceResponse = { legalDocumentAcceptanceId };
 
     c.header("Location", `/api/users/me/legal-document-acceptances/${legalDocumentAcceptanceId}`);
@@ -103,6 +135,16 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
   return routes;
 }
 
+// Asked before anything changes, so that an environment that can't finish a deletion starts none.
+function requireClerkUserDeleter(c: AppContext, deps: UserDeps): ClerkUserDeleter {
+  const deleter = deps.clerkUserDeleter(c.env);
+  if (deleter === null) {
+    throw new Error("CLERK_SECRET_KEY is not set, so nothing was deleted");
+  }
+
+  return deleter;
+}
+
 // Reads the device user afresh on each attempt, because a merge refuses a device user that was
 // named after it was read. Gives up with `stale_turn`, as a leave does, so the client calls again.
 async function addDeviceUser(
@@ -113,6 +155,9 @@ async function addDeviceUser(
 ): Promise<void> {
   if (attemptsLeft === 0) {
     throw new ApiError("stale_turn");
+  }
+  if (await isDeletedClerkUser(c.env.DB, await hashClerkUserId(clerkUserId))) {
+    throw new ApiError("invalid_session_token");
   }
 
   const deviceUser = await findDeviceUser(c);
@@ -140,14 +185,20 @@ async function attachAccount(
   // The account may be claimed between the lookup and the update; the update then writes nothing.
   if (
     accountUser === null &&
-    (await userRepo.attachAccount(c.env.DB, deviceUser.id, clerkUserId))
+    (await userRepo.attachAccount(
+      c.env.DB,
+      deviceUser.id,
+      clerkUserId,
+      await hashClerkUserId(clerkUserId),
+    ))
   ) {
     return true;
   }
 
   const holder = accountUser ?? (await userRepo.findUserByClerkUserId(c.env.DB, clerkUserId));
+  // Either user was deleted after it was read. The next attempt reads them again.
   if (holder === null) {
-    throw new Error("Account user missing after its claim was refused");
+    return false;
   }
 
   return mergeDeviceUserInto(c, deps, deviceUser, holder);
@@ -165,7 +216,7 @@ async function suspendBoth(
   const now = deps.now();
   await userRepo.suspendUser(c.env.DB, deviceUser.id, now);
   await userRepo.suspendUser(c.env.DB, accountUser.id, now);
-  await leaveEveryStory(c, deps, deviceUser.id, accountUser.id);
+  await leaveEveryStory(c, deps, deviceUser.id, { intoUserId: accountUser.id });
   await leaveEveryStory(c, deps, accountUser.id);
 }
 

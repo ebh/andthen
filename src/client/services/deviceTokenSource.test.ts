@@ -16,6 +16,11 @@ function fakeStore(initial: string | null) {
 
       return Promise.resolve();
     }),
+    remove: vi.fn<DeviceTokenStore["remove"]>(() => {
+      store.value = null;
+
+      return Promise.resolve();
+    }),
   };
 }
 
@@ -128,5 +133,20 @@ describe("createDeviceTokenSource", () => {
       expect(store.set).not.toHaveBeenCalled();
       expect(await source()).toBe(STORED);
     });
+  });
+});
+
+describe("forgetting the device token", () => {
+  it("removes it, and makes a new one the next time it is asked for", async () => {
+    const store = fakeStore(STORED);
+    const source = createDeviceTokenSource(store, countingBytes);
+    await source();
+
+    await source.forget();
+
+    expect(store.state.value).toBeNull();
+    const next = await source();
+    expect(next).not.toBe(STORED);
+    expect(store.state.value).toBe(next);
   });
 });

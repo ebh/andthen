@@ -10,6 +10,8 @@ export interface FakeClerk {
   userId: string | null;
   /** The primary email address of the signed-in user. */
   email: string | null;
+  /** The providers the signed-in user signs in with, such as `apple`. */
+  providers: readonly string[];
   getToken: (options?: { skipCache?: boolean }) => Promise<string | null>;
   signOut: (callback?: () => void) => Promise<void>;
   /** What `useSignIn().signIn` hands the email form; every call succeeds until a test says not. */
@@ -32,6 +34,7 @@ export const clerk: FakeClerk = {
   isSignedIn: false,
   userId: null,
   email: null,
+  providers: [],
   getToken: vi.fn<FakeClerk["getToken"]>(() => Promise.resolve(null)),
   signOut: vi.fn<FakeClerk["signOut"]>(() => Promise.resolve()),
   signInAttempt: {
@@ -69,6 +72,7 @@ export function resetClerk(): void {
   setSignedIn(false);
   clerk.userId = null;
   clerk.email = null;
+  clerk.providers = [];
   clerk.attemptIds = { signIn: undefined, signUp: undefined };
   clerk.signInAttempt.supportedFirstFactors = EMAIL_ACCOUNT_FACTORS;
   vi.mocked(clerk.getToken).mockReset().mockResolvedValue(null);
@@ -99,6 +103,7 @@ function currentSession(): ClerkSession | null | undefined {
 interface StubbedClerkClient extends ClerkClient, Pick<FakeClerk, "signOut"> {
   readonly loaded: boolean;
   readonly client: object;
+  readonly user: { id: string | null } | null;
 }
 
 const clerkClient: StubbedClerkClient = {
@@ -110,6 +115,9 @@ const clerkClient: StubbedClerkClient = {
   },
   get session() {
     return currentSession();
+  },
+  get user() {
+    return clerk.isSignedIn ? { id: clerk.userId } : null;
   },
   signOut: (callback) => clerk.signOut(callback),
   addListener(listener) {
@@ -138,7 +146,13 @@ export const clerkModule = {
   useClerk: () => clerkClient,
   useUser: () => ({
     isLoaded: clerk.isLoaded,
-    user: clerk.email === null ? null : { primaryEmailAddress: { emailAddress: clerk.email } },
+    user:
+      clerk.email === null
+        ? null
+        : {
+            primaryEmailAddress: { emailAddress: clerk.email },
+            externalAccounts: clerk.providers.map((provider) => ({ provider })),
+          },
   }),
   useSignIn: () => ({ signIn: clerk.signInAttempt }),
   useSignUp: () => ({ signUp: clerk.signUpAttempt }),

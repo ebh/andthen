@@ -72,11 +72,27 @@ export function browserTokenCookie(token: string, requestUrl: string): string {
   });
 }
 
-/** Only the hash is stored, so a leaked database can't be used to act as a participant. */
-export async function hashBrowserToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+/** Takes the device token cookie back from a browser. A store app keeps none. */
+export function expireBrowserToken(c: AppContext): void {
+  const { name, secure } = cookieSettings(c.req.url);
+  const cookie = generateCookie(name, "", {
+    httpOnly: true,
+    secure,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 0,
+  });
+  c.header("Set-Cookie", cookie, { append: true });
+}
 
-  return toHex(new Uint8Array(digest));
+/** Only the hash is stored, so a leaked database can't be used to act as a participant. */
+export function hashBrowserToken(token: string): Promise<string> {
+  return sha256Hex(token);
+}
+
+/** What is kept of a deleted account's Clerk user ID. */
+export function hashClerkUserId(clerkUserId: string): Promise<string> {
+  return sha256Hex(clerkUserId);
 }
 
 /**
@@ -89,6 +105,12 @@ function cookieSettings(requestUrl: string): CookieSettings {
   return protocol === "http:" && hostname === "localhost"
     ? { name: "andthen_bt", secure: false }
     : { name: "__Host-andthen_bt", secure: true };
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+
+  return toHex(new Uint8Array(digest));
 }
 
 function toHex(bytes: Uint8Array): string {

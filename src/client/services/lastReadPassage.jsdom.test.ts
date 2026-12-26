@@ -20,10 +20,12 @@ function reader() {
     .mockResolvedValue(SAVED);
   const leaving = new Array<() => void>();
   const sessionEnding = new Array<() => void>();
+  const dataDeleted = new Array<() => void>();
   const { reach } = createLastReadPassage({
     save,
     onLeavingApp: (listener) => leaving.push(listener),
     onSessionEnd: (listener) => sessionEnding.push(listener),
+    onDataDeleted: (listener) => dataDeleted.push(listener),
   });
 
   return {
@@ -40,6 +42,11 @@ function reader() {
     },
     signsOut: (): void => {
       for (const listener of sessionEnding) {
+        listener();
+      }
+    },
+    deletesData: (): void => {
+      for (const listener of dataDeleted) {
         listener();
       }
     },
@@ -159,6 +166,15 @@ describe("createLastReadPassage", () => {
     reach("aaaaa", "p1");
     await waits();
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("drops what it has not saved once the user's data is deleted", async () => {
+    const { reach, save, waits, deletesData } = reader();
+    reach("aaaaa", "p1");
+    deletesData();
+    await waits();
+
+    expect(save).not.toHaveBeenCalled();
   });
 });
 

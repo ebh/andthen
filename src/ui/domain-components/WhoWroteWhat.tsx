@@ -160,9 +160,11 @@ export function PassageList(props: PassageListProps) {
   const { onBlockChange, onReport } = props;
   const listed = passages.filter(({ authorId }) => writer === null || authorId === writer);
   const [first] = listed;
-  const offersWriterBlock = writer !== null && writer !== myUserId;
+  const offersWriterBlock = writer !== null && writer !== myUserId && first?.authorDeleted !== true;
   // Beside the story the names in the margin have the actions.
-  const saysHow = panel === null && listed.some(({ authorId }) => authorId !== myUserId);
+  const saysHow =
+    panel === null &&
+    listed.some(({ authorId, authorDeleted }) => authorId !== myUserId && authorDeleted !== true);
 
   return (
     <YStack gap={4} pt={offersWriterBlock ? 3 : 9} pb={8}>
@@ -179,7 +181,11 @@ export function PassageList(props: PassageListProps) {
           const picked = passage.id === pickedPassageId;
           // Beside the story, the margin's names have these.
           const actsHere = picked && panel !== "beside";
-          const offersBlock = actsHere && writer === null && passage.authorId !== myUserId;
+          const offersBlock =
+            actsHere &&
+            writer === null &&
+            passage.authorId !== myUserId &&
+            passage.authorDeleted !== true;
           const offersReport = actsHere && mayReport(passage, myUserId);
           const reportId = `report-${listedId(passage.id)}`;
 

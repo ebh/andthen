@@ -240,3 +240,17 @@ describe("sessionIsLoaded and onSessionLoaded", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe("gaveUpOnSignInState", () => {
+  it("is true only from the end of the wait until Clerk loads", async () => {
+    expect(sessionToken.gaveUpOnSignInState()).toBe(false);
+    const pending = sessionToken.getSessionToken();
+    await vi.advanceTimersByTimeAsync(SIGN_IN_STATE_WAIT_MS);
+    await pending;
+    expect(sessionToken.gaveUpOnSignInState()).toBe(true);
+
+    sessionToken.setSessionSource(source());
+
+    expect(sessionToken.gaveUpOnSignInState()).toBe(false);
+  });
+});

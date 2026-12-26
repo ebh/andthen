@@ -147,7 +147,7 @@ async function request(
     const hint = target.environment === "local" ? " Is `pnpm dev` running?" : "";
     throw new ModerateError(`Couldn’t reach ${target.origin}.${hint}`);
   }
-  if (response.status === 409 && triesLeft > 1) {
+  if (response.status === 409 && !path.endsWith("/restore") && triesLeft > 1) {
     return request(path, init, target, io, triesLeft - 1);
   }
   if (!response.ok) {
@@ -166,6 +166,9 @@ function refusal(status: number, path: string, environment: Environment): string
   }
   if (status === 404) {
     return `Nothing in ${environment} has that ID. \`pnpm moderate --env ${environment} reports\` lists the open reports.`;
+  }
+  if (status === 409 && path.endsWith("/restore")) {
+    return "Its author deleted their data, so there is no text to bring back.";
   }
   if (status === 409) {
     return "Not finished: some stories are left. Run the same command again.";

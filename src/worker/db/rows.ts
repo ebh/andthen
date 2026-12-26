@@ -32,7 +32,10 @@ export const storyRowSchema = z.intersection(
 );
 export type StoryRow = z.infer<typeof storyRowSchema>;
 
-/** A participant with their user's display name, which every participant's user has. */
+/**
+ * A participant with their user's display name, which every participant's user has, or the words
+ * that stand in for a deleted user's.
+ */
 export const participantRowSchema = participantsTableSchema
   .pick({ id: true, position: true, userId: true, leftAt: true, lastReadPassageId: true })
   .extend({ displayName: usersTableSchema.shape.displayName.unwrap() });
@@ -47,8 +50,9 @@ export const passageRowSchema = passagesTableSchema
   .extend({
     authorName: usersTableSchema.shape.displayName.unwrap(),
     startsParagraph: passagesTableSchema.shape.startsParagraph.transform((flag) => flag === 1),
-    // The story view carries the mark only on a removed passage.
+    // The story view carries each mark only where it applies.
     removed: flagSchema.transform((removed) => (removed ? true : undefined)),
+    authorDeleted: flagSchema.transform((deleted) => (deleted ? true : undefined)),
   });
 export type PassageRow = z.infer<typeof passageRowSchema>;
 

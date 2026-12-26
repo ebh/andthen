@@ -6,16 +6,18 @@ import type { NewStoreAppPushToken } from "./typeSchemas";
 
 /**
  * Stores an installed app's token for a user. A stored token is taken over: its owner is replaced,
- * because the same install signs in as someone else. `created_at` keeps its first value.
+ * because the same install signs in as someone else. `created_at` keeps its first value. Nothing
+ * is written for a deleted user.
  */
 export async function saveStoreAppPushToken(db: Db, input: NewStoreAppPushToken): Promise<void> {
   await db
     .prepare(
       `INSERT INTO store_app_push_tokens (token, user_id, created_at)
-       VALUES (?, ?, ?)
+       SELECT ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)
        ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id`,
     )
-    .bind(input.token, input.userId, input.createdAt)
+    .bind(input.token, input.userId, input.createdAt, input.userId)
     .run();
 }
 

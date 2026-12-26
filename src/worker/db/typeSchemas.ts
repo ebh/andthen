@@ -16,6 +16,7 @@ import {
 } from "./rows";
 import {
   blocksTableSchema,
+  deletedClerkUsersTableSchema,
   legalDocumentAcceptancesTableSchema,
   participantsTableSchema,
   passagesTableSchema,
@@ -144,9 +145,10 @@ const addParticipantInputSchema = z.object({
 });
 export type AddParticipantInput = z.infer<typeof addParticipantInputSchema>;
 
-const newAccountUserSchema = usersTableSchema
-  .pick({ id: true, createdAt: true })
-  .extend({ clerkUserId: usersTableSchema.shape.clerkUserId.unwrap() });
+const newAccountUserSchema = usersTableSchema.pick({ id: true, createdAt: true }).extend({
+  clerkUserId: usersTableSchema.shape.clerkUserId.unwrap(),
+  clerkUserIdHash: deletedClerkUsersTableSchema.shape.clerkUserIdHash,
+});
 export type NewAccountUser = z.infer<typeof newAccountUserSchema>;
 
 const newAnonymousUserSchema = usersTableSchema
@@ -239,3 +241,17 @@ const reportsPageSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type ReportsPage = z.infer<typeof reportsPageSchema>;
+
+const deletedClerkUserSchema = deletedClerkUsersTableSchema.pick({
+  clerkUserIdHash: true,
+  deletedOn: true,
+});
+export type DeletedClerkUser = z.infer<typeof deletedClerkUserSchema>;
+
+const erasureSchema = z.object({
+  userId: usersTableSchema.shape.id,
+  now: z.number(),
+  /** Null for a user with no account. */
+  deletedClerkUser: deletedClerkUserSchema.nullable(),
+});
+export type Erasure = z.infer<typeof erasureSchema>;

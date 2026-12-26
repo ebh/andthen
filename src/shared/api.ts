@@ -104,8 +104,10 @@ export const passageViewSchema = z.object({
   text: z.string(),
   startsParagraph: z.boolean(),
   createdAt: timestampSchema,
-  /** The passage was removed for breaking the rules, and `text` is empty. */
+  /** The passage was removed, and `text` is empty. */
   removed: z.boolean().optional(),
+  /** The author deleted their data: `authorName` only stands in for a name, and they can't be blocked. */
+  authorDeleted: z.boolean().optional(),
 });
 export type PassageView = z.infer<typeof passageViewSchema>;
 
@@ -155,6 +157,8 @@ export type CreateLegalDocumentAcceptanceResponse = z.infer<
 export const meResponseSchema = z.object({
   displayName: z.string().nullable(),
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
+  /** There is something of the user's to delete. An older Worker omits it. */
+  holdsData: z.boolean().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

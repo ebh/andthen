@@ -11,6 +11,9 @@ export const storyAfterSignIn = {
   keep(storyId: string): void {
     tabStorage.write(KEY, storyId);
   },
+  forget(): void {
+    tabStorage.write(KEY, "");
+  },
   /** Called once the story is open again. A sign-in with Google opens the sign-in page twice before that. */
   clear(storyId: string): void {
     if (tabStorage.read(KEY) === storyId) {

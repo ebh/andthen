@@ -121,6 +121,24 @@ export function fetchMe(): Promise<ApiResult<MeResponse>> {
   return call("/api/users/me", { method: "GET" }, meResponseSchema);
 }
 
+/**
+ * Deletes everything we hold about the requester, and their account when they are signed in.
+ * `stale_turn` asks for the call again, and so does any failure but `not_found`: a device token that
+ * names nobody, whose stories may be in an account.
+ *
+ * `maySend` is asked with the token each send would carry, null for none. What it refuses is not
+ * sent, and answers as a request that never arrived. A token not had within `tokenLimitMs` counts
+ * as none; a request that was sent has no limit.
+ */
+export function deleteMyData(
+  maySend: (sessionToken: string | null) => boolean,
+  tokenLimitMs: number,
+): Promise<ApiResult<null>> {
+  return call("/api/users/me", { method: "DELETE" }, noBodySchema, maySend, (options) =>
+    tokenWithin(tokenLimitMs, getSessionToken(options)),
+  );
+}
+
 export function fetchStory(storyId: string): Promise<ApiResult<StoryView>> {
   return call(storyPath(storyId), { method: "GET" }, storyViewSchema);
 }
@@ -250,11 +268,17 @@ const noBodySchema = z.null();
 const anyErrorBodySchema = z.object({ error: z.string() });
 
 // A token that expired between being fetched and arriving is rejected once; a fresh one fixes it.
-async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<ApiResult<T>> {
-  const token = await getSessionToken();
+async function call<T>(
+  path: string,
+  init: Init,
+  schema: z.ZodType<T>,
+  maySend: (sessionToken: string | null) => boolean = () => true,
+  readToken: typeof getSessionToken = getSessionToken,
+): Promise<ApiResult<T>> {
+  const token = await readToken();
   // Sent without a token, it would be answered for someone else: a list of blocks that is empty, and so
   // a blocked author's text on the page.
-  if (token === null && currentSession() !== null) {
+  if ((token === null && currentSession() !== null) || !maySend(token)) {
     return { ok: false, failure: { type: "network" } };
   }
 
@@ -263,13 +287,27 @@ async function call<T>(path: string, init: Init, schema: z.ZodType<T>): Promise<
     return result;
   }
 
-  const fresh = await getSessionToken({ fresh: true });
+  const fresh = await readToken({ fresh: true });
   if (fresh !== null) {
-    return send(path, init, schema, fresh);
+    return maySend(fresh)
+      ? send(path, init, schema, fresh)
+      : { ok: false, failure: { type: "network" } };
   }
 
   // Someone is still signed in, so the token had only expired and Clerk is out of reach.
   return currentSession() === null ? result : { ok: false, failure: { type: "network" } };
+}
+
+async function tokenWithin(limitMs: number, token: Promise<string | null>): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, limitMs, null);
+  });
+  try {
+    return await Promise.race([token, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function send<T>(

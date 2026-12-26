@@ -77,10 +77,6 @@ describe("Home", () => {
     ]);
     expect(screen.getByText("Already have stories?")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    expect(screen.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
-      "href",
-      "mailto:support@andthen.page",
-    );
     // Nothing is held of a first visitor, so there is nothing to offer to delete.
     expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
   });
@@ -154,10 +150,6 @@ describe("Home", () => {
     const user = userEvent.setup();
 
     const action = await screen.findByRole("button", { name: "Delete my data" });
-    // Last on the page: after the way to write to us.
-    expect(
-      screen.getByRole("link", { name: "support@andthen.page" }).compareDocumentPosition(action),
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await user.click(action);
     const asked = await question("Delete your data?");
     expect(

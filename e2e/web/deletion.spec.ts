@@ -72,30 +72,3 @@ test("on a small phone, a failed deletion leaves its retry in view", async ({ na
   await expect(ana.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
   await expect(ana.getByText("Couldn’t finish deleting.")).toBeInViewport({ ratio: 1 });
 });
-
-test("on a desk, a failed deletion with no stories left stands apart from the contact line", async ({
-  names,
-  browser,
-}) => {
-  const ana = await newWriter(browser, DESKTOP);
-  await startStory(ana, names.ana, "The kettle boiled in an empty house.");
-  await ana.route("**/api/users/me", (route) =>
-    route.request().method() === "DELETE"
-      ? route.fulfill({ status: 500, json: { error: "internal_error" } })
-      : route.continue(),
-  );
-  // Someone who left their only story: nothing to list, and still data to delete.
-  await ana.route("**/api/stories", (route) =>
-    route.fulfill({ json: { stories: [], nextCursor: null } }),
-  );
-
-  await ana.goto("/");
-  await ana.getByRole("button", { name: "Delete my data" }).click();
-  await ana.getByRole("alertdialog").getByRole("button", { name: "Delete my data" }).click();
-
-  const message = ana.getByText("Couldn’t finish deleting.");
-  await expect(message).toBeVisible();
-  const above = await ana.getByRole("link", { name: "support@andthen.page" }).boundingBox();
-  const below = await message.boundingBox();
-  expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
-});

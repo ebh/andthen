@@ -138,27 +138,37 @@ describe("Settings", () => {
     ).toBeInTheDocument();
   });
 
-  // Pins that the policies need nothing from the server, and that Back from one is back to here.
+  // Pins that the way to write to us and the policies need nothing from the server, and that Back from a
+  // policy is back to here.
   it.each([
     ["a phone", 390, 844],
     ["a desk", 1280, 800],
-  ])("links to the policies in the same tab on %s, whatever else fails", async (_on, w, h) => {
-    setViewport(w, h);
-    fetchMock.mockResolvedValue(fails());
-    renderPage(<Settings />);
-    await suggestions().findByRole("alert");
+  ])(
+    "links to the contact address, and to the policies in the same tab, on %s, whatever else fails",
+    async (_on, w, h) => {
+      setViewport(w, h);
+      fetchMock.mockResolvedValue(fails());
+      renderPage(<Settings />);
+      await suggestions().findByRole("alert");
 
-    const policies = within(screen.getByRole("group", { name: "Privacy and terms" }));
-    const links = policies.getAllByRole("link");
-    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Privacy policy", "/legal/privacy-policy"],
-      ["Terms of service", "/legal/terms-of-service"],
-    ]);
-    links.forEach((link) => {
-      expect(link).not.toHaveAttribute("target");
-    });
-    expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
-  });
+      const help = within(screen.getByRole("group", { name: "Help" }));
+      expect(help.getByText("Questions or feedback?")).toBeInTheDocument();
+      expect(help.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
+        "href",
+        "mailto:support@andthen.page",
+      );
+      const policies = within(screen.getByRole("group", { name: "Privacy and terms" }));
+      const links = policies.getAllByRole("link");
+      expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["Privacy policy", "/legal/privacy-policy"],
+        ["Terms of service", "/legal/terms-of-service"],
+      ]);
+      links.forEach((link) => {
+        expect(link).not.toHaveAttribute("target");
+      });
+      expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
+    },
+  );
 
   // Pins the place of someone who uses a keyboard: the policy is another page, so leaving for it
   // takes this one away.

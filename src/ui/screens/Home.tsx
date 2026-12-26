@@ -29,7 +29,6 @@ import { DeleteData } from "../domain-components/DeleteData";
 import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
 import { SignInStatus } from "../domain-components/SignInStatus";
 import { secondaryButton } from "../shell/buttonStyles";
-import { ContactLink } from "../shell/ContactLink";
 import { PageBar, usePageBarRoom } from "../shell/PageBar";
 import { PageDock } from "../shell/PageDock";
 import { PageRail } from "../shell/PageRail";
@@ -215,7 +214,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
                 {!desk && (!loading || deletionShows) && (
                   <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
                     {account(false)}
-                    <ContactLink />
                     <DeleteData settled={!loading} />
                   </YStack>
                 )}
@@ -229,7 +227,6 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
           <XStack shrink={0}>{start}</XStack>
           <YStack mt="auto" gap="4" pb="6" shrink={0}>
             {account(false)}
-            <ContactLink />
             <DeleteData settled={!loading} />
           </YStack>
         </PageRail>
@@ -267,10 +264,7 @@ function Landing({ left, settled, children }: LandingProps) {
       >
         {children}
       </YStack>
-      <YStack gap="4">
-        <ContactLink inline />
-        <DeleteData settled={settled} />
-      </YStack>
+      <DeleteData settled={settled} />
     </YStack>
   );
 }

@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { tellDataDeleted } from "../../client/services/dataDeleted";
@@ -205,6 +206,21 @@ describe("Settings in a store app", () => {
     await waitFor(() => {
       expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^You’ve stopped/));
     });
+  });
+
+  // Pins that the address can be read off the row, for a phone with no mail app to open.
+  it("opens a message to the contact address, which the row shows", async () => {
+    const open = vi.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    fetchMock.mockResolvedValueOnce(says(false));
+    renderPage(<Settings />);
+
+    expect(screen.getByText("support@andthen.page")).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Questions or feedback? support@andthen.page" }));
+
+    expect(open).toHaveBeenCalledExactlyOnceWith("mailto:support@andthen.page");
+    open.mockRestore();
   });
 
   it("opens the policies in the app", async () => {

@@ -35,7 +35,7 @@ import {
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { useState, type ReactNode } from "react";
-import { useWindowDimensions } from "react-native";
+import { Linking, useWindowDimensions } from "react-native";
 import { Theme, useTheme } from "tamagui";
 
 import { useStore } from "../../client/hooks/useStore";
@@ -312,21 +312,56 @@ function pressRow(background: string) {
 
 /** A row that opens a legal page, in a browser over the app. */
 export function SettingsLegalLink({ id, label }: { id: LegalDocumentId; label: string }) {
+  return (
+    <LeavingRow
+      label={label}
+      onPress={() => {
+        openLegalPage?.(legalPageAddress(id));
+      }}
+    />
+  );
+}
+
+/** The published contact address, under what it is for. It opens a new message in the mail app. */
+export function SettingsMailLink({ label, address }: { label: string; address: string }) {
+  return (
+    <LeavingRow
+      label={label}
+      detail={address}
+      onPress={() => {
+        void Linking.openURL(`mailto:${address}`);
+      }}
+    />
+  );
+}
+
+interface LeavingRowProps {
+  label: string;
+  /** Said under the label, more quietly. */
+  detail?: string;
+  onPress: () => void;
+}
+
+/** A row that opens something outside the app. */
+function LeavingRow({ label, detail, onPress }: LeavingRowProps) {
   const theme = useTheme();
 
   return (
     <Button
-      onPress={() => {
-        openLegalPage?.(legalPageAddress(id));
-      }}
+      onPress={onPress}
       modifiers={[
         ...pressRow(theme.background.val),
-        accessibilityLabel(label),
+        accessibilityLabel(detail === undefined ? label : `${label} ${detail}`),
         accessibilityAddTraits(["isLink"]),
       ]}
     >
       <HStack modifiers={[contentShape(shapes.rectangle())]}>
-        <Text modifiers={[...ROW_TEXT, foregroundStyle(theme.color.val)]}>{label}</Text>
+        <VStack alignment="leading" spacing={2}>
+          <Text modifiers={[...ROW_TEXT, foregroundStyle(theme.color.val)]}>{label}</Text>
+          {detail !== undefined && (
+            <Text modifiers={[NOTE_FONT, foregroundStyle(theme.muted.val)]}>{detail}</Text>
+          )}
+        </VStack>
         <Spacer />
         <Image
           systemName="arrow.up.right"

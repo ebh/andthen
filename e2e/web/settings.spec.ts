@@ -138,6 +138,7 @@ for (const [size, viewport] of Object.entries({
       "Terms of service",
       "Try again",
       "Your stories",
+      "support@andthen.page",
     ]);
     const different = all.flatMap((one) => all.map((other) => ({ one, other })));
     for (const { one, other } of different) {

@@ -1,5 +1,14 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { Button, H2, H3, Paragraph, XStack, YStack, type TamaguiTextElement } from "tamagui";
+import {
+  Anchor,
+  Button,
+  H2,
+  H3,
+  Paragraph,
+  XStack,
+  YStack,
+  type TamaguiTextElement,
+} from "tamagui";
 
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { notesText, type SettingsGroupContent } from "../../client/logic/settingsGroup";
@@ -13,11 +22,14 @@ import { buttonTextStyle, secondaryButton } from "./buttonStyles";
 import { LegalLink } from "./LegalLink";
 import { noteSettingsLeft } from "./SettingsLink";
 import { SimplePage } from "./SimplePage";
-import { bodyTextStyle, noteStyle, pageTitleStyle } from "./textStyles";
+import { bodyTextStyle, linkStyle, noteStyle, pageTitleStyle } from "./textStyles";
 
 const TITLE = "Settings";
 const NAMES_WIDTH = 208;
 const TEXT_WIDTH = 504;
+/** The room above the words of a link that stands by itself, and how much of it a phone has a use for. */
+const LINK_ROOM = 12;
+const LINK_ROOM_USED = 6;
 
 /** The settings, in groups. `SettingsPage.native.tsx` draws the platform's own list in the store apps. */
 export function SettingsPage({ children }: { children: ReactNode }) {
@@ -122,7 +134,9 @@ export function SettingsGroup({
           </XStack>
         )}
         {/* A link's room for a finger would push its words out of line with what is above or beside them. */}
-        {children !== undefined && <YStack mt={phone ? -6 : -12}>{children}</YStack>}
+        {children !== undefined && (
+          <YStack mt={phone ? -LINK_ROOM_USED : -LINK_ROOM}>{children}</YStack>
+        )}
       </YStack>
     </YStack>
   );
@@ -251,5 +265,19 @@ export function SettingsLegalLink({ id, label }: { id: LegalDocumentId; label: s
         }}
       />
     </XStack>
+  );
+}
+
+/** The published contact address, under what it is for. It opens a new message in the mail app. */
+export function SettingsMailLink({ label, address }: { label: string; address: string }) {
+  const phone = useStoryLayout().kind === "phone";
+
+  return (
+    <YStack items="flex-start" pt={phone ? LINK_ROOM_USED : LINK_ROOM}>
+      <Paragraph {...bodyTextStyle}>{label}</Paragraph>
+      <Anchor href={`mailto:${address}`} {...linkStyle} py="3">
+        {address}
+      </Anchor>
+    </YStack>
   );
 }

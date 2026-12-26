@@ -1,8 +1,10 @@
 import { useState } from "react";
 
-import { giveSuggestionConsent, requestSuggestions } from "../api/api";
+import { requestSuggestions } from "../api/api";
 import { consentNotSaved, suggestionsOutcome, type SuggestionsState } from "../logic/suggestions";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "../services/requestLimit";
+import { currentSession } from "../services/sessionToken";
+import { agreeToSuggestions, suggestionsWereRefused } from "../services/suggestionsSetting";
 import type { ReportReason } from "../../shared/api";
 import {
   useSuggestionReport,
@@ -82,7 +84,7 @@ export function useSuggestions(
     const saving: SuggestionsState = { type: "consent", saving: true, error: null };
     setAsked({ inFlight: null, state: saving });
     void (async () => {
-      const result = await resultWithin(STORY_WAIT_LIMIT_MS, giveSuggestionConsent());
+      const result = await resultWithin(STORY_WAIT_LIMIT_MS, agreeToSuggestions());
       const after: SuggestionsState = result.ok
         ? { type: "loading" }
         : { type: "consent", saving: false, error: consentNotSaved(result.failure) };
@@ -115,11 +117,15 @@ export function useSuggestions(
     const request = {};
     setAsked({ inFlight: request, state: { type: "loading" } });
     void (async () => {
+      const session = currentSession();
       const outcome = suggestionsOutcome(
         await resultWithin(SUGGESTIONS_WAIT_LIMIT_MS, requestSuggestions(storyId)),
       );
       if (outcome.refetch) {
         heard.onTurnLost();
+      }
+      if (outcome.state.type === "consent") {
+        suggestionsWereRefused(session);
       }
       // Closed, or the turn has passed since: the reply is neither shown nor announced.
       const isShown = await new Promise<boolean>((resolve) => {

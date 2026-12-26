@@ -1,4 +1,3 @@
-import { fetchMe } from "../api/api";
 import { createLatestRequest } from "../logic/latestRequest";
 import { onDeviceUserAdded } from "./account";
 import { onDataDeleted } from "./dataDeleted";
@@ -6,6 +5,7 @@ import { createKeptValue } from "./keptValue";
 import { onSessionChange } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { onStoryStarted } from "./storyStart";
+import { fetchMeForSetting } from "./suggestionsSetting";
 
 const kept = createKeptValue<boolean>();
 
@@ -40,7 +40,7 @@ export function createHeldData(onReturn: (listener: () => void) => () => void): 
   function ask(): void {
     const isLatest = latest.start();
     void (async () => {
-      const result = await fetchMe();
+      const result = await fetchMeForSetting();
       if (isLatest() && result.ok) {
         const holds = result.value.holdsData === true;
         kept.keep(holds);

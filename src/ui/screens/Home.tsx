@@ -35,6 +35,7 @@ import { PageDock } from "../shell/PageDock";
 import { PageRail } from "../shell/PageRail";
 import { PageScroll } from "../shell/PageScroll";
 import { RouteButtonLink } from "../shell/RouteButtonLink";
+import { SettingsLink } from "../shell/SettingsLink";
 import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
 import { DataDeleted } from "./DataDeleted";
@@ -145,6 +146,7 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
             pointerEvents="box-none"
           >
             {isNew && account(true)}
+            <SettingsLink />
           </XStack>
         )}
         {landing ? (
@@ -233,8 +235,8 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
         </PageRail>
       )}
       {isWeb && !desk && (
-        <PageBar hidden={false} wide={!phone} alone>
-          {null}
+        <PageBar hidden={false} wide={!phone} alone endsInText>
+          <SettingsLink />
         </PageBar>
       )}
       {phone && !loading && <PageDock>{start}</PageDock>}

@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,7 @@ import { YourStoriesLink as NativeYourStoriesLink } from "./YourStoriesLink.nati
 interface StandInScreenProps {
   name: string;
   options: object;
+  children?: ReactNode;
   dangerouslySingular?: (name: string, params: { storyId: string }) => string;
 }
 
@@ -20,10 +22,12 @@ const sharedPages = vi.hoisted(
   () => new Map<string, (name: string, params: { storyId: string }) => string>(),
 );
 const stack = vi.hoisted((): { listeners: object } => ({ listeners: {} }));
+const navigate = vi.hoisted(() => vi.fn<(path: string) => void>());
 const openNotifiedStory = vi.hoisted(() => vi.fn<() => void>());
 
 vi.mock("expo-router", () => ({
   Slot: () => <p>the routed page</p>,
+  useRouter: () => ({ navigate }),
   Stack: Object.assign(
     ({ children, screenListeners }: { children: ReactNode; screenListeners: object }) => {
       stack.listeners = screenListeners;
@@ -31,14 +35,23 @@ vi.mock("expo-router", () => ({
       return <>{children}</>;
     },
     {
-      Screen: ({ name, options, dangerouslySingular: pageFor }: StandInScreenProps) => {
+      Screen: ({ name, options, children, dangerouslySingular: pageFor }: StandInScreenProps) => {
         screens.set(name, options);
         if (pageFor !== undefined) {
           sharedPages.set(name, pageFor);
         }
 
-        return null;
+        return children === undefined ? null : <header aria-label={name}>{children}</header>;
       },
+      Toolbar: Object.assign(({ children }: { children: ReactNode }) => <>{children}</>, {
+        Button: ({
+          accessibilityLabel,
+          onPress,
+        }: {
+          accessibilityLabel: string;
+          onPress: () => void;
+        }) => <button aria-label={accessibilityLabel} onClick={onPress} />,
+      }),
     },
   ),
 }));
@@ -75,10 +88,26 @@ describe("app navigation", () => {
       headerBackTitle: "Your stories",
     });
     expect(screens.get("sign-in")).toMatchObject({ title: "Sign in" });
+    expect(screens.get("settings")).toMatchObject({
+      title: "Settings",
+      headerBackTitle: "Your stories",
+    });
     expect(screens.get("+not-found")).toMatchObject({
       title: "",
       headerBackTitle: "Your stories",
     });
+  });
+
+  it("opens Settings from the home page's header, and from no other", async () => {
+    renderPage(<NativeAppNavigator />);
+
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.getByRole("banner", { name: "index" })).toContainElement(
+      screen.getByRole("button", { name: "Settings" }),
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Settings" }));
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/settings");
   });
 
   // Pins that opening one story from another, by a link or a notification, does not stack pages. The

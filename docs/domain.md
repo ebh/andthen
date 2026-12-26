@@ -15,7 +15,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Author:** the user who wrote a passage. For who shares in a story's copyright, see Passage author.
 - **Contributor:** a user who has made at least one contribution of any kind. The last contributor is the participant whose user made the most recent contribution; the turn passes over them.
 - **Suggestion:** an AI-written passage offered to the turn holder. It only fills the text box; the participant decides what to send.
-- **Suggestion consent:** a user's yes to sending story text to the AI. Only a yes is kept.
+- **Suggestion consent:** a user's yes to sending story text to the AI, which they can withdraw. Only a yes is kept.
 - **Content filter:** the check on text before it is saved or shown. It covers passages, openings, display names and suggestions.
 - **Report:** a participant telling us that a passage or a suggestion breaks the rules. The author is not told.
 

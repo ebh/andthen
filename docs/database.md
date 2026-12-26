@@ -497,17 +497,17 @@ One row per user, found by the hash of its device token or by its Clerk user ID.
 
 ### Columns
 
-| Column                  | Type    | Required | Default | Description                                                                                                                                          |
-| ----------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                    | TEXT    | yes      |         | Opaque ID of the user.                                                                                                                               |
-| `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                                     |
-| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                                      |
-| `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                              |
-| `display_name`          | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                                                   |
-| `display_name_key`      | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.                               |
-| `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                                |
-| `suggestion_consent_at` | INTEGER | no       |         | When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times.              |
-| `deleted_at`            | INTEGER | no       |         | When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story. |
+| Column                  | Type    | Required | Default | Description                                                                                                                                                     |
+| ----------------------- | ------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                    | TEXT    | yes      |         | Opaque ID of the user.                                                                                                                                          |
+| `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                                                |
+| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                                                 |
+| `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                                         |
+| `display_name`          | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                                                              |
+| `display_name_key`      | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.                                          |
+| `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                                           |
+| `suggestion_consent_at` | INTEGER | no       |         | When the user agreed to send story text to the AI, in epoch ms; null until they have, and again once they withdraw. A merge keeps the earlier of the two times. |
+| `deleted_at`            | INTEGER | no       |         | When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story.            |
 
 ### Indexes
 

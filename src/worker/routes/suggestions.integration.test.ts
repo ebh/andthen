@@ -26,6 +26,7 @@ import { createFakePushSender } from "../testing/fakePushSender";
 import { gateLoads } from "../testing/gatedDb";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
+const CONSENT_PATH = "/api/users/me/suggestion-consent";
 const HOUR = SUGGESTION_WINDOW_MS;
 const MINUTE = 60 * 1000;
 
@@ -181,9 +182,9 @@ describe("POST /api/stories/:storyId/suggestions", () => {
   });
 
   describe("suggestion consent", () => {
-    // Pins that no story text leaves for the model, and no quota is used, before the yes. Nothing
-    // else stands between a new writer's press and the provider.
-    it("refuses a turn holder who has not agreed, then answers them once they have", async () => {
+    // Pins that no story text leaves for the model, and no quota is used, before the yes or after
+    // it is withdrawn. Nothing else stands between a writer's press and the provider.
+    it("answers a turn holder only while their yes stands, from agreeing to withdrawing and back", async () => {
       clock.now = T0;
       const [ana, ben] = [newBrowser(), newBrowser()];
       const storyId = await createStory(ana, nameInTest("Ana"), "Opening line.");
@@ -205,6 +206,22 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       expect(await consentOf(testEnv.env.DB, benId)).toEqual([{ at: T0 }]);
       expect((await ask(ben, storyId)).status).toBe(200);
       expect(seen).toEqual(["Opening line."]);
+
+      const withdrawn = await ben.delete(CONSENT_PATH);
+      const again = await ben.delete(CONSENT_PATH);
+      const afterwards = await ask(ben, storyId);
+
+      expect([withdrawn.status, again.status]).toEqual([204, 204]);
+      expect(await consentOf(testEnv.env.DB, benId)).toEqual([{ at: null }]);
+      expect(await readError(afterwards)).toBe("suggestion_consent_missing");
+      expect(await requestCount(benId)).toBe(1);
+      expect(seen).toEqual(["Opening line."]);
+
+      clock.now = T0 + 2 * MINUTE;
+      await giveSuggestionConsent(ben);
+
+      expect(await consentOf(testEnv.env.DB, benId)).toEqual([{ at: T0 + 2 * MINUTE }]);
+      expect((await ask(ben, storyId)).status).toBe(200);
     });
 
     it("keeps nothing for a browser with no user, or for a body with fields", async () => {
@@ -212,11 +229,13 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       const { ben, benId } = await twoPersonStory();
       const before = await consentOf(testEnv.env.DB, benId);
 
-      const noUser = await stranger.put("/api/users/me/suggestion-consent", {});
-      const fields = await ben.put("/api/users/me/suggestion-consent", { consent: true });
+      const noUser = await stranger.put(CONSENT_PATH, {});
+      const withdrawnByNoUser = await stranger.delete(CONSENT_PATH);
+      const fields = await ben.put(CONSENT_PATH, { consent: true });
 
       expect(noUser.status).toBe(404);
       expect(await readError(noUser)).toBe("not_found");
+      expect(await readError(withdrawnByNoUser)).toBe("not_found");
       expect(stranger.cookies.size).toBe(0);
       expect(fields.status).toBe(400);
       expect(await consentOf(testEnv.env.DB, benId)).toEqual(before);

@@ -116,7 +116,7 @@ export const usersTableSchema = z
     }),
     suggestionConsentAt: countSchema.nullable().meta({
       description:
-        "When the user first agreed to send story text to the AI, in epoch ms; null until they have. A merge keeps the earlier of the two times.",
+        "When the user agreed to send story text to the AI, in epoch ms; null until they have, and again once they withdraw. A merge keeps the earlier of the two times.",
     }),
     deletedAt: countSchema.nullable().meta({
       description:

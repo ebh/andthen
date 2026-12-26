@@ -25,6 +25,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                                   |
 | `POST /api/users/me/legal-document-acceptances`          | 201 `{legalDocumentAcceptanceId}`     | Anyone. Creates the user. See "Legal document acceptances".                                                                    |
 | `PUT /api/users/me/suggestion-consent`                   | 204                                   | Any user; 404 when the caller is none. An empty body. Safe to repeat.                                                          |
+| `DELETE /api/users/me/suggestion-consent`                | 204                                   | Any user; 404 when the caller is none. Safe to repeat.                                                                         |
 | `GET /api/users/me/blocks`                               | 200 `{blocks: [{id, blockedUserId}]}` | Anyone; no user gets an empty list. See "Blocking".                                                                            |
 | `POST /api/users/me/blocks`                              | 201 `{blockId}`, or 200 for a repeat  | Any user. 404 when the caller is no user, or `blockedUserId` is none or a deleted one.                                         |
 | `DELETE /api/users/me/blocks/:blockId`                   | 204                                   | The user who holds the block; anyone else gets 404.                                                                            |
@@ -216,7 +217,7 @@ A create, a join and a passage pass their text to the content filter before anyt
 - **The limit is `SUGGESTION_LIMIT` per participant, so per story,** in any rolling hour. A person with a new cookie who joins again gets a fresh limit, and old `suggestion_requests` rows are not cleaned up.
 - **A request takes its place before the model is called** and gives it back only when the call threw. Output that can't be used and a timeout may have been billed, so they keep it.
 - **Each suggestion passes the content filter,** so one to three are sent. When it refuses them all, the answer is `ai_unavailable` and the place stays taken.
-- **Story text goes to the model only after suggestion consent,** else the answer is 403 `suggestion_consent_missing`. It is checked after the turn and before the quota and the model. Only a yes is stored, once, with `PUT /api/users/me/suggestion-consent`. It covers every story.
+- **Story text goes to the model only after suggestion consent,** else the answer is 403 `suggestion_consent_missing`. It is checked after the turn and before the quota and the model. Only a yes is stored, with `PUT /api/users/me/suggestion-consent`, and `DELETE` on the same path clears it. It covers every story.
 - **The story is untrusted input.** It goes to the model inside tags it can't forge (`src/worker/suggestions/prompt.ts`).
 
 ## Live updates

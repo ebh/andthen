@@ -121,6 +121,16 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
     return c.body(null, 204);
   });
 
+  routes.delete("/api/users/me/suggestion-consent", async (c) => {
+    const me = await requireMe(c, deps);
+    // A merge can delete the device user after it was read.
+    if (!(await userRepo.withdrawSuggestionConsent(c.env.DB, me.id))) {
+      throw new ApiError("not_found");
+    }
+
+    return c.body(null, 204);
+  });
+
   // The client calls this after sign-in and again on every load while signed in, so an
   // interrupted merge finishes on the next call. Every step below is safe to repeat.
   routes.put("/api/users/me/account", async (c) => {

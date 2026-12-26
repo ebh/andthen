@@ -281,7 +281,7 @@ describe("Story", () => {
     // A full story stays full: the page says so, and offers a new one in place of the join.
     await user.click(screen.getByRole("button", { name: "Agree and join" }));
 
-    expect(await screen.findByRole("heading", { name: "This story is full" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "This story is full" })).toHaveFocus();
     expect(screen.getByRole("alert")).toHaveTextContent(/^It has 50 writers/);
     expect(screen.queryByRole("button", { name: "Agree and join" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();

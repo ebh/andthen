@@ -89,6 +89,9 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
         opening={load.opening}
         openingAuthorId={load.openingAuthorId}
         openingIsMine={load.openingIsMine}
+        openingRemoved={load.openingRemoved}
+        suspended={load.suspended}
+        participantId={load.participantId}
         needsCopyrightTerms={load.needsCopyrightTerms}
         replacesStory={wasOpen}
         refreshFailed={load.refreshFailed}

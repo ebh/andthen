@@ -18,6 +18,7 @@
     "src/shared/apiLevel.ts",
     "src/shared/deviceToken.ts",
     "src/shared/legalDocuments.ts",
+    "src/shared/moderationApi.ts",
     "src/shared/validation.ts"
   ],
   "exclude": ["testkit/**/*.test.ts"]

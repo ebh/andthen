@@ -27,6 +27,7 @@
     "stryker": "stryker run",
     "stryker:changed": "node tools/verify/strykerChanged.ts",
     "check:release-export": "node tools/verify/checkReleaseExport.ts",
+    "moderate": "node tools/moderate/moderate.ts",
     "legal:check": "node tools/verify/checkLegalVersions.ts",
     "icons": "node tools/build/renderIcons.ts",
     "postinstall": "node tools/build/renderIcons.ts",

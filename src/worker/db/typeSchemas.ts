@@ -7,6 +7,7 @@ import {
   indexRowSchema,
   myStoryRowSchema,
   participantRowSchema,
+  reportDetailsRowSchema,
   passageRowSchema,
   storyPassageRowSchema,
   storyRowSchema,
@@ -19,6 +20,7 @@ import {
   participantsTableSchema,
   passagesTableSchema,
   pushSubscriptionsTableSchema,
+  reportsTableSchema,
   storeAppPushTokensTableSchema,
   storiesTableSchema,
   suggestionRequestsTableSchema,
@@ -201,3 +203,29 @@ const databaseDocInputSchema = z.object({
   tableSql: z.array(tableSqlRowSchema),
 });
 export type DatabaseDocInput = z.infer<typeof databaseDocInputSchema>;
+
+const newReportSchema = reportsTableSchema
+  .pick({ id: true, reporterId: true, storyId: true, reason: true, createdAt: true })
+  .extend({ passageId: passagesTableSchema.shape.id });
+export type NewReport = z.infer<typeof newReportSchema>;
+
+const createdReportSchema = z.object({
+  /** The report's ID: the existing report's when the passage was already reported. */
+  id: reportsTableSchema.shape.id,
+  created: z.boolean(),
+});
+export type CreatedReport = z.infer<typeof createdReportSchema>;
+
+const reportsPageQuerySchema = z.object({
+  limit: z.number(),
+  /** The last report of the previous page; null for the first page. */
+  after: z.string().nullable(),
+});
+export type ReportsPageQuery = z.infer<typeof reportsPageQuerySchema>;
+
+const reportsPageSchema = z.object({
+  reports: z.array(reportDetailsRowSchema),
+  /** Null on the last page. */
+  nextCursor: z.string().nullable(),
+});
+export type ReportsPage = z.infer<typeof reportsPageSchema>;

@@ -22,6 +22,7 @@ describe("joinOutcome", () => {
 
   it.each<[string, ApiFailure, boolean]>([
     ["story_full", { type: "rejected", status: 409, code: "story_full" }, false],
+    ["user_suspended", { type: "rejected", status: 403, code: "user_suspended" }, false],
     ["stale_turn", { type: "rejected", status: 409, code: "stale_turn" }, true],
     ["a network failure", { type: "network" }, true],
     [

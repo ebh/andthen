@@ -37,6 +37,18 @@ describe("withStoryShown", () => {
     });
   });
 
+  it("says that the opening was removed", () => {
+    const passages = theirTurn.passages.map((passage) => ({
+      ...passage,
+      text: "",
+      removed: true,
+    }));
+
+    const list = withStoryShown(stories, "mine1", { ...theirTurn, passages });
+
+    expect(list[1]).toMatchObject({ opening: "", openingRemoved: true });
+  });
+
   it("moves a story to the top once it is the reader's turn", () => {
     const list = withStoryShown(stories, "wait1", myTurn);
 

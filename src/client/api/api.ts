@@ -37,6 +37,9 @@ import {
   type StoryView,
   type TextNotAllowedErrorBody,
   type SuggestionsResponse,
+  createReportResponseSchema,
+  type CreateReportRequest,
+  type CreateReportResponse,
 } from "../../shared/api";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { storeAppPushTokenIdOf } from "../../shared/storeAppPushTokenId";
@@ -59,6 +62,7 @@ export type ApiFailure =
       type: "not_participant";
       opening: string;
       openingAuthorId: string;
+      openingRemoved?: boolean | undefined;
       writerNames: readonly string[];
     }
   // An error body whose code this build doesn't know, from a newer Worker.
@@ -73,6 +77,9 @@ export type ApiFailure =
       opening: string;
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
+      openingRemoved?: boolean | undefined;
+      /** Whether the writer may not rejoin because they are suspended. */
+      suspended?: boolean | undefined;
       /** Whether rejoining needs the copyright terms accepted for this story. */
       needsCopyrightTerms: boolean;
     };
@@ -207,6 +214,13 @@ export function listBlocks(): Promise<ApiResult<BlocksResponse>> {
   return call("/api/users/me/blocks", { method: "GET" }, blocksResponseSchema);
 }
 
+export function reportPassage(
+  storyId: string,
+  request: CreateReportRequest,
+): Promise<ApiResult<CreateReportResponse>> {
+  return call(`/api/stories/${storyId}/reports`, postJson(request), createReportResponseSchema);
+}
+
 /** A new block answers 201 and a repeat 200, both with the block's ID, so any success counts. */
 export function blockUser(request: BlockUserRequest): Promise<ApiResult<BlockUserResponse>> {
   return call("/api/users/me/blocks", postJson(request), blockUserResponseSchema);
@@ -314,17 +328,25 @@ async function send<T>(
           opening,
           openingAuthorId,
           openingIsMine,
+          openingRemoved: data.openingRemoved,
+          suspended: data.suspended,
           needsCopyrightTerms,
         },
       };
     }
 
     if ("writerNames" in data) {
-      const { opening, openingAuthorId, writerNames } = data;
+      const { opening, openingAuthorId, openingRemoved, writerNames } = data;
 
       return {
         ok: false,
-        failure: { type: "not_participant", opening, openingAuthorId, writerNames },
+        failure: {
+          type: "not_participant",
+          opening,
+          openingAuthorId,
+          openingRemoved,
+          writerNames,
+        },
       };
     }
 

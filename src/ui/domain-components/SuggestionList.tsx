@@ -1,6 +1,7 @@
 import { Button, Paragraph, Spinner, YStack } from "tamagui";
 
 import type { SuggestionsState } from "../../client/logic/suggestions";
+import { TextWithLinks } from "../shell/TextWithLinks";
 import { secondaryButton } from "../shell/buttonStyles";
 import { noteStyle } from "../shell/textStyles";
 
@@ -28,7 +29,7 @@ export function SuggestionList({ state, draft, inSheet, onPick, onRetry }: Sugge
     return (
       <YStack gap={10} items="flex-start">
         <Paragraph role="alert" color="error" {...noteStyle}>
-          {state.message}
+          <TextWithLinks>{state.message}</TextWithLinks>
         </Paragraph>
         <Button {...secondaryButton} onPress={onRetry}>
           Try again

@@ -205,6 +205,7 @@ describe("storyRepo", () => {
         id: "sj-ben",
         displayName: "Sjben",
         displayNameKey: "sjben",
+        suspendedAt: null,
       });
     });
   });

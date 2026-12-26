@@ -27,6 +27,14 @@ export function notifyRoom(c: AppContext, storyId: string, saved: TurnState): vo
   c.executionCtx.waitUntil(sendNotification(c.env.STORY_ROOM, saved.turnVersion, timer));
 }
 
+/**
+ * Tells a story's open pages that what they show changed while its turn did not, so the room's
+ * timer is left alone.
+ */
+export function refreshRoom(c: AppContext, storyId: string, turnVersion: number): void {
+  c.executionCtx.waitUntil(sendRefresh(c.env.STORY_ROOM, storyId, turnVersion));
+}
+
 const SUBPROTOCOL_HEADER = "Sec-WebSocket-Protocol";
 
 /**
@@ -66,5 +74,17 @@ async function sendNotification(
     await rooms.getByName(timer.storyId).notify({ version: turnVersion }, timer);
   } catch (error) {
     console.error("StoryRoom notify failed", error);
+  }
+}
+
+async function sendRefresh(
+  rooms: Env["STORY_ROOM"],
+  storyId: string,
+  turnVersion: number,
+): Promise<void> {
+  try {
+    await rooms.getByName(storyId).refresh({ version: turnVersion });
+  } catch (error) {
+    console.error("StoryRoom refresh failed", error);
   }
 }

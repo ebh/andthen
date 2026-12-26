@@ -40,7 +40,12 @@ describe("userRepo", () => {
       createdAt: 1,
     });
 
-    expect(created).toEqual({ id: "u1", displayName: null, displayNameKey: null });
+    expect(created).toEqual({
+      id: "u1",
+      displayName: null,
+      displayNameKey: null,
+      suspendedAt: null,
+    });
     expect(await findUserByBrowserTokenHash(db, "h1")).toEqual(created);
     expect(await findUserByBrowserTokenHash(db, "unknown")).toBeNull();
   });
@@ -54,10 +59,30 @@ describe("userRepo", () => {
       createdAt: 2,
     });
 
-    expect(second).toEqual({ id: "first", displayName: null, displayNameKey: null });
+    expect(second).toEqual({
+      id: "first",
+      displayName: null,
+      displayNameKey: null,
+      suspendedAt: null,
+    });
     const stored = await db.prepare("SELECT id FROM users WHERE browser_token_hash = 'race'").all();
     expect(stored.results).toEqual([{ id: "first" }]);
   });
+
+  async function insertReport(
+    id: string,
+    reporterId: string,
+    passageId: string | null,
+    status: "open" | "closed" = "open",
+  ) {
+    await db
+      .prepare(
+        `INSERT INTO reports (id, reporter_id, story_id, passage_id, reason, status, created_at)
+         VALUES (?, ?, (SELECT story_id FROM passages WHERE id = ?), ?, 'other', ?, 0)`,
+      )
+      .bind(id, reporterId, passageId ?? "o-mr-author", passageId, status)
+      .run();
+  }
 
   describe("mergeUserInto", () => {
     it("moves the passages and keeps the account user's name, freeing the device user's", async () => {
@@ -149,6 +174,60 @@ describe("userRepo", () => {
         { legalDocumentId: "terms-of-service", version: 1 },
       ]);
       expect((await findUserByDisplayNameKey(db, "quin"))?.id).toBe("m4-account");
+    });
+
+    it("moves the merged-away user's reports, and drops one of a passage both reported", async () => {
+      await userWhoStarted(db, "mr-author", "mra01", "Rex");
+      const device = await insertedUser(db, "mr-device");
+      await insertUser(db, "mr-account");
+      await insertReport("mr-moved", "mr-device", null);
+      await insertReport("mr-dropped", "mr-device", "o-mr-author");
+      await insertReport("mr-kept", "mr-account", "o-mr-author");
+
+      expect(await mergeUserInto(db, device, "mr-account")).toBe(true);
+
+      const reports = await db
+        .prepare(
+          "SELECT id, reporter_id AS reporterId FROM reports WHERE id LIKE 'mr-%' ORDER BY id",
+        )
+        .all();
+      expect(reports.results).toEqual([
+        { id: "mr-kept", reporterId: "mr-account" },
+        { id: "mr-moved", reporterId: "mr-account" },
+      ]);
+    });
+
+    // Pins that a merge never takes a report off the owner's list.
+    it.each([
+      { open: "device", tag: "kd" },
+      { open: "account", tag: "ka" },
+    ])("keeps the open report when the $open user's is the open one", async ({ open, tag }) => {
+      await userWhoStarted(db, `${tag}-author`, `${tag}001`, `Rex ${tag}`);
+      const device = await insertedUser(db, `${tag}-device`);
+      await insertUser(db, `${tag}-account`);
+      const passageId = `o-${tag}-author`;
+      await insertReport(
+        `${tag}-by-device`,
+        device.id,
+        passageId,
+        open === "device" ? "open" : "closed",
+      );
+      await insertReport(
+        `${tag}-by-account`,
+        `${tag}-account`,
+        passageId,
+        open === "account" ? "open" : "closed",
+      );
+
+      await mergeUserInto(db, device, `${tag}-account`);
+
+      const reports = await db
+        .prepare("SELECT id, reporter_id AS reporterId, status FROM reports WHERE passage_id = ?")
+        .bind(passageId)
+        .all();
+      expect(reports.results).toEqual([
+        { id: `${tag}-by-${open}`, reporterId: `${tag}-account`, status: "open" },
+      ]);
     });
 
     describe("blocks", () => {

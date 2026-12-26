@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { rejoinStory } from "../api/api";
 import { joinOutcome } from "../logic/joinOutcome";
-import { describeFailure } from "../logic/messages";
+import { describeFailure, isSuspensionRefusal } from "../logic/messages";
 import { lacksLegalDocumentAcceptance } from "../logic/termsOfService";
+import { updateThen } from "../platform/platformCommit";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 
@@ -15,6 +16,8 @@ interface RejoinControl {
   rejoined: boolean;
   error: string | null;
   full: boolean;
+  /** Whether the rejoin was refused because the user is suspended. */
+  suspended: boolean;
   /** Whether the copyright terms came onto the page after the terms of service were accepted. */
   copyrightTermsAppeared: boolean;
 }
@@ -29,6 +32,8 @@ interface RejoinStory {
   onTermsMissing: () => void;
   /** Called when a write is refused for one even though it has just been given. */
   onTermsRefusedAgain: () => void;
+  /** Called once `suspended` is on the page. */
+  onSuspended: () => void;
 }
 
 export function useRejoin({
@@ -37,10 +42,12 @@ export function useRejoin({
   onRejoined,
   onTermsMissing,
   onTermsRefusedAgain,
+  onSuspended,
 }: RejoinStory): RejoinControl {
   const [error, setError] = useState<string | null>(null);
   const [rejoining, setRejoining] = useState(false);
   const [full, setFull] = useState(false);
+  const [suspended, setSuspended] = useState(false);
   const [rejoined, setRejoined] = useState(false);
   const [refusedForCopyrightTerms, setRefusedForCopyrightTerms] = useState(false);
   // Whether the page showed the copyright terms when the writer last pressed the button.
@@ -93,6 +100,13 @@ export function useRejoin({
         return;
       }
 
+      if (isSuspensionRefusal(outcome.failure)) {
+        updateThen(() => {
+          setSuspended(true);
+        }, onSuspended);
+        onRejoined();
+        return;
+      }
       setFull(!outcome.canRetry);
       setError(describeFailure(outcome.failure, FAILURE_MESSAGES));
     })();
@@ -109,6 +123,7 @@ export function useRejoin({
     rejoined,
     error,
     full,
+    suspended,
     copyrightTermsAppeared: needsCopyrightTerms && refusedForCopyrightTerms,
   };
 }

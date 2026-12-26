@@ -137,3 +137,11 @@ export function turnOrderState(view: StoryView, currentPosition: number): TurnSt
     turnStartedAt: 0,
   };
 }
+
+/** A reader reports only another writer’s passage, and not one already removed. */
+export function mayReport(
+  passage: { authorId: string; removed?: boolean | undefined },
+  readerId: string,
+): boolean {
+  return passage.authorId !== readerId && passage.removed !== true;
+}

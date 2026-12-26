@@ -25,6 +25,7 @@ describe("isStoryOutOfDate", () => {
     ["a rejected not_your_turn", rejected("not_your_turn"), true],
     ["a rejected not_participant", rejected("not_participant"), true],
     ["a refused session", rejected("invalid_session_token"), true],
+    ["a suspended writer", rejected("user_suspended"), true],
     [
       "left_story",
       {

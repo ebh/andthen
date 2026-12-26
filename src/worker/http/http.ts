@@ -52,11 +52,17 @@ export class ApiError extends Error {
   }
 }
 
+/** What `left_story` sends, each part there but the marks that only apply at times. */
+type LeftStoryDetails = Required<
+  Omit<LeftStoryErrorBody, "error" | "openingRemoved" | "suspended">
+> &
+  Pick<LeftStoryErrorBody, "openingRemoved" | "suspended">;
+
 /** Thrown for a browser that left the story, with what its page needs to offer the way back. */
 export class LeftStoryError extends Error {
-  readonly details: Required<Omit<LeftStoryErrorBody, "error">>;
+  readonly details: LeftStoryDetails;
 
-  constructor(details: Required<Omit<LeftStoryErrorBody, "error">>) {
+  constructor(details: LeftStoryDetails) {
     super("left_story");
     this.details = details;
   }
@@ -101,6 +107,7 @@ const ERROR_STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   already_joined: 409,
   left_story: 403,
   cannot_block_self: 400,
+  user_suspended: 403,
   client_outdated: 426,
   invalid_session_token: 401,
   no_one_to_skip_to: 409,

@@ -52,13 +52,18 @@ export async function requireParticipant(
     throw strangerError();
   }
   if (me.leftAt !== null) {
-    const opening = await loadOpening(c.env.DB, loaded.story.id);
+    const [opening, user] = await Promise.all([
+      loadOpening(c.env.DB, loaded.story.id),
+      resolveMe(c, deps),
+    ]);
     throw new LeftStoryError({
       participantId: me.id,
       displayName: me.displayName,
       opening: opening.text,
       openingAuthorId: opening.authorId,
       openingIsMine: opening.authorId === me.userId,
+      ...(opening.removed && { openingRemoved: true }),
+      ...(user !== null && user.suspendedAt !== null && { suspended: true }),
       missingLegalDocumentAcceptances: await missingStoryLegalDocumentAcceptances(
         c.env.DB,
         me.userId,

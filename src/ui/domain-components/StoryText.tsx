@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { H2, Paragraph, Text, XStack, YStack, isWeb, useTheme } from "tamagui";
 
-import { hiddenPassageText, onOneLine } from "../../client/logic/blockMessages";
+import {
+  REMOVED_PASSAGE_TEXT,
+  hiddenPassageText,
+  onOneLine,
+} from "../../client/logic/blockMessages";
 import {
   hiddenReason,
   isBlockPending,
@@ -41,6 +45,7 @@ export interface StoryTextProps {
   onReveal: (passageId: string, blockId: string | null) => void;
   lit: { passageIds: readonly string[]; flashCount: number };
   onBlockChange: (passage: PassageView) => void;
+  onReport: (passage: PassageView, openerId: string) => void;
   markRef: (node: unknown) => void;
   onStoreAppLinesPlaced: () => void;
   now: number;
@@ -62,6 +67,7 @@ interface PassageProps extends RowProps {
 type ShownPassage =
   | { type: "text"; passage: PassageView }
   | { type: "waiting"; passage: PassageView }
+  | { type: "removed"; passage: PassageView }
   | { type: "hidden"; passage: PassageView; reason: HiddenReason };
 
 const PARAGRAPH_GAP = 32;
@@ -97,7 +103,7 @@ function Row(props: RowProps) {
   const { row, first, wide, places, blocks, myUserId, revealedPassages, markRef } = props;
   const shown = row.passages.map((passage) =>
     isRevealed(revealedPassages, passage.id, blocks.blockIdFor(passage.authorId))
-      ? asText(passage)
+      ? revealedPassage(passage)
       : asShown(passage, blocks, myUserId),
   );
 
@@ -146,6 +152,7 @@ function Passage(props: PassageProps) {
   const { shown, separated, blocks, onReveal } = props;
   const { passage } = shown;
   const textScale = useFontScale();
+  const highlight = useTheme().highlight.val;
 
   return (
     <>
@@ -159,6 +166,21 @@ function Passage(props: PassageProps) {
           color="muted"
         >
           …
+        </Text>
+      )}
+      {shown.type === "removed" && (
+        // Takes focus where the passage would, such as after a jump to it from the list.
+        <Text
+          id={pieceId(passage.id)}
+          tabIndex={-1}
+          outlineStyle="none"
+          rounded={3}
+          bg={litColour(highlight, highlightStrength(props, passage.id))}
+        >
+          <ObscuredPassage
+            label={onOneLine(REMOVED_PASSAGE_TEXT, textScale)}
+            webAccessibleName={REMOVED_PASSAGE_TEXT}
+          />
         </Text>
       )}
       {shown.type === "hidden" && (
@@ -183,11 +205,10 @@ const ROUNDS_EACH_LINE = { boxDecorationBreak: "clone" } as const;
 const TAKES_ITS_OWN_DIRECTION = { unicodeBidi: "plaintext" } as const;
 
 function PassageText(props: PassageProps) {
-  const { shown, wide, lit, pickedPassageId, onPick, pointedAt, onPointAt } = props;
+  const { shown, wide, lit, pickedPassageId, onPick, onPointAt } = props;
   const { passage } = shown;
   const highlight = useTheme().highlight.val;
   const picked = pickedPassageId === passage.id;
-  const isPointedAt = pointedAt.includes(passage.id);
 
   return (
     <Text
@@ -197,7 +218,7 @@ function PassageText(props: PassageProps) {
       outlineStyle="none"
       rounded={3}
       {...(isWeb && { style: { ...ROUNDS_EACH_LINE, ...TAKES_ITS_OWN_DIRECTION } })}
-      bg={litColour(highlight, picked ? 1 : isPointedAt ? 0.5 : 0)}
+      bg={litColour(highlight, highlightStrength(props, passage.id))}
       onPress={(event) => {
         event.stopPropagation();
         if (!textIsSelected()) {
@@ -229,6 +250,15 @@ function PassageText(props: PassageProps) {
   );
 }
 
+/** Full for the picked passage, and half under the pointer. */
+function highlightStrength({ pickedPassageId, pointedAt }: RowProps, passageId: string): number {
+  if (pickedPassageId === passageId) {
+    return 1;
+  }
+
+  return pointedAt.includes(passageId) ? 0.5 : 0;
+}
+
 function LitText({ children }: { children: string }) {
   const still = useStore(reduceMotion);
   const [fade] = useState(() => createFade(still));
@@ -247,10 +277,14 @@ function LitText({ children }: { children: string }) {
 }
 
 function asShown(passage: PassageView, blocks: BlocksValue, myUserId: string): ShownPassage {
+  if (passage.removed === true) {
+    return { type: "removed", passage };
+  }
+
   const { authorId } = passage;
   const blockId = blocks.blockIdFor(authorId);
   if (!isObscured(blocks.status, blockId, authorId === myUserId, blocks.vouchesFor(authorId))) {
-    return asText(passage);
+    return { type: "text", passage };
   }
 
   return isBlockPending(blocks.status, blockId)
@@ -262,12 +296,16 @@ function drawnText(shown: ShownPassage): string {
   if (shown.type === "waiting") {
     return "…";
   }
+  if (shown.type === "removed") {
+    return storeAppLabel(REMOVED_PASSAGE_TEXT);
+  }
 
   return shown.type === "hidden"
     ? storeAppLabel(hiddenPassageText(shown.passage.authorName, shown.reason))
     : shown.passage.text;
 }
 
-function asText(passage: PassageView): ShownPassage {
-  return { type: "text", passage };
+/** A passage the reader chose to see may have been removed since. */
+function revealedPassage(passage: PassageView): ShownPassage {
+  return { type: passage.removed === true ? "removed" : "text", passage };
 }

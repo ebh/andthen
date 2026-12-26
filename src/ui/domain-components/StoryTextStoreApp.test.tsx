@@ -38,6 +38,7 @@ function storyProps(props: Partial<StoryTextProps>): StoryTextProps {
     onReveal: () => undefined,
     lit: { passageIds: [], flashCount: 0 },
     onBlockChange: () => undefined,
+    onReport: () => undefined,
     markRef: () => undefined,
     onStoreAppLinesPlaced: () => undefined,
     now: 1,

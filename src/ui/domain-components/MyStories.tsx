@@ -71,6 +71,7 @@ export function MyStories({
                       text={story.opening}
                       authorId={story.openingAuthorId}
                       isMine={story.openingIsMine === true}
+                      removed={story.openingRemoved}
                     />
                   </Paragraph>
                 </YStack>

@@ -38,6 +38,7 @@ export function openingAndWriters({
   return {
     opening: opening.text,
     openingAuthorId: opening.authorId,
+    ...(opening.removed && { openingRemoved: true }),
     writerNames: loaded.activeParticipants.map(({ displayName }) => displayName),
   };
 }

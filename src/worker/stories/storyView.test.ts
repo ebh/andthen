@@ -117,6 +117,7 @@ describe("openingAndWriters", () => {
     text: "Once upon a time.",
     startsParagraph: true,
     createdAt: 0,
+    removed: undefined,
   };
 
   // Pins what a stranger may see: nothing past the opening, and nobody who has left.
@@ -139,5 +140,17 @@ describe("openingAndWriters", () => {
     expect(() => openingAndWriters({ loaded: waiting, passages: [] })).toThrow(
       "Story abc12 has no passages",
     );
+  });
+
+  it("marks an opening that was removed", () => {
+    const loaded = { ...waiting, activeParticipants: [ben] };
+    const removed = { ...passage, text: "", removed: true as const };
+
+    expect(openingAndWriters({ loaded, passages: [removed] })).toEqual({
+      opening: "",
+      openingAuthorId: "u0",
+      openingRemoved: true,
+      writerNames: ["Ben"],
+    });
   });
 });

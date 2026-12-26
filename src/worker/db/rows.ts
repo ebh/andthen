@@ -6,6 +6,7 @@ import {
   participantsTableSchema,
   passagesTableSchema,
   pushSubscriptionsTableSchema,
+  reportsTableSchema,
   storeAppPushTokensTableSchema,
   storiesTableSchema,
   usersTableSchema,
@@ -37,12 +38,17 @@ export const participantRowSchema = participantsTableSchema
   .extend({ displayName: usersTableSchema.shape.displayName.unwrap() });
 export type ParticipantRow = z.infer<typeof participantRowSchema>;
 
+// SQLite answers a test with 0 or 1.
+const flagSchema = z.union([z.literal(0), z.literal(1)]).transform((flag) => flag === 1);
+
 /** A passage with its author's name, as the story view shows it. */
 export const passageRowSchema = passagesTableSchema
   .pick({ id: true, authorId: true, text: true, createdAt: true })
   .extend({
     authorName: usersTableSchema.shape.displayName.unwrap(),
     startsParagraph: passagesTableSchema.shape.startsParagraph.transform((flag) => flag === 1),
+    // The story view carries the mark only on a removed passage.
+    removed: flagSchema.transform((removed) => (removed ? true : undefined)),
   });
 export type PassageRow = z.infer<typeof passageRowSchema>;
 
@@ -63,12 +69,15 @@ export type StoryWriterRow = z.infer<typeof storyWriterRowSchema>;
 export const storyPassageRowSchema = passagesTableSchema.pick({ storyId: true }).extend({
   opening: passagesTableSchema.shape.text,
   openingAuthorId: passagesTableSchema.shape.authorId,
+  openingRemoved: flagSchema,
   latestAt: passagesTableSchema.shape.createdAt,
 });
 export type StoryPassageRow = z.infer<typeof storyPassageRowSchema>;
 
 /** A story's first passage and who wrote it. */
-export const openingRowSchema = passagesTableSchema.pick({ authorId: true, text: true });
+export const openingRowSchema = passagesTableSchema
+  .pick({ authorId: true, text: true })
+  .extend({ removed: flagSchema });
 export type OpeningRow = z.infer<typeof openingRowSchema>;
 
 export const participantStoryIdRowSchema = participantsTableSchema.pick({ storyId: true });
@@ -77,6 +86,7 @@ export const userRowSchema = usersTableSchema.pick({
   id: true,
   displayName: true,
   displayNameKey: true,
+  suspendedAt: true,
 });
 export type UserRow = z.infer<typeof userRowSchema>;
 
@@ -159,3 +169,30 @@ export const tableSqlRowSchema = z.object({
   sql: z.string(),
 });
 export type TableSqlRow = z.infer<typeof tableSqlRowSchema>;
+
+/** The passage a report is being made about, as far as taking the report needs it. */
+export const reportedPassageRowSchema = passagesTableSchema.pick({ authorId: true });
+export type ReportedPassageRow = z.infer<typeof reportedPassageRowSchema>;
+
+export const reportIdRowSchema = reportsTableSchema.pick({ id: true });
+
+/** A report with the passage it is about, raw text included: the owner reads what was reported. */
+export const reportDetailsRowSchema = reportsTableSchema
+  .pick({ id: true, reporterId: true, storyId: true, reason: true, createdAt: true })
+  .extend({
+    passageId: passagesTableSchema.shape.id,
+    authorId: passagesTableSchema.shape.authorId,
+    text: passagesTableSchema.shape.text,
+    passageCreatedAt: passagesTableSchema.shape.createdAt,
+  });
+export type ReportDetailsRow = z.infer<typeof reportDetailsRowSchema>;
+
+/** The story a moderation action changed, to tell its open pages. */
+export const changedStoryRowSchema = storiesTableSchema.pick({ id: true, turnVersion: true });
+export type ChangedStoryRow = z.infer<typeof changedStoryRowSchema>;
+
+/** The story of a removed passage, and who wrote it. */
+export const removedPassageRowSchema = changedStoryRowSchema.extend({
+  authorId: passagesTableSchema.shape.authorId,
+});
+export type RemovedPassageRow = z.infer<typeof removedPassageRowSchema>;

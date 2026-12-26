@@ -20,10 +20,14 @@
     "testkit/storySteps.ts",
     "src/client/api/apiOrigin.ts",
     "src/worker/push/vapidKeys.ts",
+    "src/worker/ids.ts",
+    "src/worker/moderation/quoted.ts",
+    "src/shared/reports.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",
     "src/shared/legalPages.ts",
     "src/shared/legalVersionCheck.ts",
+    "src/shared/moderationApi.ts",
     "src/shared/validation.ts"
   ],
   // Typechecked with the Worker tests, which it needs the Worker types for.

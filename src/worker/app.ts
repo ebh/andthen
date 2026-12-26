@@ -19,8 +19,11 @@ import { storeAppPushTokenRoutes } from "./routes/storeAppPushTokens";
 import { pushSubscriptionRoutes } from "./routes/pushSubscriptions";
 import { lastReadPassageRoutes } from "./routes/lastReadPassage";
 import { liveRoutes } from "./routes/live";
+import { moderationRoutes } from "./routes/moderation";
 import { participantRoutes } from "./routes/participants";
 import { passageRoutes } from "./routes/passages";
+import { reportRoutes, type ReportDeps } from "./routes/reports";
+import { selectReportMailer } from "./moderation/reportMailer";
 import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
 import { suggestionRoutes } from "./routes/suggestions";
@@ -28,10 +31,11 @@ import { userRoutes } from "./routes/users";
 import { selectSuggestionProvider } from "./suggestions/select";
 
 export function createApp(
-  deps: StoryDeps & {
-    /** The oldest client API level to serve; tests raise it to exercise `client_outdated`. */
-    minApiLevel?: number | undefined;
-  },
+  deps: StoryDeps &
+    ReportDeps & {
+      /** The oldest client API level to serve; tests raise it to exercise `client_outdated`. */
+      minApiLevel?: number | undefined;
+    },
 ): Hono<{ Bindings: Env }> {
   const app = new Hono<{ Bindings: Env }>();
 
@@ -61,10 +65,12 @@ export function createApp(
   app.route("/", participantRoutes(deps));
   app.route("/", passageRoutes(deps));
   app.route("/", lastReadPassageRoutes(deps));
+  app.route("/", reportRoutes(deps));
   app.route("/", skipRoutes(deps));
   app.route("/", suggestionRoutes(deps));
   app.route("/", liveRoutes(deps));
   app.route("/", userRoutes(deps));
+  app.route("/", moderationRoutes(deps));
 
   return app;
 }
@@ -76,4 +82,5 @@ export const app = createApp({
   contentFilter: () => wordListFilter,
   pushSender: selectPushSender,
   sessionVerifier: selectSessionVerifier,
+  reportMailer: selectReportMailer,
 });

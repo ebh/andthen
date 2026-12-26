@@ -8,14 +8,23 @@ export const BROWSER_TOKEN_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 /** Fresh story IDs to try before giving up; a collision is rare, so several in a row is a bug. */
 export const STORY_ID_ATTEMPTS = 5;
 
-/** Times a merge reloads a story and tries to leave it, when other writes keep moving the turn. */
-export const MERGE_LEAVE_ATTEMPTS = 3;
+/**
+ * Times a merge or a suspension reloads a story and tries to leave it for a user, when other writes
+ * keep moving the turn.
+ */
+export const LEAVE_ATTEMPTS = 3;
 
 /**
  * Times the account route reads the device user and merges it, when the device user was named
  * between the read and the merge.
  */
 export const MERGE_ATTEMPTS = 2;
+
+/**
+ * Stories one request takes a suspended user out of. Each can send a push to every device of the
+ * next writer, and a request on the Free plan makes at most 50 external calls.
+ */
+export const SUSPENSION_LEAVES_PER_REQUEST = 20;
 
 /** Suggestion requests one participant may make in any rolling SUGGESTION_WINDOW_MS. */
 export const SUGGESTION_LIMIT = 3;

@@ -33,6 +33,8 @@ export type StoryLoad =
       opening: string;
       openingAuthorId: string | undefined;
       openingIsMine: boolean;
+      openingRemoved?: boolean | undefined;
+      suspended?: boolean | undefined;
       needsCopyrightTerms: boolean;
       refreshFailed: boolean;
       retrying?: boolean;
@@ -45,6 +47,7 @@ export type StoryLoad =
 export interface OpeningAndWriters {
   opening: string;
   openingAuthorId: string;
+  openingRemoved?: boolean | undefined;
   /** The writers who have not left, in turn order. */
   writerNames: readonly string[];
 }
@@ -228,7 +231,8 @@ export function createStory(
       const previous = story.getSnapshot();
       drafts.clearIfAdded(load.view, previous.type === "loaded" ? previous.view : null);
     }
-    if (load.type === "left" && load.participantId !== undefined) {
+    // A suspension is not the writer's doing, so it keeps what they had written.
+    if (load.type === "left" && load.participantId !== undefined && load.suspended !== true) {
       drafts.clear(load.participantId);
     }
     if (load.type === "loaded") {
@@ -338,9 +342,10 @@ export function nextLoad(
     return ended ?? { type: "not_joined", story: null };
   }
   if (failure.type === "not_participant") {
-    const { opening, openingAuthorId, writerNames } = failure;
+    const { opening, openingAuthorId, openingRemoved, writerNames } = failure;
+    const story = { opening, openingAuthorId, openingRemoved, writerNames };
 
-    return ended ?? { type: "not_joined", story: { opening, openingAuthorId, writerNames } };
+    return ended ?? { type: "not_joined", story };
   }
   if (isRefusedSession(failure)) {
     return ended ?? signedOutOf(previous);
@@ -357,6 +362,8 @@ export function nextLoad(
       opening: failure.opening,
       openingAuthorId: failure.openingAuthorId,
       openingIsMine: failure.openingIsMine,
+      openingRemoved: failure.openingRemoved,
+      suspended: failure.suspended,
       needsCopyrightTerms: failure.needsCopyrightTerms,
       refreshFailed: false,
     };

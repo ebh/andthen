@@ -104,6 +104,8 @@ export const passageViewSchema = z.object({
   text: z.string(),
   startsParagraph: z.boolean(),
   createdAt: timestampSchema,
+  /** The passage was removed for breaking the rules, and `text` is empty. */
+  removed: z.boolean().optional(),
 });
 export type PassageView = z.infer<typeof passageViewSchema>;
 
@@ -180,6 +182,7 @@ export const storySummarySchema = z.object({
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
   openingIsMine: z.boolean().optional(),
+  openingRemoved: z.boolean().optional(),
   holderName: z.string().nullable(),
   isMyTurn: z.boolean(),
   endsAt: timestampSchema.nullable(),
@@ -307,6 +310,24 @@ export const turnPushPayloadSchema = z.object({
 });
 export type TurnPushPayload = z.infer<typeof turnPushPayloadSchema>;
 
+export const reportReasonSchema = z.enum([
+  "hate_harassment_threats",
+  "sexual_content",
+  "violence_self_harm_terrorism",
+  "copied_work",
+  "other",
+]);
+export type ReportReason = z.infer<typeof reportReasonSchema>;
+
+export const createReportRequestSchema = z.object({
+  passageId: idSchema,
+  reason: reportReasonSchema,
+});
+export type CreateReportRequest = z.infer<typeof createReportRequestSchema>;
+
+export const createReportResponseSchema = z.object({ reportId: idSchema });
+export type CreateReportResponse = z.infer<typeof createReportResponseSchema>;
+
 // Every error code the API sends. A suggestions request from a non-holder is `not_your_turn`.
 export const errorCodeSchema = z.enum([
   "bad_request", // malformed JSON or body, or a Content-Type other than application/json
@@ -334,6 +355,8 @@ export const errorCodeSchema = z.enum([
   "legal_document_acceptance_missing",
   // The content filter refused a passage, an opening or a display name; nothing was saved.
   "text_not_allowed",
+  // The user is suspended for breaking the terms of service: they can't write in any story.
+  "user_suspended",
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -356,6 +379,9 @@ export const leftStoryErrorBodySchema = z.object({
   opening: z.string(),
   openingAuthorId: idSchema.optional(),
   openingIsMine: z.boolean().optional(),
+  openingRemoved: z.boolean().optional(),
+  /** The caller is suspended, so there is no way back into the story. */
+  suspended: z.boolean().optional(),
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;
@@ -369,6 +395,7 @@ export const notParticipantErrorBodySchema = z.object({
   error: z.literal("not_participant"),
   opening: z.string(),
   openingAuthorId: idSchema,
+  openingRemoved: z.boolean().optional(),
   writerNames: z.array(z.string()),
 });
 export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;

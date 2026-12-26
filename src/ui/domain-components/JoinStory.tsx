@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { Button, H2, Paragraph, Text, YStack } from "tamagui";
+import { useId, useRef, useState } from "react";
+import { Button, H2, Paragraph, Text, YStack, type TamaguiElement } from "tamagui";
 
 import { joinStory, type ApiFailure } from "../../client/api/api";
 import { useAccountSession } from "../../client/hooks/useAccountSession";
@@ -7,9 +7,11 @@ import { useNameEntry, type NameEntry } from "../../client/hooks/useNameEntry";
 import { useUserName } from "../../client/hooks/useUserName";
 import { joinOutcome } from "../../client/logic/joinOutcome";
 import { isStoryFull, writersLine } from "../../client/logic/joinWords";
-import { describeFailure } from "../../client/logic/messages";
+import { describeFailure, isSuspensionRefusal } from "../../client/logic/messages";
 import { SIGN_IN_FROM_STORY } from "../../client/logic/signInPath";
 import { passageType } from "../../client/logic/passageFieldHeight";
+import { updateThen } from "../../client/platform/platformCommit";
+import { focusOrAnnounce } from "../../client/platform/platformFocus";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useTermsOfService } from "../../client/hooks/useTermsOfService";
 import { lacksLegalDocumentAcceptance } from "../../client/logic/termsOfService";
@@ -27,11 +29,13 @@ import {
 import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { RouteLink } from "../shell/RouteLink";
 import { SimplePage, useIsActionDocked, useIsDockCrowded } from "../shell/SimplePage";
+import { TextWithLinks } from "../shell/TextWithLinks";
 import { bodyTextStyle, linkStyle, noteStyle, pageTitleStyle } from "../shell/textStyles";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
 import { CopyrightTermsSummary } from "./CopyrightTermsSummary";
 import { NameField } from "./NameField";
 import { Opening } from "./Opening";
+import { SuspensionNotice } from "./SuspensionNotice";
 import { TermsChangedAction } from "./TermsChangedAction";
 import { TermsOfServiceGate } from "./TermsOfServiceGate";
 
@@ -42,6 +46,9 @@ interface JoinStoryProps {
   /** Called after the join, or when the story's page has something else to show. */
   onJoined: () => void;
 }
+
+const SUSPENDED_TITLE = "You can’t join this story";
+const FULL_TITLE = "This story is full";
 
 /**
  * What someone who hasn't joined a story sees: its opening, who is writing it and one button. They
@@ -56,6 +63,7 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [refusedAsFull, setRefusedAsFull] = useState(false);
+  const heading = useRef<TamaguiElement>(null);
   // The name's block says it when the name is what is wrong.
   const nameSaysIt = name.problem !== null || name.step === "failed";
   const error = failure === null || nameSaysIt ? null : describeFailure(failure);
@@ -67,6 +75,9 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
     },
   };
   const full = refusedAsFull || (story !== null && isStoryFull(story.writerNames));
+
+  // Nothing on the page can get past it, so it leaves no way to try.
+  const suspended = isSuspensionRefusal(failure);
 
   const buttonId = useId();
   const terms = useTermsOfService(buttonId);
@@ -98,11 +109,28 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
           terms.ask();
         }
       } else if (!outcome.canRetry) {
-        setRefusedAsFull(true);
+        refuseForGood(outcome.failure);
       } else if (!name.refused(outcome.failure)) {
         setFailure(outcome.failure);
       }
     })();
+  };
+
+  /** Nothing gets past this refusal, so the button goes, and focus would go with it. */
+  const refuseForGood = (refusal: ApiFailure): void => {
+    const suspension = isSuspensionRefusal(refusal);
+    updateThen(
+      () => {
+        if (suspension) {
+          setFailure(refusal);
+        } else {
+          setRefusedAsFull(true);
+        }
+      },
+      () => {
+        focusOrAnnounce(heading.current, suspension ? SUSPENDED_TITLE : FULL_TITLE);
+      },
+    );
   };
 
   const pressJoin = (): void => {
@@ -126,39 +154,42 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
   const page = (
     <SimplePage
       action={
-        <>
-          {offersTerms && !scrollsWithPage && <CopyrightTermsSummary ruled={!docked} />}
-          {error !== null && !terms.outdated && (
-            <Paragraph role="alert" {...noteStyle} {...DOCKED_BUTTON_TEXT} color="error">
-              {error}
-            </Paragraph>
-          )}
-          {!scrollsWithPage && nameHint}
-          {full ? (
-            <RouteButtonLink href="/new-story">Start a story</RouteButtonLink>
-          ) : terms.outdated ? (
-            <TermsChangedAction />
-          ) : (
-            <Button
-              id={buttonId}
-              {...(name.ready || submitting ? primaryButton : notYetButton)}
-              {...(docked && { self: "stretch" })}
-              aria-busy={submitting}
-              onPress={pressJoin}
-              {...keepsFieldFocus}
-            >
-              <Button.Text
-                {...DOCKED_BUTTON_TEXT}
-                {...buttonTextStyle}
-                color={name.ready || submitting ? "on-primary" : "muted"}
+        suspended ? undefined : (
+          <>
+            {offersTerms && !scrollsWithPage && <CopyrightTermsSummary ruled={!docked} />}
+            {error !== null && !terms.outdated && (
+              <Paragraph role="alert" {...noteStyle} {...DOCKED_BUTTON_TEXT} color="error">
+                <TextWithLinks>{error}</TextWithLinks>
+              </Paragraph>
+            )}
+            {!scrollsWithPage && nameHint}
+            {full ? (
+              <RouteButtonLink href="/new-story">Start a story</RouteButtonLink>
+            ) : terms.outdated ? (
+              <TermsChangedAction />
+            ) : (
+              <Button
+                id={buttonId}
+                {...(name.ready || submitting ? primaryButton : notYetButton)}
+                {...(docked && { self: "stretch" })}
+                aria-busy={submitting}
+                onPress={pressJoin}
+                {...keepsFieldFocus}
               >
-                {submitting ? "Joining…" : "Agree and join"}
-              </Button.Text>
-            </Button>
-          )}
-        </>
+                <Button.Text
+                  {...DOCKED_BUTTON_TEXT}
+                  {...buttonTextStyle}
+                  color={name.ready || submitting ? "on-primary" : "muted"}
+                >
+                  {submitting ? "Joining…" : "Agree and join"}
+                </Button.Text>
+              </Button>
+            )}
+          </>
+        )
       }
       below={
+        !suspended &&
         isSignedIn === false &&
         name.problem?.offersSignIn !== true && (
           <YStack pt="5" items="flex-start">
@@ -172,14 +203,17 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
         )
       }
     >
-      <H2 {...pageTitleStyle}>{full ? "This story is full" : "Join this story"}</H2>
+      <H2 ref={heading} tabIndex={-1} outlineStyle="none" {...pageTitleStyle}>
+        {suspended ? SUSPENDED_TITLE : full ? FULL_TITLE : "Join this story"}
+      </H2>
       {story !== null && <StoryToJoin story={story} />}
       {full && (
         <Paragraph {...(refusedAsFull && { role: "alert" })} {...bodyTextStyle}>
           It has {MAX_PARTICIPANTS} writers, the most a story can have.
         </Paragraph>
       )}
-      {!full && (
+      {suspended && <SuspensionNotice said />}
+      {!full && !suspended && (
         <>
           <Paragraph {...bodyTextStyle}>
             {story === null
@@ -224,9 +258,14 @@ function StoryToJoin({ story }: { story: OpeningAndWriters }) {
   return (
     <>
       <Paragraph fontFamily="story" fontSize={fontSize} lineHeight={`${lineHeight.toString()}px`}>
-        <Opening text={story.opening} authorId={story.openingAuthorId} isMine={false} />
+        <Opening
+          text={story.opening}
+          authorId={story.openingAuthorId}
+          isMine={false}
+          removed={story.openingRemoved}
+        />
       </Paragraph>
-      <BlocksLoadFailure hidesText />
+      <BlocksLoadFailure hidesText={story.openingRemoved !== true} />
     </>
   );
 }

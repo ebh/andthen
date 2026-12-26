@@ -8,6 +8,7 @@ import { loadStoryWithPassages, type Db } from "../db/storyRepo";
 import { ApiError } from "../http/http";
 import { newId } from "../ids";
 import { allowedSuggestions } from "../stories/allowedText";
+import { requireNotSuspended } from "../stories/suspension";
 import { parseStoryId, requireParticipant } from "../stories/storyRequest";
 import { storyTextWithParagraphBreaks } from "../suggestions/prompt";
 import { askProvider, failureRefundsQuotaSlot } from "../suggestions/provider";
@@ -23,12 +24,19 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     if (found === null) {
       throw new ApiError("not_found");
     }
+    await requireNotSuspended(c, deps);
     const me = await requireParticipant(c, deps, found.loaded);
 
     // The stored holder may have timed out; only the resolved turn says who holds it now.
     const now = deps.now();
     if (resolveTurn(found.loaded.state, now).state.currentPosition !== me.position) {
       throw new ApiError("not_your_turn");
+    }
+
+    // Nothing to continue from when every passage was removed.
+    const story = storyTextWithParagraphBreaks(found.passages);
+    if (story === "") {
+      throw new ApiError("ai_unavailable");
     }
 
     // Built before reserving, so a bad AI config fails the request without using up quota.
@@ -44,7 +52,7 @@ export function suggestionRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       throw new ApiError("ai_rate_limited");
     }
 
-    const result = await askProvider(provider, storyTextWithParagraphBreaks(found.passages));
+    const result = await askProvider(provider, story);
     if (!result.ok) {
       if (failureRefundsQuotaSlot(result.failure)) {
         await releaseQuietly(c.env.DB, request.id);

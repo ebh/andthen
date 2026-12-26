@@ -6,6 +6,9 @@ const FITS_ONE_LINE = 36;
 /** What stands in for hidden text. No words here ever hold that text. */
 export const OPENING_HIDDEN_TEXT = "Hidden opening";
 
+/** What stands in for a removed passage, on screen and to a screen reader. */
+export const REMOVED_PASSAGE_TEXT = "This passage was removed.";
+
 export function hiddenPassageText(authorName: string, hiddenReason: HiddenReason): string {
   return hiddenReason === "blocked" ? `Hidden: you blocked ${authorName}` : "Hidden passage";
 }

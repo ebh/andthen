@@ -1,7 +1,16 @@
 import { useNavigation, useRouter } from "expo-router";
-import { useContext, useId, useRef, useState } from "react";
+import { useContext, useId, useRef, useState, type Ref } from "react";
 import { Keyboard, useWindowDimensions } from "react-native";
-import { Button, H2, Paragraph, VisuallyHidden, XStack, YStack, isWeb } from "tamagui";
+import {
+  Button,
+  H2,
+  Paragraph,
+  VisuallyHidden,
+  XStack,
+  YStack,
+  isWeb,
+  type TamaguiElement,
+} from "tamagui";
 
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../../shared/legalDocuments";
 import { MAX_PASSAGE_LENGTH, passageLength } from "../../shared/validation";
@@ -14,6 +23,7 @@ import { useFontScale } from "../../client/hooks/useFontScale";
 import { useLatestCall } from "../../client/hooks/useLatestCall";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useUserName } from "../../client/hooks/useUserName";
+import { isSuspensionRefusal } from "../../client/logic/messages";
 import {
   newStoryButton,
   newStoryNote,
@@ -27,16 +37,17 @@ import { lengthAnnouncement } from "../../client/logic/passageLength";
 import { SIGN_IN_FROM_NEW_STORY } from "../../client/logic/signInPath";
 import { PAGE_EDGE, STORY_COLUMN } from "../../client/logic/storyLayout";
 import { nameRefusal } from "../../client/logic/userName";
+import { SUSPENDED_MESSAGE } from "../../client/logic/support";
 import { lacksLegalDocumentAcceptance } from "../../client/logic/termsOfService";
 import { isSubmitChord } from "../../client/logic/submitChord";
 import { announce } from "../../client/platform/platformAnnounce";
 import { updateThen } from "../../client/platform/platformCommit";
-import { focusAtEnd } from "../../client/platform/platformFocus";
+import { focusAtEnd, focusOrAnnounce } from "../../client/platform/platformFocus";
 import { onStoryStarted, storyStart } from "../../client/services/storyStart";
 import { CopyrightTermsSummary } from "../domain-components/CopyrightTermsSummary";
 import { LengthBar } from "../domain-components/LengthBar";
 import { NameField } from "../domain-components/NameField";
-import { RefusalText } from "../domain-components/RefusalText";
+import { SuspensionNotice } from "../domain-components/SuspensionNotice";
 import { TermsChangedAction } from "../domain-components/TermsChangedAction";
 import { TermsOfServiceGate } from "../domain-components/TermsOfServiceGate";
 import { WritingField } from "../domain-components/WritingField";
@@ -50,6 +61,7 @@ import {
 } from "../shell/buttonStyles";
 import { PageFieldsContext } from "../shell/PageFieldsContext";
 import { SimplePage, useIsActionDocked, useIsDockCrowded } from "../shell/SimplePage";
+import { TextWithLinks } from "../shell/TextWithLinks";
 import { noteStyle, sectionTitleStyle } from "../shell/textStyles";
 
 const TITLE = "New story";
@@ -70,6 +82,7 @@ export function NewStory() {
   const name = useNameEntry(useUserName(onStoryStarted), isSignedIn === true);
   const [nameAsked, setNameAsked] = useState(false);
   const field = useRef<unknown>(null);
+  const notice = useRef<TamaguiElement>(null);
   const desk = layout.kind === "desk";
   const buttonId = useId();
   const terms = useTermsOfService(buttonId);
@@ -80,9 +93,14 @@ export function NewStory() {
     nameAsked,
   };
   const asksName = nameAsked && name.step !== "known";
+  // Kept through any change to the page: nothing on it can get past a suspension.
+  const suspended = isSuspensionRefusal(failure);
   // Said with the button that accepts them, once there is an opening for it to start a story with.
   const offersTerms =
-    !terms.outdated && form.length > 0 && newStoryButton(form).label === "Agree and start";
+    !suspended &&
+    !terms.outdated &&
+    form.length > 0 &&
+    newStoryButton(form).label === "Agree and start";
   const warnsOfAnEarlierTry = earlier === "unanswered" && startProblem(failure, earlier) !== null;
   const crowded = useIsDockCrowded(warnsOfAnEarlierTry);
   const summaryInPage = offersTerms && crowded;
@@ -143,7 +161,13 @@ export function NewStory() {
       () => {
         // Never taken from the name, or back from a page the writer has gone to.
         const wentToName = name.timesFocused() !== nameVisits;
-        if (!wentToName && navigation.isFocused()) {
+        if (wentToName || !navigation.isFocused()) {
+          return;
+        }
+        // The button has gone, and the notice says why.
+        if (result?.ok === false && isSuspensionRefusal(result.failure)) {
+          focusOrAnnounce(notice.current, SUSPENDED_MESSAGE);
+        } else {
           focusRefusedOpening();
         }
       },
@@ -151,7 +175,7 @@ export function NewStory() {
   };
 
   const press = (agreed = false): void => {
-    if (sending || terms.outdated) {
+    if (sending || terms.outdated || suspended) {
       return;
     }
 
@@ -233,6 +257,8 @@ export function NewStory() {
           buttonId={buttonId}
           form={form}
           sending={sending}
+          suspended={suspended}
+          noticeRef={notice}
           outdated={terms.outdated}
           showsTerms={offersTerms && !summaryInPage}
           error={sending || nameEntry.problem !== null ? null : startProblem(failure, earlier)}
@@ -262,7 +288,7 @@ export function NewStory() {
         lengthLabelId={lengthLabelId}
         onSubmit={pressButton}
       />
-      {!desk && opening === "" && !asksName && (
+      {!desk && opening === "" && !asksName && !suspended && (
         <Paragraph {...noteStyle} color="muted">
           {WHAT_COMES_NEXT}
         </Paragraph>
@@ -375,7 +401,7 @@ function OpeningField({
           onLayout={page.changed}
         >
           <Paragraph id={refusalId} role="alert" {...noteStyle} color="error">
-            <RefusalText>{refusal}</RefusalText>
+            <TextWithLinks>{refusal}</TextWithLinks>
           </Paragraph>
         </YStack>
       )}
@@ -387,6 +413,8 @@ interface StartToolsProps {
   buttonId: string;
   form: NewStoryForm;
   sending: boolean;
+  suspended: boolean;
+  noticeRef: Ref<TamaguiElement>;
   outdated: boolean;
   showsTerms: boolean;
   error: string | null;
@@ -398,7 +426,7 @@ interface StartToolsProps {
 /** How long the opening is, the button, and what is missing. */
 function StartTools(props: StartToolsProps) {
   const { buttonId, form, sending, outdated, showsTerms, error } = props;
-  const { startedLate, noteId, onPress } = props;
+  const { startedLate, noteId, onPress, suspended, noticeRef } = props;
   const layout = useStoryLayout();
   const docked = useIsActionDocked();
   const phone = layout.kind === "phone";
@@ -448,6 +476,16 @@ function StartTools(props: StartToolsProps) {
     </Paragraph>
   );
 
+  if (suspended) {
+    return (
+      <YStack w="100%" {...(docked && !insetByColumn && { px: phone ? 12 : "5" })}>
+        <YStack {...(docked && { pt: "2" })} {...rowInset}>
+          <SuspensionNotice said focusRef={noticeRef} />
+        </YStack>
+      </YStack>
+    );
+  }
+
   return (
     <YStack w="100%" {...(docked && !insetByColumn && { px: phone ? 12 : "5" })}>
       <LengthBar length={form.length} phone={edgeToEdge} gapBelow={docked ? 10 : 12} />
@@ -473,7 +511,7 @@ function StartTools(props: StartToolsProps) {
           mb="2"
           {...rowInset}
         >
-          {error}
+          <TextWithLinks>{error}</TextWithLinks>
         </Paragraph>
       )}
       {outdated ? (

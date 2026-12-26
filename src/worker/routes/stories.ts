@@ -30,6 +30,7 @@ import {
   requireTermsOfServiceLegalDocumentAcceptance,
 } from "../stories/legalDocumentAcceptance";
 import { buildStoryView, openingAndWriters } from "../stories/storyView";
+import { requireNotSuspended } from "../stories/suspension";
 import { summariseMyStories } from "../stories/storySummaries";
 import { chooseDisplayNameFor, parseStoryId, requireParticipant } from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
@@ -50,6 +51,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
   routes.post("/api/stories", async (c) => {
     const body = await parseJsonBody(c, createStoryRequestSchema);
+    await requireNotSuspended(c, deps);
     const user = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
     const displayName = chooseDisplayNameFor(user, body.displayName);
@@ -140,6 +142,9 @@ async function createUnderFreeId(
   }
   if (result === "name_taken") {
     throw new ApiError("name_taken");
+  }
+  if (result === "suspended") {
+    throw new ApiError("user_suspended");
   }
 
   return createUnderFreeId(db, newStoryId, attemptsLeft - 1, input);

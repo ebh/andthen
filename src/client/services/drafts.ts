@@ -123,13 +123,15 @@ export function wasAdded(
   const lastBeforeSend = view.passages.findIndex(({ id }) => id === sentAfter);
   const known = before === null ? null : new Set(before.passages.map(({ id }) => id));
 
-  return view.passages.some(
-    (passage, index) =>
-      passage.authorId === me &&
-      passage.text === text.trim() &&
-      ((lastBeforeSend !== -1 && index > lastBeforeSend) ||
-        (known !== null && !known.has(passage.id))),
-  );
+  return view.passages.some((passage, index) => {
+    const sentSince = lastBeforeSend !== -1 && index > lastBeforeSend;
+    const isNew = known !== null && !known.has(passage.id);
+    // A removed passage comes without its text, and must not come back as a draft to add again.
+    const holdsDraft =
+      passage.removed === true ? sentSince : passage.text === text.trim() && (sentSince || isNew);
+
+    return passage.authorId === me && holdsDraft;
+  });
 }
 
 function parseJson(text: string): unknown {

@@ -79,6 +79,7 @@ function summarise(
       opening: passage.opening,
       openingAuthorId: passage.openingAuthorId,
       openingIsMine: passage.openingAuthorId === userId,
+      ...(passage.openingRemoved && { openingRemoved: true }),
       holderName: holder?.displayName ?? null,
       isMyTurn: state.currentPosition === story.myPosition,
       endsAt: turnEndsAt(state),

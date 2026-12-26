@@ -41,12 +41,22 @@ erDiagram
     TEXT text
     INTEGER created_at
     INTEGER starts_paragraph
+    INTEGER removed_at
   }
   push_subscriptions {
     TEXT endpoint PK
     TEXT user_id FK
     TEXT p256dh
     TEXT auth
+    INTEGER created_at
+  }
+  reports {
+    TEXT id PK
+    TEXT reporter_id FK
+    TEXT story_id FK
+    TEXT passage_id FK
+    TEXT reason
+    TEXT status
     INTEGER created_at
   }
   store_app_push_tokens {
@@ -74,6 +84,7 @@ erDiagram
     INTEGER created_at
     TEXT display_name
     TEXT display_name_key UK
+    INTEGER suspended_at
   }
   blocks }o--|| users : "blocked_user_id"
   blocks }o--|| users : "user_id"
@@ -85,6 +96,9 @@ erDiagram
   passages }o--|| users : "author_id"
   passages }o--|| stories : "story_id"
   push_subscriptions }o--|| users : "user_id"
+  reports }o--o| passages : "passage_id"
+  reports }o--|| users : "reporter_id"
+  reports }o--|| stories : "story_id"
   store_app_push_tokens }o--|| users : "user_id"
   suggestion_requests }o--|| participants : "participant_id"
 ```
@@ -208,19 +222,20 @@ CREATE TABLE participants (
 
 ## passages
 
-Every passage of a story. Append-only: the app never edits or deletes the text, and author_id changes only when two users merge.
+Every passage of a story. The app never edits or deletes the text; a removed passage keeps it, and readers are not sent it. author_id changes only when two users merge.
 
 ### Columns
 
-| Column             | Type    | Required | Default | Description                                                              |
-| ------------------ | ------- | -------- | ------- | ------------------------------------------------------------------------ |
-| `id`               | TEXT    | yes      |         | Opaque ID of the passage.                                                |
-| `story_id`         | TEXT    | yes      |         | The story the passage belongs to.                                        |
-| `author_id`        | TEXT    | yes      |         | The user who wrote it, its author.                                       |
-| `seq`              | INTEGER | yes      |         | Place in the story, 1 for the opening, unique within the story.          |
-| `text`             | TEXT    | yes      |         | The text of the passage.                                                 |
-| `created_at`       | INTEGER | yes      |         | When the passage was written, in epoch ms.                               |
-| `starts_paragraph` | INTEGER | yes      | `1`     | 1 if the passage begins a new paragraph, 0 if it continues the last one. |
+| Column             | Type    | Required | Default | Description                                                                                  |
+| ------------------ | ------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
+| `id`               | TEXT    | yes      |         | Opaque ID of the passage.                                                                    |
+| `story_id`         | TEXT    | yes      |         | The story the passage belongs to.                                                            |
+| `author_id`        | TEXT    | yes      |         | The user who wrote it, its author.                                                           |
+| `seq`              | INTEGER | yes      |         | Place in the story, 1 for the opening, unique within the story.                              |
+| `text`             | TEXT    | yes      |         | The text of the passage.                                                                     |
+| `created_at`       | INTEGER | yes      |         | When the passage was written, in epoch ms.                                                   |
+| `starts_paragraph` | INTEGER | yes      | `1`     | 1 if the passage begins a new paragraph, 0 if it continues the last one.                     |
+| `removed_at`       | INTEGER | no       |         | When the passage was removed for breaking the rules, in epoch ms; null while readers see it. |
 
 ### Indexes
 
@@ -241,7 +256,7 @@ CREATE TABLE passages (
   seq INTEGER NOT NULL,
   text TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  starts_paragraph INTEGER NOT NULL DEFAULT 1 CHECK (starts_paragraph IN (0, 1)),
+  starts_paragraph INTEGER NOT NULL DEFAULT 1 CHECK (starts_paragraph IN (0, 1)), removed_at INTEGER,
   UNIQUE (story_id, seq)
 )
 ```
@@ -279,6 +294,57 @@ CREATE TABLE "push_subscriptions" (
   -- The browser's public key and authentication secret, base64url, used to encrypt each message.
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+)
+```
+
+</details>
+
+## reports
+
+One row per report of something that breaks the rules, at most one per user and passage. reporter_id changes only when two users merge.
+
+### Columns
+
+| Column        | Type    | Required | Default | Description                                                                   |
+| ------------- | ------- | -------- | ------- | ----------------------------------------------------------------------------- |
+| `id`          | TEXT    | yes      |         | Opaque ID of the report.                                                      |
+| `reporter_id` | TEXT    | yes      |         | The user who made the report.                                                 |
+| `story_id`    | TEXT    | yes      |         | The story the report is about.                                                |
+| `passage_id`  | TEXT    | no       |         | The reported passage; null for a report that is not about a passage.          |
+| `reason`      | TEXT    | yes      |         | The reason the reporter chose.                                                |
+| `status`      | TEXT    | yes      |         | open until the owner of the service closes the report or removes the passage. |
+| `created_at`  | INTEGER | yes      |         | When the report was made, in epoch ms.                                        |
+
+### Indexes
+
+| Name                                | Kind         | Columns                 | Condition                |
+| ----------------------------------- | ------------ | ----------------------- | ------------------------ |
+| `reports_by_created_at`             | index        | created_at              | `status = 'open'`        |
+| `reports_by_passage_id`             | index        | passage_id              |                          |
+| `reports_by_reporter_id`            | index        | reporter_id             |                          |
+| `reports_by_reporter_id_passage_id` | unique index | reporter_id, passage_id | `passage_id IS NOT NULL` |
+| `sqlite_autoindex_reports_1`        | primary key  | id                      |                          |
+
+<details>
+<summary>CREATE TABLE statement</summary>
+
+```sql
+CREATE TABLE reports (
+  id TEXT PRIMARY KEY,
+  reporter_id TEXT NOT NULL REFERENCES users (id),
+  story_id TEXT NOT NULL REFERENCES stories (id),
+  passage_id TEXT REFERENCES passages (id),
+  reason TEXT NOT NULL CHECK (
+    reason IN (
+      'hate_harassment_threats',
+      'sexual_content',
+      'violence_self_harm_terrorism',
+      'copied_work',
+      'other'
+    )
+  ),
+  status TEXT NOT NULL CHECK (status IN ('open', 'closed')),
   created_at INTEGER NOT NULL
 )
 ```
@@ -401,6 +467,7 @@ One row per user, found by the hash of its device token or by its Clerk user ID.
 | `created_at`         | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                |
 | `display_name`       | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                     |
 | `display_name_key`   | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is. |
+| `suspended_at`       | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                  |
 
 ### Indexes
 
@@ -420,7 +487,7 @@ CREATE TABLE users (
   clerk_user_id TEXT UNIQUE,
   browser_token_hash TEXT UNIQUE,
   created_at INTEGER NOT NULL, display_name TEXT, display_name_key TEXT
-  CHECK ((display_name IS NULL) = (display_name_key IS NULL)),
+  CHECK ((display_name IS NULL) = (display_name_key IS NULL)), suspended_at INTEGER,
   CHECK (clerk_user_id IS NOT NULL OR browser_token_hash IS NOT NULL)
 )
 ```

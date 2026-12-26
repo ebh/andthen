@@ -154,13 +154,16 @@ export function useWriting(story: WritingStory): Writing {
       return;
     }
 
+    // Changed words are not the ones that were sent.
+    const stillSent = next.draft.trim() === draft.trim() ? sentAfter : null;
     setDraftState(next);
     setStartsParagraph(starts);
+    setSentAfter(stillSent);
     setError((shown) => (shown?.refusesText === true && next.draft === draft ? shown : null));
     drafts.save(view.me, {
       text: next.draft,
       startsParagraph: starts,
-      sentAfter,
+      sentAfter: stillSent,
       replacedDraft: next.replacedDraft,
     });
   };

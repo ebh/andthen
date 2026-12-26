@@ -17,6 +17,7 @@ import {
   turnAfterSkipping,
   turnHolder,
 } from "../../client/logic/storyRules";
+import { REPORT_SENT } from "../../client/logic/report";
 import { roomBelow } from "../../client/logic/roomBelow";
 import {
   MARGIN_GAP,
@@ -31,6 +32,7 @@ import { useFontScale } from "../../client/hooks/useFontScale";
 import { isolated } from "../../client/logic/turnSummary";
 import { useBlocks } from "../../client/hooks/useBlocks";
 import { useNow } from "../../client/hooks/useNow";
+import { useReport } from "../../client/hooks/useReport";
 import { usePageCover } from "../../client/hooks/usePageCover";
 import { useStore } from "../../client/hooks/useStore";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -58,7 +60,7 @@ import { pieceId } from "../../client/logic/pieceId";
 import { createScrollKeys, passWheelOn } from "../../client/platform/platformScrollInput";
 import { createTextPlaces } from "../../client/platform/platformTextPlaces";
 import { invite } from "../../client/services/invite";
-import type { PassageView, StoryView } from "../../shared/api";
+import type { ReportReason, PassageView, StoryView } from "../../shared/api";
 import { usePageBarRoom } from "../shell/PageBar";
 import { useScreenInsets } from "../shell/useScreenInsets";
 import { PanelHeading } from "../shell/PanelHeading";
@@ -71,7 +73,8 @@ import type { StoryActions } from "./StoryDetails";
 import { StoryDock } from "./StoryDock";
 import { AfterLastPassage } from "./AfterLastPassage";
 import { StoryFrame } from "./StoryFrame";
-import { StoryPanels } from "./StoryPanels";
+import { ReportIntroOrError, ReportReasons } from "./ReportReasons";
+import { StoryPanels, type ReportPanel } from "./StoryPanels";
 import { StoryRail } from "./StoryRail";
 import { StoryText } from "./StoryText";
 import { TermsChangedMessage } from "./TermsChangedAction";
@@ -122,6 +125,7 @@ export function StoryBoard({
   const headlineNow = headline(view, holder === null ? null : isolated(holder.displayName));
 
   const toast = useToast();
+  const report = useReport(storyId);
   const addButtonId = useId();
   const terms = useTermsOfService(addButtonId);
   const refusalId = useId();
@@ -428,6 +432,79 @@ export function StoryBoard({
     })();
   };
 
+  const openReport = ({ id }: PassageView, openerId: string): void => {
+    if (!wide) {
+      field.current?.blur();
+    }
+    report.start(id, openerId);
+    cover.askToReport();
+  };
+
+  /** Back to what opened it, or to the passage if that has gone. */
+  const closeReport = (openerId: string, passageId: string): void => {
+    updateThen(
+      () => {
+        cover.closeReport();
+        report.stop();
+      },
+      () => {
+        // A panel gives focus back itself as it goes, which this must come after.
+        setTimeout(() => {
+          focusById(openerId);
+          focusByIdIfLost(pieceId(passageId));
+        });
+      },
+    );
+  };
+
+  const sendReport = (reason: ReportReason): void => {
+    const sent = report.send(reason);
+    if (sent === null) {
+      return;
+    }
+
+    void (async () => {
+      const { open, refetch: outOfDate, error, openerId, passageId } = await sent;
+      if (outOfDate) {
+        refetch();
+      }
+      if (error === null) {
+        if (open) {
+          closeReport(openerId, passageId);
+        }
+        toast.show({ text: REPORT_SENT });
+      } else if (!open) {
+        // The panel that would have said it has been closed.
+        toast.show({ text: error });
+      } else if (layout.largeText) {
+        // The message is in the list, which stays where it is.
+        announce(error);
+      }
+    })();
+  };
+
+  const reportPanel = (): ReportPanel | null => {
+    const shown = report.report;
+    if (!cover.reporting || shown === null || !inFront) {
+      return null;
+    }
+
+    const passage = view.passages.find(({ id }) => id === shown.passageId);
+
+    const gone = passage === undefined || passage.removed === true;
+
+    return {
+      intro: gone ? null : (
+        <ReportIntroOrError writerName={passage.authorName} error={shown.error} />
+      ),
+      content: <ReportReasons report={shown} gone={gone} onChoose={sendReport} />,
+      gone,
+      onClose: () => {
+        closeReport(shown.openerId, shown.passageId);
+      },
+    };
+  };
+
   /** The control pressed can go, and the passage's text and its stand-in are two elements. */
   const changeBlock = ({ id, authorId, authorName }: PassageView, placeId = pieceId(id)): void => {
     const keepFocus = (): void => {
@@ -547,7 +624,10 @@ export function StoryBoard({
     if (event.key === "Tab") {
       scroll.showBar();
     } else if (event.key === "Escape") {
-      if (suggesting && listBesideStory) {
+      // The focus can still be on the page under a report's panel.
+      if (cover.reporting && report.report !== null) {
+        closeReport(report.report.openerId, report.report.passageId);
+      } else if (suggesting && listBesideStory) {
         closeSuggestions();
       } else if (cover.panel !== null) {
         closePanel();
@@ -638,6 +718,8 @@ export function StoryBoard({
     />
   );
 
+  const shownReport = reportPanel();
+
   const board = (
     <YStack
       ref={pageRef}
@@ -716,6 +798,7 @@ export function StoryBoard({
               }}
               lit={{ passageIds: arrivals.fresh, flashCount: reading.flashCount }}
               onBlockChange={changeBlock}
+              onReport={openReport}
               markRef={scroll.markRef}
               onStoreAppLinesPlaced={() => {
                 scroll.linesPlaced();
@@ -823,6 +906,9 @@ export function StoryBoard({
                 onBlockChange={() => {
                   changeBlock(picked);
                 }}
+                onReport={(openerId) => {
+                  openReport(picked, openerId);
+                }}
                 onMenuOpenChange={(open) => {
                   setMenuOverField(open && writing.focused);
                 }}
@@ -863,6 +949,8 @@ export function StoryBoard({
         onBlockChange={(passage) => {
           changeBlock(passage, listedId(passage.id));
         }}
+        onReport={openReport}
+        report={shownReport}
       />
       <SkipDialog
         open={cover.question?.type === "skip"}
@@ -879,7 +967,8 @@ export function StoryBoard({
         onLeave={leave}
         onCancel={cover.cancelQuestion}
       />
-      {(cover.panel === null || desk) && (
+      {/* The report panel holds the message itself. */}
+      {shownReport === null && (cover.panel === null || desk) && (
         <ToastPlace
           layout={layout}
           listOpen={cover.panel === "who"}

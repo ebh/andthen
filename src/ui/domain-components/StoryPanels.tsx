@@ -34,25 +34,76 @@ interface StoryPanelsProps {
   opener: RefObject<unknown>;
   onJump: (passage: PassageView) => void;
   onBlockChange: (passage: PassageView) => void;
+  onReport: (passage: PassageView, openerId: string) => void;
+  /** The report being made, shown over whatever else is open. */
+  report: ReportPanel | null;
+}
+
+export interface ReportPanel {
+  /** What a reason does, or why it did not go. Null once there is nothing to report. */
+  intro: ReactNode;
+  content: ReactNode;
+  /** The passage has gone since the report was opened. */
+  gone: boolean;
+  onClose: () => void;
 }
 
 const TITLES = { details: "The story", who: "Who wrote what", suggestions: "Suggestions" } as const;
+const REPORT_TITLE = "Report this passage";
 const MANY_WRITERS = 6;
 
 export function StoryPanels(props: StoryPanelsProps) {
-  const { open, layout, onClose } = props;
-  if (open === "who" && layout.kind === "desk") {
-    return <WhoWroteWhatColumn {...props} panel={layout.panel} />;
-  }
+  const { open, layout, onClose, report } = props;
+  const column =
+    open === "who" && layout.kind === "desk" ? (
+      <WhoWroteWhatColumn {...props} panel={layout.panel} />
+    ) : null;
+  const raised = column === null && open !== null ? panelContent(open, props) : null;
 
   return (
-    <RaisedPanel
-      shape={layout.kind === "phone" ? "sheet" : "panel"}
-      content={open === null ? null : panelContent(open, props)}
-      onClose={onClose}
-      opener={props.opener}
-    />
+    <>
+      {column}
+      <RaisedPanel
+        shape={layout.kind === "phone" ? "sheet" : "panel"}
+        content={report === null ? raised : reportContent(report, props)}
+        onClose={report === null ? onClose : report.onClose}
+        opener={props.opener}
+      />
+    </>
   );
+}
+
+function reportContent(
+  { intro, content, gone, onClose }: ReportPanel,
+  { layout, toast }: StoryPanelsProps,
+): PanelContent {
+  return {
+    title: REPORT_TITLE,
+    showing: "report",
+    tall: false,
+    // At a large text size the message would leave the reasons no room above the list.
+    header: (
+      <>
+        {/* The reasons go with the passage, and focus would go with them. */}
+        <YStack {...(gone && { ref: focusHeadingIn })}>
+          <PanelHeading
+            title={REPORT_TITLE}
+            closeLabel="Close"
+            onClose={onClose}
+            onPhone={layout.kind === "phone"}
+          />
+        </YStack>
+        {!layout.largeText && intro}
+      </>
+    ),
+    body: (
+      <>
+        {layout.largeText && intro}
+        {content}
+      </>
+    ),
+    foot: toast,
+  };
 }
 
 function panelContent(open: OpenPanel, props: StoryPanelsProps): PanelContent {
@@ -156,6 +207,7 @@ function List({ view, column, pickedPassageId, ...props }: PanelPartProps) {
       panel={column}
       onJump={props.onJump}
       onBlockChange={props.onBlockChange}
+      onReport={props.onReport}
     />
   );
 }

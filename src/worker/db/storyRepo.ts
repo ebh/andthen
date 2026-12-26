@@ -41,8 +41,11 @@ import { findUserByDisplayNameKey } from "./userRepo";
 /** The two D1 methods the repo uses, so a test can hand it a stand-in. */
 export type Db = Pick<D1Database, "prepare" | "batch">;
 
-/** `id_taken`: the story ID is already stored. `name_taken`: another user holds the display name. */
-export type CreateStoryResult = "created" | "id_taken" | "name_taken";
+/**
+ * `id_taken`: the story ID is already stored. `name_taken`: another user holds the display name.
+ * `suspended`: the creator was suspended since they were read.
+ */
+export type CreateStoryResult = "created" | "id_taken" | "name_taken" | "suspended";
 
 /** `refused`: the story moved on or is full. `name_taken`: another user holds the display name. */
 export type AddParticipantResult = "saved" | "refused" | "name_taken";
@@ -74,7 +77,8 @@ export async function loadStoryWithPassages(
     selectParticipants(db, storyId),
     db
       .prepare(
-        `SELECT p.id, p.author_id AS authorId, u.display_name AS authorName, p.text,
+        `SELECT p.id, p.author_id AS authorId, u.display_name AS authorName,
+           ${readerText("p")} AS text, ${isRemoved("p")} AS removed,
            p.starts_paragraph AS startsParagraph, p.created_at AS createdAt
          FROM passages p JOIN users u ON u.id = p.author_id
          WHERE p.story_id = ? ORDER BY p.seq`,
@@ -90,6 +94,20 @@ export async function loadStoryWithPassages(
   return loaded === null
     ? null
     : { loaded, passages: rowsAt(results, 2, z.array(passageRowSchema)) };
+}
+
+// The guarded writes of a new story, passage or participant test this, so that a request that read
+// the user before they were suspended writes nothing.
+const USER_MAY_WRITE = "EXISTS (SELECT 1 FROM users WHERE id = ? AND suspended_at IS NULL)";
+
+// Every query that reads a passage's text for someone in the app goes through these two, so that a
+// removed passage's text never leaves the database for a reader.
+function readerText(table: string): string {
+  return `CASE WHEN ${table}.removed_at IS NULL THEN ${table}.text ELSE '' END`;
+}
+
+function isRemoved(table: string): string {
+  return `${table}.removed_at IS NOT NULL`;
 }
 
 // The stories a user is in: the ones where a participant row of theirs has not left.
@@ -119,8 +137,10 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
     db
       .prepare(
         `SELECT p.story_id AS storyId, MAX(p.created_at) AS latestAt,
-           (SELECT o.text FROM passages o WHERE o.story_id = p.story_id AND o.seq = 1)
-             AS opening,
+           (SELECT ${readerText("o")} FROM passages o
+            WHERE o.story_id = p.story_id AND o.seq = 1) AS opening,
+           (SELECT ${isRemoved("o")} FROM passages o
+            WHERE o.story_id = p.story_id AND o.seq = 1) AS openingRemoved,
            (SELECT o.author_id FROM passages o WHERE o.story_id = p.story_id AND o.seq = 1)
              AS openingAuthorId
          FROM passages p WHERE p.story_id IN (${STORIES_OF_USER})
@@ -144,12 +164,13 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
 export async function createStory(db: Db, input: CreateStoryInput): Promise<CreateStoryResult> {
   const { storyId, now, state, creator, displayName, opening, legalDocumentAcceptance } = input;
 
+  let written = 0;
   try {
-    await db.batch([
+    const results = await db.batch([
       db
         .prepare(
           `INSERT INTO stories (id, created_at, current_position, turn_started_at, turn_version,
-             last_contributor_position) VALUES (?, ?, ?, ?, ?, ?)`,
+             last_contributor_position) SELECT ?, ?, ?, ?, ?, ? WHERE ${USER_MAY_WRITE}`,
         )
         .bind(
           storyId,
@@ -158,6 +179,7 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
           state.turnStartedAt,
           state.turnVersion,
           state.lastContributorPosition,
+          creator.userId,
         ),
       insertParticipant(db, storyId, state.turnVersion, creator, now),
       takeDisplayName(db, storyId, creator, displayName),
@@ -170,10 +192,11 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
       db
         .prepare(
           `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
-           VALUES (?, ?, ?, 1, ?, 1, ?)`,
+           SELECT ?, ?, ?, 1, ?, 1, ? WHERE ${USER_MAY_WRITE}`,
         )
-        .bind(opening.id, storyId, creator.userId, opening.text, now),
+        .bind(opening.id, storyId, creator.userId, opening.text, now, creator.userId),
     ]);
+    written = changesAt(results, 0);
   } catch (error) {
     // The batch is atomic, so a failed one leaves nothing behind. If the ID is already stored,
     // the story insert collided; if another user holds the name, the name update did. Any other
@@ -188,7 +211,7 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
     throw error;
   }
 
-  return "created";
+  return written === 1 ? "created" : "suspended";
 }
 
 /** Appends a passage and saves the turn that follows it. False when the story moved on. */
@@ -201,7 +224,8 @@ export async function appendPassage(db: Db, input: AppendPassageInput): Promise<
         `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
          SELECT ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM passages WHERE story_id = ?),
            ?, ?, ?
-         WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)`,
+         WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
+           AND ${USER_MAY_WRITE}`,
       )
       .bind(
         passage.id,
@@ -213,8 +237,10 @@ export async function appendPassage(db: Db, input: AppendPassageInput): Promise<
         passage.createdAt,
         storyId,
         loadedVersion,
+        passage.authorId,
       ),
-    updateTurn(db, storyId, loadedVersion, next),
+    // The insert can refuse alone (a suspended author), and the turn must not move without it.
+    updateTurn(db, storyId, loadedVersion, next, "", passage.id),
   ]);
 
   return changesAt(results, 1) === 1;
@@ -310,7 +336,9 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
         `UPDATE participants SET left_at = NULL, position = ?
          WHERE id = ? AND left_at IS NOT NULL
            AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
-           AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?`,
+           AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?
+           AND EXISTS (SELECT 1 FROM users
+             WHERE users.id = participants.user_id AND users.suspended_at IS NULL)`,
       )
       .bind(position, participantId, storyId, loadedVersion, storyId, MAX_PARTICIPANTS),
     ...(legalDocumentAcceptance === null
@@ -362,7 +390,11 @@ export async function saveLastReadPassage(
 /** The story's first passage. Every story has one, so a missing one is a bug. */
 export async function loadOpening(db: Db, storyId: string): Promise<OpeningRow> {
   const result = await db
-    .prepare("SELECT author_id AS authorId, text FROM passages WHERE story_id = ? AND seq = 1")
+    .prepare(
+      `SELECT author_id AS authorId, ${readerText("passages")} AS text,
+         ${isRemoved("passages")} AS removed
+       FROM passages WHERE story_id = ? AND seq = 1`,
+    )
     .bind(storyId)
     .all();
   const [row] = z.array(openingRowSchema).parse(result.results);
@@ -436,7 +468,8 @@ function insertParticipant(
       `INSERT INTO participants (id, story_id, position, user_id, joined_at)
        SELECT ?, ?, ?, ?, ?
        WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
-         AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?`,
+         AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?
+         AND ${USER_MAY_WRITE}`,
     )
     .bind(
       participant.id,
@@ -448,6 +481,7 @@ function insertParticipant(
       loadedVersion,
       storyId,
       MAX_PARTICIPANTS,
+      participant.userId,
     );
 }
 
@@ -516,20 +550,22 @@ function carryLastReadPassage(
     .bind(fromId, toId, storyId, loadedVersion, fromId);
 }
 
-// With `requiredParticipantId`, saves only if that participant is in the story (row exists, not left).
+// What a turn is saved for must have been written: a participant still in the story, or a passage.
 function updateTurn(
   db: Db,
   storyId: string,
   loadedVersion: number,
   next: TurnState,
   requiredParticipantId = "",
+  requiredPassageId = "",
 ): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE stories SET current_position = ?, turn_started_at = ?, turn_version = ?,
          last_contributor_position = ?
        WHERE id = ? AND turn_version = ?
-         AND (? = '' OR EXISTS (SELECT 1 FROM participants WHERE id = ? AND left_at IS NULL))`,
+         AND (? = '' OR EXISTS (SELECT 1 FROM participants WHERE id = ? AND left_at IS NULL))
+         AND (? = '' OR EXISTS (SELECT 1 FROM passages WHERE id = ?))`,
     )
     .bind(
       next.currentPosition,
@@ -540,10 +576,12 @@ function updateTurn(
       loadedVersion,
       requiredParticipantId,
       requiredParticipantId,
+      requiredPassageId,
+      requiredPassageId,
     );
 }
 
-function rowsAt<T>(results: D1Result[], index: number, schema: z.ZodType<T>): T {
+export function rowsAt<T>(results: D1Result[], index: number, schema: z.ZodType<T>): T {
   const result = results[index];
   if (result === undefined) {
     throw new Error(`D1 batch returned no result at index ${String(index)}`);

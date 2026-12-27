@@ -2,8 +2,8 @@ import type { LegalDocumentId } from "./legalDocuments.ts";
 
 /**
  * Where legal pages are served. There is no page at `/legal` itself, because `legal` is a valid
- * story ID. Kept apart from `legalPages.ts` so the service worker can import it without bundling
- * the Markdown renderer.
+ * story ID. Kept apart from `legalPages.ts`, which only the build needs, so that the service worker
+ * imports the addresses alone.
  */
 export const LEGAL_PAGE_PREFIX = "/legal/";
 

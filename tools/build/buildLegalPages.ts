@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { stat } from "node:fs/promises";
 
-import { legalDocumentPath } from "../../src/shared/legalDocuments.ts";
-import { legalPages, renderLegalPage, type LegalPage } from "../../src/shared/legalPages.ts";
+import { Eleventy } from "@11ty/eleventy";
+
+import { legalPages, type LegalPage } from "../../src/shared/legalPages.ts";
 
 /**
- * Turns every legal document's Markdown into a static HTML page under `dist/legal/`. Runs after
+ * Turns every legal document's Markdown into a static page under `dist/legal/`. Runs after
  * `expo export` as part of `pnpm build`.
  *
  * The build fails if an expected page is missing or empty, because Cloudflare's single-page
@@ -15,19 +15,14 @@ import { legalPages, renderLegalPage, type LegalPage } from "../../src/shared/le
 
 const DIST = "dist";
 
+await new Eleventy("tools/build/legalPages", DIST, {
+  configPath: "tools/build/legalPages/eleventy.config.ts",
+}).write();
+
 const pages = legalPages();
 
-await Promise.all(pages.map(writePage));
 await Promise.all(pages.map(expectNotEmpty));
 console.log(`${DIST}/legal: wrote ${pages.length.toString()} pages`);
-
-async function writePage({ id, version, file }: LegalPage): Promise<void> {
-  const markdown = await readFile(legalDocumentPath(id, version), "utf8");
-  const output = `${DIST}/${file}`;
-
-  await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, renderLegalPage(id, version, markdown));
-}
 
 async function expectNotEmpty({ file }: LegalPage): Promise<void> {
   if ((await stat(`${DIST}/${file}`)).size === 0) {

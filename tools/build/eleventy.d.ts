@@ -1,4 +1,4 @@
-// Eleventy ships no types. This declares only what the help docs build uses.
+// Eleventy ships no types. This declares only what the builds use.
 declare module "@11ty/eleventy" {
   export type UserConfig = {
     readonly directories: { input: string };
@@ -10,6 +10,7 @@ declare module "@11ty/eleventy" {
     getFilter(name: "slugify"): (text: string) => string;
     setLibrary(extension: string, library: { render(text: string): string }): void;
     addGlobalData(key: string, value: unknown): void;
+    addTemplate(inputPath: string, content: string, data: Record<string, unknown>): void;
   };
 
   export const IdAttributePlugin: (

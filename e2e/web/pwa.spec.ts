@@ -47,29 +47,29 @@ test("legal pages are served as static pages, not the app shell", async ({ page 
 // The app stores link to the help docs from outside the app, and published legal documents link to the
 // old addresses, so each must load for someone who has the app open.
 for (const { address, path, title } of [
-  { address: "/docs/getting-help", path: "/docs/getting-help", title: "Get help with And then" },
-  { address: "/support", path: "/docs/getting-help", title: "Get help with And then" },
-  { address: "/support/", path: "/docs/getting-help", title: "Get help with And then" },
-  { address: "/support?from=store", path: "/docs/getting-help", title: "Get help with And then" },
-  { address: "/support.html", path: "/docs/getting-help", title: "Get help with And then" },
+  { address: "/docs/support", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support/", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support?from=store", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support.html", path: "/docs/support", title: "Get help with And then" },
   {
-    address: "/docs/deleting-your-account",
-    path: "/docs/deleting-your-account",
+    address: "/docs/delete-account",
+    path: "/docs/delete-account",
     title: "Delete your And then account or data",
   },
   {
     address: "/delete-account",
-    path: "/docs/deleting-your-account",
+    path: "/docs/delete-account",
     title: "Delete your And then account or data",
   },
   {
     address: "/delete-account.html",
-    path: "/docs/deleting-your-account",
+    path: "/docs/delete-account",
     title: "Delete your And then account or data",
   },
   {
     address: "/delete-account?x=1",
-    path: "/docs/deleting-your-account",
+    path: "/docs/delete-account",
     title: "Delete your And then account or data",
   },
 ]) {

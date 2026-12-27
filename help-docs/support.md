@@ -13,4 +13,4 @@ For help or feedback, or to report a problem, email [support@andthen.page](mailt
 - [Block a writer](/docs/blocking-a-writer)
 - [Report a passage or an AI suggestion](/docs/reporting-a-passage)
 - [Withdraw your consent to AI suggestions](/docs/withdrawing-ai-consent)
-- [Delete your account or data](/docs/deleting-your-account)
+- [Delete your account or data](/docs/delete-account)

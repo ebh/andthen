@@ -37,7 +37,7 @@ Raising it in `src/shared/apiLevel.ts` locks out every client below it: the next
 
 - **Never add a `_headers` rule that caches `/sw.js`.** Browsers would keep an old build. Cloudflare's default, `max-age=0, must-revalidate`, is what it needs.
 - **A missing file answers 200 with `index.html`,** because of the single-page fallback, so a broken deploy looks healthy. A build step that writes a file the app needs must fail when the file is missing, as `buildServiceWorker.ts`, `buildLegalPages.ts` and `buildHelpDocs.ts` do.
-- **The legal pages and the help docs (`/docs/<name>`) are static files,** not app routes, and need the network. `/docs/getting-help` is the support URL for the app store listings. `/docs/deleting-your-account` says how to delete an account without first signing in to the app. `public/_redirects` sends their old addresses, `/support` and `/delete-account`, to them. `pnpm dev` serves neither the legal pages nor the help docs; `pnpm help-docs:dev` previews the help docs. The bare path `/legal` is a valid story ID.
+- **The legal pages and the help docs (`/docs/<name>`) are static files,** not app routes, and need the network. `/docs/support` is the support URL for the app store listings. `/docs/delete-account` says how to delete an account without first signing in to the app. `public/_redirects` sends their old addresses, `/support` and `/delete-account`, to them. `pnpm dev` serves neither the legal pages nor the help docs; `pnpm help-docs:dev` previews the help docs. The bare path `/legal` is a valid story ID.
 
 ## First-time Cloudflare setup
 

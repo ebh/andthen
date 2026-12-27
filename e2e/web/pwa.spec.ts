@@ -272,6 +272,9 @@ test.describe("a tab that asks for a file an older build had", () => {
     const opening = "The lighthouse went dark at noon.";
     const storyId = await apiWriter().start(opening, names.ben);
     await joinStory(page, `/${storyId}`, names.ana);
+    // A worker that becomes active after the next page is requested, but before it arrives, does not
+    // control that page until a reload.
+    await expectControlled(page);
     await page.goto("/");
     await expectControlled(page);
     await page.getByRole("region", { name: "Your stories" }).getByRole("link").click();

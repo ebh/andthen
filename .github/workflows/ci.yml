@@ -65,6 +65,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Reads the built files: the live site answers a missing page with a 200.
+      - name: Links in the built pages
+        run: pnpm links:check
+
       # Bundles the store app's JavaScript, which the web build above never does. Runs after Build
       # because the root layout imports the CSS file that Build writes. The output goes outside the
       # repo, as oxlint lints every output folder except `dist/`. It runs `node` directly, not through

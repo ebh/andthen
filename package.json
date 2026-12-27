@@ -31,6 +31,7 @@
     "legal:check": "node tools/verify/checkLegalVersions.ts",
     "help-docs:dev": "eleventy --config=tools/build/helpDocs/eleventy.config.ts --input=help-docs --output=dist --serve",
     "legal:reviewed": "node tools/verify/recordLegalReview.ts",
+    "links:check": "node tools/verify/checkLinks.ts",
     "icons": "node tools/build/renderIcons.ts",
     "postinstall": "node tools/build/renderIcons.ts",
     "eas-build-post-install": "node tools/build/ensureGeneratedCss.ts"
@@ -96,6 +97,7 @@
     "eslint": "10.13.0",
     "eslint-plugin-oxlint": "1.90.0",
     "jsdom": "30.1.3",
+    "linkinator": "8.1.0",
     "marked": "18.2.0",
     "oxfmt": "0.75.0",
     "oxlint": "1.90.0",

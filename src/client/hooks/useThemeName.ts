@@ -1,8 +1,10 @@
 import { useColorScheme } from "react-native";
 
 import { themeNameFor } from "../logic/themeName";
+import { appearanceSetting } from "../services/appearanceSetting";
+import { useStore } from "./useStore";
 
-/** The theme the app is drawn in, for a colour that no theme key carries. */
+/** The theme the app is drawn in: the chosen appearance, or the system's scheme. */
 export function useThemeName(): "dark" | "light" {
-  return themeNameFor(useColorScheme());
+  return themeNameFor(useStore(appearanceSetting), useColorScheme());
 }

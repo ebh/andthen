@@ -4,7 +4,12 @@ import { MY_TURN, PHONE, apiWriter, expectTurn, joinStory, newWriter, test } fro
 
 // Tall enough for the whole page: places are measured in the window, which a scroll would move.
 const NARROW_PHONE = { width: 320, height: 1200 };
+const TALL_PHONE = { ...PHONE, height: 1200 };
 const DESK = { width: 1280, height: 800 };
+
+const LIGHT_PAGE = "rgb(246, 241, 231)";
+const DARK_PAGE = "rgb(23, 26, 24)";
+const DARK_PAGE_TEXT = "rgb(236, 230, 214)";
 
 // The one journey through a withdrawal, against the real Worker.
 test("a writer who stops AI suggestions is asked again before the next", async ({
@@ -39,6 +44,49 @@ async function askForSuggestions(page: Page): Promise<void> {
 function stopped(page: Page): Locator {
   return page.getByRole("status").filter({ hasText: "You’ve stopped using AI suggestions." });
 }
+
+// Tamagui's CSS has rules for the system's scheme too, and only a browser shows which rules win.
+test("a chosen appearance beats the system's, in every tab and after a reload", async ({
+  browser,
+}) => {
+  const page = await newWriter(browser);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/settings");
+  const otherTab = await page.context().newPage();
+  await otherTab.emulateMedia({ colorScheme: "light" });
+  await otherTab.goto("/");
+  await expect(otherTab.locator("body")).toHaveCSS("background-color", LIGHT_PAGE);
+
+  await page.getByText("Dark", { exact: true }).click();
+  await Promise.all(
+    [page, otherTab].map(async (tab) => {
+      await expect(tab.locator("body")).toHaveCSS("background-color", DARK_PAGE);
+      await expect(tab.getByRole("heading", { name: "And then…" })).toHaveCSS(
+        "color",
+        DARK_PAGE_TEXT,
+      );
+    }),
+  );
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.locator("body")).toHaveCSS("background-color", DARK_PAGE);
+
+  await page.getByText("System", { exact: true }).click();
+  await expect(page.locator("body")).toHaveCSS("background-color", LIGHT_PAGE);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveCSS("background-color", DARK_PAGE);
+  await page.getByText("Light", { exact: true }).click();
+  await expect(page.locator("body")).toHaveCSS("background-color", LIGHT_PAGE);
+
+  // Without its scripts the page stays as it is first painted, which must not flash the system's colours.
+  await page.route("**/*.js", (route) => route.abort());
+  await page.reload();
+  await expect(page.locator("body")).toHaveCSS("background-color", LIGHT_PAGE);
+  await expect(page.locator('meta[name="theme-color"][media="all"]')).toHaveAttribute(
+    "content",
+    "#f6f1e7",
+  );
+});
 
 // A policy is a page of its own outside the app, so only a browser shows that Back is the way to it.
 test("Back from a policy returns to its link in Settings", async ({ browser }) => {
@@ -97,7 +145,7 @@ async function tapTwice(page: Page, link: Locator, opened: Locator): Promise<voi
 // real layout can tell.
 for (const [size, viewport] of Object.entries({
   "narrow phone": NARROW_PHONE,
-  phone: PHONE,
+  phone: TALL_PHONE,
   desk: DESK,
 })) {
   test(`every control of Settings keeps a place of its own on a ${size}`, async ({ browser }) => {
@@ -142,7 +190,10 @@ for (const [size, viewport] of Object.entries({
       "Terms of service",
       "Try again",
       "Your stories",
+      "dark",
+      "light",
       "support@andthen.page",
+      "system",
     ]);
     const different = all.flatMap((one) => all.map((other) => ({ one, other })));
     for (const { one, other } of different) {
@@ -176,7 +227,8 @@ async function controlsOf(page: Page): Promise<Controls> {
 
   return Promise.all(
     controls.map(async (control) => {
-      const words = await control.innerText();
+      // A radio has no words of its own: they are in the label beside it.
+      const words = (await control.innerText()) || ((await control.getAttribute("value")) ?? "");
       const name = RESTING_WORDS.get(words) ?? words;
       const box = await control.boundingBox();
       if (box === null) {

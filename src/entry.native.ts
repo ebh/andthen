@@ -4,3 +4,6 @@ import "@formatjs/intl-segmenter/polyfill.js";
 // The native menu adapter makes every Tamagui `Menu` the platform's own menu in the store apps.
 import "@tamagui/native/setup-expo-ui-menu";
 import "expo-router/entry";
+import { appearanceSetting } from "./client/services/appearanceSetting";
+
+appearanceSetting.start();

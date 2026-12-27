@@ -49,7 +49,51 @@ const SEEN = { ignore: "[aria-hidden] *" };
 
 const suggestions = () => within(screen.getByRole("group", { name: "AI suggestions" }));
 
+const appearance = () => screen.getByRole("group", { name: "Appearance" });
+const appearanceName = () => within(appearance()).getByRole("heading", { name: "Appearance" });
+
 describe("Settings", () => {
+  // Pins that each choice can be made by its words or from the keyboard, and says that it is made. The
+  // arrow keys only move focus until #638 is fixed.
+  it("changes the appearance at once, by a press or from the keyboard", async () => {
+    fetchMock.mockResolvedValue(says(false));
+    renderPage(<Settings />);
+    const user = userEvent.setup();
+    const choices = within(screen.getByRole("radiogroup", { name: "Appearance" }));
+    expect(choices.getByRole("radio", { name: "System" })).toBeChecked();
+
+    await user.click(choices.getByText("Light"));
+    expect(choices.getByRole("radio", { name: "Light" })).toBeChecked();
+    expect(choices.getByRole("radio", { name: "System" })).not.toBeChecked();
+
+    await user.click(choices.getByRole("radio", { name: "Light" }));
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => {
+      expect(choices.getByRole("radio", { name: "Dark" })).toHaveFocus();
+    });
+    await user.keyboard(" ");
+    expect(choices.getByRole("radio", { name: "Dark" })).toBeChecked();
+    expect(window.localStorage.getItem("appearance")).toBe("dark");
+
+    await user.click(choices.getByText("System"));
+    expect(window.localStorage.getItem("appearance")).toBe("system");
+  });
+
+  // Pins the two layouts: a phone has no width to spare for a column of names.
+  it("puts each group's name above its controls on a phone, and beside them on a desk", () => {
+    fetchMock.mockResolvedValue(says(false));
+    const phone = renderPage(<Settings />);
+    expect(appearance()).toHaveStyle({ flexDirection: "column" });
+    expect(appearanceName()).not.toHaveStyle({ width: "208px" });
+    phone.unmount();
+
+    setViewport(1280, 800);
+    renderPage(<Settings />);
+
+    expect(appearance()).toHaveStyle({ flexDirection: "row" });
+    expect(appearanceName()).toHaveStyle({ width: "208px", flexShrink: "0" });
+  });
+
   // Pins the one job of the page: a consent can be taken back, through each way that can fail, and a
   // reader who can't see it change is told, by focus or by a role that is read out.
   it("stops AI suggestions, through a failure to load and a failure to stop", async () => {

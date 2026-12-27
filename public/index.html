@@ -9,8 +9,34 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#171a18" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      content="#f6f1e7"
+      data-scheme="light"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#171a18"
+      data-scheme="dark"
+      media="(prefers-color-scheme: dark)"
+    />
+    <!-- Paints the page in the stored appearance until the app has loaded. Tamagui then sets the same class, and `platformAppearance.ts` the rest. -->
+    <script>
+      try {
+        const appearance = localStorage.getItem("appearance");
+        if (appearance === "light" || appearance === "dark") {
+          document.documentElement.classList.add(`t_${appearance}`);
+          document.documentElement.style.colorScheme = appearance;
+          for (const barColour of document.querySelectorAll('meta[name="theme-color"]')) {
+            barColour.media = barColour.dataset.scheme === appearance ? "all" : "not all";
+          }
+        }
+      } catch {
+        // A browser that refuses storage has no choice to show.
+      }
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */

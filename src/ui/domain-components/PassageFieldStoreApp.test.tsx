@@ -50,6 +50,7 @@ describe("PassageField in a store app", () => {
         onChange={() => undefined}
         describedBy="length"
         invalid={false}
+        wide={false}
         onKey={onKey}
       />,
     );
@@ -72,6 +73,7 @@ describe("PassageField in a store app", () => {
         onChange={() => undefined}
         describedBy="length"
         invalid={false}
+        wide={false}
       />,
     );
 

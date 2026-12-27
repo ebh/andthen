@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { useDeferredValue, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { TextArea, isWeb, useMedia } from "tamagui";
+import { TextArea, isWeb } from "tamagui";
 
 import { passageFieldLines, passageType } from "../../client/logic/passageFieldHeight";
 
@@ -22,7 +22,7 @@ interface PassageFieldProps {
   onCaretMove?: (selectionEnd: number) => void;
   /** Called for each key on the web, and in a store app for Backspace alone. */
   onKey?: (event: unknown) => void;
-  wide?: boolean;
+  wide: boolean;
   readOnly?: boolean;
   /** Whether the field has the cursor as its page opens. */
   startsFocused?: boolean;
@@ -73,13 +73,11 @@ export function PassageField({
   startsFocused = false,
   minHeight = 0,
 }: PassageFieldProps) {
-  const media = useMedia();
-  const large = wide ?? media.md;
   const [width, setWidth] = useState(0);
   // React Native measures the field before it takes a text set by code, so a suggestion longer than the
   // draft it replaces would be cut off. A second render with another height measures it again.
   const isMeasured = useDeferredValue(value) === value || isWeb;
-  const { fontSize, lineHeight } = passageType(large);
+  const { fontSize, lineHeight } = passageType(wide);
   const lines = growsWithText() ? MIN_LINES : passageFieldLines(value, width, fontSize, MIN_LINES);
 
   return (
@@ -129,7 +127,7 @@ export function PassageField({
       color="draft"
       caretColor="primary"
       fontSize={fontSize}
-      lineHeight={large ? "36px" : "32px"}
+      lineHeight={wide ? "36px" : "32px"}
     />
   );
 }

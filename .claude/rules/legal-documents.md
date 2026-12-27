@@ -24,12 +24,16 @@ Every legal document has these four properties, whether or not people have to ac
 
 Run this test on every claim in every sentence you add or change, whatever a plan or an issue asks for. Split a sentence whose claims get different answers. **If the thing it describes changed, would the person's rights or obligations, or what happens to their information or writing, be different?**
 
-- **Yes:** it goes in the legal document. Examples: a new kind of data, who receives it, how long it is kept, the minimum age.
+- **Yes:** it goes in the legal document. Examples: a new kind of data, the kind of company that receives it, how long it is kept, the minimum age.
 - **No, but the reader would care:** it stays in the legal document. Examples: who we are, how to complain, that a suggestion can be wrong.
 - **No, only the steps would differ:** it goes in a help doc. Examples: which page a control is on, what a button says, the order of the steps.
 - **No, and the reader would not notice:** leave it out. Examples: a field name, a storage mechanism, an internal ID.
 
-The privacy policy names kinds of data, and each company that receives them. The terms of service name kinds of recipient, so that a new company of a named kind doesn't make everyone accept again.
+The privacy policy and the terms of service name kinds of recipient, not companies, so that a new company of a named kind needs no new version. In the privacy policy:
+
+- Say what each kind of company does for us and what it gets, such as "Our email providers deliver and hold your messages". "Our partners" says too little.
+- **Name the company that runs the AI,** because App Review asks an app to say who text for a third-party AI is sent to. The consent screen names the same company.
+- A company may also be named as an example of something the reader chooses, such as signing in with Google or Apple.
 
 **A legal document says what the person can do and links to the steps. It never describes the steps.**
 

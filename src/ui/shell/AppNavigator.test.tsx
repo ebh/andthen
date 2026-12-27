@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppNavigator } from "./AppNavigator";
 import { AppNavigator as NativeAppNavigator } from "./AppNavigator.native";
-import { renderPage } from "../testing/testRender";
+import { inTheme, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { Wordmark as NativeWordmark } from "./Wordmark.native";
 import { YourStoriesLink as NativeYourStoriesLink } from "./YourStoriesLink.native";
@@ -21,16 +21,33 @@ const screens = vi.hoisted(() => new Map<string, { title?: string; headerBackTit
 const sharedPages = vi.hoisted(
   () => new Map<string, (name: string, params: { storyId: string }) => string>(),
 );
-const stack = vi.hoisted((): { listeners: object } => ({ listeners: {} }));
+const stack = vi.hoisted((): { listeners: object; options: object } => ({
+  listeners: {},
+  options: {},
+}));
+const scheme = vi.hoisted((): { now: "dark" | "light" } => ({ now: "light" }));
 const navigate = vi.hoisted(() => vi.fn<(path: string) => void>());
 const openNotifiedStory = vi.hoisted(() => vi.fn<() => void>());
 
+vi.mock("react-native", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-native")>()),
+  useColorScheme: () => scheme.now,
+}));
 vi.mock("expo-router", () => ({
   Slot: () => <p>the routed page</p>,
   useRouter: () => ({ navigate }),
   Stack: Object.assign(
-    ({ children, screenListeners }: { children: ReactNode; screenListeners: object }) => {
+    ({
+      children,
+      screenListeners,
+      screenOptions,
+    }: {
+      children: ReactNode;
+      screenListeners: object;
+      screenOptions: object;
+    }) => {
       stack.listeners = screenListeners;
+      stack.options = screenOptions;
 
       return <>{children}</>;
     },
@@ -58,6 +75,10 @@ vi.mock("expo-router", () => ({
 vi.mock("../../client/platform/platformNotificationTap.native", () => ({ openNotifiedStory }));
 
 describe("app navigation", () => {
+  afterEach(() => {
+    scheme.now = "light";
+  });
+
   it("renders the routed page in place in a browser, which has its own history and URLs", () => {
     const { getByText } = render(<AppNavigator />);
 
@@ -96,6 +117,17 @@ describe("app navigation", () => {
       title: "",
       headerBackTitle: "Your stories",
     });
+  });
+
+  // Pins that the native header follows the app's theme. Without it, a dark app's header can tell
+  // iOS that it is light.
+  it("tells iOS whether the header is light or dark", () => {
+    const { rerender } = renderPage(<NativeAppNavigator />);
+    expect(stack.options).toMatchObject({ headerUserInterfaceStyle: "light" });
+
+    scheme.now = "dark";
+    rerender(inTheme(<NativeAppNavigator />));
+    expect(stack.options).toMatchObject({ headerUserInterfaceStyle: "dark" });
   });
 
   it("opens Settings from the home page's header, and from no other", async () => {

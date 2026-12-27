@@ -70,6 +70,9 @@ describe("findBrokenLinks", () => {
     "https://app.andthen.page/legal/privacy-policy#data",
     "http://app.andthen.page/support",
     "//andthen.page/support",
+    "/settings",
+    "/sign-in?from=support",
+    "https://app.andthen.page/settings",
   ])("passes a link to %s", async (target) => {
     expect(
       await brokenLinksOf({
@@ -85,6 +88,9 @@ describe("findBrokenLinks", () => {
   it.each([
     ["/missing", "missing (404)"],
     ["/legal", "legal (404)"],
+    ["/setting", "setting (404)"],
+    ["/settings/account", "settings/account (404)"],
+    ["/_layout", "_layout (404)"],
     ["/legal/privacy-policy/v2", "legal/privacy-policy/v2.html (404)"],
     ["missing", "missing (404)"],
     ["/missing.png", "missing.png (404)"],

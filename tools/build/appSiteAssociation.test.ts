@@ -50,14 +50,24 @@ describe("apple-app-site-association", () => {
     expect(opensApp("/abc12")).toBe(true);
     expect(opensApp("/legal")).toBe(true);
     expect(opensApp("/AB9z0")).toBe(true);
+    expect(opensApp("/docs1")).toBe(true);
   });
 
   it("leaves every other address to the browser", () => {
     expect(opensApp("/")).toBe(false);
     expect(opensApp("/abc123")).toBe(false);
     expect(opensApp("/legal/privacy-policy")).toBe(false);
+    expect(opensApp("/docs")).toBe(false);
+    // Five characters after the slash, as a story ID has.
+    expect(opensApp("/docs/")).toBe(false);
+    expect(opensApp("/docs/a-help-doc")).toBe(false);
     expect(opensApp("/sign-in")).toBe(false);
     expect(opensApp("/api/x")).toBe(false);
+  });
+
+  // The help docs are built into `dist/docs`, so anything else of that name would share the address.
+  it("leaves /docs to the help docs", () => {
+    expect(topLevelNames()).not.toContain("docs");
   });
 
   it("excludes every top-level file or folder the site serves whose five-character name looks like a story ID", () => {

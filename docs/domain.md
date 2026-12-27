@@ -70,6 +70,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Legal document:** a text people agree to or are told about.
   - **Version:** one numbered text of a legal document. A merged version is never edited; a change is a new version.
 - **Legal page:** the web page of one version of a legal document.
+- **Help doc:** a public page that tells a person how to do something in the app.
 - **Terms of service:** the rules for using andthen.page, including the licence that lets the app store, show and send the text of stories on. It applies to every story, whatever copyright model it uses.
 - **Privacy policy:** what personal information the app stores and sends, where, and for how long.
 - **Copyright terms:** the deal between the writers of a story about who may use the story's text.

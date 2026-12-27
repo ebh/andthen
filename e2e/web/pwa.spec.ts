@@ -83,6 +83,18 @@ for (const address of ["/delete-account", "/delete-account?x=1"]) {
   });
 }
 
+// No help doc is published, so these check only that the worker leaves the address to the network.
+for (const address of ["/docs", "/docs?from=store", "/docs/a-help-doc"]) {
+  test(`${address} goes to the network, not the app shell`, async ({ page }) => {
+    await page.goto("/");
+    await expectControlled(page);
+
+    const response = await page.goto(address);
+
+    expect(response?.fromServiceWorker()).toBe(false);
+  });
+}
+
 test("the API is never answered from the cache", async ({ page, context }) => {
   await page.goto("/");
   await expectControlled(page);

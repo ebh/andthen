@@ -30,12 +30,12 @@ const serwist = new Serwist({
     navigateFallback: "/index.html",
     // Legal pages are static files, not app routes. The prefix ends in a slash, so `/legal` alone (a
     // valid story ID) still gets the shell. The pages in `public/` for support and for deleting an
-    // account are static too. Each pattern is matched against the path and the query together, so
-    // `/support?x=1` needs the `?`.
+    // account are static too, and so are the help docs under `/docs`. Each pattern is matched against
+    // the path and the query together, so `/support?x=1` needs the `?`.
     navigateFallbackDenylist: [
       /^\/api(\/|$)/,
       new RegExp(`^${LEGAL_PAGE_PREFIX}`),
-      /^\/(support|delete-account)([/?]|$)/,
+      /^\/(docs|support|delete-account)([/?]|$)/,
     ],
   },
 });

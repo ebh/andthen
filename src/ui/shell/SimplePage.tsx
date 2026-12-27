@@ -46,11 +46,6 @@ interface SimplePageProps {
   onPressEmpty?: () => void;
   /** Stands in for the whole app, so there is nowhere to go from it. */
   alone?: boolean;
-  /**
-   * Keeps the header a store app's screen already has, such as home's large title, in place of the
-   * page's own bar. iOS then makes room under it.
-   */
-  keepsHeader?: boolean;
   /** Runs into the room beside the text on a wide screen, for a page that sets out its own columns. */
   fillsColumn?: boolean;
 }
@@ -65,7 +60,6 @@ export function SimplePage({
   below,
   onPressEmpty,
   alone = false,
-  keepsHeader = false,
   fillsColumn = false,
 }: SimplePageProps) {
   const layout = useStoryLayout();
@@ -76,10 +70,8 @@ export function SimplePage({
   const topGap = phone ? "2.5" : desk ? "0" : "5";
   const hasWayBack = isWeb && !desk && !alone;
   const barRoom = usePageBarRoom(!phone);
-  const headerKept = keepsHeader && !isWeb;
   // Outside the navigator a store app has no header to clear.
-  const ownRoom = alone && !isWeb ? top : topRoomFor(layout, barRoom);
-  const topRoom = headerKept ? 0 : ownRoom;
+  const topRoom = alone && !isWeb ? top : topRoomFor(layout, barRoom);
   const docked = useIsActionDocked() && action !== undefined;
   const [scroller] = useState(createPageScroller);
   const [{ bodyRef, actionRef, fields, moved }] = useState(() => createFieldInView(scroller));
@@ -93,7 +85,7 @@ export function SimplePage({
             {rail}
           </PageRail>
         )}
-        {!desk && !headerKept && (isWeb || !alone) && (
+        {!desk && (isWeb || !alone) && (
           <PageBar
             hidden={false}
             wide={!phone}
@@ -104,7 +96,7 @@ export function SimplePage({
           </PageBar>
         )}
         <PageScroll
-          ownsInsets={!headerKept}
+          ownsInsets
           scroller={scroller}
           onScrollPosition={(position) => {
             moved(position, { coveredAbove: topRoom, animates: !isWeb && !still });

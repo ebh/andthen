@@ -82,3 +82,10 @@ export function passageBy(
     createdAt: 60_000,
   };
 }
+
+/** A request the test settles itself, so it can look at the screen while the request is in flight. */
+export function inFlight() {
+  const { promise, resolve, reject } = Promise.withResolvers<Response>();
+
+  return { response: promise, finish: resolve, fail: reject };
+}

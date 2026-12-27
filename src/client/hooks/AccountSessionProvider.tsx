@@ -1,8 +1,11 @@
 import { useClerk } from "@clerk/expo";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { onSignOutInTab, tellOtherTabs } from "../platform/platformOtherTabs";
+import { isOffline } from "../platform/platformRetryChance";
 import { addDeviceUserToAccount } from "../services/account";
 import { createAccountSession } from "../services/accountSession";
+import { endSession } from "../services/endSession";
 import { startTurnAlerts } from "../services/turnAlerts";
 import { AccountSessionContext, type AccountSessionValue } from "./useAccountSession";
 
@@ -16,6 +19,7 @@ export function AccountSessionProvider({ children }: { children: ReactNode }) {
     createAccountSession(clerk, {
       addDeviceUser: addDeviceUserToAccount,
       refreshTurnAlerts: startTurnAlerts,
+      onSignOutInTab,
     }),
   );
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -23,8 +27,7 @@ export function AccountSessionProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       session,
-      // Without a callback Clerk opens the home page once the session has ended.
-      end: () => clerk.signOut(() => undefined),
+      end: (beforehand) => endSession(clerk, { isOffline, tellOtherTabs }, beforehand),
     }),
     [state, session, clerk],
   );

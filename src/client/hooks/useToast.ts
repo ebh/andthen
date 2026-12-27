@@ -7,6 +7,10 @@ export interface ToastMessage {
   undo?: () => void;
   /** A link to select and copy. The message then stays until it is closed. */
   link?: string;
+  /** Where there is more to see or do about it. */
+  page?: { href: string; label: string };
+  /** Keeps the message until it is closed. */
+  stays?: boolean;
 }
 
 const SHOWN_MS = 2600;
@@ -29,7 +33,7 @@ export function useToast(): {
       clearTimeout(timer.current);
       setMessage(next);
       announce(next.text);
-      if (next.link === undefined) {
+      if (next.link === undefined && next.stays !== true) {
         timer.current = setTimeout(
           () => {
             setMessage(null);

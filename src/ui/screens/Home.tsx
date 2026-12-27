@@ -1,5 +1,5 @@
 import { useNavigation } from "expo-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, H2, Paragraph, Spinner, Text, XStack, YStack, isWeb } from "tamagui";
 
 import { MAX_PASSAGE_LENGTH } from "../../shared/validation";
@@ -20,16 +20,16 @@ import {
   topRoomFor,
   wordmarkPlace,
 } from "../../client/logic/storyLayout";
-import { dataDeletion } from "../../client/services/dataDeletion";
-import { createKeptValue } from "../../client/services/keptValue";
+import { createKeptValue, onKeptValuesDropped } from "../../client/services/keptValue";
 import { otherOpeningAuthors } from "../../client/services/myStories";
+import { createHeldData } from "../../client/services/heldData";
 import { onScreenReturn } from "../../client/services/screenReturn";
+import { createStore, type WritableStore } from "../../client/services/store";
 import { onStoryStarted, storiesStarted } from "../../client/services/storyStart";
-import { DeleteData } from "../domain-components/DeleteData";
+import { AlreadyHaveStories } from "../domain-components/AlreadyHaveStories";
 import { MyStories, MyStoriesHeading } from "../domain-components/MyStories";
-import { SignInStatus } from "../domain-components/SignInStatus";
+import { SettingsOutcome } from "../domain-components/SettingsOutcome";
 import { secondaryButton } from "../shell/buttonStyles";
-import { ContactLink } from "../shell/ContactLink";
 import { PageBar, usePageBarRoom } from "../shell/PageBar";
 import { PageDock } from "../shell/PageDock";
 import { PageRail } from "../shell/PageRail";
@@ -38,7 +38,9 @@ import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { SettingsLink } from "../shell/SettingsLink";
 import { landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
-import { DataDeleted } from "./DataDeleted";
+
+/** Any height but none: iOS hides from VoiceOver what is inside a view with no height. */
+const OUTCOME_ROOM = 400;
 
 /** How wide the page for someone with no stories runs on a desk. */
 const LANDING_WIDTH = 960;
@@ -60,30 +62,26 @@ onStoryStarted(() => {
   keptPlace.drop();
 });
 
+// The settings then open with what they have to ask the server for.
+const askedForSettings = createHeldData(() => () => undefined);
+
+/** How many times the page has had to start again at its top while it has been open. */
+const timesRestarted: WritableStore<number> = createStore(0, () => {
+  const stops = [onKeptValuesDropped(restart), askedForSettings.subscribe(() => undefined)];
+
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
+});
+
+function restart(): void {
+  timesRestarted.update((count) => count + 1);
+}
+
 /** `/`: the reader's stories, or what the app is for someone who has none, and the way to start one. */
 export function Home() {
-  const deletion = useStore(dataDeletion);
-
-  // Above everything that changes with who is signed in, which signing out is about to do.
-  return deletion.type === "done" ? (
-    <DataDeleted account={deletion.account} apple={deletion.apple} />
-  ) : (
-    <>
-      <HomePage deletionShows={deletion.type !== "idle"} />
-      {/* Removed only as the reader goes to another page: what is above changes around it. */}
-      {isWeb && <YStack ref={noteLeftPage} />}
-    </>
-  );
-}
-
-// Outside the component, so that it runs as the marker comes and goes and not on each render.
-function noteLeftPage(marker: unknown): void {
-  if (marker === null) {
-    dataDeletion.markLeft();
-  }
-}
-
-function HomePage({ deletionShows }: { deletionShows: boolean }) {
   const layout = useStoryLayout();
   const navigation = useNavigation();
   const { isSignedIn } = useAccountSession();
@@ -106,21 +104,24 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
   const phone = layout.kind === "phone";
   const landing = desk && (loading || isNew);
   const { left, right } = pageSides(layout);
+  const [outcomeHeight, setOutcomeHeight] = useState(0);
 
   const start = (
     <RouteButtonLink href="/new-story" look={isNew ? "filled" : "outlined"}>
       Start a story
     </RouteButtonLink>
   );
-  const account = (inline: boolean): ReactNode => (
-    <SignInStatus onSignedOut={reload} hasStories={!isNew} inline={inline} />
-  );
+
+  const restarted = useStore(timesRestarted);
 
   // On iOS, coming back to this page from /sign-in through `dismissTo` leaves its scroll view
   // reporting and hit-testing the page about the header's height too high until something
   // scrolls it, so the first tap lands on nothing. A new scroll view on each change of sign-in
-  // state starts the page at its true position.
-  const scrollKey = `${isSignedIn === true ? "signed-in" : "signed-out"} ${started.toString()}`;
+  // state starts the page at its true position. So does one when what is kept is dropped, as a
+  // deletion in Settings does: the list then loads under that page, the button docked here goes
+  // while it does, and iOS leaves the large title collapsed on a scroll view that changes height
+  // out of sight.
+  const scrollKey = `${isSignedIn === true ? "signed-in" : "signed-out"} ${started.toString()} ${restarted.toString()}`;
 
   return (
     <>
@@ -145,12 +146,12 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
             gap="7"
             pointerEvents="box-none"
           >
-            {isNew && account(true)}
+            {isNew && <AlreadyHaveStories inline />}
             <SettingsLink />
           </XStack>
         )}
         {landing ? (
-          <Landing left={wordmarkPlace(layout).left} settled={!loading}>
+          <Landing left={wordmarkPlace(layout).left}>
             {loading ? (
               <LoadingStories />
             ) : (
@@ -211,27 +212,17 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
                     </YStack>
                   </>
                 )}
-                {/* A deletion causes loads, and must not leave the page while one runs. */}
-                {!desk && (!loading || deletionShows) && (
-                  <YStack mt="4" pt="4" gap="4" borderTopWidth={1} borderColor="soft">
-                    {account(false)}
-                    <ContactLink />
-                    <DeleteData settled={!loading} />
-                  </YStack>
-                )}
+                {!desk && isNew && <AlreadyHaveStories />}
               </YStack>
             </YStack>
+            {/* Lets the foot of the page be scrolled clear of the message laid over it. */}
+            <YStack h={outcomeHeight} />
           </YStack>
         )}
       </PageScroll>
       {desk && !landing && (
         <PageRail offset={layout.sideRoom} fillsHeight alone>
           <XStack shrink={0}>{start}</XStack>
-          <YStack mt="auto" gap="4" pb="6" shrink={0}>
-            {account(false)}
-            <ContactLink />
-            <DeleteData settled={!loading} />
-          </YStack>
         </PageRail>
       )}
       {isWeb && !desk && (
@@ -239,6 +230,34 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
           <SettingsLink />
         </PageBar>
       )}
+      {/* Laid over the foot of the page, so that it moves nothing. */}
+      <YStack
+        position="relative"
+        z={30}
+        h={OUTCOME_ROOM}
+        mt={-OUTCOME_ROOM}
+        // A page with no rail has its content in the middle.
+        pl={phone || landing ? 0 : left}
+        pr={phone || landing ? 0 : right}
+        justify="flex-end"
+        pointerEvents="box-none"
+      >
+        <YStack
+          w="100%"
+          self="center"
+          pointerEvents="box-none"
+          {...(!phone && !landing && { maxW: STORY_COLUMN + MARGIN_GAP + MARGIN_WIDTH })}
+        >
+          <YStack
+            w="100%"
+            self={desk && !landing ? "flex-start" : "center"}
+            maxW={STORY_COLUMN}
+            pointerEvents="box-none"
+          >
+            <SettingsOutcome aboveOther={phone && !loading} onHeight={setOutcomeHeight} />
+          </YStack>
+        </YStack>
+      </YStack>
       {phone && !loading && <PageDock>{start}</PageDock>}
     </>
   );
@@ -246,12 +265,11 @@ function HomePage({ deletionShows }: { deletionShows: boolean }) {
 
 interface LandingProps {
   left: number;
-  settled: boolean;
   children: ReactNode;
 }
 
 /** A desk's page for someone with no stories, who has no use for a rail yet. */
-function Landing({ left, settled, children }: LandingProps) {
+function Landing({ left, children }: LandingProps) {
   return (
     <YStack bg="background" grow={1} pl={left} pr={left} pt={RAIL_TOP} pb="7">
       <Wordmark isLink={false} />
@@ -266,10 +284,6 @@ function Landing({ left, settled, children }: LandingProps) {
         py="10"
       >
         {children}
-      </YStack>
-      <YStack gap="4">
-        <ContactLink inline />
-        <DeleteData settled={settled} />
       </YStack>
     </YStack>
   );

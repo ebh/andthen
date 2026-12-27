@@ -16,6 +16,7 @@ function themeColours(name: ThemeName) {
     primary: theme.primary.val,
     placeholder: theme["placeholder-color"].val,
     draft: theme.draft.val,
+    error: theme.error.val,
   };
 }
 
@@ -79,6 +80,15 @@ describe("theme contrast", () => {
 
     expect(contrastRatio(placeholder, background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
+
+  it.each(["light", "dark", "light_level2", "dark_level2"] as const)(
+    "%s error text reaches AA on its background",
+    (name) => {
+      const { background, error } = themeColours(name);
+
+      expect(contrastRatio(error, background)).toBeGreaterThanOrEqual(AA_TEXT);
+    },
+  );
 
   it.each(["light", "dark", "light_level2", "dark_level2"] as const)(
     "%s primary reaches AA on its background",

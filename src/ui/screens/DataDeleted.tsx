@@ -1,7 +1,8 @@
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Button, H2, Paragraph, isWeb } from "tamagui";
 
 import { focusOrAnnounce } from "../../client/platform/platformFocus";
-import { dataDeletion } from "../../client/services/dataDeletion";
 import { AppleSteps } from "../domain-components/AppleSteps";
 import { DOCKED_BUTTON_TEXT, buttonTextStyle, secondaryButton } from "../shell/buttonStyles";
 import { SimplePage } from "../shell/SimplePage";
@@ -11,15 +12,30 @@ const ACCOUNT_DELETED = "Your account is deleted";
 
 const DATA_DELETED = "Your data is deleted";
 
-/** What the home page shows after a deletion, until the person leaves it. */
+/**
+ * How long the way home ignores a press. It can come up under the finger of someone still pressing
+ * the button that deletes, who would then never see that it was done.
+ */
+export const HOLD_MS = 500;
+
+/** What the settings page shows after a deletion, until the person leaves it. */
 export function DataDeleted({ account, apple }: { account: boolean; apple: boolean }) {
+  const router = useRouter();
+  const [shownAt] = useState(() => Date.now());
+
   return (
     <SimplePage
-      // On the web the page is at `/` already, so a way home would go nowhere.
+      // Its button is the way home, and a store app's header has a way back too.
       alone={isWeb}
-      keepsHeader
       action={
-        <Button {...secondaryButton} onPress={dataDeletion.finish}>
+        <Button
+          {...secondaryButton}
+          onPress={() => {
+            if (Date.now() - shownAt >= HOLD_MS) {
+              router.dismissTo("/");
+            }
+          }}
+        >
           <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="color" text="center">
             Go to the home page
           </Button.Text>
@@ -44,7 +60,7 @@ export function DataDeleted({ account, apple }: { account: boolean; apple: boole
           too. If you have an account, sign in to delete it.
         </Paragraph>
       )}
-      {apple && <AppleSteps accountDeleted />}
+      {apple && <AppleSteps />}
     </SimplePage>
   );
 }

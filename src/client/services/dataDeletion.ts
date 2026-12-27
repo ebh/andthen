@@ -51,10 +51,16 @@ export interface DataDeletion extends Store<DeletionState> {
   run: (deleter: Deleter) => Promise<void>;
   /** Puts away what the last deletion left on the page. Ignored while a deletion is out. */
   finish: () => void;
-  /** Says the person has left the page that shows the state as it is now. */
+  /** Says the page that shows the state has opened. */
+  pageShown: () => void;
+  /** Says the person has left that page, with the state as it is now. */
   markLeft: () => void;
   /** Whether they have, so that coming back does not take them to what they have seen. */
   wasLeft: () => boolean;
+  /** Whether a deletion has ended with that page gone, and the person has not been back to it. */
+  endedUnseen: Store<boolean>;
+  /** Says the person has put away what another page said of that ending. */
+  putAway: () => void;
 }
 
 /** One call takes a few stories and answers `stale_turn` while some are left, so it is made again. */
@@ -72,6 +78,16 @@ export function createDataDeletion(environment: DataDeletionEnvironment): DataDe
   // the device held with it.
   let signIns = 0;
   let stateWhenLeft: DeletionState | null = null;
+  let isPageShown = false;
+  const endedUnseen = createStore(false);
+  const forget = (): void => {
+    endedUnseen.update(() => false);
+    state.update(() => ({ type: "idle" }));
+  };
+  const end = (outcome: DeletionState): void => {
+    endedUnseen.update(() => !isPageShown && outcome.type !== "idle");
+    state.update(() => outcome);
+  };
 
   onSessionChange(() => {
     const deletion = state.getSnapshot();
@@ -79,13 +95,14 @@ export function createDataDeletion(environment: DataDeletionEnvironment): DataDe
       signIns += 1;
       // A device's retry would speak for the device alone, which the sign-in moves to the account.
       const devicesFailure = deletion.type === "failed" && deletion.userId === null;
-      if (deletion.type === "signedOut" || devicesFailure) {
-        state.update(() => ({ type: "idle" }));
+      // What became of someone else's data is not for this person to be told.
+      if (deletion.type === "signedOut" || deletion.type === "done" || devicesFailure) {
+        forget();
       }
     } else if (deletion.type === "failed" && deletion.userId !== null) {
       state.update(() => ({ type: "signedOut", account: true, apple: deletion.apple }));
     } else if (deletion.type === "signedInMeanwhile") {
-      state.update(() => ({ type: "idle" }));
+      forget();
     }
   });
 
@@ -132,7 +149,7 @@ export function createDataDeletion(environment: DataDeletionEnvironment): DataDe
       state.update(() => ({ type: "deleting" }));
       const answer = await deleteOnServer(deleter, signIns, DELETE_CALLS);
       if (answer !== "deleted") {
-        state.update(() => unconfirmed(answer, deleter));
+        end(unconfirmed(answer, deleter));
         return;
       }
 
@@ -143,17 +160,27 @@ export function createDataDeletion(environment: DataDeletionEnvironment): DataDe
         environment.forgetDeviceToken,
         ...(account ? [signOut] : []),
       ]);
-      state.update(() => ({ type: "done", account, apple }));
+      end({ type: "done", account, apple });
     },
     finish() {
       if (state.getSnapshot().type !== "deleting") {
-        state.update(() => ({ type: "idle" }));
+        forget();
       }
     },
+    pageShown() {
+      isPageShown = true;
+      endedUnseen.update(() => false);
+    },
     markLeft() {
+      isPageShown = false;
       stateWhenLeft = state.getSnapshot();
     },
     wasLeft: () => state.getSnapshot() === stateWhenLeft,
+    endedUnseen,
+    putAway() {
+      stateWhenLeft = state.getSnapshot();
+      endedUnseen.update(() => false);
+    },
   };
 }
 

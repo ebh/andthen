@@ -11,12 +11,14 @@ env:
 ---
 - launchApp:
     stopApp: true
-# The link comes up under the list of stories once Clerk has loaded.
 - extendedWaitUntil:
     visible: "Start a story"
     timeout: 30000
-- scrollUntilVisible:
-    element: "Sign in"
+- tapOn: "Settings"
+# The row comes up once Clerk has loaded.
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
 - tapOn: "Sign in"
 - extendedWaitUntil:
     visible: "Email"
@@ -63,19 +65,37 @@ env:
       - tapOn:
           text: "Sign in"
           index: 1
-# "Start a story" comes up with the list, which needs the Worker to accept the session token.
+# The sign-in page goes back to Settings, where it was opened.
+- extendedWaitUntil:
+    visible: ${SIGN_IN_EMAIL}
+    timeout: 30000
+- assertVisible: "Sign out"
+# The home page was open underneath all along, so its list has to have loaded again as the account.
+- tapOn: "Your stories"
 - extendedWaitUntil:
     visible: "Start a story"
     timeout: 30000
-- scrollUntilVisible:
-    element: "Sign out"
-- assertVisible: ${SIGN_IN_EMAIL}
 - assertNotVisible: "Couldn’t load your stories."
+- assertNotVisible: "Already have stories?"
 # Leave the phone signed out, so the flows after this one start from the anonymous device.
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Sign out"
+    timeout: 10000
 - tapOn: "Sign out"
 - extendedWaitUntil:
-    notVisible: "Sign out"
+    visible: "You’re signed out\\..*"
     timeout: 30000
-- scrollUntilVisible:
-    element: "Sign in"
+- assertVisible: "Sign in"
 - assertNotVisible: ${SIGN_IN_EMAIL}
+# What the account held has gone from the page underneath, and its way back in is there.
+- tapOn: "Your stories"
+- extendedWaitUntil:
+    visible: "Already have stories?"
+    timeout: 30000
+# The session has gone from Clerk's server too, and not only from this run of the app.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Already have stories?"
+    timeout: 30000

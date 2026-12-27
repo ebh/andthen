@@ -12,6 +12,7 @@ import {
   afterAnswer,
   afterAskFailed,
   afterLeaving,
+  hasAnswer,
   type SuggestionsSetting,
 } from "../logic/suggestionsSetting";
 import { onDeviceUserAdded } from "./account";
@@ -23,6 +24,7 @@ import { createStore, type Store } from "./store";
 import type { MeResponse } from "../../shared/api";
 
 const LOADING: SuggestionsSetting = { type: "loading" };
+const NOT_AGREED: SuggestionsSetting = { type: "notAgreed" };
 const LOAD_FAILED: SuggestionsSetting = { type: "loadFailed", retrying: false };
 const STOP_FAILED: SuggestionsSetting = { type: "agreed", stopping: false, stopFailed: true };
 
@@ -42,7 +44,11 @@ const latest = createLatestRequest();
 let withdrawal: object | null = null;
 let lastWithdrawal: object | null = null;
 let asksAfterWithdrawal = false;
+/** Whether a yes that answered late may have undone the withdrawal on show. Only the server knows. */
+let mayBeUndone = false;
 let isOpen = false;
+/** Whether what is on show was said of someone who has signed out while the page has been open. */
+let isOfSignedOutUser = false;
 
 const setting = createStore<SuggestionsSetting>(LOADING, () => {
   isOpen = true;
@@ -51,12 +57,18 @@ const setting = createStore<SuggestionsSetting>(LOADING, () => {
   return () => {
     isOpen = false;
     latest.cancel();
-    setting.update(afterLeaving);
+    show(afterLeaving);
   };
 });
 
 // Heard with no page open too, because the answer outlives the page and was one user's.
-onSessionChange(forget);
+onSessionChange(() => {
+  if (isOpen && currentSession() === null && hasAnswer(setting.getSnapshot())) {
+    keepUntilAnswered();
+  } else {
+    forget();
+  }
+});
 onDataDeleted(forget);
 onDeviceUserAdded(() => {
   // The account has its own answer. An open page keeps the old one on show until that comes.
@@ -98,7 +110,7 @@ export const suggestionsSetting: SuggestionsSettingStore = {
       return null;
     }
 
-    setting.update(() => ({ type: "loadFailed", retrying: true }));
+    show(() => ({ type: "loadFailed", retrying: true }));
 
     return load();
   },
@@ -117,10 +129,11 @@ export async function agreeToSuggestions(): Promise<ApiResult<null>> {
   if (withdrawalBefore === lastWithdrawal) {
     // Later than any withdrawal still on its way, whose answer is then of no use.
     withdrawal = null;
+    mayBeUndone = false;
     latest.cancel();
-    setting.update(() => AGREED);
+    show(() => AGREED);
   } else {
-    // Only the server knows which of the two it took last.
+    mayBeUndone = true;
     ask();
   }
 
@@ -137,7 +150,7 @@ export function suggestionsWereRefused(askedIn: number | null): void {
   }
 
   latest.cancel();
-  setting.update((shown) => afterAnswer(shown, false));
+  showAnswer(false);
 }
 
 /**
@@ -149,8 +162,7 @@ export async function fetchMeForSetting(): Promise<ApiResult<MeResponse>> {
   const isCurrent = withdrawal === null ? latest.join() : () => false;
   const result = await fetchMe();
   if (result.ok && result.value.suggestionConsent !== undefined && isCurrent()) {
-    const { suggestionConsent } = result.value;
-    setting.update((shown) => afterAnswer(shown, suggestionConsent));
+    showAnswer(result.value.suggestionConsent);
   }
 
   return result;
@@ -160,10 +172,29 @@ function forget(): void {
   withdrawal = null;
   asksAfterWithdrawal = false;
   latest.cancel();
-  setting.update(() => LOADING);
+  show(() => LOADING);
   if (isOpen) {
     ask();
   }
+}
+
+/**
+ * The page still has whoever signed out in front of it, so their answer stays on show until the next
+ * one comes, and nothing moves if that is the same. It is gone if none comes, and can't be acted on.
+ */
+function keepUntilAnswered(): void {
+  withdrawal = null;
+  asksAfterWithdrawal = false;
+  show((shown) => (shown.type === "agreed" ? AGREED : NOT_AGREED));
+  isOfSignedOutUser = true;
+  ask();
+}
+
+/** Nothing that was said of another user is built on. */
+function show(change: (shown: SuggestionsSetting) => SuggestionsSetting): void {
+  const isOfAnother = isOfSignedOutUser;
+  isOfSignedOutUser = false;
+  setting.update((shown) => change(isOfAnother ? LOADING : shown));
 }
 
 function ask(): void {
@@ -185,34 +216,48 @@ async function load(): Promise<Outcome> {
   }
 
   if (result.ok) {
-    const { suggestionConsent } = result.value;
-    setting.update((shown) => afterAnswer(shown, suggestionConsent));
+    showAnswer(result.value.suggestionConsent);
   } else if (isRefusedSession(result.failure)) {
     endRefusedSession();
   } else {
-    setting.update(afterAskFailed);
+    showAskFailed();
   }
 
-  return setting.getSnapshot();
+  return takeOutcome();
+}
+
+/** `consent` is undefined from an older Worker, which does not say. */
+function showAnswer(consent: boolean | undefined): void {
+  if (consent === undefined) {
+    showAskFailed();
+  } else {
+    mayBeUndone = false;
+    show((shown) => afterAnswer(shown, consent));
+  }
+}
+
+function showAskFailed(): void {
+  show((shown) => (mayBeUndone ? LOAD_FAILED : afterAskFailed(shown)));
 }
 
 /** What is on show was the ended session's. */
 function endRefusedSession(): void {
-  setting.update(() => LOAD_FAILED);
+  show(() => LOAD_FAILED);
   dropKeptValues();
 }
 
 async function withdraw(): Promise<Outcome> {
   const shown = setting.getSnapshot();
-  if (shown.type !== "agreed" || shown.stopping) {
+  if (shown.type !== "agreed" || shown.stopping || isOfSignedOutUser) {
     return null;
   }
 
   const mine = {};
   withdrawal = mine;
   lastWithdrawal = mine;
+  mayBeUndone = false;
   latest.cancel();
-  setting.update(() => ({ type: "agreed", stopping: true, stopFailed: false }));
+  show(() => ({ type: "agreed", stopping: true, stopFailed: false }));
   const result = await resultWithin(STORY_WAIT_LIMIT_MS, withdrawSuggestionConsent());
   const stopped = result.ok || (namesNobody(result.failure) && (await holdsNoConsent()));
   if (withdrawal !== mine) {
@@ -223,16 +268,22 @@ async function withdraw(): Promise<Outcome> {
   if (!result.ok && isRefusedSession(result.failure)) {
     endRefusedSession();
   } else {
-    setting.update(() => (stopped ? { type: "stopped" } : STOP_FAILED));
+    show(() => (stopped ? { type: "stopped" } : STOP_FAILED));
   }
-  const outcome = setting.getSnapshot();
-  // A failure nobody has seen yet is kept for the next visit.
-  if (!isOpen && outcome.type !== "agreed") {
-    setting.update(afterLeaving);
-  }
+  const outcome = takeOutcome();
   if (asksAfterWithdrawal) {
     asksAfterWithdrawal = false;
     ask();
+  }
+
+  return outcome;
+}
+
+/** With no page open it is over at once, except a failure to stop, which is kept for the next visit. */
+function takeOutcome(): SuggestionsSetting {
+  const outcome = setting.getSnapshot();
+  if (!isOpen && outcome.type !== "agreed") {
+    show(afterLeaving);
   }
 
   return outcome;

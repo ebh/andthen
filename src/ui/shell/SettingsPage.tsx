@@ -1,5 +1,15 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { Button, H2, H3, Paragraph, XStack, YStack, type TamaguiTextElement } from "tamagui";
+import {
+  Anchor,
+  Button,
+  H2,
+  H3,
+  Paragraph,
+  XStack,
+  YStack,
+  type TamaguiElement,
+  type TamaguiTextElement,
+} from "tamagui";
 
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { notesText, type SettingsGroupContent } from "../../client/logic/settingsGroup";
@@ -11,13 +21,18 @@ import type { LegalDocumentId } from "../../shared/legalDocuments";
 import { AnnouncementRegion } from "./AnnouncementRegion";
 import { buttonTextStyle, secondaryButton } from "./buttonStyles";
 import { LegalLink } from "./LegalLink";
+import { usePageBarRoom } from "./PageBar";
+import { RouteLink } from "./RouteLink";
 import { noteSettingsLeft } from "./SettingsLink";
 import { SimplePage } from "./SimplePage";
-import { bodyTextStyle, noteStyle, pageTitleStyle } from "./textStyles";
+import { bodyTextStyle, linkStyle, noteStyle, pageTitleStyle } from "./textStyles";
 
 const TITLE = "Settings";
 const NAMES_WIDTH = 208;
 const TEXT_WIDTH = 504;
+/** The room above the words of a link that stands by itself, and how much of it a phone has a use for. */
+const LINK_ROOM = 12;
+const LINK_ROOM_USED = 6;
 
 /** The settings, in groups. `SettingsPage.native.tsx` draws the platform's own list in the store apps. */
 export function SettingsPage({ children }: { children: ReactNode }) {
@@ -59,6 +74,14 @@ export interface SettingsGroupProps {
   roomFor?: readonly SettingsGroupContent[];
   /** Resolves, once it is over, to what a screen reader should hear of it. */
   onAction?: () => Promise<string | null>;
+  /** For the web, to bring the group into view and to give focus back to its action. */
+  groupRef?: (group: TamaguiElement | null) => void;
+  actionRef?: RefObject<TamaguiElement | null>;
+  /**
+   * Puts the group's own link above its words, for a group whose action may give way to that link: a
+   * second press of the action then lands on words.
+   */
+  linkFirst?: boolean;
   children?: ReactNode;
 }
 
@@ -69,9 +92,13 @@ export function SettingsGroup({
   content,
   roomFor = NOTHING_ELSE,
   onAction,
+  groupRef,
+  actionRef,
+  linkFirst = false,
   children,
 }: SettingsGroupProps) {
   const phone = useStoryLayout().kind === "phone";
+  const barRoom = usePageBarRoom(!phone);
   const firstLine = useRef<TamaguiTextElement>(null);
 
   const act = (): void => {
@@ -92,8 +119,17 @@ export function SettingsGroup({
     })();
   };
 
+  // A link's room for a finger would push its words out of line with what is beside them.
+  const isLinkOnTop = linkFirst || content === undefined;
+  const links = Boolean(children) && (
+    <YStack {...(isLinkOnTop && { mt: phone ? -LINK_ROOM_USED : -LINK_ROOM })}>{children}</YStack>
+  );
+
   return (
     <YStack
+      {...(groupRef !== undefined && { ref: groupRef })}
+      // The page bar lies over the top of the window.
+      style={{ scrollMarginTop: barRoom }}
       role="group"
       aria-label={title}
       borderTopWidth={1}
@@ -113,16 +149,32 @@ export function SettingsGroup({
         {title}
       </H3>
       <YStack {...(phone ? { w: "100%" } : { flex: 1, pt: 1 })}>
-        {content !== undefined && (
-          <XStack items="flex-start">
-            <Content content={content} firstLine={firstLine} onAct={act} />
-            {roomFor.map((other) => (
-              <Content key={notesText(other)} content={other} />
-            ))}
-          </XStack>
-        )}
-        {/* A link's room for a finger would push its words out of line with what is above or beside them. */}
-        {children !== undefined && <YStack mt={phone ? -6 : -12}>{children}</YStack>}
+        {/* Laid over one another, so that the row is as tall as the tallest of them. */}
+        <XStack items="flex-start">
+          <YStack {...ONE_OF_MANY}>
+            {isLinkOnTop && links}
+            {content !== undefined && (
+              <Content
+                content={content}
+                firstLine={firstLine}
+                {...(actionRef !== undefined && { actionRef })}
+                onAct={act}
+              />
+            )}
+            {!isLinkOnTop && links}
+          </YStack>
+          {roomFor.map((other) => (
+            <YStack
+              key={notesText(other)}
+              {...ONE_OF_MANY}
+              aria-hidden
+              visibility="hidden"
+              pointerEvents="none"
+            >
+              <Content content={other} />
+            </YStack>
+          ))}
+        </XStack>
       </YStack>
     </YStack>
   );
@@ -131,41 +183,37 @@ export function SettingsGroup({
 interface ContentProps {
   content: SettingsGroupContent;
   firstLine?: RefObject<TamaguiTextElement | null>;
+  actionRef?: RefObject<TamaguiElement | null>;
   /** Without it the content only takes up its room. */
   onAct?: () => void;
 }
 
-/** Laid over its neighbours, so that the row is as tall as the tallest of them. */
-function Content({ content, firstLine, onAct }: ContentProps) {
+const ONE_OF_MANY = { w: "100%", shrink: 0, mr: "-100%" } as const;
+
+function Content({ content, firstLine, actionRef, onAct }: ContentProps) {
   const { lead, notes, action, problem } = content;
   const [firstNote, ...otherNotes] = notes;
   const first = [lead?.text, firstNote].filter((said) => said !== undefined).join(" ");
+  const actionGap = first === "" ? 0 : 12;
 
   return (
-    <YStack
-      w="100%"
-      shrink={0}
-      mr="-100%"
-      gap={8}
-      items="flex-start"
-      {...(onAct === undefined && {
-        "aria-hidden": true,
-        visibility: "hidden",
-        pointerEvents: "none",
-      })}
-    >
-      <Paragraph
-        key={lead?.is ?? "about the action"}
-        {...(firstLine !== undefined && { ref: firstLine })}
-        {...bodyTextStyle}
-        maxW={TEXT_WIDTH}
-        {...(onAct !== undefined && { tabIndex: -1 })}
-        outlineStyle="none"
-        color={lead?.is === "loading" ? "muted" : "color"}
-        {...(onAct !== undefined && lead !== null && { role: SAID_AS[lead.is] })}
-      >
-        {first}
-      </Paragraph>
+    <YStack gap={8} items="flex-start">
+      {first !== "" && (
+        <Paragraph
+          key={lead?.is ?? "about the action"}
+          {...(firstLine !== undefined && { ref: firstLine })}
+          {...bodyTextStyle}
+          maxW={TEXT_WIDTH}
+          {...(onAct !== undefined && { tabIndex: -1 })}
+          outlineStyle="none"
+          color={lead?.is === "loading" ? "muted" : "color"}
+          {...(onAct !== undefined &&
+            lead !== null &&
+            lead.is !== "fact" && { role: SAID_AS[lead.is] })}
+        >
+          {first}
+        </Paragraph>
+      )}
       {otherNotes.map((note) => (
         <Paragraph key={note} {...bodyTextStyle} maxW={TEXT_WIDTH}>
           {note}
@@ -173,19 +221,21 @@ function Content({ content, firstLine, onAct }: ContentProps) {
       ))}
       {action !== null &&
         (onAct === undefined ? (
-          <YStack {...ACTION_BOX} borderWidth={1}>
+          <YStack {...ACTION_BOX} mt={actionGap} borderWidth={1}>
             <ActionLabel action={action} />
           </YStack>
         ) : (
           <Button
             // Focus must not pass to another action that takes this one's place.
             key={action.press}
+            {...(actionRef !== undefined && { ref: actionRef })}
             {...secondaryButton}
-            mt={12}
+            mt={actionGap}
             aria-busy={action.busy}
+            disabled={action.disabled === true}
             onPress={onAct}
           >
-            <ActionLabel action={action} />
+            <ActionLabel action={action} {...(action.destructive === true && { color: "error" })} />
           </Button>
         ))}
       {problem !== null && (
@@ -203,13 +253,18 @@ function Content({ content, firstLine, onAct }: ContentProps) {
 }
 
 const SAID_AS = { answer: "status", loading: "status", failure: "alert" } as const;
-const ACTION_BOX = { mt: 12, minH: 48, py: 8, px: 20, justify: "center" } as const;
+const ACTION_BOX = { minH: 48, py: 8, px: 20, justify: "center" } as const;
+
+interface ActionLabelProps {
+  action: NonNullable<SettingsGroupContent["action"]>;
+  color?: "color" | "error";
+}
 
 /** As large as the largest label it can take, so that the button holds still as its words change. */
-function ActionLabel({ action }: { action: NonNullable<SettingsGroupContent["action"]> }) {
+function ActionLabel({ action, color = "color" }: ActionLabelProps) {
   return (
     <YStack display="grid" items="center">
-      <Paragraph {...buttonTextStyle} gridArea="1 / 1" text="center">
+      <Paragraph {...buttonTextStyle} color={color} gridArea="1 / 1" text="center">
         {action.label}
       </Paragraph>
       {action.labels.map((label) => (
@@ -225,6 +280,28 @@ function ActionLabel({ action }: { action: NonNullable<SettingsGroupContent["act
         </Paragraph>
       ))}
     </YStack>
+  );
+}
+
+/** A link to another page of the app. */
+export function SettingsRouteLink({ href, label }: { href: string; label: string }) {
+  return (
+    <XStack>
+      <RouteLink href={href} {...linkStyle} py="3">
+        {label}
+      </RouteLink>
+    </XStack>
+  );
+}
+
+/** A link to a page of another website, in a tab of its own. */
+export function SettingsWebLink({ href, label }: { href: string; label: string }) {
+  return (
+    <XStack>
+      <Anchor href={href} target="_blank" rel="noopener noreferrer" {...linkStyle} py="3">
+        {label}
+      </Anchor>
+    </XStack>
   );
 }
 
@@ -251,5 +328,19 @@ export function SettingsLegalLink({ id, label }: { id: LegalDocumentId; label: s
         }}
       />
     </XStack>
+  );
+}
+
+/** The published contact address, under what it is for. It opens a new message in the mail app. */
+export function SettingsMailLink({ label, address }: { label: string; address: string }) {
+  const phone = useStoryLayout().kind === "phone";
+
+  return (
+    <YStack items="flex-start" pt={phone ? LINK_ROOM_USED : LINK_ROOM}>
+      <Paragraph {...bodyTextStyle}>{label}</Paragraph>
+      <Anchor href={`mailto:${address}`} {...linkStyle} py="3">
+        {address}
+      </Anchor>
+    </YStack>
   );
 }

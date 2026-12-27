@@ -21,7 +21,7 @@ interface SignInPageProps {
 
 /**
  * `/sign-in`: holds the sign-in `form`, and once a session exists brings this device's stories
- * into the account, then opens the story the reader came from, or the home page.
+ * into the account, then opens the page the reader came from, or the home page.
  */
 export function SignInPage({ form, aside }: SignInPageProps) {
   const router = useRouter();

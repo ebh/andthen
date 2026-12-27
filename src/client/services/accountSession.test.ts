@@ -16,10 +16,33 @@ function setUp() {
   let session: ClerkSession | null | undefined;
   let tell: Parameters<ClerkClient["addListener"]>[0] | null = null;
   const removeListener = vi.fn<() => void>();
+  let tellOfSignOut: (() => void) | null = null;
+  const stopHearingTabs = vi.fn<() => void>();
+  // What the server lists, and what Clerk has heard of that.
+  let onServer: unknown[] = ["session"];
+  let signedInSessions = onServer;
+  const reload = vi.fn<() => Promise<void>>(() => {
+    signedInSessions = onServer;
+
+    return Promise.resolve();
+  });
+  const setActive = vi.fn<() => Promise<void>>(() => {
+    say(null);
+
+    return Promise.resolve();
+  });
+  const say = (next: ClerkSession | null | undefined): void => {
+    session = next;
+    tell?.({ session: next });
+  };
   const clerk: ClerkClient = {
     get session() {
       return session;
     },
+    get client() {
+      return { sessions: signedInSessions, signedInSessions, reload };
+    },
+    setActive,
     addListener: (listener) => {
       tell = listener;
 
@@ -29,6 +52,11 @@ function setUp() {
   const environment = {
     addDeviceUser: vi.fn<() => Promise<void>>(() => Promise.resolve()),
     refreshTurnAlerts: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+    onSignOutInTab: (listener: () => void) => {
+      tellOfSignOut = listener;
+
+      return stopHearingTabs;
+    },
   };
   const accountSession = createAccountSession(clerk, environment);
 
@@ -36,10 +64,14 @@ function setUp() {
     accountSession,
     environment,
     removeListener,
-    clerkSays: (next: ClerkSession | null | undefined) => {
-      session = next;
-      tell?.({ session: next });
+    stopHearingTabs,
+    reload,
+    signOutInTab: () => tellOfSignOut?.(),
+    setActive,
+    endOnServer: () => {
+      onServer = [];
     },
+    clerkSays: say,
   };
 }
 
@@ -164,11 +196,41 @@ describe("createAccountSession", () => {
     expect(environment.refreshTurnAlerts).toHaveBeenCalledOnce();
   });
 
-  it("stops listening to Clerk when the last subscriber leaves", () => {
-    const { accountSession, removeListener } = setUp();
+  it("stops listening to Clerk and to other tabs when the last subscriber leaves", () => {
+    const { accountSession, removeListener, stopHearingTabs } = setUp();
 
     accountSession.subscribe(() => undefined)();
 
     expect(removeListener).toHaveBeenCalledOnce();
+    expect(stopHearingTabs).toHaveBeenCalledOnce();
+  });
+
+  // Pins that a tab left open beside the one that signed out does not go on showing the account.
+  // Clerk's answer to a reload changes what it knows, and not the session that it shows.
+  it("signs out when a tab has, once Clerk's server says that the session has ended", async () => {
+    const { accountSession, clerkSays, endOnServer, reload, setActive, signOutInTab } = setUp();
+    accountSession.subscribe(() => undefined);
+    clerkSays(activeSession());
+
+    reload.mockRejectedValueOnce(new Error("offline"));
+    signOutInTab();
+    await vi.waitFor(() => {
+      expect(reload).toHaveBeenCalledOnce();
+    });
+    signOutInTab();
+    await vi.waitFor(() => {
+      expect(reload).toHaveBeenCalledTimes(2);
+    });
+    expect(accountSession.getSnapshot()).toEqual(SIGNED_IN);
+
+    endOnServer();
+    signOutInTab();
+    await vi.waitFor(() => {
+      expect(accountSession.getSnapshot()).toEqual(SIGNED_OUT);
+    });
+    expect(setActive).toHaveBeenCalledExactlyOnceWith({ session: null });
+
+    signOutInTab();
+    expect(reload).toHaveBeenCalledTimes(3);
   });
 });

@@ -1,10 +1,26 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { z } from "zod";
 
-import { PHONE, apiWriter, joinStory, newWriter, storyText, test } from "./writers.ts";
+import {
+  PHONE,
+  apiWriter,
+  joinStory,
+  newDeviceToken,
+  newWriter,
+  storyText,
+  test,
+} from "./writers.ts";
 
 const REPLY_DELAY_MS = 300;
 const OPENING = "The lighthouse went dark at noon.";
+/** Enough to make the home page longer than a short window, whatever else it shows. */
+const OTHER_OPENINGS = [
+  "Rain fell on the empty market.",
+  "The kettle boiled in a dark house.",
+  "A letter came for the last tenant.",
+  "Snow covered the tracks by morning.",
+  "The ferry sounded its horn twice.",
+] as const;
 
 const framesSchema = z.array(z.array(z.object({ words: z.string(), place: z.string() })));
 
@@ -94,7 +110,7 @@ test.describe("a reader part way down the home page", () => {
     const noList = await page.addStyleTag({ content: "[role=region] { display: none }" });
 
     await page.goBack();
-    await expect(page.getByText("Questions or feedback?")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Start a story" })).toBeVisible();
     await noList.evaluate((style) => {
       style.parentNode?.removeChild(style);
     });
@@ -103,12 +119,19 @@ test.describe("a reader part way down the home page", () => {
   });
 });
 
-/** Opens a home page too long for its window, and scrolls it until the story listed is near the top. */
+/** Opens a home page too long for its window, and scrolls it until `OPENING` is near the top. */
 async function scrolledHome(browser: Browser, names: { ana: string; ben: string }) {
-  const storyId = await apiWriter().start(OPENING, names.ben);
-  const page = await newWriter(browser, { width: PHONE.width, height: 400 });
-  await joinStory(page, `/${storyId}`, names.ana);
-  await openHome(page);
+  const deviceToken = newDeviceToken();
+  const ana = apiWriter(deviceToken);
+  const ben = apiWriter();
+  const [firstOther, ...others] = OTHER_OPENINGS;
+  await ana.join(await ben.start(firstOther, names.ben), names.ana);
+  await Promise.all(others.map(async (opening) => ana.join(await ben.start(opening))));
+  // Last, as the story with the newest passage is listed first, with the others under it.
+  await ana.join(await ben.start(OPENING));
+  const page = await newWriter(browser, { width: PHONE.width, height: 400 }, deviceToken);
+  await page.goto("/");
+  await expectHome(page);
   const atTheTop = await storyInList(page).boundingBox();
   await storyInList(page).evaluate((link) => {
     // Clear of the top bar: a click on a link under it scrolls the page before it lands.
@@ -140,7 +163,10 @@ test("the way back from a story lists it as the reader left it", async ({ names,
 });
 
 function storyInList(page: Page) {
-  return page.getByRole("region", { name: "Your stories" }).getByRole("listitem").getByRole("link");
+  return page
+    .getByRole("region", { name: "Your stories" })
+    .getByRole("listitem")
+    .getByRole("link", { name: OPENING });
 }
 
 async function openStory(page: Page): Promise<void> {

@@ -18,6 +18,11 @@ it.each([
     message: { text: "Couldn’t copy.", link: "https://andthen.page/abc12" },
     stays: true,
   },
+  {
+    title: "stays when told to",
+    message: { text: "Couldn’t sign out.", stays: true },
+    stays: true,
+  },
 ])("$title", ({ message, stays }) => {
   const { result } = renderHook(() => useToast());
   act(() => {

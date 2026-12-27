@@ -2,7 +2,8 @@ import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 import { MY_TURN, PHONE, apiWriter, expectTurn, joinStory, newWriter, test } from "./writers.ts";
 
-const NARROW_PHONE = { width: 320, height: 568 };
+// Tall enough for the whole page: places are measured in the window, which a scroll would move.
+const NARROW_PHONE = { width: 320, height: 1200 };
 const DESK = { width: 1280, height: 800 };
 
 // The one journey through a withdrawal, against the real Worker.
@@ -106,10 +107,12 @@ for (const [size, viewport] of Object.entries({
     const seen: Controls[] = [];
 
     await page.goto("/settings");
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     seen.push(await controlsOf(page));
-    await load.reply({ status: 500, json: { error: "internal_error" } });
+    // The page asks twice: for the suggestions, and whether there is anything to delete.
+    await load.reply({ status: 500, json: { error: "internal_error" } }, 2);
     await page.getByRole("button", { name: "Try again" }).hover();
     seen.push(await controlsOf(page));
     await page.getByRole("button", { name: "Try again" }).click();
@@ -134,10 +137,12 @@ for (const [size, viewport] of Object.entries({
     expect([...new Set(all.map(({ name }) => name))].toSorted()).toEqual([
       "And then…",
       "Privacy policy",
+      "Sign in",
       "Stop using AI suggestions",
       "Terms of service",
       "Try again",
       "Your stories",
+      "support@andthen.page",
     ]);
     const different = all.flatMap((one) => all.map((other) => ({ one, other })));
     for (const { one, other } of different) {
@@ -194,7 +199,7 @@ function overlap(one: Control, other: Control): boolean {
   );
 }
 
-/** Holds each request for `url`. `reply` answers the oldest, once there is one. */
+/** Holds each request for `url`. `reply` answers the oldest, one or more, once they are there. */
 async function holdReplies(page: Page, url: string) {
   const held: Route[] = [];
   await page.route(url, (route) => {
@@ -202,9 +207,9 @@ async function holdReplies(page: Page, url: string) {
   });
 
   return {
-    reply: async (answer: { status?: number; json?: object }): Promise<void> => {
-      await expect.poll(() => held.length).toBeGreaterThan(0);
-      await held.shift()?.fulfill(answer);
+    reply: async (answer: { status?: number; json?: object }, count = 1): Promise<void> => {
+      await expect.poll(() => held.length).toBeGreaterThanOrEqual(count);
+      await Promise.all(held.splice(0, count).map((route) => route.fulfill(answer)));
     },
   };
 }

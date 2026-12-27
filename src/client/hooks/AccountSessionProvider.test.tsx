@@ -50,14 +50,31 @@ describe("AccountSessionProvider", () => {
     expect(await getSessionToken()).toBe("tok-1");
   });
 
-  // Pins that ending a session leaves the page where it is: given no callback, Clerk opens the home
-  // page, over the sign-in page a signed-out reader has just asked for.
-  it("ends the session without letting Clerk open another page", async () => {
+  // Pins that a device with no connection stays signed in, and that Clerk's own `signOut` is not
+  // what ends a session: it signs out here alone, and the session is back at the next load. What
+  // else can go wrong is tested in endSession.test.ts.
+  it("ends the session once there is a connection, and not before", async () => {
+    setSignedIn(true);
+    vi.mocked(clerk.removeSessions).mockImplementation(() => {
+      setSignedIn(false);
+
+      return Promise.resolve();
+    });
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const beforehand = vi.fn<() => Promise<void>>(() => Promise.resolve());
     const { result } = renderHook(() => useAccountSession(), { wrapper: AccountSessionProvider });
 
-    await result.current.end();
+    await expect(result.current.end(beforehand)).rejects.toThrow("no connection");
+    expect(result.current.isSignedIn).toBe(true);
+    expect(beforehand).not.toHaveBeenCalled();
 
-    expect(clerk.signOut).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+    online.mockReturnValue(true);
+    await act(() => result.current.end(beforehand));
+
+    expect(result.current.isSignedIn).toBe(false);
+    expect(beforehand).toHaveBeenCalledOnce();
+    expect(clerk.signOut).not.toHaveBeenCalled();
+    online.mockRestore();
   });
 
   it("refuses to guess outside the provider", () => {

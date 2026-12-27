@@ -4,6 +4,7 @@ import type { fetchMe } from "../api/api";
 import { tellDataDeleted } from "./dataDeleted";
 import { createHeldData } from "./heldData";
 import { dropKeptValues } from "./keptValue";
+import { setSessionSource } from "./sessionToken";
 
 const api = vi.hoisted(() => ({ fetchMe: vi.fn<typeof fetchMe>() }));
 vi.mock("../api/api", async (importOriginal) => ({ ...(await importOriginal()), ...api }));
@@ -38,10 +39,28 @@ const settled = () => vi.waitFor(() => Promise.resolve());
 
 afterEach(() => {
   dropKeptValues();
+  setSessionSource(null);
   api.fetchMe.mockReset();
 });
 
 describe("createHeldData", () => {
+  it("holds nothing as soon as someone else is there, until the server answers for them", async () => {
+    answer(true);
+    const { held, stop } = open();
+    await vi.waitFor(() => {
+      expect(held.getSnapshot()).toBe(true);
+    });
+    answer(true);
+
+    setSessionSource({ isLoaded: true, isSignedIn: true, getToken: () => Promise.resolve("t") });
+
+    expect(held.getSnapshot()).toBe(false);
+    await vi.waitFor(() => {
+      expect(held.getSnapshot()).toBe(true);
+    });
+    stop();
+  });
+
   it("holds nothing until the server says it holds something", async () => {
     answer(true);
     const { held, stop } = open();

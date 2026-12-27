@@ -6,6 +6,7 @@ import { hiddenLabels } from "../../client/platform/platformHiddenLabels";
 import {
   ME,
   OTHER,
+  inFlight,
   jsonResponse,
   noContentResponse,
   storyView,
@@ -548,7 +549,7 @@ describe("Story, for a writer whose session has ended", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Sign in" }));
     expect(storyAfterSignIn.read()).toBe("abc12");
     expect(push).toHaveBeenCalledExactlyOnceWith("/sign-in?from=story");
-    expect(clerk.signOut).not.toHaveBeenCalled();
+    expect(clerk.removeSessions).not.toHaveBeenCalled();
   });
 
   it("promises no kept words when the only draft is someone else's, and shows no error yet", async () => {
@@ -621,7 +622,7 @@ describe("Story, for a writer whose session has ended", () => {
   // that session for a finished sign-in and come straight back here.
   it("ends a session the server refuses before it asks for a sign-in", async () => {
     setSignedIn(true);
-    vi.mocked(clerk.signOut).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(clerk.removeSessions).mockRejectedValueOnce(new Error("offline"));
     const api = stubApi();
     api.queue("story", jsonResponse(401, REFUSED_SESSION));
     renderPage(<Story />);
@@ -640,7 +641,7 @@ describe("Story, for a writer whose session has ended", () => {
       expect(push).toHaveBeenCalledExactlyOnceWith("/sign-in?from=story");
     });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(clerk.signOut).toHaveBeenCalledTimes(2);
+    expect(clerk.removeSessions).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -819,11 +820,4 @@ function defaultReply(route: Route): Response {
   }
 
   return route === "me" ? jsonResponse(200, { displayName: null }) : jsonResponse(200, view);
-}
-
-/** A request the test settles itself, so it can look at the screen while the request is in flight. */
-function inFlight() {
-  const { promise, resolve, reject } = Promise.withResolvers<Response>();
-
-  return { response: promise, finish: resolve, fail: reject };
 }

@@ -4,6 +4,8 @@ import { pushSubscriptionSchema } from "../../shared/api";
 import { fetchVapidPublicKey, removePushSubscription, savePushSubscription } from "../api/api";
 import { isAppleTouchDevice, isInstalled } from "../logic/browserFacts";
 import { appTurnAlerts } from "../platform/platformTurnAlerts";
+import { resultWithin } from "./requestLimit";
+import { withinTime } from "./withinTime";
 
 /** What a page needs to know about "your turn" alerts, and how to switch them on and off. */
 export interface TurnAlerts {
@@ -92,6 +94,9 @@ export interface BrowserFacts {
 // Waiting for the service worker has no end if it never registered, such as in a private window.
 // Ten seconds is long enough for a slow first start and short of leaving the switch stuck.
 const WORKER_TIMEOUT_MS = 10_000;
+
+/** How long switching off waits to tell the Worker, which a sign-out waits for in turn. */
+export const TELL_LIMIT_MS = 5000;
 
 export function createTurnAlerts(environment: TurnAlertsEnvironment): TurnAlerts {
   const listeners = new Set<() => void>();
@@ -215,7 +220,7 @@ export function createTurnAlerts(environment: TurnAlertsEnvironment): TurnAlerts
   }
 
   /**
-   * Unsubscribes the browser, then tells the Worker. If only the Worker call fails, the browser is
+   * Unsubscribes the browser, then tells the Worker. If only the Worker call fails or is slow, the browser is
    * already off and the Worker's copy is deleted the next time a push to it answers 404 or 410.
    */
   async function unsubscribeAndForget(): Promise<boolean> {
@@ -227,7 +232,7 @@ export function createTurnAlerts(environment: TurnAlertsEnvironment): TurnAlerts
       return false;
     }
 
-    await removePushSubscription(held.endpoint);
+    await resultWithin(TELL_LIMIT_MS, removePushSubscription(held.endpoint));
 
     return true;
   }
@@ -326,7 +331,8 @@ function initialState(environment: TurnAlertsEnvironment): TurnAlertsState {
 // Created on first use, because the browser version reads `navigator`, which the test and server environments may lack.
 let browserInstance: TurnAlerts | undefined;
 
-function browserTurnAlerts(): TurnAlerts {
+/** The one that this browser or installed app has. */
+export function browserTurnAlerts(): TurnAlerts {
   browserInstance ??= appTurnAlerts() ?? createTurnAlerts(browserEnvironment());
 
   return browserInstance;
@@ -351,19 +357,4 @@ function browserEnvironment(): TurnAlertsEnvironment {
     requestPermission: () => Notification.requestPermission(),
     pushManager: async () => (await navigator.serviceWorker.ready).pushManager,
   };
-}
-
-async function withinTime<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`No answer within ${ms.toString()} ms`));
-    }, ms);
-  });
-
-  try {
-    return await Promise.race([promise, timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
 }

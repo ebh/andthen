@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page, type Response, type Route } from "@playwright/test";
 
 import {
   MY_TURN,
@@ -14,6 +14,7 @@ import {
 } from "./writers.ts";
 
 const DESKTOP = { width: 1280, height: 800 };
+const SHORT_PHONE = { width: 320, height: 480 };
 const SMALL_PHONE = { width: 320, height: 568 };
 const REMOVED = "This passage was removed.";
 
@@ -28,7 +29,7 @@ test("a writer with no account deletes their data, and it goes from the other wr
   await joinStory(ben, link, names.ben);
   await tagPage(ben);
 
-  await ana.goto("/");
+  await ana.goto("/settings");
   await ana.getByRole("button", { name: "Delete my data" }).click();
   await ana
     .getByRole("alertdialog", { name: "Delete your data?" })
@@ -43,8 +44,21 @@ test("a writer with no account deletes their data, and it goes from the other wr
   await expectTurn(ben, MY_TURN);
   await expectPageNotReloaded(ben);
 
-  await ana.getByRole("button", { name: "Go to the home page" }).click();
-  await expect(ana.getByRole("link", { name: "Start a story" })).toBeVisible();
+  const homeAsked = ana.waitForResponse(isAboutMe);
+  // The way home ignores a press in its first moments.
+  await expect(async () => {
+    await ana.getByRole("button", { name: "Go to the home page" }).click({ timeout: 1000 });
+    await expect(ana.getByRole("heading", { name: /^Write it together/ })).toBeVisible();
+  }).toPass();
+  await homeAsked;
+  // Two groups ask: whether suggestions may be used, and whether anything is held to delete.
+  let answers = 0;
+  ana.on("response", (response) => {
+    answers += isAboutMe(response) ? 1 : 0;
+  });
+  await ana.getByRole("link", { name: "Settings" }).click();
+  await expect.poll(() => answers).toBe(2);
+  await expect(ana.getByRole("group", { name: "Help" })).toBeVisible();
   await expect(ana.getByRole("button", { name: /^Delete my/ })).toHaveCount(0);
 });
 
@@ -57,7 +71,7 @@ test("on a small phone, a failed deletion leaves its retry in view", async ({ na
       : route.continue(),
   );
 
-  await ana.goto("/");
+  await ana.goto("/settings");
   await ana.getByRole("button", { name: "Delete my data" }).click();
   const dialog = ana.getByRole("alertdialog");
   const agree = dialog.getByRole("button", { name: "Delete my data" });
@@ -73,29 +87,69 @@ test("on a small phone, a failed deletion leaves its retry in view", async ({ na
   await expect(ana.getByText("Couldn’t finish deleting.")).toBeInViewport({ ratio: 1 });
 });
 
-test("on a desk, a failed deletion with no stories left stands apart from the contact line", async ({
+test("news of a deletion can be scrolled clear of, and is in the middle of a page with no stories", async ({
   names,
   browser,
 }) => {
-  const ana = await newWriter(browser, DESKTOP);
-  await startStory(ana, names.ana, "The kettle boiled in an empty house.");
-  await ana.route("**/api/users/me", (route) =>
-    route.request().method() === "DELETE"
-      ? route.fulfill({ status: 500, json: { error: "internal_error" } })
-      : route.continue(),
-  );
-  // Someone who left their only story: nothing to list, and still data to delete.
-  await ana.route("**/api/stories", (route) =>
-    route.fulfill({ json: { stories: [], nextCursor: null } }),
-  );
+  const ana = await newWriter(browser, SHORT_PHONE);
+  const opening = "Every clock in the museum had stopped.";
+  await startStory(ana, names.ana, opening);
+  const story = ana.getByText(opening);
 
-  await ana.goto("/");
-  await ana.getByRole("button", { name: "Delete my data" }).click();
-  await ana.getByRole("alertdialog").getByRole("button", { name: "Delete my data" }).click();
+  const fail = await leaveWhileDeleting(ana);
+  await expect(story).toBeVisible();
+  const before = await story.boundingBox();
+  await fail((route) => route.fulfill({ status: 500, json: { error: "internal_error" } }));
+  const failed = ana.getByText("Couldn’t finish deleting.");
+  await expect(failed).toBeVisible();
+  expect(await story.boundingBox()).toEqual(before);
+  await ana.mouse.move(100, 150);
+  await expect(async () => {
+    await ana.mouse.wheel(0, 3000);
+    const storyBox = await story.boundingBox();
+    const newsBox = await failed.boundingBox();
+    expect((storyBox?.y ?? Infinity) + (storyBox?.height ?? 0)).toBeLessThan(newsBox?.y ?? 0);
+  }).toPass();
+  await ana.getByRole("button", { name: "Close message" }).click();
 
-  const message = ana.getByText("Couldn’t finish deleting.");
-  await expect(message).toBeVisible();
-  const above = await ana.getByRole("link", { name: "support@andthen.page" }).boundingBox();
-  const below = await message.boundingBox();
-  expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
+  await ana.setViewportSize(DESKTOP);
+  const work = await leaveWhileDeleting(ana);
+  await work((route) => route.continue());
+  await expect(ana.getByRole("heading", { name: /^Write it together/ })).toBeVisible();
+  const words = await ana.getByText("Your data is deleted.").boundingBox();
+  const close = await ana.getByRole("button", { name: "Close message" }).boundingBox();
+  const middle = ((words?.x ?? 0) + (close?.x ?? 0) + (close?.width ?? 0)) / 2;
+  // The message has a little more room before its words than after its button.
+  expect(Math.abs(middle - DESKTOP.width / 2)).toBeLessThan(16);
 });
+
+/** Goes home while a deletion waits for its answer, and returns what lets the answer come. */
+async function leaveWhileDeleting(
+  page: Page,
+): Promise<(answer: (route: Route) => Promise<void>) => Promise<void>> {
+  const answered = Promise.withResolvers<(route: Route) => Promise<void>>();
+  await page.route("**/api/users/me", async (route) => {
+    await (route.request().method() === "DELETE"
+      ? (await answered.promise)(route)
+      : route.continue());
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Delete my data" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Delete your data?" })
+    .getByRole("button", { name: "Delete my data" })
+    .click();
+  await expect(page.getByRole("button", { name: "Deleting…" })).toBeVisible();
+  await page.goBack();
+
+  return async (answer) => {
+    answered.resolve(answer);
+    await expect(page.getByRole("button", { name: "Close message" })).toBeVisible();
+    await page.unroute("**/api/users/me");
+  };
+}
+
+function isAboutMe(response: Response): boolean {
+  return new URL(response.url()).pathname === "/api/users/me";
+}

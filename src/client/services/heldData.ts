@@ -22,7 +22,11 @@ export function createHeldData(onReturn: (listener: () => void) => () => void): 
       onReturn(ask),
       onStoryStarted(ask),
       onDeviceUserAdded(ask),
-      onSessionChange(ask),
+      onSessionChange(() => {
+        // The answer was about whoever was here before.
+        held.update(() => false);
+        ask();
+      }),
       onDataDeleted(() => {
         held.update(() => false);
         ask();

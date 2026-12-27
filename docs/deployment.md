@@ -37,7 +37,7 @@ Raising it in `src/shared/apiLevel.ts` locks out every client below it: the next
 
 - **Never add a `_headers` rule that caches `/sw.js`.** Browsers would keep an old build. Cloudflare's default, `max-age=0, must-revalidate`, is what it needs.
 - **A missing file answers 200 with `index.html`,** because of the single-page fallback, so a broken deploy looks healthy. A build step that writes a file the app needs must fail when the file is missing, as `buildServiceWorker.ts`, `buildLegalPages.ts` and `buildHelpDocs.ts` do.
-- **The legal pages, the help docs (`/docs/<name>`), the support page (`/support`) and the page on deleting an account (`/delete-account`) are static files,** not app routes, and need the network. `/support` is the support URL for the app store listings. `/delete-account` says how to delete an account without first signing in to the app. `pnpm dev` serves neither the legal pages nor the help docs; `pnpm help-docs:dev` previews the help docs. The bare path `/legal` is a valid story ID.
+- **The legal pages and the help docs (`/docs/<name>`) are static files,** not app routes, and need the network. `/docs/getting-help` is the support URL for the app store listings. `/docs/deleting-your-account` says how to delete an account without first signing in to the app. `public/_redirects` sends their old addresses, `/support` and `/delete-account`, to them. `pnpm dev` serves neither the legal pages nor the help docs; `pnpm help-docs:dev` previews the help docs. The bare path `/legal` is a valid story ID.
 
 ## First-time Cloudflare setup
 
@@ -257,7 +257,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] A third window joins and skips the turn holder.
 - [ ] With "Notify me when it’s my turn" on in one window, another passes it the turn, and the push arrives.
 - [ ] `/legal/privacy-policy` and `/legal/privacy-policy/v1` load while signed out.
-- [ ] `/support` and `/delete-account` load while signed out and show `support@andthen.page`. If a file were missing, the app would answer there with a 200.
+- [ ] `/support` and `/delete-account` redirect to a help doc while signed out, and each shows `support@andthen.page`. If a file were missing, the app would answer there with a 200.
 - [ ] Sign in from Settings. The stories started before are still listed on the home page, and a second browser signed in to the same account lists them too. Sign out in Settings, and the home page lists nothing.
 - [ ] Leave a window idle for a few minutes, then have the other write. The idle one still updates.
 - [ ] The Workers logs show no `internal_error`, "Turn push failed" or `Push to … answered` line.

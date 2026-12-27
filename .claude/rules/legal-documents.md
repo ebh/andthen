@@ -32,7 +32,7 @@ Run this test on every claim in every sentence you add or change, whatever a pla
 The privacy policy and the terms of service name kinds of recipient, not companies, so that a new company of a named kind needs no new version. In the privacy policy:
 
 - Say what each kind of company does for us and what it gets, such as "Our email providers deliver and hold your messages". "Our partners" says too little.
-- **Name the company that runs the AI,** because App Review asks an app to say who text for a third-party AI is sent to. The consent screen names the same company.
+- **Name the company that runs the AI,** because App Review asks an app to say who text for a third-party AI is sent to. The consent screen names the same company. If that company does anything else for us, say so beside its name, or the reader will think the text is all it gets.
 - A company may also be named as an example of something the reader chooses, such as signing in with Google or Apple.
 
 **A legal document says what the person can do and links to the steps. It never describes the steps.**

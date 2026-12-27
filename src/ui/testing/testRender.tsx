@@ -1,10 +1,12 @@
 import { render, type RenderResult } from "@testing-library/react";
 import { useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { TamaguiProvider } from "tamagui";
+import { vi } from "vitest";
 
 import { tamaguiConfig } from "../../../tamagui.config";
 import { blockIdFor, type Block } from "../../client/logic/blocks";
 import { AccountSessionContext } from "../../client/hooks/useAccountSession";
+import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
 import { BlocksContext, type BlocksValue } from "../../client/hooks/useBlocks";
 import { accountSession, clerk } from "./clerkStub";
 
@@ -73,4 +75,13 @@ export function scrollingElement(): HTMLElement {
   }
 
   return scroller;
+}
+
+const readClock = performance.now.bind(performance);
+let skippedMs = 0;
+
+/** Ages what is on screen past the first moment, in which `useIgnoreEarlyPress` ignores a press. */
+export function letEarlyPressesPass(): void {
+  skippedMs += EARLY_PRESS_MS;
+  vi.spyOn(performance, "now").mockImplementation(() => readClock() + skippedMs);
 }

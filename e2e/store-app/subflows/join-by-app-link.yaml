@@ -62,4 +62,6 @@ appId: page.andthen.app
     when:
       visible: "Agree and continue"
     commands:
-      - tapOn: "Agree and continue"
+      - tapOn:
+          text: "Agree and continue"
+          retryTapIfNoChange: true

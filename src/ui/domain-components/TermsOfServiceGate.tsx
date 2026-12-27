@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Keyboard } from "react-native";
 import { Button, H2, Paragraph, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
 
+import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
 import type { TermsOfServiceRequest } from "../../client/hooks/useTermsOfService";
 import { useLatestCall } from "../../client/hooks/useLatestCall";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -138,15 +139,16 @@ function TermsButtons({ terms, onAgreed }: { terms: TermsOfServiceRequest; onAgr
   const { agreeing, error, agree, back } = terms;
   const phone = useStoryLayout().kind === "phone";
   const [labelWidth, setLabelWidth] = useState(0);
+  const ignoreEarly = useIgnoreEarlyPress();
 
   const buttons = (
     <>
       <Button
         {...primaryButton}
         aria-busy={agreeing}
-        onPress={() => {
+        onPress={ignoreEarly(() => {
           agree(onAgreed);
-        }}
+        })}
       >
         <YStack
           items="center"

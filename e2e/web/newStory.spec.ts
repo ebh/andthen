@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { storyText, test, writeOpening } from "./writers.ts";
+import { EARLY_PRESS_MS } from "../../src/client/hooks/useIgnoreEarlyPress.ts";
 
 test("a writer starts a story, the Worker creates it, and the browser's back button returns to their stories", async ({
   names,
@@ -49,6 +50,9 @@ test("a new writer agrees to the terms of service on the way to their first stor
   await expect(page.getByLabel("Your name")).toHaveValue(names.ana);
 
   await start.click();
+  // The terms page ignores a press in its first moment.
+  await expect(terms).toBeVisible();
+  await page.waitForTimeout(EARLY_PRESS_MS);
   await page.getByRole("button", { name: "Agree and continue" }).click();
 
   await expect(page).toHaveURL(/\/[a-z0-9]{5}$/);

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
 import { TERMS_CHANGED } from "../../client/platform/platformTermsChanged";
 import { drafts } from "../../client/services/drafts";
 import { openingDraft } from "../../client/services/openingDraft";
@@ -18,7 +19,7 @@ import { clerk, resetClerk } from "../testing/clerkStub";
 import { params, refocus, replace } from "../testing/routerStub";
 import { NewStory } from "../screens/NewStory";
 import { Story } from "../screens/Story";
-import { renderPage } from "../testing/testRender";
+import { letEarlyPressesPass, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -114,7 +115,10 @@ const update = () =>
 
 const termsHeading = () => screen.queryByRole("heading", { name: "Terms of service" });
 const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click(await screen.findByRole("button", { name }));
+  const button = await screen.findByRole("button", { name });
+  // A reader takes longer than the moment in which the terms page ignores a press.
+  letEarlyPressesPass();
+  await user.click(button);
 };
 
 describe("a write refused for the terms of service", () => {
@@ -160,6 +164,34 @@ describe("a write refused for the terms of service", () => {
       ACCEPT,
       PARTICIPANTS,
     ]);
+  });
+
+  // Pins that the second press of a double click, which lands on a page just drawn, agrees to
+  // nothing, and that the button works and doesn't read as off. Without it a double click agrees.
+  it("ignores a press in the first moment of the terms page", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const api = stubApi({
+      "/api/stories/abc12": [jsonResponse(403, NOT_PARTICIPANT), jsonResponse(200, myTurn)],
+      [PARTICIPANTS]: [jsonResponse(403, MISSING), jsonResponse(201, { participantId: ME })],
+    });
+    renderPage(<Story />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Agree and join" }));
+    const agree = await screen.findByRole("button", { name: "Agree and continue" });
+
+    await user.click(agree);
+    clock.mockReturnValue(1000 + EARLY_PRESS_MS - 1);
+    agree.focus();
+    await user.keyboard("{Enter}");
+    expect(api.bodies(ACCEPT)).toHaveLength(0);
+    expect(agree).toBeEnabled();
+    expect(agree).not.toHaveAttribute("aria-disabled", "true");
+
+    clock.mockReturnValue(1000 + EARLY_PRESS_MS);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    expect(api.bodies(ACCEPT)).toHaveLength(1);
+    clock.mockRestore();
   });
 
   it("offers a reload in place of the button when refused again after agreeing", async () => {

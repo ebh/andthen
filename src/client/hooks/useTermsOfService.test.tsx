@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { currentVersion } from "../../shared/legalDocuments";
 import { useTermsOfService } from "./useTermsOfService";
 
 vi.mock("expo-router", async () => (await import("../../ui/testing/routerStub")).routerStub);
@@ -36,7 +37,10 @@ describe("useTermsOfService", () => {
     });
 
     expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
-      JSON.stringify({ legalDocumentId: "terms-of-service", version: 4 }),
+      JSON.stringify({
+        legalDocumentId: "terms-of-service",
+        version: currentVersion("terms-of-service").version,
+      }),
     );
     expect(resend).toHaveBeenCalledOnce();
     expect(terms()).toMatchObject({ asking: false, agreeing: false, error: null });

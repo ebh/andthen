@@ -2,6 +2,7 @@
 paths:
   - "legal/**"
   - "src/shared/legalDocuments.ts"
+  - "help-docs/**"
 ---
 
 # Legal document rules

@@ -15,7 +15,13 @@ import {
 import type { BlockAction } from "../../client/logic/blocks";
 import { announcement } from "../../client/platform/platformAnnounce";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
+import {
+  holderOf,
+  fakeBlocks,
+  inTheme,
+  renderPage,
+  answerableQuestion,
+} from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -182,7 +188,14 @@ describe("StoryBoard on a desk", () => {
     expect(me).toHaveAttribute("aria-expanded", "false");
 
     await user.click(sam);
-    await user.click(screen.getByRole("button", { name: "Block" }));
+    // A tablet draws the margin too, and the two sit side by side in it.
+    act(() => {
+      setViewport(834, 1210);
+    });
+    const block = screen.getByRole("button", { name: "Block" });
+    expect(holderOf(block)).toContainElement(screen.getByRole("button", { name: "Report" }));
+    expect(holderOf(block)).toHaveStyle({ flexDirection: "row", flexWrap: "wrap" });
+    await user.click(block);
     expect(await screen.findAllByText("Blocked Sam. They aren’t told.")).not.toHaveLength(0);
     expect(sam).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("button", { name: "Undo" }));

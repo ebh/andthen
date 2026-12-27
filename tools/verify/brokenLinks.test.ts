@@ -130,6 +130,42 @@ describe("findBrokenLinks", () => {
     ).toEqual([]);
   });
 
+  it.each(["/old", "/old.html", "/old?from=app", "https://andthen.page/old"])(
+    "follows a redirect from %s to a page that is there",
+    async (target) => {
+      expect(
+        await brokenLinksOf({
+          _redirects: "# Moved.\n\n/old /docs/new 301\n/old.html /docs/new 301\n",
+          "docs/new.html": "",
+          "page.html": linkTo(target),
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["/old", "docs/new (404)"],
+    ["/older", "older (404)"],
+    ["/old-html", "old-html (404)"],
+  ])(
+    "fails a link to %s when the redirect leads nowhere or is not for it",
+    async (target, reported) => {
+      expect(
+        await brokenLinksOf({
+          _redirects: "/old /docs/new 301\n/old.html /docs/new 301\n",
+          "page.html": linkTo(target),
+        }),
+      ).toEqual([`page.html: ${reported}`]);
+    },
+  );
+
+  it.each(["/old/* /docs/:splat 301", "/old /docs/new", "/old /docs/new 302"])(
+    "throws on a redirect it can't follow: %s",
+    async (line) => {
+      await expect(findBrokenLinks(site({ _redirects: line }))).rejects.toThrow(line);
+    },
+  );
+
   // Neither host resolves, so a request to one would be reported.
   it.each([
     "https://example.invalid/missing",

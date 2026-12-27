@@ -1,4 +1,5 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { check, LinkState } from "linkinator";
 
 export type LinkReport = { linkCount: number; brokenLinks: string[] };
@@ -7,7 +8,8 @@ export type LinkReport = { linkCount: number; brokenLinks: string[] };
  * Checks every link on every HTML page in the built site at `folder`, against its files only.
  * Cloudflare's single-page fallback answers a missing path with `index.html` and a 200, so asking
  * the live site would pass a broken link. Links to other sites are not checked. A link to a screen
- * of the app passes when `src/app/` has a route of that name.
+ * of the app passes when `src/app/` has a route of that name, and a link to an address in
+ * `_redirects` passes when the page it leads to is there.
  *
  * Throws when `folder` has no legal pages, so that it never passes having checked nothing.
  */
@@ -29,6 +31,10 @@ export async function findBrokenLinks(folder: string): Promise<LinkReport> {
     ],
     urlRewriteExpressions: [
       { pattern: /^https?:\/\/(app\.)?andthen\.page(?=[/?#]|$)/, replacement: local },
+      ...redirects(folder).map(({ from, to }) => ({
+        pattern: new RegExp(`^${local}${from.replaceAll(".", String.raw`\.`)}(?=[?#]|$)`),
+        replacement: `${local}${to}`,
+      })),
       // The app shows its own screens, from `index.html`.
       {
         pattern: new RegExp(`^${local}/(${appScreens().join("|")})(?=[?#]|$)`),
@@ -53,6 +59,29 @@ export async function findBrokenLinks(folder: string): Promise<LinkReport> {
         return `${parent}: ${url} (${reason})`;
       }),
   };
+}
+
+/**
+ * The redirects Cloudflare reads from the built `_redirects`. Throws on a line that is not a plain
+ * path to a plain path, because Cloudflare would read a placeholder or a splat and this would not.
+ */
+function redirects(folder: string): { from: string; to: string }[] {
+  const file = join(folder, "_redirects");
+  if (!existsSync(file)) {
+    return [];
+  }
+
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+    .map((line) => {
+      const [, from, to] = /^(\/[a-z/.-]+) (\/[a-z/-]+) 301$/.exec(line) ?? [];
+      if (from === undefined || to === undefined) {
+        throw new Error(`_redirects has a line this check can't follow: ${line}`);
+      }
+
+      return { from, to };
+    });
 }
 
 /** The screens at a fixed address, such as `settings`. Every other route's name has a symbol in it. */

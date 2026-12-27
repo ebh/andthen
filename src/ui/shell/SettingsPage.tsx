@@ -1,10 +1,12 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Anchor,
   Button,
   H2,
   H3,
+  Label,
   Paragraph,
+  RadioGroup,
   XStack,
   YStack,
   type TamaguiElement,
@@ -280,6 +282,47 @@ function ActionLabel({ action, color = "color" }: ActionLabelProps) {
         </Paragraph>
       ))}
     </YStack>
+  );
+}
+
+export interface SettingsChoiceProps {
+  /** Tells a screen reader what is chosen. The group's title says it to everyone else. */
+  label: string;
+  choices: readonly { value: string; label: string }[];
+  chosen: string;
+  onChoose: (value: string) => void;
+}
+
+// Tamagui moves focus into the group in a way that hides the browser's `focus-visible` ring.
+const ringOnAnyFocus = {
+  outlineColor: "focus:primary",
+  outlineStyle: "focus:solid",
+  outlineWidth: "focus:2px",
+  outlineOffset: 2,
+} as const;
+
+/** One choice from a few that all show, which takes effect at once. */
+export function SettingsChoice({ label, choices, chosen, onChoose }: SettingsChoiceProps) {
+  const id = useId();
+
+  return (
+    <RadioGroup aria-label={label} value={chosen} onValueChange={onChoose}>
+      {choices.map((choice) => (
+        <XStack key={choice.value} items="center" gap={12}>
+          <RadioGroup.Item
+            id={`${id}${choice.value}`}
+            value={choice.value}
+            size="xl"
+            {...ringOnAnyFocus}
+          >
+            <RadioGroup.Indicator />
+          </RadioGroup.Item>
+          <Label htmlFor={`${id}${choice.value}`} {...bodyTextStyle} flex={1} minH={44}>
+            {choice.label}
+          </Label>
+        </XStack>
+      ))}
+    </RadioGroup>
   );
 }
 

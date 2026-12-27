@@ -5,6 +5,7 @@ import {
   Host,
   Image,
   List,
+  Picker,
   ProgressView,
   Section,
   Spacer,
@@ -26,14 +27,17 @@ import {
   foregroundStyle,
   frame,
   hidden,
+  labelsHidden,
   listRowBackground,
   listSectionMargins,
   listStyle,
   multilineTextAlignment,
   onGeometryChange,
   padding,
+  pickerStyle,
   scrollContentBackground,
   shapes,
+  tag,
 } from "@expo/ui/swift-ui/modifiers";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
@@ -50,7 +54,7 @@ import { reduceMotion } from "../../client/services/reduceMotion";
 import type { LegalDocumentId } from "../../shared/legalDocuments";
 import { legalPageAddress } from "./legalPageAddress";
 import { PageBar } from "./PageBar";
-import type { SettingsGroupProps } from "./SettingsPage";
+import type { SettingsChoiceProps, SettingsGroupProps } from "./SettingsPage";
 
 const NOTHING_ELSE: NonNullable<SettingsGroupProps["roomFor"]> = [];
 const EDGE = 16;
@@ -362,6 +366,29 @@ function Footer({ content, onPress }: { content: SettingsGroupContent; onPress: 
 /** A row's own background takes away the system's sign of a press. This style dims the words instead. */
 function pressRow(background: string) {
   return [listRowBackground(background), buttonStyle("borderless")];
+}
+
+/** A row for each choice, with the system's tick on the chosen one. */
+export function SettingsChoice({ label, choices, chosen, onChoose }: SettingsChoiceProps) {
+  const theme = useTheme();
+
+  return (
+    <Picker
+      label={label}
+      selection={chosen}
+      onSelectionChange={onChoose}
+      modifiers={[pickerStyle("inline"), labelsHidden(), listRowBackground(theme.background.val)]}
+    >
+      {choices.map((choice) => (
+        <Text
+          key={choice.value}
+          modifiers={[...ROW_TEXT, foregroundStyle(theme.color.val), tag(choice.value)]}
+        >
+          {choice.label}
+        </Text>
+      ))}
+    </Picker>
+  );
 }
 
 /** A row that opens another page of the app. */

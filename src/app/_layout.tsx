@@ -4,16 +4,15 @@ import "../../tamagui.generated.css";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { useFonts } from "expo-font";
-import { useColorScheme } from "react-native";
 import { TamaguiProvider } from "tamagui";
 import { z } from "zod";
 
 import { tamaguiConfig } from "../../tamagui.config";
 import { clerkText } from "../client/logic/clerkText";
-import { themeNameFor } from "../client/logic/themeName";
 import { AccountSessionProvider } from "../client/hooks/AccountSessionProvider";
 import { APP_FONTS, WAITS_FOR_FONTS } from "../client/platform/platformFonts";
 import { BlocksProvider } from "../client/hooks/useBlocks";
+import { useThemeName } from "../client/hooks/useThemeName";
 import type { DevDeviceTokenGate as DevDeviceTokenGateType } from "../ui/shell/DevDeviceTokenGate";
 import { SafeAreaFrame } from "../ui/shell/SafeAreaFrame";
 import { UpdateGate } from "../ui/shell/UpdateGate";
@@ -35,7 +34,7 @@ const DevDeviceTokenGate: typeof DevDeviceTokenGateType | null = __DEV__
 // oxlint-enable typescript/no-require-imports, typescript/no-unsafe-assignment, typescript/no-unsafe-member-access
 
 export default function Layout() {
-  const scheme = useColorScheme();
+  const themeName = useThemeName();
   const [fontsLoaded, fontsFailed] = useFonts(APP_FONTS);
 
   if (WAITS_FOR_FONTS && !fontsLoaded && fontsFailed === null) {
@@ -44,7 +43,7 @@ export default function Layout() {
 
   const app = (
     <AccountSessionProvider>
-      <TamaguiProvider config={tamaguiConfig} defaultTheme={themeNameFor(scheme)}>
+      <TamaguiProvider config={tamaguiConfig} defaultTheme={themeName}>
         <BlocksProvider>
           <SafeAreaFrame>
             <UpdateGate />

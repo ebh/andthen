@@ -41,7 +41,7 @@ appId: page.andthen.app
 # The page that says so was for once: Settings is itself again, with nothing left to offer.
 - tapOn: "Settings"
 - extendedWaitUntil:
-    visible: "Terms of service"
+    visible: "Appearance"
     timeout: 10000
 - assertNotVisible: "Your data is deleted"
 # The offer would be under the last group, which can be below the window.

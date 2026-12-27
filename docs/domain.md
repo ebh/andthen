@@ -63,6 +63,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Store app push token:** the Expo push token of an installed store app (never the web), used to say "it's your turn". It belongs to a user, not a story. A browser's equivalent is a push subscription.
 - **VAPID public key:** the public half of the key pair the Worker signs browser pushes with (VAPID, Voluntary Application Server Identification). It is the same for every user and is not a subscription.
 - **Install:** putting the app on a device so it opens in its own window. The web app is installed from the browser, and a store app from its store.
+- **Appearance:** whether the app is light, dark or as the system is. It belongs to the device, not to a user.
 - **API level:** the whole number a client sends to say which version of the API it speaks. It is raised only for a change that breaks shipped clients.
 
 ## Legal documents

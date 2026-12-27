@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,7 @@ interface Modifier {
   name?: string;
   isHidden?: boolean;
   minHeight?: number;
+  tag?: string;
   tellHeight?: (size: { height: number }) => void;
 }
 
@@ -70,6 +71,36 @@ vi.mock("@expo/ui/swift-ui", () => ({
   Text: ({ children, modifiers }: ViewProps & { children: string }) => (
     <span hidden={isHidden(modifiers)}>{children}</span>
   ),
+  Picker: ({
+    label,
+    selection,
+    onSelectionChange,
+    children,
+  }: {
+    label: string;
+    selection: string;
+    onSelectionChange: (value: string) => void;
+    children: ReactElement<{ children: string; modifiers: Modifier[] }>[];
+  }) => (
+    <div role="radiogroup" aria-label={label}>
+      {children.map(({ props }) => {
+        const value = props.modifiers.find(({ tag }) => tag !== undefined)?.tag ?? "";
+
+        return (
+          <button
+            key={value}
+            role="radio"
+            aria-checked={value === selection}
+            onClick={() => {
+              onSelectionChange(value);
+            }}
+          >
+            {props.children}
+          </button>
+        );
+      })}
+    </div>
+  ),
   Section: ({
     header,
     footer,
@@ -105,14 +136,17 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
   foregroundStyle: nothing,
   frame: ({ minHeight }: { minHeight?: number }) => ({ minHeight }),
   hidden: (hides: boolean) => ({ isHidden: hides }),
+  labelsHidden: nothing,
   listRowBackground: nothing,
   listSectionMargins: nothing,
   listStyle: nothing,
   multilineTextAlignment: nothing,
   padding: nothing,
+  pickerStyle: nothing,
   onGeometryChange: (tellHeight: Modifier["tellHeight"]) => ({ tellHeight }),
   scrollContentBackground: nothing,
   shapes: { rectangle: nothing },
+  tag: (tag: string) => ({ tag }),
 }));
 /** The page asks it whether there is anything to delete, with a request like the suggestions' own. */
 vi.mock("../../client/services/heldData", async () => {
@@ -342,6 +376,19 @@ describe("Settings in a store app", () => {
       expect(push).toHaveBeenLastCalledWith("/sign-in");
     });
     open.mockRestore();
+  });
+
+  it("changes the appearance at once", async () => {
+    fetchMock.mockResolvedValueOnce(says(false));
+    renderPage(<Settings />);
+    const user = userEvent.setup();
+    const choices = within(screen.getByRole("radiogroup", { name: "Appearance" }));
+    expect(choices.getByRole("radio", { checked: true })).toHaveTextContent("System");
+
+    await user.click(choices.getByRole("radio", { name: "Dark" }));
+
+    expect(choices.getByRole("radio", { checked: true })).toHaveTextContent("Dark");
+    await user.click(choices.getByRole("radio", { name: "System" }));
   });
 
   it("opens the policies in the app", async () => {

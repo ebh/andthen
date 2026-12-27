@@ -5,6 +5,7 @@ import { CONTACT_EMAIL } from "../../client/logic/support";
 import { dataDeletion } from "../../client/services/dataDeletion";
 import { signOut } from "../../client/services/signOut";
 import { AccountSetting } from "../domain-components/AccountSetting";
+import { AppearanceSetting } from "../domain-components/AppearanceSetting";
 import {
   DeleteDataGroup,
   DeleteDataQuestions,
@@ -47,13 +48,15 @@ function notePage(marker: unknown): void {
   }
 }
 
-/** The account, what the user has agreed to, how to reach us, the policies, and deleting it all. */
+/** How the app looks, the account, what the user has agreed to, how to reach us, the policies, and deleting it all. */
 function SettingsGroups() {
   const deleteData = useDeleteData();
 
   return (
     <>
       <SettingsPage>
+        {/* First, because the groups below change height as they load, which would move its choices. */}
+        <AppearanceSetting />
         <AccountSetting />
         <SuggestionsSetting />
         <SettingsGroup title="Help">

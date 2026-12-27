@@ -18,7 +18,7 @@ paths:
 ## Colour
 
 - Themes are generated from palettes with `createThemes` in `tamagui.config.ts`. A theme is never hand-written for one component: a component that looks wrong gets a palette step or a tree change, so every stock component benefits.
-- The roots are `light` (default) and `dark` (follows the OS setting). `createThemes` accepts no other root names.
+- The roots are `light` (default) and `dark`, and the Appearance setting picks one or follows the OS (`useThemeName`). `createThemes` accepts no other root names.
 - A palette is eleven colours, steps 50 (palest) to 950 (deepest), named `<palette>-<step>`. The stock theme scales choose steps by number, so the step a role lands on is fixed. The config's comment above `palettes` says which steps carry which job.
 - There are two surface palettes, `surface` for `light` and `surface-dark` for `dark`, because the page and the text sit on the same step numbers in both schemes but are different colours. `brand` and `red` are one ramp each, shared by both schemes.
 - Only the palettes, `white` and `black` become colour tokens. The full stock set adds hundreds of unused CSS variables.

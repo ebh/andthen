@@ -1,8 +1,8 @@
-import { Image, useColorScheme, useWindowDimensions } from "react-native";
+import { Image, useWindowDimensions } from "react-native";
 import { Button } from "tamagui";
 
+import { useThemeName } from "../../client/hooks/useThemeName";
 import { providerButtonColours } from "../../client/logic/providerButtonColours";
-import { themeNameFor } from "../../client/logic/themeName";
 import { secondaryButton } from "../shell/buttonStyles";
 import googleLogoDark from "./google-logo-dark.png";
 import googleLogoLight from "./google-logo-light.png";
@@ -15,7 +15,7 @@ export interface ProviderButtonProps {
 
 /** Google's rules fix the logo, the colours and the words, so the button keeps them while it works. */
 export function GoogleSignInButton({ disabled, busy, onPress }: ProviderButtonProps) {
-  const themeName = themeNameFor(useColorScheme());
+  const themeName = useThemeName();
   const { fill, text, border } = providerButtonColours[themeName].google;
   // The logo grows with the label, which follows the phone's text size.
   const { fontScale } = useWindowDimensions();

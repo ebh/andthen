@@ -71,12 +71,22 @@ describe("the legal pages build", () => {
     const markdown = await readFile(legalDocumentPath(id, version), "utf8");
 
     expect(html).toContain(`<title>${legalPageTitle(id, version)}</title>`);
-    expect(html).toContain(`<main>\n${marked.parse(markdown, { async: false })}</main>`);
+    // These only say where a line may break.
+    const text = html.replaceAll("<wbr>", "").replaceAll(/<span class="date">(.*?)<\/span>/g, "$1");
+    expect(text).toContain(`<main>\n${marked.parse(markdown, { async: false })}</main>`);
     for (const { label, href } of legalVersionList(id, version)) {
-      expect(html).toContain(
+      expect(text).toContain(
         href === null ? `<li>${label}</li>` : `<li><a href="${href}">${label}</a></li>`,
       );
     }
+  });
+
+  it("keeps the effective date whole, in the text and in the list of versions", () => {
+    const date = '<span class="date">\\d{4}-\\d\\d-\\d\\d</span>';
+
+    expect(page).toMatch(new RegExp(`Version 2 · Effective ${date}`));
+    expect(page).toMatch(new RegExp(`<li>[^\\n]*Version 2, effective ${date}`));
+    expect(page).toMatch(/\.date \{\s*display: inline-block;\s*\}/);
   });
 
   it("keeps text that looks like front matter or template code", async () => {

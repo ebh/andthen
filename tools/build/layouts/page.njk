@@ -200,6 +200,9 @@ hr {
   border: 0;
   border-top: 1px solid var(--rule);
 }
+main:last-child {
+  padding-bottom: 3rem;
+}
 footer {
   margin-top: 3rem;
 }
@@ -214,9 +217,17 @@ footer p, .versions {
 .versions li {
   text-wrap: balance;
 }
+/* Whole on one line, unless it is wider than the page. */
+.date {
+  display: inline-block;
+}
 </style>
 </head>
 <body>
-{{ content | safe }}
+{# At large text sizes the address is wider than a phone, so it may break after the `@`. #}
+{%- set body = content | replace(">support@andthen.page<", ">support@<wbr>andthen.page<") %}
+{# A date is read as one word, but a browser may break it after a hyphen. #}
+{%- set body = body | replace(r/(effective )(\d{4}-\d\d-\d\d)/gi, '$1<span class="date">$2</span>') %}
+{{ body | safe }}
 </body>
 </html>

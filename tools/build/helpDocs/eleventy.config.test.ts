@@ -104,6 +104,15 @@ describe("the help docs build", () => {
     expect(page).toContain("Type {{ name }} and {% raw %}.");
   });
 
+  // A legal page links here, and a store app opens both in a browser over itself. A link to the home
+  // page would show its reader the website, where they may be a stranger with none of their choices.
+  it("links back to the app, shown only in the installed web app", () => {
+    expect(page).toContain(
+      '<header class="installed-only"><a href="/">Back to And then</a></header>',
+    );
+    expect(page).toMatch(/\.installed-only \{\s*display: none;\s*\}/);
+  });
+
   it("is in Australian English, asks nothing of another origin and says how to get support", () => {
     expect(page).toContain('<html lang="en-AU">');
     expect(page).toContain('href="mailto:support@andthen.page"');

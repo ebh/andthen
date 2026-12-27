@@ -11,14 +11,17 @@ import { PageBar, usePageBarRoom } from "./PageBar.native";
 const UPRIGHT = { top: 47, bottom: 34 };
 const ON_ITS_SIDE = { top: 0, bottom: 20 };
 const screenInsets = vi.hoisted(() => ({ now: { top: 47, bottom: 34 } }));
+const scheme = vi.hoisted((): { now: "dark" | "light" } => ({ now: "light" }));
 
 vi.mock("react-native", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-native")>()),
   Platform: { OS: "ios", Version: "26.0" },
+  useColorScheme: () => scheme.now,
 }));
 vi.mock("./useScreenInsets", () => ({ useScreenInsets: () => screenInsets.now }));
 vi.mock("@expo/ui/swift-ui", () => ({
-  Host: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  Host: ({ children, colorScheme }: { children: ReactNode; colorScheme?: string }) =>
+    createElement("div", { "data-color-scheme": colorScheme }, children),
   Rectangle: () => createElement("div", { "data-testid": "glass" }),
 }));
 vi.mock("@expo/ui/swift-ui/modifiers", () => ({
@@ -49,6 +52,10 @@ function turnBar(hidden: boolean) {
   );
 }
 
+function glassHost(): HTMLElement | null {
+  return screen.getByTestId("glass").parentElement;
+}
+
 /** Measured on an iPhone 17 Pro turned on its side, as is where its writing bar starts. */
 const GLASS_BOTTOM_ON_ITS_SIDE = 68;
 const WRITING_BAR_TOP_ON_ITS_SIDE = 124;
@@ -56,14 +63,21 @@ const WRITING_BAR_TOP_ON_ITS_SIDE = 124;
 describe("PageBar in a store app", () => {
   afterEach(() => {
     screenInsets.now = UPRIGHT;
+    scheme.now = "light";
   });
 
-  // Pins that the turn bar is the native header's title, and leaves with the header.
+  // Pins that the turn bar is the native header's title, in glass of the app's theme, and leaves
+  // with the header.
   it("puts the bar in the native header, and hides the header on request", () => {
     const { rerender } = renderPage(turnBar(false));
 
     expect(screen.getByRole("banner")).toHaveTextContent("Your turn");
-    expect(screen.getByTestId("glass")).toBeInTheDocument();
+    expect(glassHost()).toHaveAttribute("data-color-scheme", "light");
+
+    scheme.now = "dark";
+    rerender(inTheme(turnBar(false)));
+    expect(glassHost()).toHaveAttribute("data-color-scheme", "dark");
+
     rerender(inTheme(turnBar(true)));
     expect(screen.queryByText("Your turn")).not.toBeInTheDocument();
   });

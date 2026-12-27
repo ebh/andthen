@@ -2,9 +2,10 @@ import { Host, Rectangle } from "@expo/ui/swift-ui";
 import { foregroundStyle, glassEffect } from "@expo/ui/swift-ui/modifiers";
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
-import { Platform, StyleSheet, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, useColorScheme, useWindowDimensions } from "react-native";
 import { YStack } from "tamagui";
 
+import { themeNameFor } from "../../client/logic/themeName";
 import { EdgeFade } from "./EdgeFade";
 import { useScreenInsets } from "./useScreenInsets";
 
@@ -28,6 +29,7 @@ const HEADER_TOP_WITHOUT_INSET = 24;
 export function PageBar({ hidden, wide, title, children }: PageBarProps) {
   const { width } = useWindowDimensions();
   const { top } = useScreenInsets();
+  const themeName = themeNameFor(useColorScheme());
   // Any lower, and the fade would wash out the first line of a story that is scrolled to its start.
   const fadeEnd = usePageBarRoom(wide) + ABOVE_LETTERS;
   const maxWidth = wide ? WIDE_MAX : width - BACK_BUTTON_AND_GAPS;
@@ -35,7 +37,7 @@ export function PageBar({ hidden, wide, title, children }: PageBarProps) {
   const glass = (
     <YStack maxW={maxWidth} self="center" rounded={22} {...(!HAS_GLASS && FLAT)}>
       {HAS_GLASS && (
-        <Host style={StyleSheet.absoluteFill}>
+        <Host colorScheme={themeName} style={StyleSheet.absoluteFill}>
           <Rectangle modifiers={GLASS} />
         </Host>
       )}

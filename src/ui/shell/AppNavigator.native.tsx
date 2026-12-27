@@ -1,7 +1,9 @@
 import { Stack, useRouter } from "expo-router";
+import { useColorScheme } from "react-native";
 import { useTheme } from "tamagui";
 
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
+import { themeNameFor } from "../../client/logic/themeName";
 import { openNotifiedStory } from "../../client/platform/platformNotificationTap.native";
 
 /**
@@ -22,6 +24,7 @@ const BRAND_FONT = { fontFamily: "SourceSerif4_600SemiBold" } as const;
 export function AppNavigator() {
   const theme = useTheme();
   const router = useRouter();
+  const themeName = themeNameFor(useColorScheme());
   const { kind } = useStoryLayout();
   const title = { color: theme.color.val };
 
@@ -30,6 +33,8 @@ export function AppNavigator() {
       screenListeners={{ focus: openNotifiedStory }}
       // No `headerStyle.backgroundColor`: on iOS 26 a set header colour hides the large title.
       screenOptions={{
+        // Without it the router tells iOS the header is light, whatever the app's theme.
+        headerUserInterfaceStyle: themeName,
         headerTintColor: theme.primary.val,
         headerTitleStyle: title,
         headerShadowVisible: false,

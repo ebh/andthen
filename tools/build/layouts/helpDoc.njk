@@ -3,9 +3,13 @@ layout: page.njk
 ---
 <header class="installed-only"><a href="/">Back to And then</a></header>
 <main>
-<h1>{{ title }}</h1>
-{{ content | safe }}
+{# The app's name never splits across two lines. #}
+<h1>{{ title | escape | replace("And then", "And&nbsp;then") | safe }}</h1>
+{{ content | replace("And then", "And&nbsp;then") | safe }}
 </main>
+{# A doc that already gives the address in its text doesn't need it again. #}
+{%- if "mailto:support@andthen.page" not in content %}
 <footer>
-<p>For help, email <a href="mailto:support@andthen.page">support@<wbr>andthen.page</a>.</p>
+<p>For help, email <a href="mailto:support@andthen.page">support@andthen.page</a>.</p>
 </footer>
+{%- endif %}

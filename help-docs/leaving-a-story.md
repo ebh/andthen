@@ -13,7 +13,7 @@ title: Leave a story
 - Anything you were writing and hadn’t added is discarded.
 - You can read only the story’s opening, even if you wrote more of the story, unless you rejoin. Copy anything you want to keep first.
 
-To remove your passages from every story, [delete your account or data](/delete-account).
+To remove your passages from every story, [delete your account or data](/docs/delete-account).
 
 ## Rejoin
 

@@ -119,6 +119,32 @@ describe("the help docs build", () => {
     expect(page).not.toMatch(/<script|(src|href)="(https?:)?\/\/|url\(|@import/);
   });
 
+  it("never splits the app's name across two lines", async () => {
+    const folder = await build({
+      "a-doc.md": doc("Open And then.", "title: Get help with And then"),
+    });
+
+    const html = await readFile(join(folder, "docs/a-doc.html"), "utf8");
+
+    expect(html).toContain('<h1 id="get-help-with-and-then">Get help with And&nbsp;then</h1>');
+    expect(html).toContain("<p>Open And&nbsp;then.</p>");
+  });
+
+  it("lets the support address break after the @", () => {
+    expect(page).toContain(">support@<wbr>andthen.page</a>");
+  });
+
+  it("gives the support address once, in the text or below it", async () => {
+    const folder = await build({
+      "a-doc.md": doc("Email [support@andthen.page](mailto:support@andthen.page)."),
+    });
+    const html = await readFile(join(folder, "docs/a-doc.html"), "utf8");
+
+    expect(html.match(/mailto:/g)).toHaveLength(1);
+    expect(html).not.toContain("<footer>");
+    expect(html).toContain('<a href="mailto:support@andthen.page">support@<wbr>andthen.page</a>');
+  });
+
   it.each(["light", "dark"])("keeps text and links at WCAG AA in the %s scheme", (scheme) => {
     const palettes = [...page.matchAll(/:root\s*\{([^}]*)\}/g)].map(
       ([, rules = ""]) =>

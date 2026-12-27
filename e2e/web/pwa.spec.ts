@@ -44,17 +44,44 @@ test("legal pages are served as static pages, not the app shell", async ({ page 
   await expect(page.getByText("Version 1 · Effective")).toBeVisible();
 });
 
-for (const address of ["/support", "/support?from=store"]) {
-  test(`${address} is served as the static support page, not the app shell`, async ({ page }) => {
+// The app stores link to the help docs from outside the app, and published legal documents link to the
+// old addresses, so each must load for someone who has the app open.
+for (const { address, path, title } of [
+  { address: "/docs/support", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support/", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support?from=store", path: "/docs/support", title: "Get help with And then" },
+  { address: "/support.html", path: "/docs/support", title: "Get help with And then" },
+  {
+    address: "/docs/delete-account",
+    path: "/docs/delete-account",
+    title: "Delete your And then account or data",
+  },
+  {
+    address: "/delete-account",
+    path: "/docs/delete-account",
+    title: "Delete your And then account or data",
+  },
+  {
+    address: "/delete-account.html",
+    path: "/docs/delete-account",
+    title: "Delete your And then account or data",
+  },
+  {
+    address: "/delete-account?x=1",
+    path: "/docs/delete-account",
+    title: "Delete your And then account or data",
+  },
+]) {
+  test(`${address} leads to the help doc at ${path}, not the app shell`, async ({ page }) => {
     await page.goto("/");
     await expectControlled(page);
 
     const response = await page.goto(address);
 
     expect(response?.fromServiceWorker()).toBe(false);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Support for And then" }),
-    ).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(path);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
       "href",
       "mailto:support@andthen.page",
@@ -62,28 +89,7 @@ for (const address of ["/support", "/support?from=store"]) {
   });
 }
 
-// The app stores link here from outside the app, so it must load for someone who has the app open.
-for (const address of ["/delete-account", "/delete-account?x=1"]) {
-  test(`${address} is served as the static page on deleting an account, not the app shell`, async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await expectControlled(page);
-
-    const response = await page.goto(address);
-
-    expect(response?.fromServiceWorker()).toBe(false);
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Delete your And then account or data" }),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name: "support@andthen.page" })).toHaveAttribute(
-      "href",
-      "mailto:support@andthen.page",
-    );
-  });
-}
-
-// No help doc is published, so these check only that the worker leaves the address to the network.
+// No page is at these addresses, so these check only that the worker leaves them to the network.
 for (const address of ["/docs", "/docs?from=store", "/docs/a-help-doc"]) {
   test(`${address} goes to the network, not the app shell`, async ({ page }) => {
     await page.goto("/");

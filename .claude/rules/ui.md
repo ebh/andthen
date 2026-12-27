@@ -4,7 +4,6 @@ paths:
   - "src/ui/**"
   - "src/client/**"
   - "tools/build/layouts/**"
-  - "public/support.html"
 ---
 
 # UI rules
@@ -80,7 +79,7 @@ The kit is Tamagui. Its components are used as they come, doing what its docs sa
 ### Type
 
 - The serif (`fontFamily="story"`) is for words in a story, or on their way into one, and for the brand: the wordmark and the home page's opening line.
-- Everything the app says uses the interface font (`body`), even inside the story, such as a field's placeholder. The legal and support pages load no font, so all their text, headings included, takes the system's sans-serif. The story has no box around it, so its typeface is what tells it from the app.
+- Everything the app says uses the interface font (`body`), even inside the story, such as a field's placeholder. The legal pages and help docs load no font, so all their text, headings included, takes the system's sans-serif. The story has no box around it, so its typeface is what tells it from the app.
 - ESLint fails the serif in a file that `eslint.config.ts` does not list. Add a file only when it shows words the first bullet names. The ¶ on the new paragraph button is the one symbol that takes the serif.
 
 ### Colour

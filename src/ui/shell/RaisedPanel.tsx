@@ -1,12 +1,12 @@
 import { BottomSheet, RNHostView } from "@expo/ui";
 import { useState, type ReactNode, type RefObject } from "react";
-import { Modal, useColorScheme, useWindowDimensions } from "react-native";
+import { Modal, useWindowDimensions } from "react-native";
 import { ScrollView, TamaguiProvider, Theme, YStack, isWeb, useTheme } from "tamagui";
 
 import { tamaguiConfig } from "../../../tamagui.config";
-import { themeNameFor } from "../../client/logic/themeName";
 import { panelWidth } from "../../client/logic/panelWidth";
 import { useFontScale } from "../../client/hooks/useFontScale";
+import { useThemeName } from "../../client/hooks/useThemeName";
 import { focusHeadingIn, focusIfLost } from "../../client/platform/platformFocus";
 import { readySheetDialog } from "../../client/platform/platformSheetDialog";
 import { AnnouncementRegion } from "./AnnouncementRegion";
@@ -89,7 +89,7 @@ export function RaisedPanel({ shape, content, onClose, opener }: RaisedPanelProp
 function Sheet({ content, open, onClose, goneRef }: ShapeProps) {
   const { title, tall, showing, header, body, foot } = content;
   const theme = useTheme();
-  const scrim = tamaguiConfig.themes[`${themeNameFor(useColorScheme())}_scrim`].background.val;
+  const scrim = tamaguiConfig.themes[`${useThemeName()}_scrim`].background.val;
   const { bottom } = useScreenInsets();
   // The web's full sheet reaches the very top of the window, where nothing shows it can be closed.
   const full = isWeb ? { fraction: 0.93 } : "full";
@@ -183,15 +183,11 @@ function Panel({ content, onClose, goneRef }: ShapeProps) {
 
 // Both are drawn outside the page, so on the web outside the provider's font and theme classes.
 function Portalled({ children }: { children: ReactNode }) {
-  const scheme = useColorScheme();
+  const themeName = useThemeName();
 
   return (
     // A subtree root leaves the page's own theme alone. Without it the page behind turns this colour.
-    <TamaguiProvider
-      isSubtreeRoot
-      config={tamaguiConfig}
-      defaultTheme={`${themeNameFor(scheme)}_level2`}
-    >
+    <TamaguiProvider isSubtreeRoot config={tamaguiConfig} defaultTheme={`${themeName}_level2`}>
       {children}
     </TamaguiProvider>
   );

@@ -3,9 +3,9 @@ import {
   AppleAuthenticationButtonStyle,
   AppleAuthenticationButtonType,
 } from "expo-apple-authentication";
-import { useColorScheme, View } from "react-native";
+import { View } from "react-native";
 
-import { themeNameFor } from "../../client/logic/themeName";
+import { useThemeName } from "../../client/hooks/useThemeName";
 import { secondaryButton } from "../shell/buttonStyles";
 import type { ProviderButtonProps } from "./GoogleSignInButton";
 
@@ -22,7 +22,7 @@ const FADED = 0.35;
  * disabled the view around it takes its touches and stands in for it to a screen reader.
  */
 export function AppleSignInButton({ disabled, busy, height, onPress }: AppleSignInButtonProps) {
-  const themeName = themeNameFor(useColorScheme());
+  const themeName = useThemeName();
 
   return (
     <View

@@ -1,11 +1,10 @@
 import { SignIn as ClerkSignIn } from "@clerk/expo/web";
 import { useSyncExternalStore } from "react";
-import { useColorScheme } from "react-native";
 import { H2, Paragraph, useMedia, useTheme, YStack } from "tamagui";
 
 import { useAfterSignIn } from "../../client/hooks/useAfterSignIn";
+import { useThemeName } from "../../client/hooks/useThemeName";
 import { providerButtonColours } from "../../client/logic/providerButtonColours";
-import { themeNameFor } from "../../client/logic/themeName";
 import {
   currentClerkFormStep,
   followClerkFormStep,
@@ -126,7 +125,7 @@ const ASIDE_NOTES: Record<ClerkFormStep, readonly { title: string; text: string 
 // outrank a plain override of a border or a shadow, so those repeat `&` until they win.
 function useClerkAppearance() {
   const theme = useTheme();
-  const { apple, google } = providerButtonColours[themeNameFor(useColorScheme())];
+  const { apple, google } = providerButtonColours[useThemeName()];
   const focusRing = { outline: `2px solid ${theme.primary.val}`, outlineOffset: 2 };
   const button = {
     minHeight: primaryButton.minH,

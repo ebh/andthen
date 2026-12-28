@@ -2,7 +2,8 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { ME, OTHER, THIRD, storyView } from "../../client/testing/testFixtures";
+import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
+import { ME, OTHER, THIRD, noContentResponse, storyView } from "../../client/testing/testFixtures";
 import type { StoryView } from "../../shared/api";
 import { inTheme, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
@@ -57,6 +58,32 @@ it("stays open when the turn changes, and says what leaving would do now", async
     setViewport(834, 1210);
   });
   expect(cancel).not.toHaveStyle({ flexGrow: "1" });
+});
+
+// Pins that the second press of a double click, which can land on either answer, leaves the
+// question open and sends nothing. Without it a double click leaves the story, or closes what it
+// opened. The wait starts as the question opens, long after the page did.
+it("ignores a press on an answer in the question's first moment", async () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(noContentResponse());
+  vi.stubGlobal("fetch", fetchMock);
+  renderPage(board(samIsNext));
+  const user = userEvent.setup();
+  clock.mockReturnValue(5000);
+  await user.click(screen.getByRole("button", { name: "Leave story" }));
+  const question = await screen.findByRole("alertdialog");
+  const agree = within(question).getByRole("button", { name: "Leave story" });
+
+  await user.click(within(question).getByRole("button", { name: "Cancel" }));
+  await user.click(agree);
+  expect(question).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  clock.mockReturnValue(5000 + EARLY_PRESS_MS);
+  await user.click(agree);
+  expect(fetchMock).toHaveBeenCalledOnce();
+  clock.mockRestore();
+  vi.unstubAllGlobals();
 });
 
 function board(view: StoryView) {

@@ -1,4 +1,4 @@
-import { render, type RenderResult } from "@testing-library/react";
+import { render, screen, type RenderResult } from "@testing-library/react";
 import { useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { TamaguiProvider } from "tamagui";
 import { vi } from "vitest";
@@ -63,6 +63,14 @@ export function fakeBlocks(overrides: Partial<BlocksValue> & { blocked?: readonl
     error: null,
     ...value,
   } satisfies BlocksValue;
+}
+
+/** The question on the page, once it is open and old enough to be answered. */
+export async function answerableQuestion(name?: string): Promise<HTMLElement> {
+  const dialog = await screen.findByRole("alertdialog", name === undefined ? {} : { name });
+  letEarlyPressesPass();
+
+  return dialog;
 }
 
 /** What scrolls on a page inside `PageScroll`. */

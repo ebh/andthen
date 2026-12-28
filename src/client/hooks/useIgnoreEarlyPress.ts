@@ -8,12 +8,13 @@ export const EARLY_PRESS_MS = 500;
  * that can appear where the last press landed, where a second press would answer, undo or hide
  * something.
  */
-export function useIgnoreEarlyPress(): (press: () => void) => () => void {
+export function useIgnoreEarlyPress() {
   const [mountedAt] = useState(() => performance.now());
 
-  return (press) => () => {
-    if (performance.now() - mountedAt >= EARLY_PRESS_MS) {
-      press();
-    }
-  };
+  return <Args extends unknown[]>(press: (...args: Args) => void) =>
+    (...args: Args): void => {
+      if (performance.now() - mountedAt >= EARLY_PRESS_MS) {
+        press(...args);
+      }
+    };
 }

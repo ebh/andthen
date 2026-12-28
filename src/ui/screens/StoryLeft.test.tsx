@@ -10,7 +10,7 @@ import {
   storyView,
 } from "../../client/testing/testFixtures";
 import { params } from "../testing/routerStub";
-import { renderPage } from "../testing/testRender";
+import { renderPage, answerableQuestion } from "../testing/testRender";
 import { Story } from "./Story";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -55,7 +55,7 @@ describe("Story, for a writer who leaves it while it is open", () => {
     await user.click(await screen.findByRole("button", { name: /Story details$/ }));
     await user.click(screen.getByRole("button", { name: "Leave story" }));
     await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave story" }),
+      within(await answerableQuestion()).getByRole("button", { name: "Leave story" }),
     );
 
     // The page they were on has gone, so its place on the page and its news are this heading.

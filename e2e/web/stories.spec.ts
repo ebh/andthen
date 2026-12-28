@@ -11,6 +11,7 @@ import {
   tagPage,
   test,
   turnOf,
+  pressOnceReady,
 } from "./writers.ts";
 
 test("a writer finds and switches between their stories without remembering a link", async ({
@@ -50,7 +51,7 @@ test("a writer who holds the turn can leave, the turn moves on live, and they ca
   await ben.getByRole("button", { name: "Leave story" }).click();
   const dialog = ben.getByRole("alertdialog", { name: "Leave this story?" });
   await expect(dialog).toContainText(new RegExp(`The turn passes to .?${names.cy}`));
-  await dialog.getByRole("button", { name: "Leave story" }).click();
+  await pressOnceReady(dialog.getByRole("button", { name: "Leave story" }));
 
   await expect(ben.getByRole("heading", { name: "You left this story" })).toBeVisible();
   await expectTurn(cy, MY_TURN);

@@ -15,7 +15,7 @@ import {
 import type { BlockAction } from "../../client/logic/blocks";
 import { announcement } from "../../client/platform/platformAnnounce";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -87,9 +87,7 @@ describe("StoryBoard on a desk", () => {
     expect(open.mock.calls[0]?.[0]).toBe("mailto:support@andthen.page");
 
     await user.click(within(rail).getByRole("button", { name: "Skip this turn" }));
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Skip/ }),
-    );
+    await user.click(within(await answerableQuestion()).getByRole("button", { name: /^Skip/ }));
     await waitFor(() => {
       expect(refetch).toHaveBeenCalledOnce();
     });
@@ -99,7 +97,7 @@ describe("StoryBoard on a desk", () => {
     });
 
     await user.click(within(rail).getByRole("button", { name: "Leave story" }));
-    const question = await screen.findByRole("alertdialog", { name: "Leave this story?" });
+    const question = await answerableQuestion("Leave this story?");
     await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -112,9 +110,7 @@ describe("StoryBoard on a desk", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Skip this turn" }));
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Skip/ }),
-    );
+    await user.click(within(await answerableQuestion()).getByRole("button", { name: /^Skip/ }));
 
     await waitFor(() => {
       expect(announcement.getSnapshot()).toBe("Skipped. It’s your turn.");

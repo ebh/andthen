@@ -13,7 +13,7 @@ import {
 import type { BlockChange } from "../../client/logic/blocks";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -123,7 +123,7 @@ it("says it is leaving while a slow server answers", async () => {
   renderPage(board(samsTurn));
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Leave story" }));
-  const question = await screen.findByRole("alertdialog");
+  const question = await answerableQuestion();
   await user.click(within(question).getByRole("button", { name: "Leave story" }));
 
   const leaving = await screen.findByRole("button", { name: "Leaving…" });
@@ -145,7 +145,7 @@ it.each(["{Escape}", "Cancel"])(
     renderPage(board(samsTurn));
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Leave story" }));
-    const question = await screen.findByRole("alertdialog");
+    const question = await answerableQuestion();
 
     await (answer === "Cancel"
       ? user.click(within(question).getByRole("button", { name: answer }))
@@ -247,5 +247,5 @@ async function askToSkip(user: ReturnType<typeof userEvent.setup>): Promise<HTML
     }),
   );
 
-  return screen.findByRole("alertdialog");
+  return answerableQuestion();
 }

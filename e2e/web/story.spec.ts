@@ -16,6 +16,7 @@ import {
   test,
   turnLine,
   turnOf,
+  pressOnceReady,
 } from "./writers.ts";
 
 const LINE_HEIGHT = 32;
@@ -682,7 +683,7 @@ function passageOf(number: number): string {
 
 async function skipTurn(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Skip this turn" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Skip turn" }).click();
+  await pressOnceReady(page.getByRole("alertdialog").getByRole("button", { name: "Skip turn" }));
 }
 
 async function topOf(element: Locator): Promise<number> {

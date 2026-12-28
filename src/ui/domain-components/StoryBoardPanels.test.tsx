@@ -13,7 +13,12 @@ import {
 } from "../../client/testing/testFixtures";
 import { announcement } from "../../client/platform/platformAnnounce";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, renderPage, scrollingElement } from "../testing/testRender";
+import {
+  fakeBlocks,
+  renderPage,
+  answerableQuestion,
+  scrollingElement,
+} from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -89,12 +94,10 @@ describe("StoryBoard's sheet on a phone", () => {
     expect(screen.getByRole("heading", { name: "The story" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Skip .?Sam.?’s turn$/ }));
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }),
-    );
+    await user.click(within(await answerableQuestion()).getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("heading", { name: "The story" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Leave story" }));
-    const question = await screen.findByRole("alertdialog");
+    const question = await answerableQuestion();
     expect(question).not.toHaveTextContent("The turn passes");
     await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("heading", { name: "The story" })).toBeInTheDocument();
@@ -136,9 +139,7 @@ describe("StoryBoard's sheet on a phone", () => {
       "p-goneBlocked by you",
     );
     await user.click(within(sheet).getByRole("button", { name: /^Skip/ }));
-    await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: /^Skip/ }),
-    );
+    await user.click(within(await answerableQuestion()).getByRole("button", { name: /^Skip/ }));
 
     expect(await screen.findAllByText(/Can’t reach the server/)).not.toHaveLength(0);
   });

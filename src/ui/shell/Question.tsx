@@ -1,6 +1,15 @@
 import { useRef } from "react";
-import { AlertDialog, Button, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
+import {
+  AlertDialog,
+  Button,
+  XStack,
+  YStack,
+  isWeb,
+  type ButtonProps,
+  type TamaguiElement,
+} from "tamagui";
 
+import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { focusInPlace } from "../../client/platform/platformFocus";
 import { primaryButton, secondaryButton } from "./buttonStyles";
@@ -65,9 +74,9 @@ export function Question(props: QuestionProps) {
           </AlertDialog.Description>
           <XStack flexWrap="wrap" justify="flex-end" gap={10} mt={12}>
             <AlertDialog.Cancel asChild aria-label="Cancel">
-              <Button {...secondaryButton} {...layout}>
+              <AnswerButton {...secondaryButton} {...layout}>
                 Cancel
-              </Button>
+              </AnswerButton>
             </AlertDialog.Cancel>
             <Agree
               asChild
@@ -77,18 +86,35 @@ export function Question(props: QuestionProps) {
                 onAgree();
               }}
             >
-              <Button
+              <AnswerButton
                 {...primaryButton}
                 {...layout}
                 {...(destructive && isWeb && { bg: "error hover:error press:error focus:error" })}
               >
                 {agree}
-              </Button>
+              </AnswerButton>
             </Agree>
           </XStack>
         </AlertDialog.Content>
       </AlertDialog.Portal>
     </AlertDialog>
+  );
+}
+
+/**
+ * Its own component so that the wait starts as the question opens: a second press on the button
+ * that asked can land on either answer.
+ */
+function AnswerButton({ onPress, ...props }: ButtonProps) {
+  const ignoreEarly = useIgnoreEarlyPress();
+
+  return (
+    <Button
+      {...props}
+      onPress={ignoreEarly((event) => {
+        onPress?.(event);
+      })}
+    />
   );
 }
 

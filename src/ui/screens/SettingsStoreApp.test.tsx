@@ -9,7 +9,7 @@ import { dataDeletion } from "../../client/services/dataDeletion";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import { clerk, resetClerk, signInAs, signOut } from "../testing/clerkStub";
 import { push } from "../testing/routerStub";
-import { renderPage } from "../testing/testRender";
+import { renderPage, answerableQuestion } from "../testing/testRender";
 import { Settings } from "./Settings";
 
 const openLegalPage = vi.hoisted(() => vi.fn<(url: string) => void>());
@@ -319,7 +319,7 @@ describe("Settings in a store app", () => {
 
     await user.click(await screen.findByRole("button", { name: "Delete my account" }));
     await user.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
+      within(await answerableQuestion()).getByRole("button", {
         name: "Delete my account",
       }),
     );
@@ -355,5 +355,5 @@ describe("Settings in a store app", () => {
 });
 
 async function alert(title: string) {
-  return within(await screen.findByRole("alertdialog", { name: title }));
+  return within(await answerableQuestion(title));
 }

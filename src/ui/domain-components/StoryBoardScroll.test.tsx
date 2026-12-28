@@ -14,7 +14,7 @@ import {
 } from "../../client/testing/testFixtures";
 import { announcement } from "../../client/platform/platformAnnounce";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -225,7 +225,7 @@ describe("scrolling a phone", () => {
 
     await user.click(screen.getByRole("button", { name: /Story details$/ }));
     await user.click(screen.getByRole("button", { name: /^Skip/ }));
-    await user.click(screen.getByRole("button", { name: /^Skip/ }));
+    await user.click(within(await answerableQuestion()).getByRole("button", { name: /^Skip/ }));
 
     await waitFor(() => {
       expect(layout.scrolls.at(-1)).toBe(END);

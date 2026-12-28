@@ -13,7 +13,7 @@ import {
   storyView,
 } from "../../client/testing/testFixtures";
 import { StoryBoard } from "./StoryBoard";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 
@@ -447,7 +447,7 @@ describe("StoryBoard", () => {
         within(await openDetails(user)).getByRole("button", { name: /^Skip .?Sam.?’s turn$/ }),
       );
 
-      return screen.findByRole("alertdialog");
+      return answerableQuestion();
     };
     await user.click(within(await ask()).getByRole("button", { name: "Cancel" }));
     expect(fetchMock).not.toHaveBeenCalled();
@@ -485,7 +485,7 @@ describe("StoryBoard", () => {
         within(await openDetails(user)).getByRole("button", { name: "Leave story" }),
       );
 
-      return screen.findByRole("alertdialog", { name: "Leave this story?" });
+      return answerableQuestion("Leave this story?");
     };
     const question = await ask();
     expect(question).toHaveTextContent(/The turn passes to .?Kim/);

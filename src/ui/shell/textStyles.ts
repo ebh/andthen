@@ -21,6 +21,9 @@ export const sectionTitleStyle = {
   fontWeight: "600",
 } as const;
 
+/** Any larger and iOS breaks a word of the headline in two. */
+export const HEADLINE_MAX_SCALE = 2;
+
 // iOS cuts the tops off letters this large on a line no taller than the text.
 export function landingHeadlineStyle(phone: boolean) {
   return {
@@ -29,6 +32,7 @@ export function landingHeadlineStyle(phone: boolean) {
       ? ({ fontSize: "4xl", lineHeight: "4xl" } as const)
       : ({ fontSize: "6xl", lineHeight: "66px" } as const)),
     fontWeight: "600",
+    maxFontSizeMultiplier: HEADLINE_MAX_SCALE,
   } as const;
 }
 

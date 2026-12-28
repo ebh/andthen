@@ -86,7 +86,7 @@ function Aside({ isPhone, step }: { isPhone: boolean; step: ClerkFormStep }) {
           mb="10"
           whiteSpace="pre-line"
         >
-          {"Write it together,\none turn at a time."}
+          {"Write it together,\none turn at a\u00A0time."}
         </H2>
         {ASIDE_NOTES[step].map((note) => (
           <YStack key={note.title} py="4" borderTopWidth={1} borderColor="border-color">

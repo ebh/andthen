@@ -2,8 +2,8 @@ import { HeaderHeightContext } from "expo-router/react-navigation";
 import type { RefObject } from "react";
 import { useContext, useState } from "react";
 import { Keyboard, TextInput, useWindowDimensions, type KeyboardMetrics } from "react-native";
-import { useMedia } from "tamagui";
 
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { caretInNewText } from "../../client/logic/caretInNewText";
 import { passageType, type PassageType } from "../../client/logic/passageFieldHeight";
 import { caretLineShows, scrollPastField, type Extent } from "../../client/logic/scrollPastField";
@@ -68,7 +68,7 @@ const SCROLL_ANIMATION_MS = 400;
 export function useKeepAboveKeyboard(target: RefObject<unknown>): KeyboardClearance {
   const page = useContext(PageScrollContext);
   const headerBottom = useContext(HeaderHeightContext) ?? 0;
-  const { md: isWide } = useMedia();
+  const isWide = useStoryLayout().kind !== "phone";
   const { fontScale } = useWindowDimensions();
   const [follower] = useState(() => keepAboveKeyboard(page, target));
 

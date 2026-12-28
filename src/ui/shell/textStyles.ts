@@ -22,12 +22,15 @@ export const sectionTitleStyle = {
 } as const;
 
 // iOS cuts the tops off letters this large on a line no taller than the text.
-export const landingHeadlineStyle = {
-  fontFamily: "story",
-  fontSize: "4xl md:6xl",
-  lineHeight: "4xl md:66px",
-  fontWeight: "600",
-} as const;
+export function landingHeadlineStyle(phone: boolean) {
+  return {
+    fontFamily: "story",
+    ...(phone
+      ? ({ fontSize: "4xl", lineHeight: "4xl" } as const)
+      : ({ fontSize: "6xl", lineHeight: "66px" } as const)),
+    fontWeight: "600",
+  } as const;
+}
 
 /** Text a person reads in full on a form page, a step up from a control's own size. */
 export const bodyTextStyle = { fontSize: "base", lineHeight: "base" } as const;

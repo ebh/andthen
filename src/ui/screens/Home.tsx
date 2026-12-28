@@ -306,12 +306,15 @@ function LoadingStories() {
 }
 
 function Pitch() {
+  const phone = useStoryLayout().kind === "phone";
+  const introSize = phone ? "lg" : "xl";
+
   return (
     <YStack gap="4" items="flex-start">
-      <H2 {...landingHeadlineStyle} maxW={STORY_COLUMN}>
+      <H2 {...landingHeadlineStyle(phone)} maxW={STORY_COLUMN}>
         Write it together, one turn at a time.
       </H2>
-      <Paragraph fontSize="lg md:xl" lineHeight="lg md:xl" color="muted" maxW="narrow">
+      <Paragraph fontSize={introSize} lineHeight={introSize} color="muted" maxW="narrow">
         One person starts a story. Everyone else adds a passage when it’s their turn.
       </Paragraph>
     </YStack>

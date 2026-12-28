@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -46,6 +46,17 @@ it("stays open when the turn changes, and says what leaving would do now", async
   rerender(inTheme(board(kimIsNext)));
   expect(question).toHaveTextContent(/The turn passes to .?Kim/);
   expect(within(question).getByRole("button", { name: "Leave story" })).toBeEnabled();
+
+  // A phone's buttons share the line. A phone on its side is as wide as a tablet, and is a phone too.
+  const cancel = within(question).getByRole("button", { name: "Cancel" });
+  act(() => {
+    setViewport(844, 390);
+  });
+  expect(cancel).toHaveStyle({ flexGrow: "1" });
+  act(() => {
+    setViewport(834, 1210);
+  });
+  expect(cancel).not.toHaveStyle({ flexGrow: "1" });
 });
 
 function board(view: StoryView) {

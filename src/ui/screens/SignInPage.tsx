@@ -4,6 +4,7 @@ import { Paragraph, Spinner, XStack, YStack } from "tamagui";
 
 import { useAccountSession } from "../../client/hooks/useAccountSession";
 import { useAfterSignIn } from "../../client/hooks/useAfterSignIn";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { addDeviceUserToAccount } from "../../client/services/account";
 import { createSignInCompletion } from "../../client/services/signInCompletion";
 import { PageScroll } from "../shell/PageScroll";
@@ -15,7 +16,7 @@ export const ACCOUNT_IS_OPTIONAL = "An account is optional.";
 
 interface SignInPageProps {
   form: ReactNode;
-  /** Sits above the form on a phone and beside it from `md` up. */
+  /** Sits above the form on a phone, and beside it on a tablet or a desk. */
   aside?: ReactNode;
 }
 
@@ -36,12 +37,20 @@ export function SignInPage({ form, aside }: SignInPageProps) {
     }),
   );
   const stage = useSyncExternalStore(completion.subscribe, completion.getSnapshot);
+  const phone = useStoryLayout().kind === "phone";
 
   return (
     <PageScroll scrollsUnderHeader>
-      <XStack bg="background" grow={1} flexDirection="column md:row">
+      <XStack bg="background" grow={1} flexDirection={phone ? "column" : "row"}>
         {stage === "form" && aside}
-        <YStack flex="md:1" grow={1} px="5 md:8" pt="5 md:28" pb="10" items="center">
+        <YStack
+          {...(!phone && { flex: 1 })}
+          grow={1}
+          px={phone ? "5" : "8"}
+          pt={phone ? "5" : "28"}
+          pb="10"
+          items="center"
+        >
           <YStack maxW="narrow" w="100%" grow={1}>
             {stage === "form" ? (
               form

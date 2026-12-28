@@ -128,6 +128,17 @@ beforeEach(() => {
   vi.mocked(addDeviceUserToAccount).mockReset().mockResolvedValue(undefined);
 });
 
+/** What holds both the form and the page's heading, and so sets one beside or above the other. */
+function sideBySide(form: HTMLElement): HTMLElement | null {
+  const heading = screen.getByRole("heading", { level: 1 });
+  let holder = form.parentElement;
+  while (holder !== null && !holder.contains(heading)) {
+    holder = holder.parentElement;
+  }
+
+  return holder;
+}
+
 describe("SignIn", () => {
   // Pins the page's whole life: Clerk's form, set up with the app's colours and font, while
   // nobody is signed in; then, with a session, the status line, the device's stories added to
@@ -201,6 +212,24 @@ describe("SignIn", () => {
     });
     expect(screen.queryByText("Waiting for a code?")).not.toBeInTheDocument();
     expect(screen.queryByText(PRIVACY_NOTE)).not.toBeInTheDocument();
+
+    // A phone on its side is as wide as a tablet, and is still a phone. Turning a device keeps
+    // Clerk's form, with what was typed in it.
+    const form = screen.getByTestId("clerk-sign-in");
+    expect(sideBySide(form)?.lastElementChild).not.toHaveStyle({ flexBasis: "0px" });
+    act(() => {
+      setViewport(844, 390);
+    });
+    expect(screen.queryByText("Waiting for a code?")).not.toBeInTheDocument();
+    expect(sideBySide(form)).toHaveStyle({ flexDirection: "column" });
+    act(() => {
+      setViewport(834, 1210);
+    });
+    expect(screen.getByText("Waiting for a code?")).toBeInTheDocument();
+    expect(sideBySide(form)).toHaveStyle({ flexDirection: "row" });
+    // Beside the help, the form's column takes what is left; above it, only what it needs.
+    expect(sideBySide(form)?.lastElementChild).toHaveStyle({ flexBasis: "0px" });
+    expect(screen.getByTestId("clerk-sign-in")).toBe(form);
   });
 
   // Pins that a wait that goes on says so. Without it a slow merge looks like a frozen page.

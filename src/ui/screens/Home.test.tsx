@@ -90,6 +90,24 @@ describe("Home", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
     // Nothing is held of a first visitor, so there is nothing to offer to delete.
     expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+
+    // A phone on its side is as wide as a tablet, and keeps a phone's type.
+    const sizes = () =>
+      [screen.getByRole("heading", { name: PITCH }), screen.getByText(/^One person starts/)].map(
+        (words) => getComputedStyle(words).fontSize,
+      );
+    const upright = sizes();
+    expect(upright[1]).toBe("var(--f-size-lg)");
+    act(() => {
+      setViewport(844, 390);
+    });
+    expect(sizes()).toEqual(upright);
+    act(() => {
+      setViewport(834, 1210);
+    });
+    expect(sizes()).not.toContain(upright[0]);
+    expect(sizes()).not.toContain(upright[1]);
+    expect(sizes()[1]).toBe("var(--f-size-xl)");
   });
 
   // Pins that Settings, which holds the policies, can be reached by anyone in any state of the page, by

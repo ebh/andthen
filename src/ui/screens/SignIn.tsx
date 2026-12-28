@@ -1,9 +1,10 @@
 import { SignIn as ClerkSignIn } from "@clerk/expo/web";
 import { useSyncExternalStore } from "react";
 import { useColorScheme } from "react-native";
-import { H2, Paragraph, useMedia, useTheme, YStack } from "tamagui";
+import { H2, Paragraph, useTheme, YStack } from "tamagui";
 
 import { useAfterSignIn } from "../../client/hooks/useAfterSignIn";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { providerButtonColours } from "../../client/logic/providerButtonColours";
 import { themeNameFor } from "../../client/logic/themeName";
 import {
@@ -21,14 +22,14 @@ import { ACCOUNT_IS_OPTIONAL, EMAIL_STAYS_PRIVATE, SignInPage } from "./SignInPa
  * file takes over in the store apps.
  */
 export function SignIn() {
-  const { md: isWide } = useMedia();
+  const isPhone = useStoryLayout().kind === "phone";
   const step = useSyncExternalStore(followClerkFormStep, currentClerkFormStep);
   const appearance = useClerkAppearance();
   const { clerkReturnPath } = useAfterSignIn();
 
   return (
     <SignInPage
-      aside={<Aside isWide={isWide} step={step} />}
+      aside={<Aside isPhone={isPhone} step={step} />}
       form={
         <YStack gap="6">
           <ClerkSignIn
@@ -38,7 +39,7 @@ export function SignIn() {
             signUpFallbackRedirectUrl={clerkReturnPath}
             appearance={appearance}
           />
-          {!isWide && step === "start" && (
+          {isPhone && step === "start" && (
             <Paragraph
               {...bodyTextStyle}
               color="muted"
@@ -55,9 +56,9 @@ export function SignIn() {
   );
 }
 
-/** The app's name, and on a wide screen what helps with the step the form is on. */
-function Aside({ isWide, step }: { isWide: boolean; step: ClerkFormStep }) {
-  if (!isWide) {
+/** The app's name, and on a tablet or a desk what helps with the step the form is on. */
+function Aside({ isPhone, step }: { isPhone: boolean; step: ClerkFormStep }) {
+  if (isPhone) {
     return (
       <YStack px="5" pt="5" pb="3">
         <Wordmark />

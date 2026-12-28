@@ -105,8 +105,16 @@ describe("UpdateRequiredScreen", () => {
       appUpdate.applyUpdate.mockImplementation(apply);
       renderPage(<UpdateRequiredScreen {...appUpdate} />);
 
-      fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+      const update = screen.getByRole("button", { name: "Update now" });
+      // Both labels are in the button, one unseen. It is named outright, as not every screen
+      // reader leaves the unseen one out.
+      expect(update).toHaveAttribute("aria-label", "Update now");
+
+      fireEvent.click(update);
       const updating = screen.getByRole("button", { name: "Updating…" });
+      expect(updating).toHaveAttribute("aria-label", "Updating…");
+      // It holds the label it had, so that a longer one can't move its neighbours.
+      expect(updating).toHaveTextContent("Update now");
       expect(updating).toHaveAttribute("aria-busy", "true");
       fireEvent.click(updating);
       expect(appUpdate.applyUpdate).toHaveBeenCalledTimes(1);

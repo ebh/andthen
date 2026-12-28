@@ -47,9 +47,12 @@ appId: page.andthen.app
             true: ${typeof TERMS_BACK !== 'undefined'}
           commands:
             # The header has a "Back" too.
+            # The page ignores a press in its first moment, so a tap that changes nothing is made
+            # again.
             - tapOn:
                 text: "Back"
                 below: "Agree and continue"
+                retryTapIfNoChange: true
             - extendedWaitUntil:
                 visible: "Agree and join"
                 timeout: 10000

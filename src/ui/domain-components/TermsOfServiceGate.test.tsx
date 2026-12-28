@@ -149,6 +149,8 @@ describe("a write refused for the terms of service", () => {
       "_blank",
     );
 
+    // On a phone "Back" sits centred under the button.
+    expect(screen.getByRole("button", { name: "Back" })).toHaveStyle({ alignSelf: "center" });
     await press(user, "Back");
     expect(termsHeading()).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agree and join" })).toHaveFocus();
@@ -166,8 +168,9 @@ describe("a write refused for the terms of service", () => {
     ]);
   });
 
-  // Pins that the second press of a double click, which lands on a page just drawn, agrees to
-  // nothing, and that the button works and doesn't read as off. Without it a double click agrees.
+  // Pins that the second press of a double click, which lands on a page just drawn, neither agrees
+  // nor goes back, and that the button works and doesn't read as off. Without it a double click
+  // agrees, or closes the page it opened.
   it("ignores a press in the first moment of the terms page", async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
     const api = stubApi({
@@ -179,6 +182,8 @@ describe("a write refused for the terms of service", () => {
     await user.click(await screen.findByRole("button", { name: "Agree and join" }));
     const agree = await screen.findByRole("button", { name: "Agree and continue" });
 
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(termsHeading()).toBeInTheDocument();
     await user.click(agree);
     clock.mockReturnValue(1000 + EARLY_PRESS_MS - 1);
     agree.focus();
@@ -252,6 +257,7 @@ describe("a write refused for the terms of service", () => {
     await press(user, "Agree and continue");
 
     expect(await screen.findAllByRole("button", { name: "Reload" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Back" })).not.toHaveStyle({ alignSelf: "center" });
     await press(user, "Back");
     expect(termsHeading()).not.toBeInTheDocument();
   });

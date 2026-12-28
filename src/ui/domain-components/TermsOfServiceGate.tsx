@@ -191,8 +191,10 @@ function TermsButtons({ terms, onAgreed }: { terms: TermsOfServiceRequest; onAgr
 }
 
 function BackButton({ centred, onPress }: { centred: boolean; onPress: () => void }) {
+  const ignoreEarly = useIgnoreEarlyPress();
+
   return (
-    <Button {...quietButton} {...(centred && { self: "center" })} onPress={onPress}>
+    <Button {...quietButton} {...(centred && { self: "center" })} onPress={ignoreEarly(onPress)}>
       <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="primary">
         Back
       </Button.Text>

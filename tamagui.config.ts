@@ -244,7 +244,8 @@ export const tamaguiConfig = createTamagui({
     maxWidth: { ...base.tokens.maxWidth, ...contentWidths },
   },
   fonts: { body, story },
-  settings: { ...base.settings, defaultFont: "body" },
+  // Style conditions are written in strings only, where lint can see a width breakpoint.
+  settings: { ...base.settings, defaultFont: "body", styleValueSyntax: "string" },
 });
 
 export default tamaguiConfig;

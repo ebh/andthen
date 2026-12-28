@@ -60,8 +60,11 @@ export function SignIn() {
 function Aside({ isPhone, step }: { isPhone: boolean; step: ClerkFormStep }) {
   if (isPhone) {
     return (
-      <YStack px="5" pt="5" pb="3">
-        <Wordmark />
+      <YStack px="5" pt="5" pb="3" items="center">
+        {/* In the form's column, which a phone on its side centres. */}
+        <YStack maxW="narrow" w="100%">
+          <Wordmark />
+        </YStack>
       </YStack>
     );
   }

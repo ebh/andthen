@@ -27,8 +27,8 @@ The app exists to be read. Every visual decision serves the story text first.
 
 - Build pages from `YStack` and `XStack` and their documented style props.
 - Spacing uses the space tokens, and a text column's width uses `narrow` or `passage`. Any other fixed width is a size token. The exceptions are the story page and what opens over a page: their spacing is in pixels. The home page, the story page and `SimplePage` share a column and a rail, whose widths are in `src/client/logic/storyLayout.ts`.
-- Design for a 375px-wide phone first, then widen. A layout changes only at `md` (768px). The home page, the story page and `SimplePage` are the exception: `storyLayout` picks a phone, a tablet (`pad`) or a desk.
-- Set values that differ by size with media conditions, such as `gap="2 md:1"`, so one tree serves every size. Branch on `useMedia` only where the tree itself differs.
+- Design for a 375px-wide phone first, then widen. A page's arrangement comes from `useStoryLayout`: a phone, a tablet (`pad`) or a desk. Lint fails a width breakpoint. `docs/design.md`, "How content uses width", says what changes with it.
+- A row of independent buttons is an `XStack` with `flexWrap="wrap"`.
 - On a phone, page padding is `5`, sections are `8` apart, and the parts inside a section are `2` to `4` apart.
 - Prose is at most `passage` wide, and a short intro or form at most `narrow`.
 - A page's root is inside `PageScroll`, and fills a short screen with `grow={1}`, never `flex={1}` (`PageScroll.tsx` says why).

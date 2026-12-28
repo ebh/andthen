@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,7 @@ import {
 } from "../../client/testing/testFixtures";
 import { announcement } from "../../client/platform/platformAnnounce";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, renderPage } from "../testing/testRender";
+import { fakeBlocks, renderPage, scrollingElement } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -291,7 +291,105 @@ describe("StoryBoard's panel on a small tablet", () => {
     await user.click(screen.getByRole("button", { name: "Close suggestions" }));
     expect(screen.queryByRole("button", { name: "One." })).not.toBeInTheDocument();
   });
+
+  // Pins that a browser's keyboard, which takes height only from what is visible, moves a tablet's
+  // writing tools to the bar above it. Left in the page, they and the draft can sit out of view.
+  it("puts the tools in the bar when a browser's keyboard leaves it too short", async () => {
+    setViewport(834, 1210);
+    renderPage(board(myTurn));
+    await userEvent.setup().click(screen.getByLabelText("Your passage"));
+    const suggest = { name: "Suggest" };
+    expect(scrollingElement()).toContainElement(screen.getByRole("button", suggest));
+
+    vi.stubGlobal("visualViewport", { width: 834, height: 460, scale: 1 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    expect(scrollingElement()).not.toContainElement(screen.getByRole("button", suggest));
+    vi.unstubAllGlobals();
+  });
+
+  // Pins that "Suggest" above a browser's keyboard ends on the suggestions' heading, which reaches
+  // the page only as the keyboard closes, and that no other closing of it moves focus there.
+  it("takes focus to suggestions once the keyboard has closed, that once", async () => {
+    const { field, user } = await suggestAboveKeyboard();
+
+    showKeyboard(1210);
+
+    expect(suggestionsHeading()).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close suggestions" })).toHaveFocus();
+
+    await user.click(field);
+    showKeyboard(460);
+    act(() => {
+      field.blur();
+    });
+    showKeyboard(1210);
+    expect(suggestionsHeading()).not.toHaveFocus();
+  });
+
+  it("leaves focus in the field a writer has gone back to before the keyboard closed", async () => {
+    const { field, user } = await suggestAboveKeyboard();
+    await user.click(field);
+
+    showKeyboard(1210);
+
+    expect(field).toHaveFocus();
+  });
+
+  it("leaves focus alone when the keyboard closes over suggestions asked for in the page", async () => {
+    const { field, user } = openStory();
+    await user.click(field);
+    await user.click(screen.getByRole("button", { name: "Suggest" }));
+    act(() => {
+      field.blur();
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
+
+    showKeyboard(460);
+    showKeyboard(1210);
+
+    expect(suggestionsHeading()).not.toHaveFocus();
+  });
 });
+
+function openStory() {
+  setViewport(834, 1210);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(200, { suggestions: ["One."] })),
+  );
+  renderPage(board(myTurn));
+  const user = userEvent.setup();
+  const field = screen.getByLabelText("Your passage");
+
+  return { field, user };
+}
+
+async function suggestAboveKeyboard() {
+  const { field, user } = openStory();
+  await user.click(field);
+  showKeyboard(460);
+  await user.click(screen.getByRole("button", { name: "Suggest" }));
+
+  return { field, user };
+}
+
+function suggestionsHeading(): HTMLElement {
+  return screen.getByRole("heading", { name: "Suggestions" });
+}
+
+/** A browser's keyboard takes height from what is visible and from nothing else. */
+function showKeyboard(leaves: number): void {
+  vi.stubGlobal("visualViewport", { width: 834, height: leaves, scale: 1 });
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
+}
 
 function board(view: StoryView) {
   return (

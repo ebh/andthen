@@ -34,6 +34,7 @@ import { useBlocks } from "../../client/hooks/useBlocks";
 import { useNow } from "../../client/hooks/useNow";
 import { useReport } from "../../client/hooks/useReport";
 import { usePageCover } from "../../client/hooks/usePageCover";
+import { useIsKeyboardUp } from "../../client/hooks/useIsKeyboardUp";
 import { useStore } from "../../client/hooks/useStore";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { useStoryReading, type PassagesOnScreen } from "../../client/hooks/useStoryReading";
@@ -51,6 +52,7 @@ import {
   focusByIdIfLost,
   focused,
   focusHeadingIn,
+  focusHeadingInIfLost,
   focusIfLost,
   focusInPlace,
   focusSheetHeadingIfLost,
@@ -118,6 +120,7 @@ export function StoryBoard({
   const now = useNow(CLOCK_TICK_MS);
   const blocks = useBlocks();
   const keyboard = useStore(keyboardHeight);
+  const keyboardUp = useIsKeyboardUp();
   const { top: topInset, bottom: bottomInset } = useScreenInsets();
   const textScale = useFontScale();
   const topRoom = topRoomFor(layout, usePageBarRoom(wide));
@@ -190,13 +193,15 @@ export function StoryBoard({
   const writingArea = useRef<TamaguiElement>(null);
   const toolsInDock = useRef<TamaguiElement>(null);
   const suggestionsInPage = useRef<TamaguiElement>(null);
+  // Asked for from the bar above a browser's keyboard, they reach the page only once it closes.
+  const headingWanted = useRef(false);
   const suggestionReportStep = useRef<TamaguiElement>(null);
   const end = useRef<TamaguiElement>(null);
   const page = useRef<TamaguiElement>(null);
   const inviter = useRef<unknown>(null);
   const lengthLabelId = useId();
 
-  const inPage = toolsInPage(kind, keyboard > 0);
+  const inPage = toolsInPage(kind, keyboardUp);
   const [toolsWereInPage, setToolsWereInPage] = useState(inPage);
   // A tool that leaves the page does not say that it lost focus.
   if (toolsWereInPage !== inPage) {
@@ -222,7 +227,7 @@ export function StoryBoard({
     topRoom,
     topInset,
     coveredBelow: dockHeight + keyboard,
-    keyboardUp: keyboard > 0,
+    keyboardUp,
     fieldFocused: writing.focused,
     toolsInPage: inPage,
     draftIsEmpty: writing.draft === "",
@@ -244,6 +249,10 @@ export function StoryBoard({
   const [suggestionsRef] = useState(() => (node: TamaguiElement | null) => {
     scroll.suggestionsRef(node);
     suggestionsInPage.current = node;
+    if (node !== null && headingWanted.current) {
+      headingWanted.current = false;
+      focusHeadingInIfLost(node);
+    }
     if (node === null) {
       // They also go with the turn, and take focus with them.
       setTimeout(() => {
@@ -262,7 +271,7 @@ export function StoryBoard({
 
   const dock = storyDock({
     layout: kind,
-    keyboardUp: keyboard > 0,
+    keyboardUp,
     passagePicked: picked !== null,
     composing: writing.composing,
     fieldFocused: writing.focused || menuOverField || writingHasFocus,
@@ -338,6 +347,7 @@ export function StoryBoard({
     // The sheet must be there first, as a phone's screen reader hears nothing from the page behind it.
     updateThen(suggestions.ask, () => {
       announce("Suggesting…");
+      headingWanted.current = wide && suggestionsInPage.current === null;
       if (wide) {
         focusHeadingIn(suggestionsInPage.current);
       } else {
@@ -1006,7 +1016,7 @@ export function StoryBoard({
         <StoryDock
           dock={dock}
           layout={layout}
-          keyboardUp={keyboard > 0}
+          keyboardUp={keyboardUp}
           hidden={scroll.barHidden}
           arrivedText={arrivals.offScreen?.text ?? ""}
           authorBar={

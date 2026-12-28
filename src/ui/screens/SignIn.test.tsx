@@ -230,6 +230,15 @@ describe("SignIn", () => {
     // Beside the help, the form's column takes what is left; above it, only what it needs.
     expect(sideBySide(form)?.lastElementChild).toHaveStyle({ flexBasis: "0px" });
     expect(screen.getByTestId("clerk-sign-in")).toBe(form);
+
+    // A browser's keyboard takes height only from what is visible, and the page keeps its
+    // arrangement while somebody types.
+    vi.stubGlobal("visualViewport", { width: 834, height: 450, scale: 1 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(sideBySide(form)).toHaveStyle({ flexDirection: "row" });
+    vi.unstubAllGlobals();
   });
 
   // Pins that a wait that goes on says so. Without it a slow merge looks like a frozen page.

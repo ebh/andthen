@@ -20,6 +20,13 @@ export function focusHeadingIn(container: unknown): void {
   }
 }
 
+/** For a panel that comes after it was asked for: not from whoever has since focused something. */
+export function focusHeadingInIfLost(container: unknown): void {
+  if (document.activeElement === null || document.activeElement === document.body) {
+    focusHeadingIn(container);
+  }
+}
+
 /**
  * For a sheet that shows something else: if the control with focus went with what it showed before,
  * focus moves to the open sheet's heading.

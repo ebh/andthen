@@ -289,6 +289,32 @@ describe("NewStory", () => {
     );
   });
 
+  // Pins that a browser's keyboard, which takes height only from what is visible, leaves a
+  // tablet's action above it. In the page, the field's own scrolling holds the button under it.
+  it("docks the action when a browser's keyboard leaves a tablet too short", () => {
+    setViewport(834, 1210);
+    stubApi();
+    renderPage(<NewStory />);
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    const scrolls = () => {
+      let node = opening.parentElement;
+      while (node !== null && getComputedStyle(node).overflowY !== "auto") {
+        node = node.parentElement;
+      }
+
+      return node;
+    };
+    const action = { name: /^(Add your name|Agree and start)$/ };
+    expect(scrolls()).toContainElement(screen.getByRole("button", action));
+
+    vi.stubGlobal("visualViewport", { width: 834, height: 450, scale: 1 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(scrolls()).not.toContainElement(screen.getByRole("button", action));
+    vi.unstubAllGlobals();
+  });
+
   // Pins that the page keeps room for a line as tall as the device draws it, not the unscaled one.
   it("measures the opening's line at the device's text size", () => {
     device.fontScale = 3;

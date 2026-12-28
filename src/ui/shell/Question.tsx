@@ -12,7 +12,7 @@ import {
 import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { focusInPlace } from "../../client/platform/platformFocus";
-import { primaryButton, secondaryButton } from "./buttonStyles";
+import { answerButtonLayout, primaryButton, secondaryButton } from "./buttonStyles";
 import { sectionTitleStyle } from "./textStyles";
 
 interface QuestionProps {
@@ -34,7 +34,7 @@ export function Question(props: QuestionProps) {
   // The store apps' alert reads "Destructive" for a red button and "Action" for a plain one.
   const agreed = useRef(false);
   const Agree = destructive ? AlertDialog.Destructive : AlertDialog.Action;
-  const layout = buttonLayout(useStoryLayout().kind === "phone");
+  const layout = answerButtonLayout(useStoryLayout().kind === "phone");
 
   return (
     <AlertDialog
@@ -116,16 +116,4 @@ function AnswerButton({ onPress, ...props }: ButtonProps) {
       })}
     />
   );
-}
-
-/**
- * Side by side on a phone, and equal where both labels fit in half. Labels too long to share a
- * line take a row each, Cancel first. On a tablet or a desk each is as wide as its words.
- */
-function buttonLayout(phone: boolean) {
-  return {
-    ...(phone && ({ flex: 1, flexBasis: 0 } as const)),
-    minW: "max-content",
-    textProps: { fontWeight: "600", textAlign: "center" },
-  } as const;
 }

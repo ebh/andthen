@@ -71,3 +71,16 @@ export const keepsFieldFocus = isWeb
 
 /** For the text of a button that can be docked: it leaves a phone room for what is written above. */
 export const DOCKED_BUTTON_TEXT = { maxFontSizeMultiplier: 1.6 } as const;
+
+/**
+ * For the answers to one question, in a row that wraps. Side by side on a phone, and equal where
+ * both labels fit in half. Labels too long to share a line take a row each. On a tablet or a desk
+ * each is as wide as its words.
+ */
+export function answerButtonLayout(phone: boolean) {
+  return {
+    ...(phone && ({ flex: 1, flexBasis: 0 } as const)),
+    minW: "max-content",
+    textProps: { fontWeight: "600", textAlign: "center" },
+  } as const;
+}

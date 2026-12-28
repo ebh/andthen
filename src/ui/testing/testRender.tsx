@@ -93,3 +93,16 @@ export function letEarlyPressesPass(): void {
   skippedMs += EARLY_PRESS_MS;
   vi.spyOn(performance, "now").mockImplementation(() => readClock() + skippedMs);
 }
+
+/** What lays `element` out beside its neighbours: a theme's own element draws no box. */
+export function holderOf(element: HTMLElement): HTMLElement {
+  let holder = element.parentElement;
+  while (holder !== null && getComputedStyle(holder).display === "contents") {
+    holder = holder.parentElement;
+  }
+  if (holder === null) {
+    throw new Error("Nothing holds this element.");
+  }
+
+  return holder;
+}

@@ -31,7 +31,10 @@ appId: page.andthen.app
     when:
       visible: "Send story text to AI\\?"
     commands:
-      - tapOn: "Continue"
+      # The question ignores a press in its first moment, so a tap that changes nothing is made again.
+      - tapOn:
+          text: "Continue"
+          retryTapIfNoChange: true
 - extendedWaitUntil:
     notVisible: "Send story text to AI\\?"
     timeout: 30000

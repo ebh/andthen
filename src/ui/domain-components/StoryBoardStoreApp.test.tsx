@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ME, OTHER, jsonResponse, passageBy, storyView } from "../../client/testing/testFixtures";
 import { announcement } from "../../client/platform/platformAnnounce";
 import type { Store } from "../../client/services/store";
-import { inTheme, renderPage } from "../testing/testRender";
+import { letEarlyPressesPass, inTheme, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -165,7 +165,9 @@ describe("StoryBoard in a store app", () => {
     // A press in a store app leaves the focus in the field.
     fireEvent.click(screen.getByRole("button", { name: "Suggest" }));
 
-    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    const agree = await screen.findByRole("button", { name: "Continue" });
+    letEarlyPressesPass();
+    await user.click(agree);
 
     const error = await screen.findByRole("alert");
     expect(error).toHaveTextContent("Couldn’t save your choice.");

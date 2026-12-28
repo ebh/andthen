@@ -5,7 +5,8 @@ export const EARLY_PRESS_MS = 500;
 
 /**
  * Wraps a press so that it does nothing in the first moment after the caller mounts. For a button
- * that agrees to something and can appear where the last press landed.
+ * that can appear where the last press landed, where a second press would answer, undo or hide
+ * something.
  */
 export function useIgnoreEarlyPress(): (press: () => void) => () => void {
   const [mountedAt] = useState(() => performance.now());

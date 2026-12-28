@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Keyboard } from "react-native";
 import { Button, H2, Paragraph, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
 
@@ -16,6 +16,7 @@ import {
 } from "../shell/buttonStyles";
 import { LegalLink } from "../shell/LegalLink";
 import { SimplePage } from "../shell/SimplePage";
+import { useHeldLabelWidth } from "../shell/useHeldLabelWidth";
 import { bodyTextStyle, noteStyle, pageTitleStyle } from "../shell/textStyles";
 import { TermsChangedAction } from "./TermsChangedAction";
 
@@ -138,7 +139,7 @@ function TermsOfServicePage({
 function TermsButtons({ terms, onAgreed }: { terms: TermsOfServiceRequest; onAgreed: () => void }) {
   const { agreeing, error, agree, back } = terms;
   const phone = useStoryLayout().kind === "phone";
-  const [labelWidth, setLabelWidth] = useState(0);
+  const heldLabelWidth = useHeldLabelWidth(agreeing);
   const ignoreEarly = useIgnoreEarlyPress();
 
   const buttons = (
@@ -150,16 +151,7 @@ function TermsButtons({ terms, onAgreed }: { terms: TermsOfServiceRequest; onAgr
           agree(onAgreed);
         })}
       >
-        <YStack
-          items="center"
-          // "Agreeing…" is shorter, and "Back" beside it would move under the pointer.
-          minW={agreeing ? labelWidth : 0}
-          onLayout={(event) => {
-            if (!agreeing) {
-              setLabelWidth(event.nativeEvent.layout.width);
-            }
-          }}
-        >
+        <YStack items="center" {...heldLabelWidth}>
           <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="on-primary">
             {agreeing ? "Agreeing…" : "Agree and continue"}
           </Button.Text>

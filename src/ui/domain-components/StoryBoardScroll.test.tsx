@@ -198,6 +198,15 @@ describe("scrolling a phone", () => {
     // The caret's first line, clear of the foot of the screen with the room an empty draft keeps.
     expect(layout.scrolls.at(-1)).toBe(1500 + BAR + 32 + 56 - VIEWPORT);
 
+    // Spaces alone are no passage to go back to.
+    await user.type(field, "  ");
+    act(() => {
+      field.blur();
+    });
+    await page.userScrolls(0);
+    expect(screen.getByRole("button", { name: "Write your passage" })).toBeInTheDocument();
+    await user.clear(field);
+
     await user.type(field, "Half a line");
     act(() => {
       field.blur();
@@ -291,6 +300,53 @@ describe("scrolling a phone", () => {
     expect(screen.queryByText("The door opened.")).not.toBeInTheDocument();
     expect(layout.scrolls.slice(before)).toEqual([]);
   });
+});
+
+describe("a desk's page", () => {
+  // Pins the two ways a desk's rail moves the story: its button, and a wheel turned over it.
+  it("goes to the start from the rail, and scrolls the story for a wheel over the rail", async () => {
+    setViewport(1440, 900);
+    const page = await open(theirTurn);
+    await page.userScrolls(END);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Go to the start" }));
+    expect(layout.scrolls.at(-1)).toBe(0);
+
+    await page.userScrolls(100);
+    // jsdom lays nothing out, and a story with no height is one hidden from the reader.
+    Object.defineProperty(storyScroller(), "clientHeight", { value: VIEWPORT });
+    const before = layout.scrolls.length;
+    fireEvent.wheel(screen.getByRole("complementary", { name: "About this story" }), {
+      deltaY: 120,
+    });
+    expect(layout.scrolls.slice(before)).toEqual([220]);
+  });
+});
+
+// Pins that only the words scrolled away are hidden again, that words picked and still on screen
+// stay picked, and that what is read holds its place when words above it go.
+it("hides the one passage scrolled past, and holds the page where it was read", async () => {
+  const page = await open(theirTurn, { blocked: [{ id: "b1", blockedUserId: userIdOf(THIRD) }] });
+  const text = screen.getByRole("region", { name: "The story so far" }).parentElement;
+  if (text === null) {
+    throw new Error("The story has nothing round it");
+  }
+  text.getBoundingClientRect = () =>
+    new DOMRect(0, 0, 0, screen.queryByText("Nobody moved.") === null ? 1600 : 1700);
+  await page.userScrolls(600);
+  const user = userEvent.setup();
+  await user.click(screen.getAllByRole("button", { name: /Kim/ })[0] ?? document.body);
+  await user.click(screen.getAllByRole("button", { name: /Kim/ })[0] ?? document.body);
+  await user.click(screen.getByText("The door opened."));
+  const before = layout.scrolls.length;
+
+  await page.userScrolls(1200);
+
+  expect(screen.queryByText("Nobody moved.")).not.toBeInTheDocument();
+  expect(screen.getByText("The door opened.")).toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "Who wrote this" })).toBeInTheDocument();
+  expect(layout.scrolls.slice(before)).toEqual([1100]);
 });
 
 // Pins that the page finds the line being typed by the whole word at the caret. A word that no longer
@@ -481,6 +537,18 @@ it.each([
 
   expect(layout.scrolls.length > before).toBe(returns);
 });
+
+function storyScroller(): HTMLElement {
+  let at: HTMLElement | null = screen.getByRole("region", { name: "The story so far" });
+  while (at !== null && getComputedStyle(at).overflowY !== "auto") {
+    at = at.parentElement;
+  }
+  if (at === null) {
+    throw new Error("The story does not scroll");
+  }
+
+  return at;
+}
 
 function turnBar(): HTMLElement | null {
   return screen.queryByRole("button", { name: /Story details$/ });

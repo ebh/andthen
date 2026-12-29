@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -223,6 +223,76 @@ describe("StoryBoard on a desk", () => {
     expect(await screen.findAllByText("Unblocked Sam.")).not.toHaveLength(0);
   });
 
+  it("says nothing of a block that was never sent", async () => {
+    renderDesk(view, { change: () => Promise.resolve({ type: "ignored" }) });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Sam, passage 1" }));
+    await user.click(screen.getByRole("button", { name: "Block" }));
+
+    expect(screen.queryByText("Blocked Sam. They aren’t told.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unblocked Sam.")).not.toBeInTheDocument();
+  });
+
+  // Pins that a block hides its own writer's words again, and leaves others shown on request.
+  it("keeps another writer's shown passage on the page when blocking someone", async () => {
+    renderDesk(view, { blocked: [{ id: "b1", blockedUserId: userIdOf(THIRD) }] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Kim, passage 2" }));
+    await user.click(screen.getByRole("button", { name: /Show/ }));
+    expect(screen.getByText("Nobody moved.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sam, passage 1" }));
+    await user.click(screen.getByRole("button", { name: "Block" }));
+
+    expect(await screen.findAllByText("Blocked Sam. They aren’t told.")).not.toHaveLength(0);
+    expect(screen.getByText("Nobody moved.")).toBeInTheDocument();
+  });
+
+  it("puts a picked name away with a press on the empty page", async () => {
+    renderDesk(view);
+    const user = userEvent.setup();
+    const sam = screen.getByRole("button", { name: "Sam, passage 1" });
+    await user.click(sam);
+
+    await user.click(screen.getByRole("region", { name: "The story so far" }));
+
+    expect(sam).toHaveAttribute("aria-expanded", "false");
+  });
+
+  // Pins that a press in the margin does its own thing and is not also taken for a press on the
+  // empty page, which puts the picked name away.
+  it("keeps a name picked through presses on another name and on what it offers", async () => {
+    renderDesk(view);
+    const user = userEvent.setup();
+    const sam = screen.getByRole("button", { name: "Sam, passage 1" });
+    const kim = screen.getByRole("button", { name: "Kim, passage 2" });
+    await user.click(sam);
+
+    await user.click(kim);
+    expect(kim).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByRole("button", { name: "Report" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(kim).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("makes the picked passage's name the one Tab reaches, and keeps arrows off the page", async () => {
+    renderDesk(view);
+    const sam = screen.getByRole("button", { name: "Sam, passage 1" });
+    const me = screen.getByRole("button", { name: "Me, passage 3" });
+    expect(me).toHaveAttribute("tabindex", "0");
+
+    await userEvent.setup().click(screen.getByText("The lamp went out."));
+
+    expect(sam).toHaveAttribute("tabindex", "0");
+    expect(me).toHaveAttribute("tabindex", "-1");
+    // An arrow that moves between names must not scroll the story as well; any other key may.
+    expect(fireEvent.keyDown(sam, { key: "ArrowDown" })).toBe(false);
+    expect(fireEvent.keyDown(sam, { key: "ArrowUp" })).toBe(true);
+    expect(fireEvent.keyDown(sam, { key: "a" })).toBe(true);
+  });
+
   it("offers no block while another is being sent", async () => {
     renderDesk(view, { working: userIdOf(THIRD) });
     const change = screen.getByRole("button", { name: "Sam, passage 1" });
@@ -278,6 +348,8 @@ describe("StoryBoard on a desk", () => {
     const scrolledTo = rowsScrolledTo();
     await user.click(within(panel).getByRole("button", { name: /Nobody moved\./ }));
     expect(scrolledTo).toEqual([expect.stringContaining("Nobody moved.")]);
+    // With the list still beside the story, focus stays on the row.
+    expect(within(panel).getByRole("button", { name: /Nobody moved\./ })).toHaveFocus();
     expect(within(panel).getByRole("button", { name: /Nobody moved\./ })).toHaveAttribute(
       "aria-current",
       "true",
@@ -299,6 +371,18 @@ describe("StoryBoard on a desk", () => {
 
     await user.click(within(writers).getByRole("button", { name: "You" }));
     expect(within(panel).queryByRole("button", { name: /^Block/ })).not.toBeInTheDocument();
+
+    // A name in the margin keeps the list to its writer, and another's opens it to everyone.
+    await user.click(screen.getByRole("button", { name: "Me, passage 3" }));
+    expect(within(writers).getByRole("button", { name: "You" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Sam, passage 1" }));
+    expect(within(writers).getByRole("button", { name: "Everyone" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
 
     await user.click(within(panel).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("region", { name: "Who wrote what" })).not.toBeInTheDocument();
@@ -386,6 +470,8 @@ describe("StoryBoard on a desk", () => {
     await user.click(screen.getByRole("button", { name: "Who wrote what" }));
 
     expect(screen.queryByRole("button", { name: "Sam, passage 1" })).not.toBeInTheDocument();
+    const blanked = screen.getByRole("button", { name: "Sam, passage 1", hidden: true });
+    expect(blanked.closest("[inert]")).not.toBeNull();
     const panel = screen.getByRole("region", { name: "Who wrote what" });
     await user.click(within(panel).getByRole("button", { name: /Nobody moved\./ }));
     expect(screen.getByRole("region", { name: "Who wrote what" })).toBeInTheDocument();
@@ -465,6 +551,42 @@ describe("StoryBoard on a desk", () => {
     );
   });
 
+  // Pins which tools each screen gets, and where: a desk adds first and names its keys, a tablet
+  // adds last, and a phone has no room to say "New paragraph" once there are words to count.
+  it("lays the writing tools out for the screen", async () => {
+    setViewport(1440, 900);
+    const writerTurn = storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER });
+    const { unmount } = renderPage(board(writerTurn));
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Your passage"));
+    expect(screen.queryByText("⌘↵")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Your passage"), "A door.");
+    expect(screen.getByText("⌘↵")).toBeInTheDocument();
+    expect(add().compareDocumentPosition(suggest())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    act(() => {
+      setViewport(834, 1210);
+    });
+    expect(screen.queryByText("⌘↵")).not.toBeInTheDocument();
+    expect(suggest().compareDocumentPosition(add())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await user.clear(screen.getByLabelText("Your passage"));
+    await user.click(screen.getByLabelText("Your passage"));
+    await user.paste("x".repeat(285));
+    expect(screen.getByText("5 characters over")).toBeInTheDocument();
+    unmount();
+    window.localStorage.clear();
+
+    setViewport(390, 844);
+    renderPage(board(writerTurn));
+    await user.click(screen.getByLabelText("Your passage"));
+    expect(screen.getByRole("checkbox", { name: "New paragraph" })).toHaveTextContent("paragraph");
+    await user.paste("x".repeat(285));
+    expect(screen.getByRole("checkbox", { name: "New paragraph" })).not.toHaveTextContent(
+      "paragraph",
+    );
+    expect(screen.getByText("5 over")).toBeInTheDocument();
+  });
+
   // Pins a desk writer's way in: nothing to fill until asked, and suggestions under the field.
   it("offers suggestions under the field, and closes them with Escape", async () => {
     vi.stubGlobal(
@@ -482,6 +604,11 @@ describe("StoryBoard on a desk", () => {
     await user.click(screen.getByRole("button", { name: "Write your passage" }));
     const field = screen.getByLabelText("Your passage");
     expect(field).toHaveFocus();
+    // Far from the limit, typing says nothing about the length.
+    const said = announcement.getSnapshot();
+    await user.type(field, "A");
+    expect(announcement.getSnapshot()).toBe(said);
+    await user.clear(field);
     await user.click(screen.getByRole("button", { name: "Suggest" }));
     const heading = screen.getByRole("heading", { name: "Suggestions" });
     expect(heading).toHaveFocus();
@@ -626,6 +753,14 @@ function board(shown: StoryView, refetch: () => void = () => undefined) {
       refetch={refetch}
     />
   );
+}
+
+function add(): HTMLElement {
+  return screen.getByRole("button", { name: "Add to the story" });
+}
+
+function suggest(): HTMLElement {
+  return screen.getByRole("button", { name: "Suggest" });
 }
 
 function renderDesk(shown: StoryView, blocks: Parameters<typeof fakeBlocks>[0] = {}) {

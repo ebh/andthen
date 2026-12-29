@@ -4,9 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
 import { ME, OTHER, THIRD, noContentResponse, storyView } from "../../client/testing/testFixtures";
+import type { TurnAfterLeaving } from "../../client/logic/storyRules";
 import type { StoryView } from "../../shared/api";
-import { inTheme, renderPage } from "../testing/testRender";
+import { inTheme, letEarlyPressesPass, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
+import { LeaveDialog } from "./LeaveDialog";
 import { StoryBoard } from "./StoryBoard";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -58,6 +60,61 @@ it("stays open when the turn changes, and says what leaving would do now", async
     setViewport(834, 1210);
   });
   expect(cancel).not.toHaveStyle({ flexGrow: "1" });
+});
+
+const STAY = "Your passages stay in the story under your name. You’ll drop out of the turn order.";
+const REJOIN = "You can rejoin from the invite link.";
+
+// Pins the whole of what a writer is told before leaving: what happens to their passages, the turn
+// and words not yet added.
+it.each<{ turn: TurnAfterLeaving; hasDraft: boolean; says: string[] }>([
+  {
+    turn: { type: "waits" },
+    hasDraft: true,
+    says: [
+      STAY,
+      "No one else can take the turn, so the story will wait for someone to join.",
+      "What you’ve written won’t be added.",
+      REJOIN,
+    ],
+  },
+  { turn: { type: "unchanged" }, hasDraft: false, says: [STAY, REJOIN] },
+])("says what leaving means when the turn is $turn.type", async ({ turn, hasDraft, says }) => {
+  renderPage(
+    <LeaveDialog
+      open
+      turnAfterLeaving={turn}
+      hasDraft={hasDraft}
+      returnFocusTo={() => null}
+      onLeave={() => undefined}
+      onCancel={() => undefined}
+    />,
+  );
+
+  expect(await screen.findByText(says.join(" "), { normalizer: (text) => text })).toBeVisible();
+});
+
+// Pins that each answer is heard as itself: agreeing must not also be taken as cancelling.
+it("tells agreeing apart from cancelling", async () => {
+  const onLeave = vi.fn<() => void>();
+  const onCancel = vi.fn<() => void>();
+  renderPage(
+    <LeaveDialog
+      open
+      turnAfterLeaving={{ type: "unchanged" }}
+      hasDraft={false}
+      returnFocusTo={() => null}
+      onLeave={onLeave}
+      onCancel={onCancel}
+    />,
+  );
+  const user = userEvent.setup();
+  const question = await screen.findByRole("alertdialog");
+  letEarlyPressesPass();
+
+  await user.click(within(question).getByRole("button", { name: "Leave story" }));
+  expect(onLeave).toHaveBeenCalledOnce();
+  expect(onCancel).not.toHaveBeenCalled();
 });
 
 // Pins that the second press of a double click, which can land on either answer, leaves the

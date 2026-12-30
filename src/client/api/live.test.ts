@@ -240,7 +240,7 @@ describe("keepSocketOpen", () => {
     old?.handlers.onClose();
     old?.handlers.onOpen();
     old?.handlers.onMessage(JSON.stringify({ version: 1 }));
-    h.advance(60_000);
+    h.advance(14_000);
 
     expect(h.sockets).toHaveLength(2);
     expect(refetches()).toBe(0);
@@ -294,6 +294,31 @@ describe("keepSocketOpen", () => {
       h.advance(25_000);
 
       expect(socket?.sent).toEqual([]);
+    });
+  });
+
+  describe("opening deadline", () => {
+    // Pins that a socket which neither opens nor closes is given up on: the heartbeat that would
+    // notice starts only once it is open.
+    it("gives up on a socket that has not opened in 15 seconds, and tries again", () => {
+      const { h } = start();
+
+      h.advance(14_999);
+      expect(h.sockets[0]?.closed).toBe(false);
+      h.advance(1);
+      expect(h.sockets[0]?.closed).toBe(true);
+      h.advance(500);
+
+      expect(h.sockets).toHaveLength(2);
+    });
+
+    it("leaves an opened socket alone", () => {
+      const { h } = start();
+      h.sockets[0]?.handlers.onOpen();
+
+      h.advance(15_000);
+
+      expect(h.sockets[0]?.closed).toBe(false);
     });
   });
 

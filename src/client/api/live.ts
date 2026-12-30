@@ -44,6 +44,8 @@ const STABLE_AFTER_MS = 10_000;
 // honest at no cost; a silent half-open connection would otherwise never trigger a close.
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const PONG_TIMEOUT_MS = 10_000;
+// Covers the session token and the handshake, either of which can hang without closing anything.
+const OPEN_TIMEOUT_MS = 15_000;
 const PING = "ping";
 const PONG = "pong";
 
@@ -54,7 +56,8 @@ const PONG = "pong";
  * changed". Text that isn't JSON and binary frames are ignored.
  *
  * The backoff restarts only once a connection proves itself: it stays open for STABLE_AFTER_MS
- * or delivers a live message. A missing pong marks the socket dead and reconnects.
+ * or delivers a live message. A missing pong, or a socket that does not open in time, marks it
+ * dead and reconnects.
  */
 export function keepSocketOpen<Timer>(
   connection: LiveConnection,
@@ -68,6 +71,7 @@ export function keepSocketOpen<Timer>(
   let retryTimer: Timer | null = null;
   let stableTimer: Timer | null = null;
   let heartbeatTimer: Timer | null = null;
+  let openingTimer: Timer | null = null;
 
   const clearHeartbeat = (): void => {
     if (heartbeatTimer !== null) {
@@ -78,6 +82,10 @@ export function keepSocketOpen<Timer>(
 
   const clearConnectionTimers = (): void => {
     clearHeartbeat();
+    if (openingTimer !== null) {
+      deps.clearTimer(openingTimer);
+    }
+    openingTimer = null;
     if (stableTimer !== null) {
       deps.clearTimer(stableTimer);
     }
@@ -107,10 +115,14 @@ export function keepSocketOpen<Timer>(
     retryTimer = null;
     const mine = generation;
     const isCurrent = (): boolean => mine === generation && !stopped;
+    openingTimer = deps.setTimer(connectionLost, OPEN_TIMEOUT_MS);
     current = deps.openSocket(connection.url, {
       onOpen: () => {
         if (!isCurrent() || current === null) {
           return;
+        }
+        if (openingTimer !== null) {
+          deps.clearTimer(openingTimer);
         }
         stableTimer = deps.setTimer(() => {
           failedAttempts = 0;

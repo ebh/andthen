@@ -43,6 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setSessionSource(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -128,9 +129,26 @@ describe("startStoryLive socket", () => {
     await live();
 
     sockets[0]?.dispatchEvent(new Event("close"));
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(500);
 
     expect(sockets).toHaveLength(2);
+  });
+});
+
+describe("startStoryLive opening", () => {
+  it("connects again when the session token never arrives", async () => {
+    const getToken = vi
+      .fn<() => Promise<string | null>>()
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValue("tok-1");
+    setSessionSource({ isLoaded: true, isSignedIn: false, getToken });
+    const { stop } = await live();
+    expect(sockets).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(16_000);
+
+    expect(sockets.map((socket) => socket.protocols)).toEqual([["andthen-live", "tok-1"]]);
+    stop();
   });
 });
 

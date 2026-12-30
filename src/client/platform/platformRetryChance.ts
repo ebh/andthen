@@ -9,8 +9,8 @@ export function isOffline(): boolean {
 }
 
 /**
- * Calls `listener` when a load that failed is worth another try: the browser says the network is
- * back, or the page is shown again. Returns a function that stops it.
+ * Calls `listener` when the server is worth asking again: the browser says the network is back,
+ * or the page is shown again. Returns a function that stops it.
  */
 export function onRetryChance(listener: () => void): () => void {
   const ifShown = (): void => {

@@ -93,7 +93,7 @@ function harness(random = 0, startAt = 0): Harness {
 function start(random = 0) {
   const h = harness(random);
   let refetches = 0;
-  const stop = keepSocketOpen(
+  const connection = keepSocketOpen(
     {
       url: "ws://x/live",
       refetch: () => {
@@ -103,7 +103,7 @@ function start(random = 0) {
     h.deps,
   );
 
-  return { h, stop, refetches: () => refetches };
+  return { h, ...connection, refetches: () => refetches };
 }
 
 // Closes the newest socket and returns how long the client waited before opening the next one.
@@ -319,6 +319,119 @@ describe("keepSocketOpen", () => {
       h.advance(15_000);
 
       expect(h.sockets[0]?.closed).toBe(false);
+    });
+  });
+
+  describe("checkNow", () => {
+    it("connects at once instead of waiting out the backoff, and starts the backoff over", () => {
+      const { h, checkNow } = start(1);
+      reconnectDelay(h);
+      reconnectDelay(h);
+      h.sockets.at(-1)?.handlers.onClose();
+
+      checkNow();
+
+      expect(h.sockets).toHaveLength(4);
+      expect(reconnectDelay(h)).toBe(500);
+    });
+
+    it("pings an open socket at once, and keeps it when the pong comes back", () => {
+      const { h, checkNow } = start();
+      h.sockets[0]?.handlers.onOpen();
+
+      checkNow();
+      h.sockets[0]?.handlers.onMessage("pong");
+      h.advance(10_000);
+
+      expect(h.sockets[0]?.sent).toEqual(["ping"]);
+      expect(h.sockets[0]?.closed).toBe(false);
+      expect(h.sockets).toHaveLength(1);
+    });
+
+    it("replaces an open socket that does not answer within 10 seconds", () => {
+      const { h, checkNow } = start();
+      h.sockets[0]?.handlers.onOpen();
+
+      checkNow();
+      h.advance(10_000);
+
+      expect(h.sockets[0]?.closed).toBe(true);
+    });
+
+    // Pins that coming back again and again cannot keep putting off the verdict on a dead socket.
+    it("leaves a ping that is still waiting for its pong to run out", () => {
+      const { h, checkNow } = start();
+      h.sockets[0]?.handlers.onOpen();
+      checkNow();
+      h.advance(9999);
+
+      checkNow();
+      h.advance(1);
+
+      expect(h.sockets[0]?.sent).toEqual(["ping"]);
+      expect(h.sockets[0]?.closed).toBe(true);
+    });
+
+    it("does not leave a socket that is still opening to be followed by a long wait", () => {
+      const { h, checkNow } = start(1);
+      reconnectDelay(h);
+      reconnectDelay(h);
+
+      checkNow();
+      h.advance(15_000);
+      h.advance(500);
+
+      expect(h.sockets).toHaveLength(4);
+    });
+
+    it("leaves a socket that is still opening to its deadline", () => {
+      const { h, checkNow } = start();
+
+      checkNow();
+
+      expect(h.sockets).toHaveLength(1);
+      expect(h.sockets[0]?.sent).toEqual([]);
+      expect(h.sockets[0]?.closed).toBe(false);
+    });
+
+    it("drops the reconnect it has brought forward", () => {
+      const { h, checkNow } = start();
+      h.sockets[0]?.handlers.onClose();
+
+      checkNow();
+      h.advance(10_000);
+
+      expect(h.sockets).toHaveLength(2);
+    });
+
+    // Pins that the heartbeat's own ping does not follow one already sent.
+    it("takes the place of the next heartbeat", () => {
+      const { h, checkNow } = start();
+      h.sockets[0]?.handlers.onOpen();
+      h.advance(20_000);
+
+      checkNow();
+      h.advance(5000);
+
+      expect(h.sockets[0]?.sent).toEqual(["ping"]);
+    });
+
+    it.each([
+      {
+        state: "waiting to reconnect",
+        arrange: (socket?: FakeSocket) => socket?.handlers.onClose(),
+      },
+      { state: "open", arrange: (socket?: FakeSocket) => socket?.handlers.onOpen() },
+    ])("does nothing to a socket that was $state when stopped", ({ arrange }) => {
+      const { h, checkNow, stop } = start();
+      arrange(h.sockets[0]);
+      stop();
+
+      checkNow();
+
+      expect(h.sockets).toHaveLength(1);
+      expect(h.sockets[0]?.sent).toEqual([]);
+      expect(h.timers.size).toBe(0);
     });
   });
 

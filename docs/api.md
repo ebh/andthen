@@ -222,7 +222,7 @@ A create, a join and a passage pass their text to the content filter before anyt
 
 ## Live updates
 
-The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket after each passage, skip, join, rejoin and leave, and after a turn times out. A client refetches the story on every open and on every JSON message, whatever its shape. It also refetches when its own clock says the turn has ended, in case the message is lost.
+The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket after each passage, skip, join, rejoin and leave, and after a turn times out. A client refetches the story on every open and on every JSON message, whatever its shape. It also refetches when its own clock says the turn has ended, in case the message is lost, and when the reader comes back to it, without waiting for the socket. In a browser it also refetches when the network returns.
 
 - **A write never waits for the room.** The route tells the room after the D1 write, under `waitUntil`, and a failure is only logged.
 - **The session token rides in the subprotocols,** because a browser can't set a header on a WebSocket (`src/shared/liveSubprotocol.ts`). A store app offers its session token the same way, and also sends `X-Device-Token` as a header. React Native adds an `Origin` to the upgrade, the Worker's own, so it passes the guard.

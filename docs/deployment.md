@@ -111,6 +111,51 @@ To set up the email, once:
 - **`preview`** also needs `MODERATION_PREVIEW_ORIGIN`, the preview Worker's `https` address on `workers.dev`.
 - **`production`** asks for a typed `yes` before it changes anything.
 
+### Illegal content
+
+This covers child abuse material, a threat to someone's life, terrorism and anything else against the law. Child abuse material includes text and fiction: [Australian law](https://www.legislation.gov.au/C2004A04868/latest/text) covers material that describes someone who is, or is implied to be, under 18.
+
+1. **If someone is in danger, call first:** 000 in Australia, or the police where the person is.
+2. **Find the passage and its author,** also when a report email names them, because the email has no display name or account. `<story>` is the last part of the story's link. A writer with no passage is listed too. `WRANGLER_WRITE_LOGS=false` keeps the text out of wrangler's log files.
+
+   ```sh
+   WRANGLER_WRITE_LOGS=false pnpm wrangler d1 execute DB --env production --remote --json --command "SELECT p.id, u.id AS author_id, strftime('%Y-%m-%dT%H:%M:%SZ', p.created_at / 1000, 'unixepoch') AS written_at, p.text, u.display_name, u.clerk_user_id FROM users u LEFT JOIN passages p ON p.author_id = u.id AND p.story_id = '<story>' WHERE u.id IN (SELECT user_id FROM participants WHERE story_id = '<story>') ORDER BY p.seq"
+   ```
+
+   If the author has a `clerk_user_id`, note the account's email address from Clerk before you remove anything, because deleting their data deletes the account.
+
+3. **Hide each passage that breaks the law:** `pnpm moderate --env production remove <passage>`.
+4. **Record what you need straight away.**
+   - `remove` closes the passage's reports, so `reports` no longer lists them.
+   - If the author deletes their data, the stored text and the reports are deleted. Suspending doesn't stop that.
+   - An automatic report email holds one passage and lasts. For each passage no such email holds, save only its ID, author ID, time and text.
+   - Note the display name.
+   - Note the IP address, from `cf-connecting-ip` in the Workers log of the request that wrote the passage, which for an opening is the one that started the story. Logs last 7 days at most.
+   - Make no other copy or screenshot, and send it to nobody but those below.
+5. **Suspend the author:** `pnpm moderate --env production suspend <user>`. Then look for more of theirs in other stories, and do steps 3 and 4 for any:
+
+   ```sh
+   WRANGLER_WRITE_LOGS=false pnpm wrangler d1 execute DB --env production --remote --json --command "SELECT id, story_id, strftime('%Y-%m-%dT%H:%M:%SZ', created_at / 1000, 'unixepoch') AS written_at, removed_at, text FROM passages WHERE author_id = '<user>'"
+   ```
+
+6. **Report it,** at once if someone is in danger and otherwise within 24 hours. Send the text, the times, the story's link and what you noted.
+
+   | What                  | Report it to                                                                                                                                                       |
+   | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | Child abuse material  | Both the [ACCCE](https://www.accce.gov.au/report), led by the Australian Federal Police, and the [CyberTipline](https://report.cybertip.org/) in the United States |
+   | Terrorism             | Australia's National Security Hotline, 1800 123 400, or +61 1300 123 401 from overseas                                                                             |
+   | Other, in Australia   | Police, 131 444                                                                                                                                                    |
+   | Other, somewhere else | The police of that country                                                                                                                                         |
+
+7. **Keep the report emails, the saved rows and each reference number** for a year, or longer if an authority asks, then delete them. Once the reports are sent, check that they include the display name, email address and IP address, then delete your notes of those, because the privacy policy doesn't say we keep them. A removed passage's text stays in the database until its author deletes their data.
+
+- **Child abuse material goes to both** because the ACCCE accepts reports where the offender or victim is in Australia, and the CyberTipline covers elsewhere.
+- **If the ACCCE form won't take a written passage,** phone the Australian Federal Police on 131 237.
+- **If the CyberTipline form won't,** phone 1-800-843-5678 in the United States. If it still isn't accepted, a case linked to the UK goes to the UK's National Crime Agency, which needs you to register first.
+- **A case the CyberTipline takes isn't also sent to the National Crime Agency.** Stopping CyberTipline reports means registering with the agency.
+- **A reported AI suggestion** has no passage or author. Report it if it belongs in the table, then `close` the report. With no report email, save its text from `reports` first.
+- **No command removes a display name.** Suspend the user and report them. The name stays on all their passages, removed ones too ([#655](https://github.com/ebh/andthen/issues/655)).
+
 ## Clerk accounts
 
 Two Clerk instances serve the three setups: the development instance serves local and preview, and the production instance serves `app.andthen.page`. A fresh clone needs no Clerk setup, and its sign-ups land in the project's development instance. The apps use no Clerk secret key. The Worker uses one for a single call, deleting the Clerk user of someone who deletes their account, and the dev tools take the development instance's (`.dev.vars.example`).

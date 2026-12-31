@@ -43,12 +43,18 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setSessionSource(null);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 async function settle(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
+}
+
+/** What a browser says when the page is shown again. */
+function comeBack(): void {
+  document.dispatchEvent(new Event("visibilitychange"));
 }
 
 async function live(endsAt: number | null = null) {
@@ -128,9 +134,56 @@ describe("startStoryLive socket", () => {
     await live();
 
     sockets[0]?.dispatchEvent(new Event("close"));
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(500);
 
     expect(sockets).toHaveLength(2);
+  });
+
+  it("connects again when the session token never arrives", async () => {
+    const getToken = vi
+      .fn<() => Promise<string | null>>()
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValue("tok-1");
+    setSessionSource({ isLoaded: true, isSignedIn: false, getToken });
+    const { stop } = await live();
+    expect(sockets).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(16_000);
+
+    expect(sockets.map((socket) => socket.protocols)).toEqual([["andthen-live", "tok-1"]]);
+    stop();
+  });
+});
+
+describe("startStoryLive when the reader comes back", () => {
+  // Pins that the story does not wait on the socket, which may have died while the app was away.
+  it("refetches at once, before any socket has opened", async () => {
+    const { refetch, turnEnded, stop } = await live();
+
+    comeBack();
+
+    expect(refetch).toHaveBeenCalledOnce();
+    expect(turnEnded).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("pings the open socket", async () => {
+    const { stop } = await live();
+    sockets[0]?.open();
+
+    comeBack();
+
+    expect(sockets[0]?.sent).toEqual(["ping"]);
+    stop();
+  });
+
+  it("hears nothing once stopped", async () => {
+    const { refetch, stop } = await live();
+    stop();
+
+    comeBack();
+
+    expect(refetch).not.toHaveBeenCalled();
   });
 });
 

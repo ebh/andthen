@@ -9,19 +9,20 @@ import {
 } from "../api/live";
 import { storeAppConnection } from "../platform/storeAppConnection";
 import { livePage, storeAppHeaders } from "../api/storeAppRequest";
+import { onRetryChance } from "../platform/platformRetryChance";
 import { getSessionToken } from "./sessionToken";
 
 /** What keeps an open story page up to date. */
 export interface StoryLive {
   /** Says when the current turn ends, in epoch ms, or null while the story waits for a joiner. */
   setTurnEnd: (endsAt: number | null) => void;
-  /** Closes the socket and drops the timer. */
+  /** Closes the socket, drops the timer and stops listening for the reader's return. */
   stop: () => void;
 }
 
 /** What to do when the story may have changed. */
 export interface StoryLiveListener {
-  /** A push from the server, or a reconnect. */
+  /** A push from the server, a reconnect, or the reader coming back. */
   refetch: () => void;
   /** The turn has run out. Called again every few seconds until `setTurnEnd` gives a new end. */
   turnEnded: () => void;
@@ -33,10 +34,15 @@ export function startStoryLive(
   endsAt: number | null,
   { refetch, turnEnded }: StoryLiveListener,
 ): StoryLive {
-  const closeSocket = keepSocketOpen(
+  const socket = keepSocketOpen(
     { url: liveUrl(livePage(storeAppConnection, window.location), storyId), refetch },
     browserDeps,
   );
+  // A suspended app hears nothing, and its socket can die without saying so.
+  const stopReturn = onRetryChance(() => {
+    refetch();
+    socket.checkNow();
+  });
   let timedEnd = endsAt;
   let cancelTimer = refetchWhenTurnEnds(endsAt, turnEnded, browserDeps);
 
@@ -52,7 +58,8 @@ export function startStoryLive(
       cancelTimer = refetchWhenTurnEnds(next, turnEnded, browserDeps);
     },
     stop() {
-      closeSocket();
+      stopReturn();
+      socket.stop();
       cancelTimer();
     },
   };

@@ -33,6 +33,15 @@ export interface LiveConnection {
   refetch: () => void;
 }
 
+export interface KeptSocket {
+  /**
+   * Call when the connection may have died unnoticed, such as after the app was suspended. A
+   * pending reconnect happens now, an open socket is pinged now, and the backoff starts over.
+   */
+  checkNow: () => void;
+  stop: () => void;
+}
+
 const BACKOFF_BASE_MS = 500;
 const BACKOFF_MAX_MS = 30_000;
 
@@ -44,22 +53,25 @@ const STABLE_AFTER_MS = 10_000;
 // honest at no cost; a silent half-open connection would otherwise never trigger a close.
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const PONG_TIMEOUT_MS = 10_000;
+// Covers the session token and the handshake, either of which can hang without closing anything.
+const OPEN_TIMEOUT_MS = 15_000;
 const PING = "ping";
 const PONG = "pong";
 
 /**
- * Keeps one socket open to `url`, reconnecting with backoff until the returned function is
- * called. Any message that is JSON text triggers a refetch, whatever its shape: the only effect a
- * message has is a refetch, and a message kind from a newer Worker still means "something
- * changed". Text that isn't JSON and binary frames are ignored.
+ * Keeps one socket open to `url`, reconnecting with backoff until `stop` is called. Any message
+ * that is JSON text triggers a refetch, whatever its shape: the only effect a message has is a
+ * refetch, and a message kind from a newer Worker still means "something changed". Text that isn't
+ * JSON and binary frames are ignored.
  *
- * The backoff restarts only once a connection proves itself: it stays open for STABLE_AFTER_MS
- * or delivers a live message. A missing pong marks the socket dead and reconnects.
+ * The backoff restarts only once a connection proves itself: it stays open for STABLE_AFTER_MS or
+ * delivers a live message. `checkNow` restarts it too. A missing pong, or a socket that does not
+ * open in time, marks it dead and reconnects.
  */
 export function keepSocketOpen<Timer>(
   connection: LiveConnection,
   deps: LiveDeps<Timer>,
-): () => void {
+): KeptSocket {
   let stopped = false;
   let failedAttempts = 0;
   let current: LiveSocket | null = null;
@@ -67,27 +79,37 @@ export function keepSocketOpen<Timer>(
   let generation = 0;
   let retryTimer: Timer | null = null;
   let stableTimer: Timer | null = null;
-  let heartbeatTimer: Timer | null = null;
+  let openingTimer: Timer | null = null;
+  let pingTimer: Timer | null = null;
+  let pongTimer: Timer | null = null;
+
+  const clear = (timer: Timer | null): null => {
+    if (timer !== null) {
+      deps.clearTimer(timer);
+    }
+
+    return null;
+  };
 
   const clearHeartbeat = (): void => {
-    if (heartbeatTimer !== null) {
-      deps.clearTimer(heartbeatTimer);
-    }
-    heartbeatTimer = null;
+    pingTimer = clear(pingTimer);
+    pongTimer = clear(pongTimer);
   };
 
   const clearConnectionTimers = (): void => {
     clearHeartbeat();
-    if (stableTimer !== null) {
-      deps.clearTimer(stableTimer);
-    }
-    stableTimer = null;
+    openingTimer = clear(openingTimer);
+    stableTimer = clear(stableTimer);
+  };
+
+  const ping = (socket: LiveSocket): void => {
+    socket.send(PING);
+    pongTimer = deps.setTimer(connectionLost, PONG_TIMEOUT_MS);
   };
 
   const scheduleHeartbeat = (socket: LiveSocket): void => {
-    heartbeatTimer = deps.setTimer(() => {
-      socket.send(PING);
-      heartbeatTimer = deps.setTimer(connectionLost, PONG_TIMEOUT_MS);
+    pingTimer = deps.setTimer(() => {
+      ping(socket);
     }, HEARTBEAT_INTERVAL_MS);
   };
 
@@ -107,11 +129,13 @@ export function keepSocketOpen<Timer>(
     retryTimer = null;
     const mine = generation;
     const isCurrent = (): boolean => mine === generation && !stopped;
+    openingTimer = deps.setTimer(connectionLost, OPEN_TIMEOUT_MS);
     current = deps.openSocket(connection.url, {
       onOpen: () => {
         if (!isCurrent() || current === null) {
           return;
         }
+        openingTimer = clear(openingTimer);
         stableTimer = deps.setTimer(() => {
           failedAttempts = 0;
         }, STABLE_AFTER_MS);
@@ -138,17 +162,32 @@ export function keepSocketOpen<Timer>(
     });
   };
 
-  connect();
+  const checkNow = (): void => {
+    if (stopped) {
+      return;
+    }
+    // A socket still opening keeps its deadline, and must not be followed by a long wait.
+    failedAttempts = 0;
+    if (retryTimer !== null) {
+      deps.clearTimer(retryTimer);
+      connect();
+    } else if (current !== null && openingTimer === null && pongTimer === null) {
+      clearHeartbeat();
+      ping(current);
+    }
+  };
 
-  return () => {
+  const stop = (): void => {
     stopped = true;
     generation += 1;
     clearConnectionTimers();
-    if (retryTimer !== null) {
-      deps.clearTimer(retryTimer);
-    }
+    retryTimer = clear(retryTimer);
     current?.close();
   };
+
+  connect();
+
+  return { checkNow, stop };
 }
 
 /** Delay before reconnect number `failedAttempts + 1`: doubling, capped, with jitter so clients spread out. */

@@ -1,5 +1,5 @@
 diff --git a/ios/PosthogReactNativePlugin.swift b/ios/PosthogReactNativePlugin.swift
-index 3a07c24a0cb55c21622d6d7444c727eef50d0a6d..2e4b99e8d7d55be5190748d875e9912db4c6dcb4 100644
+index 3a07c24a0cb55c21622d6d7444c727eef50d0a6d..0780e92c99a1d3093d64d9c2a05984f7cab311ec 100644
 --- a/ios/PosthogReactNativePlugin.swift
 +++ b/ios/PosthogReactNativePlugin.swift
 @@ -516,7 +516,7 @@ public class PosthogReactNativePlugin: RCTEventEmitter {
@@ -28,3 +28,49 @@ index 3a07c24a0cb55c21622d6d7444c727eef50d0a6d..2e4b99e8d7d55be5190748d875e9912d
          // JS owns consent: posthog-js core keeps its own store, so `config.optOut` is the answer,
          // not a default the SDK may override from its own disk copy.
          config.persistOptOut = false
+@@ -902,12 +903,31 @@ public class PosthogReactNativePlugin: RCTEventEmitter {
+             UserDefaults.standard.set(true, forKey: optOutMirrorKey(projectToken: earlySetupProjectToken, host: earlySetupHost))
+         }
+         if optOut {
++            // optOut() marks a later crash so that it is never sent, but leaves the queue sending what
++            // it holds. close() ends the queue and its requests, and flushes it first, so empty it.
++            let projectToken = activeOwnConfig()?.projectToken
+             PostHogSDK.shared.optOut()
++            if let projectToken {
++                discardQueue(projectToken: projectToken)
++            }
++            PostHogSDK.shared.close()
+         } else {
+             PostHogSDK.shared.optIn()
+         }
+     }
+ 
++    /// The folder is `StorageKey.queue` of posthog-ios, which offers no way to empty it.
++    private static func discardQueue(projectToken: String) {
++        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
++              let bundleIdentifier = Bundle.main.bundleIdentifier
++        else { return }
++        let queue = support
++            .appendingPathComponent(bundleIdentifier)
++            .appendingPathComponent(projectToken)
++            .appendingPathComponent("posthog.queueFolder.uuid")
++        try? FileManager.default.removeItem(at: queue)
++    }
++
+     #if os(iOS)
+         /// Sets the shared instance up at launch from the app's Info.plist, before JS runs, so events
+         /// native code captures early, such as App Intents run in the background, aren't dropped.
+diff --git a/posthog-react-native-plugin.podspec b/posthog-react-native-plugin.podspec
+index da630355d066e119f02fd654c68e088c5df275d6..7887c5b078274469a968f3202c61891d62f0d6af 100644
+--- a/posthog-react-native-plugin.podspec
++++ b/posthog-react-native-plugin.podspec
+@@ -79,7 +79,8 @@ Pod::Spec.new do |s|
+   end
+   spm_dependency(s,
+     url: 'https://github.com/PostHog/posthog-ios.git',
+-    requirement: { kind: 'upToNextMinorVersion', minimumVersion: posthog_ios_version },
++    # Exact, because the Swift file names a folder that is private to posthog-ios.
++    requirement: { kind: 'exactVersion', version: posthog_ios_version },
+     products: ['PostHog']
+   )
+   # React Native 0.87 and 0.88 build a static `spm_dependency` pod into the shared

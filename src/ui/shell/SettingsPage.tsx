@@ -1,12 +1,15 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Anchor,
   Button,
   H2,
   H3,
+  Label,
   Paragraph,
+  Switch,
   XStack,
   YStack,
+  useTheme,
   type TamaguiElement,
   type TamaguiTextElement,
 } from "tamagui";
@@ -33,6 +36,8 @@ const TEXT_WIDTH = 504;
 /** The room above the words of a link that stands by itself, and how much of it a phone has a use for. */
 const LINK_ROOM = 12;
 const LINK_ROOM_USED = 6;
+/** As tall as a link that stands by itself, so that a switch's label lines up with the group's name. */
+const SWITCH_ROOM = 48;
 
 /** The settings, in groups. `SettingsPage.native.tsx` draws the platform's own list in the store apps. */
 export function SettingsPage({ children }: { children: ReactNode }) {
@@ -280,6 +285,36 @@ function ActionLabel({ action, color = "color" }: ActionLabelProps) {
         </Paragraph>
       ))}
     </YStack>
+  );
+}
+
+export interface SettingsSwitchProps {
+  label: string;
+  isOn: boolean;
+  onChange: (isOn: boolean) => void;
+}
+
+/** A setting that is on or off, which takes effect at once. */
+export function SettingsSwitch({ label, isOn, onChange }: SettingsSwitchProps) {
+  const id = useId();
+  const theme = useTheme();
+
+  return (
+    <XStack items="center" justify="space-between" gap={12}>
+      <Label htmlFor={id} {...bodyTextStyle} flex={1} minH={SWITCH_ROOM}>
+        {label}
+      </Label>
+      <Switch
+        id={id}
+        size="xl"
+        native="mobile"
+        nativeProps={{ accessibilityLabel: label, trackColor: { true: theme.primary.val } }}
+        checked={isOn}
+        onCheckedChange={onChange}
+      >
+        <Switch.Thumb />
+      </Switch>
+    </XStack>
   );
 }
 

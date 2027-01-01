@@ -137,6 +137,7 @@ for (const [size, viewport] of Object.entries({
     expect([...new Set(all.map(({ name }) => name))].toSorted()).toEqual([
       "And then…",
       "Privacy policy",
+      "Send error reports",
       "Sign in",
       "Stop using AI suggestions",
       "Terms of service",
@@ -176,7 +177,9 @@ async function controlsOf(page: Page): Promise<Controls> {
 
   return Promise.all(
     controls.map(async (control) => {
-      const words = await control.innerText();
+      // A switch has no words of its own: they are in the label beside it.
+      const label = page.locator(`label[for="${(await control.getAttribute("id")) ?? ""}"]`);
+      const words = (await control.innerText()) || (await label.innerText());
       const name = RESTING_WORDS.get(words) ?? words;
       const box = await control.boundingBox();
       if (box === null) {

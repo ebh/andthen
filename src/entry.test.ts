@@ -7,6 +7,9 @@ vi.mock("expo-router/entry", () => ({}));
 vi.mock("./client/platform/platformErrorReporting", () => ({
   startPlatformErrorReporting: vi.fn<(projectToken: string) => void>(),
 }));
+vi.mock("./client/platform/platformDeviceStorage", () => ({
+  deviceStorage: { read: () => null, write: () => undefined },
+}));
 vi.mock("./client/services/appInstall", () => ({ startAppInstall: vi.fn<() => void>() }));
 
 // Each test loads the entry afresh, so that neither depends on which runs first.

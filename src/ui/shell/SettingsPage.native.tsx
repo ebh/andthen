@@ -9,6 +9,7 @@ import {
   Section,
   Spacer,
   Text,
+  Toggle,
   VStack,
   ZStack,
 } from "@expo/ui/swift-ui";
@@ -34,6 +35,7 @@ import {
   padding,
   scrollContentBackground,
   shapes,
+  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
@@ -50,7 +52,7 @@ import { reduceMotion } from "../../client/services/reduceMotion";
 import type { LegalDocumentId } from "../../shared/legalDocuments";
 import { legalPageAddress } from "./legalPageAddress";
 import { PageBar } from "./PageBar";
-import type { SettingsGroupProps } from "./SettingsPage";
+import type { SettingsGroupProps, SettingsSwitchProps } from "./SettingsPage";
 
 const NOTHING_ELSE: NonNullable<SettingsGroupProps["roomFor"]> = [];
 const EDGE = 16;
@@ -362,6 +364,25 @@ function Footer({ content, onPress }: { content: SettingsGroupContent; onPress: 
 /** A row's own background takes away the system's sign of a press. This style dims the words instead. */
 function pressRow(background: string) {
   return [listRowBackground(background), buttonStyle("borderless")];
+}
+
+/** A row with the system's switch. */
+export function SettingsSwitch({ label, isOn, onChange }: SettingsSwitchProps) {
+  const theme = useTheme();
+
+  return (
+    <Toggle
+      label={label}
+      isOn={isOn}
+      onIsOnChange={onChange}
+      modifiers={[
+        ...ROW_TEXT,
+        foregroundStyle(theme.color.val),
+        tint(theme.primary.val),
+        listRowBackground(theme.background.val),
+      ]}
+    />
+  );
 }
 
 /** A row that opens another page of the app. */

@@ -40,9 +40,9 @@ appId: page.andthen.app
 - assertNotVisible: ".*The tide took the last page.*"
 # The page that says so was for once: Settings is itself again, with nothing left to offer.
 - tapOn: "Settings"
-- extendedWaitUntil:
-    visible: "Terms of service"
-    timeout: 10000
+- scrollUntilVisible:
+    element: "Terms of service"
+    timeout: 30000
 - assertNotVisible: "Your data is deleted"
 # The offer would be under the last group, which can be below the window.
 - swipe:

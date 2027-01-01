@@ -45,13 +45,16 @@ appId: page.andthen.app
 - extendedWaitUntil:
     visible: "Stop using AI suggestions"
     timeout: 30000
-- assertVisible: "Privacy policy"
-- assertVisible: "Terms of service"
 - tapOn: "Stop using AI suggestions"
 - extendedWaitUntil:
     visible: "You’ve stopped using AI suggestions\\."
     timeout: 30000
 - assertNotVisible: "Stop using AI suggestions"
+# The legal documents are in the last group, which can be below the window.
+- scrollUntilVisible:
+    element: "Terms of service"
+    timeout: 30000
+- assertVisible: "Privacy policy"
 
 # The next visit no longer says what the last one did.
 - tapOn: "Your stories"

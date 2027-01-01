@@ -9,6 +9,7 @@ For help or feedback, or to report a problem, email [support@andthen.page](mailt
 ## How to
 
 - [Turn notifications on or off](/docs/turning-notifications-on-or-off)
+- [Change your name](/docs/changing-your-name)
 - [Leave a story](/docs/leaving-a-story)
 - [Block a writer](/docs/blocking-a-writer)
 - [Report a passage or an AI suggestion](/docs/reporting-a-passage)

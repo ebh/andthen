@@ -7,8 +7,10 @@ import {
   keptNameNotice,
   nameHint,
   nameRefusal,
+  nameSettingView,
   nameStep,
   nameToSend,
+  renamedLine,
   setsDefaultName,
   type UserNameLoad,
 } from "./userName";
@@ -78,6 +80,36 @@ describe("setsDefaultName", () => {
     };
 
     expect(setsDefaultName(known, request)).toBe(sets);
+  });
+});
+
+describe("renamedLine", () => {
+  const kept = {
+    storyId: "abc12",
+    displayName: "Ben",
+    opening: "Once.",
+    openingAuthorId: "u1",
+    openingIsMine: false,
+  };
+
+  it.each([
+    [0, [], "New stories will use Tom."],
+    [0, [kept], "No stories changed. New stories will use Tom."],
+    [1, [kept], "You’re Tom in one story."],
+    [3, [], "You’re Tom in 3 stories."],
+  ])("for %d stories renamed and %j kept", (renamedStoryCount, storiesWithNameTaken, line) => {
+    expect(renamedLine("Tom", { renamedStoryCount, storiesWithNameTaken })).toBe(line);
+  });
+});
+
+describe("nameSettingView", () => {
+  it.each([
+    [loading, { text: "Loading…", is: "loading" }],
+    [failed, { text: "Couldn’t load your name.", is: "failure" }],
+    [unnamed, { text: "You haven’t chosen a name yet.", is: "fact" }],
+    [named, { text: "Ana", is: "fact" }],
+  ] as const)("for %j", (load, lead) => {
+    expect(nameSettingView(load)).toEqual({ lead, notes: [], action: null, problem: null });
   });
 });
 
@@ -156,9 +188,14 @@ describe("nameHint", () => {
       /^2 over\. Names can be at most 40 characters\.$/,
     ],
   ])("for %j is over: %s", (typed, isOver, text) => {
-    const hint = nameHint(typed);
+    const hint = nameHint(typed, false);
 
     expect(hint.isOver).toBe(isOver);
     expect(hint.text).toMatch(text);
+  });
+
+  it("says where to change the name, except to someone who is there", () => {
+    expect(nameHint("Ana", false).text).toMatch(/ You can change it in Settings\.$/);
+    expect(nameHint("Ana", true).text).toBe("Others see it next to your passages.");
   });
 });

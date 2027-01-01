@@ -11,6 +11,9 @@ import {
   errorCodeSchema,
   joinResponseSchema,
   meResponseSchema,
+  renameResponseSchema,
+  type RenameRequest,
+  type RenameResponse,
   myStoriesResponseSchema,
   vapidPublicKeyResponseSchema,
   storyViewSchema,
@@ -119,6 +122,11 @@ export function createStory(request: CreateStoryRequest): Promise<ApiResult<Crea
 /** The requesting user, with their default name; null until they have one. Creates no user. */
 export function fetchMe(): Promise<ApiResult<MeResponse>> {
   return call("/api/users/me", { method: "GET" }, meResponseSchema);
+}
+
+/** Changes the name filled in next time, and the names in the user's stories when `request` asks. */
+export function changeDefaultName(request: RenameRequest): Promise<ApiResult<RenameResponse>> {
+  return call("/api/users/me", jsonRequest("PATCH", request), renameResponseSchema);
 }
 
 /**
@@ -442,7 +450,7 @@ function postJson(body: object): Init {
   return jsonRequest("POST", body);
 }
 
-function jsonRequest(method: "POST" | "PUT" | "DELETE", body: object): Init {
+function jsonRequest(method: "POST" | "PUT" | "PATCH" | "DELETE", body: object): Init {
   return {
     method,
     headers: { "Content-Type": "application/json" },

@@ -14,6 +14,10 @@ import { setViewport } from "../testing/testScreen";
 import { Home } from "./Home";
 import { Settings } from "./Settings";
 
+/** The name is loaded with a request like the page's others. ChangeName.test.tsx has its states. */
+vi.mock("../../client/hooks/useUserName", () => ({
+  useUserName: () => ({ load: { type: "loaded", displayName: "Ana" }, reload: () => undefined }),
+}));
 vi.mock("@clerk/expo", async () => (await import("../testing/clerkStub")).clerkModule);
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 

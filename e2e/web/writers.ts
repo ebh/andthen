@@ -149,7 +149,7 @@ export async function joinStory(page: Page, inviteLink: string, name: string): P
 }
 
 /**
- * A user names themselves once, so only a writer's first story or join asks for a name. The form
+ * A later story or join uses the writer's default name, so only the first asks for a name. The form
  * waits for the Worker's answer before it shows the field, so the field is checked once the form
  * is on screen and that answer is in.
  */

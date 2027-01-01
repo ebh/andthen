@@ -15,6 +15,7 @@ import { API_LEVEL_HEADER, parseApiLevel } from "../../shared/apiLevel";
 import { DEVICE_TOKEN_HEADER } from "../../shared/deviceToken";
 import { readOfferedSubprotocols } from "../../shared/liveSubprotocol";
 import { MAX_BODY_BYTES } from "../config";
+import type { ErrorReporter } from "./errorReporter";
 
 export type AppContext = Context<{ Bindings: Env }>;
 
@@ -242,7 +243,12 @@ export async function parseJsonBody<T>(c: AppContext, schema: z.ZodType<T>): Pro
   }
 }
 
-export function handleError(error: Error, c: AppContext): Response {
+/** `reportError` gets only an error nobody expected; null where errors are not reported. */
+export function handleError(
+  error: Error,
+  c: AppContext,
+  reportError: ErrorReporter | null,
+): Response {
   if (error instanceof ApiError) {
     if (error.code === "invalid_session_token") {
       c.header("WWW-Authenticate", error.challenge ?? REJECTED_TOKEN_CHALLENGE);
@@ -268,6 +274,10 @@ export function handleError(error: Error, c: AppContext): Response {
   }
 
   console.error(error);
+  if (reportError !== null) {
+    c.executionCtx.waitUntil(reportError(error));
+  }
+
   return c.json(errorBody("internal_error"), ERROR_STATUS.internal_error);
 }
 

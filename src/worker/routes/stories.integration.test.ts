@@ -1,5 +1,5 @@
 import { currentVersion } from "../../shared/legalDocuments";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MAX_BODY_BYTES } from "../config";
 import {
   createBrowser,
@@ -29,6 +29,7 @@ import {
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import { app as defaultApp } from "../app";
 import { hashBrowserToken } from "../http/cookies";
+import type { ErrorReporter } from "../http/errorReporter";
 import { userIdOf } from "../testing/users";
 
 describe("story journeys", () => {
@@ -259,12 +260,23 @@ describe("story IDs", () => {
     expect(count).toEqual({ n: 0 });
   });
 
-  it("fails with a 500, without retrying, on any other write error", async () => {
+  it("fails with a 500, without retrying, and reports any other write error", async () => {
     let asked = 0;
-    const app = createTestApp({ now: T0 }, () => {
-      asked += 1;
-      return "toolong";
-    });
+    const reportError = vi.fn<ErrorReporter>(() => Promise.resolve());
+    const app = createTestApp(
+      { now: T0 },
+      () => {
+        asked += 1;
+        return "toolong";
+      },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      reportError,
+    );
 
     const zed = await accepting(createBrowser(app, testEnv.env));
     const response = await zed.post("/api/stories", {
@@ -274,6 +286,7 @@ describe("story IDs", () => {
     });
 
     expect(response.status).toBe(500);
+    expect(reportError).toHaveBeenCalledOnce();
     expect(await readError(response)).toBe("internal_error");
     expect(asked).toBe(1);
   });

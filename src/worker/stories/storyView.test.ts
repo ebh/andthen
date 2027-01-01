@@ -41,6 +41,7 @@ const waiting: LoadedStory = {
     turnVersion: 0,
     lastContributorPosition: 0,
     participantPositions: [0],
+    reservation: null,
     currentPosition: null,
     turnStartedAt: null,
   },

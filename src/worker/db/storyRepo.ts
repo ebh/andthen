@@ -486,6 +486,7 @@ export function toTurnState(story: StoryRow, activePositions: readonly number[])
     turnVersion: story.turnVersion,
     lastContributorPosition: story.lastContributorPosition,
     participantPositions: activePositions,
+    reservation: null,
   };
 
   return story.currentPosition === null

@@ -4,6 +4,7 @@ import {
   afterContribution,
   canSkip,
   newStoryState,
+  nextTurnChangeAt,
   onJoin,
   onLeave,
   onRejoin,
@@ -32,6 +33,7 @@ function bHolds(overrides: InTurnOverrides = {}): TurnState {
     turnVersion: 5,
     lastContributorPosition: A,
     participantPositions: [A, B, C],
+    reservation: null,
     currentPosition: B,
     turnStartedAt: T0,
     ...overrides,
@@ -43,6 +45,7 @@ function waiting(): TurnState {
     turnVersion: 3,
     lastContributorPosition: A,
     participantPositions: [A],
+    reservation: null,
     currentPosition: null,
     turnStartedAt: null,
   };
@@ -54,6 +57,7 @@ describe("newStoryState", () => {
       turnVersion: 0,
       lastContributorPosition: 0,
       participantPositions: [0],
+      reservation: null,
       currentPosition: null,
       turnStartedAt: null,
     });
@@ -67,6 +71,16 @@ describe("turnEndsAt", () => {
 
   it("is null while the story waits", () => {
     expect(turnEndsAt(waiting())).toBeNull();
+  });
+});
+
+describe("nextTurnChangeAt", () => {
+  it("is the end of the turn", () => {
+    expect(nextTurnChangeAt(bHolds())).toBe(T0 + WINDOW);
+  });
+
+  it("is null while the story waits", () => {
+    expect(nextTurnChangeAt(waiting())).toBeNull();
   });
 });
 
@@ -143,6 +157,15 @@ describe("resolveTurn", () => {
     });
   });
 
+  // A merge can make the holder the last contributor too, and their turn is then their last.
+  it("makes the story wait when the turn ends and nobody else can take it", () => {
+    const state = bHolds({ participantPositions: [B], lastContributorPosition: B });
+    expect(resolveTurn(state, T0 + WINDOW)).toEqual({
+      state: { ...state, currentPosition: null, turnStartedAt: null, turnVersion: 6 },
+      changed: true,
+    });
+  });
+
   it("never times out a waiting story", () => {
     const state = waiting();
     expect(resolveTurn(state, T0 + 100 * WINDOW)).toEqual({ state, changed: false });
@@ -208,6 +231,7 @@ describe("afterContribution", () => {
       turnVersion: 4,
       lastContributorPosition: null,
       participantPositions: [A],
+      reservation: null,
       currentPosition: A,
       turnStartedAt: T0,
     };
@@ -422,6 +446,7 @@ describe("onJoin", () => {
       turnVersion: 1,
       lastContributorPosition: 0,
       participantPositions: [0, 1],
+      reservation: null,
       currentPosition: 1,
       turnStartedAt: T0,
     });
@@ -456,6 +481,7 @@ describe("onRejoin", () => {
       turnVersion: 4,
       lastContributorPosition: 1,
       participantPositions: [1],
+      reservation: null,
       currentPosition: null,
       turnStartedAt: null,
     });
@@ -468,6 +494,7 @@ describe("onRejoin", () => {
       turnVersion: 4,
       lastContributorPosition: A,
       participantPositions: [3],
+      reservation: null,
       currentPosition: 3,
       turnStartedAt: T0,
     });
@@ -582,6 +609,10 @@ describe("canSkip", () => {
 
   it("is false while the story waits", () => {
     expect(canSkip(waiting())).toBe(false);
+  });
+
+  it("is false when the holder is alone and wrote last", () => {
+    expect(canSkip(bHolds({ participantPositions: [B], lastContributorPosition: B }))).toBe(false);
   });
 
   it("matches skip: no_one_to_skip_to exactly when canSkip is false", () => {

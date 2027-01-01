@@ -13,15 +13,18 @@ import type { TurnState } from "../../shared/turnOrder";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import {
   myStoryRowSchema,
+  nameInStoryRowSchema,
   openingRowSchema,
   participantRowSchema,
   passageRowSchema,
   storyPassageRowSchema,
   storyRowSchema,
   storyWriterRowSchema,
+  type NameInStoryRow,
   type OpeningRow,
   type ParticipantRow,
   type StoryRow,
+  type PassageRow,
 } from "./rows";
 import type {
   AddParticipantInput,
@@ -34,32 +37,32 @@ import type {
   NewDisplayName,
   NewParticipant,
   RejoinStoryInput,
+  NamedPassage,
 } from "./typeSchemas";
+import {
+  carryNameFromStory,
+  changeDefaultName,
+  heldNameKey,
+  nameIsFree,
+  shownName,
+} from "./displayNameRepo";
 import { insertStoryLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
-import { findUserByDisplayNameKey } from "./userRepo";
 
 /** The two D1 methods the repo uses, so a test can hand it a stand-in. */
 export type Db = Pick<D1Database, "prepare" | "batch">;
 
 /**
- * `id_taken`: the story ID is already stored. `name_taken`: another user holds the display name.
- * `refused`: the creator was suspended or deleted since they were read.
+ * `id_taken`: the story ID is already stored. `refused`: the creator was suspended or deleted since
+ * they were read.
  */
-export type CreateStoryResult = "created" | "id_taken" | "name_taken" | "refused";
-
-/** `refused`: the story moved on or is full. `name_taken`: another user holds the display name. */
-export type AddParticipantResult = "saved" | "refused" | "name_taken";
+export type CreateStoryResult = "created" | "id_taken" | "refused";
 
 const STORY_COLUMNS = `id, created_at AS createdAt, current_position AS currentPosition,
   turn_started_at AS turnStartedAt, turn_version AS turnVersion,
   last_contributor_position AS lastContributorPosition`;
 
-// A deleted user has no name. Every query that joins `users` for one takes it from here.
-function shownName(users: string): string {
-  return `CASE WHEN ${users}.deleted_at IS NULL THEN ${users}.display_name ELSE 'Deleted user' END`;
-}
-
-const PARTICIPANT_COLUMNS = `p.id, ${shownName("u")} AS displayName, p.position,
+const PARTICIPANT_COLUMNS = `p.id, ${shownName("p", "u")} AS displayName,
+  ${heldNameKey("p", "u")} AS displayNameKey, p.position,
   p.user_id AS userId, p.left_at AS leftAt, p.last_read_passage_id AS lastReadPassageId`;
 
 /** The story and its participants from one snapshot, or null for an unknown ID. */
@@ -72,7 +75,10 @@ export async function loadStory(db: Db, storyId: string): Promise<LoadedStory | 
   );
 }
 
-/** As `loadStory`, plus the passages oldest first, all from one snapshot. */
+/**
+ * As `loadStory`, plus the passages oldest first, all from one snapshot. Each passage has the name
+ * its author has in this story.
+ */
 export async function loadStoryWithPassages(
   db: Db,
   storyId: string,
@@ -82,8 +88,7 @@ export async function loadStoryWithPassages(
     selectParticipants(db, storyId),
     db
       .prepare(
-        `SELECT p.id, p.author_id AS authorId, ${shownName("u")} AS authorName,
-           u.deleted_at IS NOT NULL AS authorDeleted,
+        `SELECT p.id, p.author_id AS authorId, u.deleted_at IS NOT NULL AS authorDeleted,
            ${readerText("p")} AS text, ${isRemoved("p")} AS removed,
            p.starts_paragraph AS startsParagraph, p.created_at AS createdAt
          FROM passages p JOIN users u ON u.id = p.author_id
@@ -96,10 +101,40 @@ export async function loadStoryWithPassages(
     rowsAt(results, 0, z.array(storyRowSchema)),
     rowsAt(results, 1, z.array(participantRowSchema)),
   );
+  if (loaded === null) {
+    return null;
+  }
 
-  return loaded === null
-    ? null
-    : { loaded, passages: rowsAt(results, 2, z.array(passageRowSchema)) };
+  const passages = rowsAt(results, 2, z.array(passageRowSchema)).map((passage) =>
+    withAuthorName(passage, loaded.participants),
+  );
+
+  return { loaded, passages };
+}
+
+function withAuthorName(
+  passage: PassageRow,
+  participants: readonly ParticipantRow[],
+): NamedPassage {
+  const author = participantOfUser(participants, passage.authorId);
+  if (author === undefined) {
+    throw new Error(`The author of passage ${passage.id} never joined its story`);
+  }
+
+  return { ...passage, authorName: author.displayName };
+}
+
+/**
+ * The participant a user is in the story: the one who has not left, else the one that joined last.
+ * A merge can leave a user with more than one. Positions only grow, so the highest joined last.
+ */
+export function participantOfUser(
+  participants: readonly ParticipantRow[],
+  userId: string,
+): ParticipantRow | undefined {
+  const rows = participants.filter((p) => p.userId === userId);
+
+  return rows.find((p) => p.leftAt === null) ?? rows.at(-1);
 }
 
 // The guarded writes of a new story, passage or participant test this, so that a request that read
@@ -135,7 +170,7 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
       .bind(userId, userId),
     db
       .prepare(
-        `SELECT p.story_id AS storyId, ${shownName("u")} AS displayName, p.position
+        `SELECT p.story_id AS storyId, ${shownName("p", "u")} AS displayName, p.position
          FROM participants p JOIN users u ON u.id = p.user_id
          WHERE p.left_at IS NULL AND p.story_id IN (${STORIES_OF_USER})
          ORDER BY p.story_id, p.position`,
@@ -164,9 +199,8 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
 }
 
 /**
- * Inserts a story with its creator, their legal document acceptance and the opening passage, and
- * gives the creator's user their display name when `displayName` is set. Nothing is written for
- * `id_taken`, so the caller retries with a new ID, or for `name_taken`.
+ * Inserts a story with its creator, under the name they have in it, their legal document acceptance
+ * and the opening passage. Nothing is written for `id_taken`, so the caller retries with a new ID.
  */
 export async function createStory(db: Db, input: CreateStoryInput): Promise<CreateStoryResult> {
   const { storyId, now, state, creator, displayName, opening, legalDocumentAcceptance } = input;
@@ -188,8 +222,8 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
           state.lastContributorPosition,
           creator.userId,
         ),
-      insertParticipant(db, storyId, state.turnVersion, creator, now),
-      takeDisplayName(db, storyId, creator, displayName),
+      insertParticipant(db, storyId, state.turnVersion, creator, displayName, now),
+      ...carryNameFromStory(db, creator, displayName),
       insertStoryLegalDocumentAcceptance(
         db,
         legalDocumentAcceptance,
@@ -206,14 +240,10 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
     written = changesAt(results, 0);
   } catch (error) {
     // The batch is atomic, so a failed one leaves nothing behind. If the ID is already stored,
-    // the story insert collided; if another user holds the name, the name update did. Any other
-    // failure is not ours to swallow. Asking the database avoids depending on the wording of the
-    // driver's constraint error.
+    // the story insert collided. Any other failure is not ours to swallow. Asking the database
+    // avoids depending on the wording of the driver's constraint error.
     if (await storyExists(db, storyId)) {
       return "id_taken";
-    }
-    if (await isHeldByAnotherUser(db, displayName, creator.userId)) {
-      return "name_taken";
     }
     throw error;
   }
@@ -266,40 +296,61 @@ export async function saveTurn(
 }
 
 /**
- * Adds a participant with their legal document acceptance, gives their user the display name when
- * `displayName` is set, and saves the turn state their join produced. `refused` when the story
- * moved on or already has MAX_PARTICIPANTS; nothing is written then, so the route tells the two
- * apart.
+ * Adds a participant, under the name they have in the story, with their legal document acceptance,
+ * and saves the turn state their join produced. False when the story moved on, already has
+ * MAX_PARTICIPANTS or has somebody else with the name; nothing is written then, so the route tells
+ * them apart.
  */
-export async function addParticipant(
-  db: Db,
-  input: AddParticipantInput,
-): Promise<AddParticipantResult> {
+export async function addParticipant(db: Db, input: AddParticipantInput): Promise<boolean> {
   const { storyId, loadedVersion, next, participant, displayName, joinedAt } = input;
   const { legalDocumentAcceptance } = input;
 
-  try {
-    const results = await db.batch([
-      insertParticipant(db, storyId, loadedVersion, participant, joinedAt),
-      takeDisplayName(db, storyId, participant, displayName),
-      insertStoryLegalDocumentAcceptance(
-        db,
-        legalDocumentAcceptance,
-        participant.id,
-        loadedVersion,
-      ),
-      // The insert can refuse alone (a full story), and the turn must not move without a joiner.
-      updateTurn(db, storyId, loadedVersion, next, participant.id),
-    ]);
+  const results = await db.batch([
+    insertParticipant(db, storyId, loadedVersion, participant, displayName, joinedAt),
+    ...carryNameFromStory(db, participant, displayName),
+    insertStoryLegalDocumentAcceptance(db, legalDocumentAcceptance, participant.id, loadedVersion),
+    // The insert can refuse alone (a full story), and the turn must not move without a joiner.
+    updateTurn(db, storyId, loadedVersion, next, participant.id),
+  ]);
 
-    return changesAt(results, results.length - 1) === 1 ? "saved" : "refused";
-  } catch (error) {
-    // The batch is atomic, so a failed one leaves nothing behind. See `createStory`.
-    if (await isHeldByAnotherUser(db, displayName, participant.userId)) {
-      return "name_taken";
-    }
-    throw error;
-  }
+  return changesAt(results, results.length - 1) === 1;
+}
+
+/**
+ * Changes a user's default name and, for `all_stories`, their name in every story where nobody else
+ * has it, the ones they left included. False when the user is suspended, deleted or gone; nothing
+ * is written then.
+ */
+export async function renameUser(
+  db: Db,
+  userId: string,
+  displayName: NewDisplayName,
+): Promise<boolean> {
+  const results = await db.batch(
+    changeDefaultName(db, userId, displayName, USER_MAY_WRITE, userId),
+  );
+
+  return changesAt(results, results.length - 1) === 1;
+}
+
+/** Every story a user has joined, the newest first, with their name there and its opening. */
+export async function loadNamesInStories(db: Db, userId: string): Promise<NameInStoryRow[]> {
+  const result = await db
+    .prepare(
+      `SELECT p.story_id AS storyId, s.turn_version AS turnVersion,
+         ${shownName("p", "u")} AS displayName, ${heldNameKey("p", "u")} AS displayNameKey,
+         o.author_id AS openingAuthorId, ${readerText("o")} AS opening,
+         ${isRemoved("o")} AS openingRemoved
+       FROM participants p JOIN users u ON u.id = p.user_id
+         JOIN stories s ON s.id = p.story_id
+         JOIN passages o ON o.story_id = p.story_id AND o.seq = 1
+       WHERE p.user_id = ?
+       GROUP BY p.story_id ORDER BY MAX(p.joined_at) DESC, p.story_id`,
+    )
+    .bind(userId)
+    .all();
+
+  return z.array(nameInStoryRowSchema).parse(result.results);
 }
 
 /**
@@ -463,21 +514,23 @@ function selectParticipants(db: Db, storyId: string): D1PreparedStatement {
 
 // Inserts only while the story is still at `loadedVersion` and has room. The version guard already
 // serialises joins (each bumps it); the count is a second defence that holds even for a caller
-// with a current version.
+// with a current version. The name is tested here because a rename doesn't bump the version.
 function insertParticipant(
   db: Db,
   storyId: string,
   loadedVersion: number,
   participant: NewParticipant,
+  { displayName, displayNameKey }: NewDisplayName,
   joinedAt: number,
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO participants (id, story_id, position, user_id, joined_at)
-       SELECT ?, ?, ?, ?, ?
+      `INSERT INTO participants
+         (id, story_id, position, user_id, joined_at, display_name, display_name_key)
+       SELECT ?, ?, ?, ?, ?, ?, ?
        WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
          AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?
-         AND ${USER_MAY_WRITE}`,
+         AND ${nameIsFree("?")} AND ${USER_MAY_WRITE}`,
     )
     .bind(
       participant.id,
@@ -485,55 +538,17 @@ function insertParticipant(
       participant.position,
       participant.userId,
       joinedAt,
+      displayName,
+      displayNameKey,
       storyId,
       loadedVersion,
       storyId,
       MAX_PARTICIPANTS,
-      participant.userId,
-    );
-}
-
-// Gives the participant's user their display name, once the participant row exists. A null name,
-// or a user who already has one, changes nothing, so the batch has the same shape either way. The
-// unique index on the key fails the whole batch when another user holds the name.
-function takeDisplayName(
-  db: Db,
-  storyId: string,
-  participant: NewParticipant,
-  displayName: NewDisplayName | null,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE users SET display_name = ?, display_name_key = ?
-       WHERE id = ? AND display_name IS NULL
-         AND EXISTS (SELECT 1 FROM participants WHERE id = ? AND story_id = ?)`,
-    )
-    .bind(
-      displayName?.displayName ?? null,
-      displayName?.displayNameKey ?? null,
-      participant.userId,
-      participant.id,
       storyId,
+      participant.userId,
+      displayNameKey,
+      participant.userId,
     );
-}
-
-/**
- * Whether a user other than `userId` holds `displayName`. The user who already holds it is not
- * counted: two overlapping requests from one unnamed user both send the name, and the first to
- * write gives it to them. `userId` is null for a requester who has no user yet.
- */
-export async function isHeldByAnotherUser(
-  db: Db,
-  displayName: NewDisplayName | null,
-  userId: string | null,
-): Promise<boolean> {
-  if (displayName === null) {
-    return false;
-  }
-
-  const holder = await findUserByDisplayNameKey(db, displayName.displayNameKey);
-
-  return holder !== null && holder.id !== userId;
 }
 
 // Moves the last read passage of `toId` forward to that of `fromId`. A null `toId` matches no row.

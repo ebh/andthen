@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newStoryState } from "../../shared/turnOrder";
 import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { insertUser } from "../testing/users";
+import { displayNameInput, insertUser } from "../testing/users";
 import { createReport, findReportablePassage } from "./reportRepo";
 import { createStory } from "./storyRepo";
 
@@ -29,7 +29,7 @@ describe("reportRepo", () => {
       now: 1,
       state: newStoryState(),
       creator: { id: `p-${storyId}`, position: 0, userId: "author" },
-      displayName: null,
+      displayName: displayNameInput("Author"),
       opening: { id: `o-${storyId}`, text: "Once." },
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("author", storyId, 1),
     });

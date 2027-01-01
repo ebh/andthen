@@ -8,7 +8,7 @@ export type JoinRefusal = "already_joined" | "name_taken" | "story_full";
 
 export interface JoinFacts {
   alreadyJoined: boolean;
-  nameHeld: boolean;
+  nameTaken: boolean;
   activeWriterCount: number;
 }
 
@@ -61,39 +61,48 @@ export function validateDisplayName(raw: string): ValidationResult {
   return validateLength(raw, MAX_DISPLAY_NAME_LENGTH);
 }
 
-/** What a request's display name means for the user making it. `value` is null for no change. */
-export type DisplayNameChoice =
-  | { ok: true; value: { displayName: string; displayNameKey: string } | null }
-  | { ok: false; reason: "invalid_display_name" | "bad_request" };
-
-/**
- * Decides what a request's display name means. A user has one name in every story, so a user with
- * none must send a valid one, and a user with one must not send any: sending one would read as a
- * rename, which rewrites their name on every old passage. `current` is the user's name, or null.
- */
-export function chooseDisplayName(
-  requested: string | undefined,
-  current: string | null,
-): DisplayNameChoice {
-  if (current !== null) {
-    return requested === undefined
-      ? { ok: true, value: null }
-      : { ok: false, reason: "bad_request" };
-  }
-
-  const name = validateDisplayName(requested ?? "");
-  if (!name.ok) {
-    return { ok: false, reason: "invalid_display_name" };
-  }
-
-  return {
-    ok: true,
-    value: { displayName: name.value, displayNameKey: displayNameKey(name.value) },
-  };
+export interface DisplayNameWithKey {
+  displayName: string;
+  displayNameKey: string;
 }
 
 /**
- * The key that makes display names unique across users, ignoring case.
+ * The name a user starts or joins a story under: the one the request asks for, else `defaultName`,
+ * which is null for a user who has none. Null when that leaves no valid name.
+ */
+export function chooseDisplayName(
+  requested: string | undefined,
+  defaultName: string | null,
+): DisplayNameWithKey | null {
+  const name = validateDisplayName(requested ?? defaultName ?? "");
+
+  return name.ok ? { displayName: name.value, displayNameKey: displayNameKey(name.value) } : null;
+}
+
+/**
+ * `name` with the lowest number from 2 up after it that `isFree` takes, cut to fit
+ * MAX_DISPLAY_NAME_LENGTH.
+ */
+export function numberedDisplayName(
+  name: string,
+  isFree: (displayNameKey: string) => boolean,
+  number = 2,
+): DisplayNameWithKey {
+  const suffix = ` ${number.toString()}`;
+  const start = Array.from(graphemes.segment(name), ({ segment }) => segment)
+    .slice(0, MAX_DISPLAY_NAME_LENGTH - suffix.length)
+    .join("")
+    .trimEnd();
+  const displayName = `${start}${suffix}`;
+  const key = displayNameKey(displayName);
+
+  return isFree(key)
+    ? { displayName, displayNameKey: key }
+    : numberedDisplayName(name, isFree, number + 1);
+}
+
+/**
+ * The key that tells two display names apart in one story, ignoring case.
  *
  * NFKC folds look-alike forms (composed vs decomposed accents, full-width letters).
  * Uppercasing before lowercasing folds characters with no single-letter lowercase pair,
@@ -115,13 +124,13 @@ export function normaliseStoryId(raw: string): string | null {
  */
 export function joinRefusalBeforeWrite({
   alreadyJoined,
-  nameHeld,
+  nameTaken,
   activeWriterCount,
 }: JoinFacts): JoinRefusal | null {
   if (alreadyJoined) {
     return "already_joined";
   }
-  if (nameHeld) {
+  if (nameTaken) {
     return "name_taken";
   }
   if (activeWriterCount >= MAX_PARTICIPANTS) {

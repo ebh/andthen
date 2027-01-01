@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseDisplayName,
   displayNameKey,
+  numberedDisplayName,
   joinRefusalBeforeWrite,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_PARTICIPANTS,
@@ -166,41 +167,52 @@ describe("displayNameKey", () => {
 });
 
 describe("chooseDisplayName", () => {
-  it("takes a valid name from a user who has none, with its key", () => {
-    expect(chooseDisplayName("  Ana  ", null)).toEqual({
-      ok: true,
-      value: { displayName: "Ana", displayNameKey: displayNameKey("Ana") },
-    });
-  });
-
-  it("keys a name the way displayNameKey does, ignoring case", () => {
-    expect(chooseDisplayName("ANA", null)).toEqual({
-      ok: true,
-      value: { displayName: "ANA", displayNameKey: displayNameKey("ana") },
+  it.each([
+    ["the trimmed name asked for", "  Ana  ", null, "Ana"],
+    ["the name asked for over the default name", "Anna", "Ana", "Anna"],
+    ["the default name when none is asked for", undefined, "Ana", "Ana"],
+  ])("takes %s, with its key", (_case, requested, defaultName, displayName) => {
+    expect(chooseDisplayName(requested, defaultName)).toEqual({
+      displayName,
+      displayNameKey: displayNameKey(displayName),
     });
   });
 
   it.each([
-    ["no name", undefined],
-    ["a blank name", "   "],
-    ["a name over the limit", "x".repeat(MAX_DISPLAY_NAME_LENGTH + 1)],
-  ])("refuses %s from a user who has none", (_case, requested) => {
-    expect(chooseDisplayName(requested, null)).toEqual({
-      ok: false,
-      reason: "invalid_display_name",
+    ["no name from a user with no default name", undefined, null],
+    ["a blank name, whatever the default name", "   ", "Ana"],
+    ["a name over the limit", "x".repeat(MAX_DISPLAY_NAME_LENGTH + 1), "Ana"],
+  ])("refuses %s", (_case, requested, defaultName) => {
+    expect(chooseDisplayName(requested, defaultName)).toBeNull();
+  });
+});
+
+function taking(...taken: string[]): (key: string) => boolean {
+  return (key) => !taken.includes(key);
+}
+
+describe("numberedDisplayName", () => {
+  it.each([
+    ["the number 2 first", "Ben", taking("ben"), "Ben 2"],
+    ["the next number free", "Ben", taking("ben", "ben 2", "ben 3"), "Ben 4"],
+    [
+      "a name cut to fit",
+      "x".repeat(MAX_DISPLAY_NAME_LENGTH),
+      taking(),
+      `${"x".repeat(MAX_DISPLAY_NAME_LENGTH - 2)} 2`,
+    ],
+    [
+      "a name cut between characters, with no space left over",
+      `${"👩‍👩‍👧".repeat(MAX_DISPLAY_NAME_LENGTH - 3)} xx`,
+      taking(),
+      `${"👩‍👩‍👧".repeat(MAX_DISPLAY_NAME_LENGTH - 3)} 2`,
+    ],
+  ])("gives %s", (_case, name, isFree, displayName) => {
+    expect(numberedDisplayName(name, isFree)).toEqual({
+      displayName,
+      displayNameKey: displayNameKey(displayName),
     });
   });
-
-  it("changes nothing when a user who has a name sends none", () => {
-    expect(chooseDisplayName(undefined, "Ana")).toEqual({ ok: true, value: null });
-  });
-
-  it.each(["Ana", "Ben", "", "   "])(
-    "refuses any name (%j) from a user who has one, because it would read as a rename",
-    (requested) => {
-      expect(chooseDisplayName(requested, "Ana")).toEqual({ ok: false, reason: "bad_request" });
-    },
-  );
 });
 
 describe("normaliseStoryId", () => {
@@ -224,19 +236,19 @@ describe("normaliseStoryId", () => {
 });
 
 describe("joinRefusalBeforeWrite", () => {
-  const FREE = { alreadyJoined: false, nameHeld: false, activeWriterCount: 0 };
+  const FREE = { alreadyJoined: false, nameTaken: false, activeWriterCount: 0 };
   const ROOM_LEFT = MAX_PARTICIPANTS - 1;
 
   it.each([
     ["nothing wrong", FREE, null],
     ["one place left", { ...FREE, activeWriterCount: ROOM_LEFT }, null],
     ["already joined", { ...FREE, alreadyJoined: true }, "already_joined"],
-    ["name held", { ...FREE, nameHeld: true }, "name_taken"],
+    ["name taken", { ...FREE, nameTaken: true }, "name_taken"],
     ["story full", { ...FREE, activeWriterCount: MAX_PARTICIPANTS }, "story_full"],
     ["over the cap", { ...FREE, activeWriterCount: MAX_PARTICIPANTS + 1 }, "story_full"],
     [
-      "already joined and name held",
-      { ...FREE, alreadyJoined: true, nameHeld: true },
+      "already joined and name taken",
+      { ...FREE, alreadyJoined: true, nameTaken: true },
       "already_joined",
     ],
     [
@@ -245,13 +257,13 @@ describe("joinRefusalBeforeWrite", () => {
       "already_joined",
     ],
     [
-      "name held and story full",
-      { ...FREE, nameHeld: true, activeWriterCount: MAX_PARTICIPANTS },
+      "name taken and story full",
+      { ...FREE, nameTaken: true, activeWriterCount: MAX_PARTICIPANTS },
       "name_taken",
     ],
     [
       "all three",
-      { alreadyJoined: true, nameHeld: true, activeWriterCount: MAX_PARTICIPANTS },
+      { alreadyJoined: true, nameTaken: true, activeWriterCount: MAX_PARTICIPANTS },
       "already_joined",
     ],
   ])("with %s answers %s", (_case, facts, expected) => {

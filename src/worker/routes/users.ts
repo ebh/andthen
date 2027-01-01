@@ -3,8 +3,10 @@ import { Hono } from "hono";
 import {
   createLegalDocumentAcceptanceRequestSchema,
   emptyRequestSchema,
+  renameRequestSchema,
   type CreateLegalDocumentAcceptanceResponse,
   type MeResponse,
+  type RenameResponse,
 } from "../../shared/api";
 import {
   isCurrentPerUserLegalDocument,
@@ -16,15 +18,20 @@ import {
   loadPerUserLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
 } from "../db/legalDocumentAcceptanceRepo";
+import { renameUser } from "../db/storyRepo";
 import * as userRepo from "../db/userRepo";
+import type { ContentFilter } from "../contentFilter/contentFilter";
 import type { UserRow } from "../db/rows";
 import type { ClerkUserDeleter } from "../http/clerkUsers";
 import { expireBrowserToken, hashClerkUserId } from "../http/cookies";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
+import { requireAllowedText } from "../stories/allowedText";
 import { eraseRequester } from "../stories/eraseRequester";
 import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
+import { requireDisplayName, settleNamesInStories } from "../stories/storyRequest";
 import { leaveEveryStory } from "../stories/suspend";
+import { requireNotSuspended } from "../stories/suspension";
 import {
   findDeviceUser,
   findSession,
@@ -37,6 +44,8 @@ import {
 
 export type UserDeps = MeDeps &
   LeaveDeps & {
+    /** The content filter for this request's bindings. */
+    contentFilter: (env: Env) => ContentFilter;
     /** The deleter for this request's bindings, or null when they can't delete a Clerk user. */
     clerkUserDeleter: (env: Env) => ClerkUserDeleter | null;
   };
@@ -57,6 +66,30 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
       holdsData: me !== null || (await findSession(c, deps)) !== null,
       suggestionConsent: me !== null && me.suggestionConsentAt !== null,
     };
+
+    return c.json(response);
+  });
+
+  routes.patch("/api/users/me", async (c) => {
+    const body = await parseJsonBody(c, renameRequestSchema);
+    await requireNotSuspended(c, deps);
+    const me = await requireMe(c, deps);
+    const displayName = requireDisplayName(me, {
+      displayName: body.displayName,
+      useDisplayNameIn:
+        body.useDisplayNameIn === "all_stories" ? "all_stories" : "this_and_future_stories",
+    });
+    await requireAllowedText(deps.contentFilter(c.env), "display_name", displayName.displayName);
+
+    if (!(await renameUser(c.env.DB, me.id, displayName))) {
+      // Suspended, deleted or merged into an account since they were read.
+      await requireNotSuspended(c, deps);
+      throw new ApiError("not_found");
+    }
+    const response: RenameResponse =
+      displayName.useDisplayNameIn === "all_stories"
+        ? await settleNamesInStories(c, me.id, displayName)
+        : { renamedStoryCount: 0, storiesWithNameTaken: [] };
 
     return c.json(response);
   });

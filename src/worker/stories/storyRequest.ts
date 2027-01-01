@@ -1,23 +1,77 @@
+import type { JoinRequest, RenameResponse, StoryWithNameTaken } from "../../shared/api";
 import { chooseDisplayName, normaliseStoryId } from "../../shared/validation";
-import type { ParticipantRow, UserRow } from "../db/rows";
-import { loadOpening, loadStory } from "../db/storyRepo";
+import type { NameInStoryRow, ParticipantRow, UserRow } from "../db/rows";
+import { loadNamesInStories, loadOpening, loadStory, participantOfUser } from "../db/storyRepo";
 import type { LoadedStory, NewDisplayName } from "../db/typeSchemas";
 import { ApiError, LeftStoryError, type AppContext } from "../http/http";
+import { refreshRoom } from "../http/live";
 import { resolveMe, type MeDeps } from "../http/me";
 import { missingStoryLegalDocumentAcceptances } from "./legalDocumentAcceptance";
 
-// What the request's display name means for `known`, the requesting user as read without creating
-// one, which depends on whether they already have a name.
-export function chooseDisplayNameFor(
-  known: UserRow | null,
-  requested: string | undefined,
-): NewDisplayName | null {
-  const choice = chooseDisplayName(requested, known?.displayName ?? null);
-  if (!choice.ok) {
-    throw new ApiError(choice.reason);
+type NameRequest = Pick<JoinRequest, "displayName" | "useDisplayNameIn">;
+
+// The name the user has in the story they are starting or joining.
+export function requireDisplayName(
+  user: UserRow,
+  { displayName, useDisplayNameIn = "this_story" }: NameRequest,
+): NewDisplayName {
+  const chosen = chooseDisplayName(displayName, user.displayName);
+  if (chosen === null) {
+    throw new ApiError("invalid_display_name");
   }
 
-  return choice.value;
+  return { ...chosen, useDisplayNameIn };
+}
+
+/**
+ * The stories where a user kept their old name when they took `displayName` in all of them, and how
+ * many show the new one. Tells the open pages of each, as a name also stands beside old passages.
+ */
+export async function settleNamesInStories(
+  c: AppContext,
+  userId: string,
+  { displayNameKey }: NewDisplayName,
+): Promise<RenameResponse> {
+  const stories = await loadNamesInStories(c.env.DB, userId);
+  const renamed = stories.filter((story) => story.displayNameKey === displayNameKey);
+  for (const { storyId, turnVersion } of renamed) {
+    refreshRoom(c, storyId, turnVersion);
+  }
+
+  return {
+    renamedStoryCount: renamed.length,
+    storiesWithNameTaken: stories
+      .filter((story) => story.displayNameKey !== displayNameKey)
+      .map((story) => toStoryWithNameTaken(story, userId)),
+  };
+}
+
+function toStoryWithNameTaken(
+  { storyId, displayName, opening, openingAuthorId, openingRemoved }: NameInStoryRow,
+  userId: string,
+): StoryWithNameTaken {
+  return {
+    storyId,
+    displayName,
+    opening,
+    openingAuthorId,
+    openingIsMine: openingAuthorId === userId,
+    ...(openingRemoved && { openingRemoved }),
+  };
+}
+
+// What a create or a join answers about the user's other stories, when they take the name too.
+export async function storiesWithNameTaken(
+  c: AppContext,
+  userId: string,
+  displayName: NewDisplayName,
+): Promise<Pick<RenameResponse, "storiesWithNameTaken"> | null> {
+  if (displayName.useDisplayNameIn !== "all_stories") {
+    return null;
+  }
+  const settled = await settleNamesInStories(c, userId, displayName);
+
+  return { storiesWithNameTaken: settled.storiesWithNameTaken };
 }
 
 // An ID that can't be a story ID is an unknown story.
@@ -75,8 +129,7 @@ export async function requireParticipant(
   return me;
 }
 
-// The requesting user's participant row: the one who has not left, else the one that joined last.
-// Positions only grow, so the highest position joined last.
+// The participant the requesting user is in the story, or has been.
 export async function findParticipant(
   c: AppContext,
   deps: MeDeps,
@@ -87,7 +140,5 @@ export async function findParticipant(
     return undefined;
   }
 
-  const rows = loaded.participants.filter((p) => p.userId === me.id);
-
-  return rows.find((p) => p.leftAt === null) ?? rows.at(-1);
+  return participantOfUser(loaded.participants, me.id);
 }

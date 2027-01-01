@@ -10,14 +10,8 @@ import { newStoryState } from "../../shared/turnOrder";
 import { validatePassage } from "../../shared/validation";
 import { STORY_ID_ATTEMPTS } from "../config";
 import type { ContentFilter } from "../contentFilter/contentFilter";
-import {
-  createStory,
-  isHeldByAnotherUser,
-  loadMyStories,
-  loadStoryWithPassages,
-  type Db,
-} from "../db/storyRepo";
-import type { CreateStoryInput, NewDisplayName } from "../db/typeSchemas";
+import { createStory, loadMyStories, loadStoryWithPassages, type Db } from "../db/storyRepo";
+import type { CreateStoryInput } from "../db/typeSchemas";
 import { ApiError, NotParticipantError, parseJsonBody, parseQuery } from "../http/http";
 import { newId } from "../ids";
 import { requireAllowedText } from "../stories/allowedText";
@@ -32,7 +26,12 @@ import {
 import { buildStoryView, openingAndWriters } from "../stories/storyView";
 import { requireNotSuspended } from "../stories/suspension";
 import { summariseMyStories } from "../stories/storySummaries";
-import { chooseDisplayNameFor, parseStoryId, requireParticipant } from "../stories/storyRequest";
+import {
+  parseStoryId,
+  requireDisplayName,
+  requireParticipant,
+  storiesWithNameTaken,
+} from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
 
 export interface StoryDeps extends MeDeps {
@@ -54,17 +53,16 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     await requireNotSuspended(c, deps);
     const user = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
-    const displayName = chooseDisplayNameFor(user, body.displayName);
+    const displayName = requireDisplayName(user, body);
     const opening = validatePassage(body.opening);
     if (!opening.ok) {
       throw new ApiError("invalid_passage");
     }
     const filter = deps.contentFilter(c.env);
     await requireAllowedText(filter, "opening", opening.value);
-    if (displayName !== null) {
+    if (body.displayName !== undefined) {
       await requireAllowedText(filter, "display_name", displayName.displayName);
     }
-    await requireFreeDisplayName(c.env.DB, displayName, user.id);
 
     const now = deps.now();
     const creator = { id: newId(), position: 0, userId: user.id };
@@ -85,7 +83,10 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       await requireNotSuspended(c, deps);
       throw new ApiError("legal_document_acceptance_missing");
     }
-    const response: CreateStoryResponse = { storyId };
+    const response: CreateStoryResponse = {
+      storyId,
+      ...(await storiesWithNameTaken(c, user.id, displayName)),
+    };
 
     c.header("Location", `/api/stories/${storyId}`);
 
@@ -147,23 +148,9 @@ async function createUnderFreeId(
   if (result === "created") {
     return storyId;
   }
-  if (result === "name_taken") {
-    throw new ApiError("name_taken");
-  }
   if (result === "refused") {
     return null;
   }
 
   return createUnderFreeId(db, newStoryId, attemptsLeft - 1, input);
-}
-
-// The friendly path; the write itself still refuses a name that another request took in between.
-async function requireFreeDisplayName(
-  db: Db,
-  displayName: NewDisplayName | null,
-  userId: string | null,
-): Promise<void> {
-  if (await isHeldByAnotherUser(db, displayName, userId)) {
-    throw new ApiError("name_taken");
-  }
 }

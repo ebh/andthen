@@ -57,14 +57,15 @@ export interface Browser {
   get: (path: string, options?: GetOptions) => Promise<Response>;
   post: (path: string, body?: unknown, options?: RequestOptions) => Promise<Response>;
   put: (path: string, body?: unknown, options?: RequestOptions) => Promise<Response>;
+  patch: (path: string, body?: unknown, options?: RequestOptions) => Promise<Response>;
   delete: (path: string, body?: unknown, options?: RequestOptions) => Promise<Response>;
   /** Sent as `Authorization: Bearer` on every request while set; null sends none. */
   sessionToken: string | null;
   /** Sent as `X-Device-Token` on every request while set; null sends none. */
   deviceToken: string | null;
   /**
-   * The display name the helpers (`createStory`, `joinStory`) sent for this browser's user. A user
-   * has one name in every story, so the helpers send a name only while this is null.
+   * The display name the helpers (`createStory`, `joinStory`) sent first for this browser's user,
+   * which became their default name. The helpers send a name only while this is null.
    */
   displayName: string | null;
   /**
@@ -205,6 +206,7 @@ export function createBrowser(app: TestApp, env: Env, origin = "http://localhost
     get: (path, options = {}) => send(path, { headers: options.headers ?? {} }, options),
     post: sendWithBody("POST"),
     put: sendWithBody("PUT"),
+    patch: sendWithBody("PATCH"),
     delete: sendWithBody("DELETE"),
   };
 
@@ -242,10 +244,11 @@ export function createPhone(app: TestApp, env: Env, deviceToken = newDeviceToken
       return response;
     };
 
-  const { get, post, put, delete: del } = phone;
+  const { get, post, put, patch, delete: del } = phone;
   phone.get = withoutCookies(get);
   phone.post = withoutCookies((path, body, options) => post(path, body, noOrigin(options)));
   phone.put = withoutCookies((path, body, options) => put(path, body, noOrigin(options)));
+  phone.patch = withoutCookies((path, body, options) => patch(path, body, noOrigin(options)));
   phone.delete = withoutCookies((path, body, options) => del(path, body, noOrigin(options)));
 
   return phone;
@@ -266,9 +269,8 @@ export function newDeviceToken(): string {
 let writerCount = 0;
 
 /**
- * A display name no earlier call returned, starting with `first`. A display name is unique across
- * users, and the tests in one file share a database, so a test must not reuse a name another test
- * gave a user.
+ * A display name no earlier call returned, starting with `first`, so that two writers a test puts in
+ * one story never clash by accident.
  */
 export function newDisplayName(first = "Writer"): string {
   writerCount += 1;
@@ -342,7 +344,7 @@ export async function joinStory(
   return participantId;
 }
 
-// A user who already has a name must send none, so the name goes out only on a browser's first request.
+// The name goes out only on a browser's first request. The later ones use the default name.
 function nameToSend(browser: Browser, displayName: string): string | undefined {
   return browser.displayName === null ? displayName : undefined;
 }

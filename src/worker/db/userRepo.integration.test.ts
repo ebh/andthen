@@ -13,14 +13,13 @@ import { createStory } from "./storyRepo";
 import {
   createAnonymousUser,
   findUserByBrowserTokenHash,
-  findUserByDisplayNameKey,
   findUserById,
   mergeUserInto,
   saveSuggestionConsent,
 } from "./userRepo";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { insertBlock } from "../testing/blocks";
-import { insertUser } from "../testing/users";
+import { displayNameInput, insertUser } from "../testing/users";
 
 describe("userRepo", () => {
   let testEnv: TestEnv;
@@ -97,15 +96,14 @@ describe("userRepo", () => {
   }
 
   describe("mergeUserInto", () => {
-    it("moves the passages and keeps the account user's name, freeing the device user's", async () => {
+    it("moves the passages and keeps the account user's default name", async () => {
       await userWhoStarted(db, "m1-account", "m1a01", "Mia");
       const device = await userWhoStarted(db, "m1-device", "m1d01", "Max");
 
       await mergeUserInto(db, device, "m1-account");
 
       expect(await authorsOf(db, "m1d01")).toEqual(["m1-account"]);
-      expect((await findUserByDisplayNameKey(db, "mia"))?.id).toBe("m1-account");
-      expect(await findUserByDisplayNameKey(db, "max")).toBeNull();
+      expect((await findUserById(db, "m1-account"))?.displayName).toBe("Mia");
     });
 
     it("gives the account user the device user's name when it has none", async () => {
@@ -114,13 +112,61 @@ describe("userRepo", () => {
 
       await mergeUserInto(db, device, "m2-account");
 
-      expect((await findUserByDisplayNameKey(db, "nia"))?.id).toBe("m2-account");
+      expect((await findUserById(db, "m2-account"))?.displayName).toBe("Nia");
+    });
+
+    // Pins that putting two users together renames nobody: each story goes on showing the name it
+    // showed, and where both users had joined, the name of the one still writing there.
+    it("keeps the name each story shows, and gives a user one name in a story both had joined", async () => {
+      await insertUser(db, "mn-account", "Ada");
+      const device = await userWhoStarted(db, "mn-device", "mnd01", "Ben");
+      await userWhoStarted(db, "mn-host", "mnh01", "Cal");
+      await userWhoStarted(db, "mn-host-2", "mnh02", "Cal");
+      const join = (id: string, storyId: string, leftAt: number | null, name: string | null) =>
+        db
+          .prepare(
+            `INSERT INTO participants
+               (id, story_id, position, user_id, joined_at, left_at, display_name, display_name_key)
+             VALUES (?, ?, ?, ?, 2, ?, ?, ?)`,
+          )
+          .bind(
+            `${storyId}-${id}`,
+            storyId,
+            id === "mn-device" ? 2 : 1,
+            id,
+            leftAt,
+            name,
+            name?.toLowerCase() ?? null,
+          )
+          .run();
+      // In the first the account still writes. Its row has no name, as the previous Worker wrote it.
+      await join("mn-account", "mnh01", null, null);
+      await join("mn-device", "mnh01", 3, "Benji");
+      // In the second the device still writes.
+      await join("mn-account", "mnh02", 3, "Ada L");
+      await join("mn-device", "mnh02", null, "Ben K");
+
+      expect(await mergeUserInto(db, device, "mn-account")).toBe(true);
+
+      const names = await db
+        .prepare(
+          `SELECT id, display_name AS name, display_name_key AS key FROM participants
+           WHERE user_id = 'mn-account' ORDER BY id`,
+        )
+        .all();
+      expect(names.results).toEqual([
+        { id: "mnh01-mn-account", name: "Ada", key: "ada" },
+        { id: "mnh01-mn-device", name: "Ada", key: "ada" },
+        { id: "mnh02-mn-account", name: "Ben K", key: "ben k" },
+        { id: "mnh02-mn-device", name: "Ben K", key: "ben k" },
+        { id: "p-mn-device", name: "Ben", key: "ben" },
+      ]);
     });
 
     it("keeps the legal document acceptances of both users", async () => {
       await insertUser(db, "m5-account");
-      const device = await userWhoStarted(db, "m5-device", "m5d01", null);
-      await userWhoStarted(db, "m5-other", "m5a01", null);
+      const device = await userWhoStarted(db, "m5-device", "m5d01", "Lou");
+      await userWhoStarted(db, "m5-other", "m5a01", "Ola");
       const give = (userId: string, id: string, storyId: string | null) =>
         saveLegalDocumentAcceptance(db, {
           id,
@@ -188,15 +234,14 @@ describe("userRepo", () => {
       expect(await mergeUserInto(db, device, "m3-account")).toBe(false);
 
       expect(await authorsOf(db, "m3d01")).toEqual(["m3-account"]);
-      expect((await findUserByDisplayNameKey(db, "oli"))?.id).toBe("m3-account");
-      expect(await findUserByDisplayNameKey(db, "pat")).toBeNull();
+      expect((await findUserById(db, "m3-account"))?.displayName).toBe("Oli");
     });
 
     // A join or start can name the device user after the route read it. Merging the stale row
     // would delete the user and its new name with it, and leave the account user with no name.
     it("refuses a device user named after it was read, and merges once it is read again", async () => {
       await insertUser(db, "m4-account");
-      const stale = await userWhoStarted(db, "m4-device", "m4d01", null);
+      const stale = await userWhoStarted(db, "m4-device", "m4d01", "Pat");
       await saveLegalDocumentAcceptance(db, {
         id: "m4-acceptance",
         userId: "m4-device",
@@ -213,7 +258,7 @@ describe("userRepo", () => {
       expect(await mergeUserInto(db, stale, "m4-account")).toBe(false);
       expect(await authorsOf(db, "m4d01")).toEqual(["m4-device"]);
       expect(await loadPerUserLegalDocumentAcceptances(db, "m4-device")).toHaveLength(1);
-      expect((await findUserByDisplayNameKey(db, "quin"))?.id).toBe("m4-device");
+      expect((await findUserById(db, "m4-device"))?.displayName).toBe("Quin");
 
       const fresh = await userOf(db, "m4-device");
       expect(await mergeUserInto(db, fresh, "m4-account")).toBe(true);
@@ -222,7 +267,7 @@ describe("userRepo", () => {
       expect(await loadPerUserLegalDocumentAcceptances(db, "m4-account")).toEqual([
         { legalDocumentId: "terms-of-service", version: 1 },
       ]);
-      expect((await findUserByDisplayNameKey(db, "quin"))?.id).toBe("m4-account");
+      expect((await findUserById(db, "m4-account"))?.displayName).toBe("Quin");
     });
 
     it("moves the merged-away user's reports, and drops one of a passage both reported", async () => {
@@ -397,7 +442,7 @@ async function userWhoStarted(
   db: Env["DB"],
   id: string,
   storyId: string,
-  name: string | null,
+  name: string,
 ): Promise<UserRow> {
   await insertUser(db, id);
   await createStory(db, {
@@ -405,7 +450,7 @@ async function userWhoStarted(
     now: 1,
     state: newStoryState(),
     creator: { id: `p-${id}`, position: 0, userId: id },
-    displayName: name === null ? null : { displayName: name, displayNameKey: name.toLowerCase() },
+    displayName: displayNameInput(name),
     opening: { id: `o-${id}`, text: "Once." },
     legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(id, storyId, 1),
   });

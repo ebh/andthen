@@ -38,7 +38,7 @@ import { signSessionToken } from "../testing/sessionToken";
 import { createFakePushSender } from "../testing/fakePushSender";
 import { putPushSubscription } from "../testing/pushSubscriptions";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { userIdOf } from "../testing/users";
+import { displayNameInput, userIdOf } from "../testing/users";
 
 const ORIGIN = "http://localhost";
 const ME = "/api/users/me";
@@ -154,7 +154,7 @@ describe("DELETE /api/users/me", () => {
           now: clock.now,
           state: newStoryState(),
           creator: { id: newId(), position: 0, userId },
-          displayName: null,
+          displayName: displayNameInput("Ana"),
           opening: { id: newId(), text: "Once upon a time." },
           legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(
             userId,

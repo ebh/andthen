@@ -6,16 +6,18 @@ import {
   addParticipant,
   appendPassage,
   createStory,
-  isHeldByAnotherUser,
   leaveStory,
+  loadNamesInStories,
   loadStory,
+  loadStoryWithPassages,
+  renameUser,
   saveLastReadPassage,
   type Db,
 } from "./storyRepo";
 import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
-import { findUserByDisplayNameKey } from "./userRepo";
+import { findUserById } from "./userRepo";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { insertUser } from "../testing/users";
+import { displayNameInput, insertUser } from "../testing/users";
 
 describe("storyRepo", () => {
   let testEnv: TestEnv;
@@ -66,7 +68,7 @@ describe("storyRepo", () => {
       now: 1,
       state: newStoryState(),
       creator,
-      displayName: { displayName: "Ana", displayNameKey: "ana" },
+      displayName: displayNameInput("Ana"),
       opening: { id: "c0", text: "Once." },
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("u0", "lv001", 1),
     });
@@ -112,105 +114,164 @@ describe("storyRepo", () => {
     });
   });
 
-  describe("a display name another user holds", () => {
-    const state = newStoryState();
-
-    it("makes createStory answer name_taken and write no story", async () => {
-      await insertUser(testEnv.env.DB, "nt-holder", "Taken");
-      await insertUser(testEnv.env.DB, "nt-creator");
-
-      const result = await createStory(testEnv.env.DB, {
-        storyId: "nt001",
-        now: 1,
-        state,
-        creator: { id: "nt-p0", position: 0, userId: "nt-creator" },
-        displayName: { displayName: "TAKEN", displayNameKey: "taken" },
-        opening: { id: "nt-o0", text: "Once." },
-        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("nt-creator", "nt001", 1),
-      });
-
-      expect(result).toBe("name_taken");
-      expect(await loadStory(testEnv.env.DB, "nt001")).toBeNull();
-    });
-
-    it("makes addParticipant answer name_taken and add no participant", async () => {
-      await insertUser(testEnv.env.DB, "aj-ana");
-      await insertUser(testEnv.env.DB, "aj-ben");
-      await insertUser(testEnv.env.DB, "aj-holder", "Cal");
-      await createStory(testEnv.env.DB, {
-        storyId: "aj001",
-        now: 1,
-        state,
-        creator: { id: "aj-p0", position: 0, userId: "aj-ana" },
-        displayName: { displayName: "Dee", displayNameKey: "dee" },
-        opening: { id: "aj-o0", text: "Once." },
-        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("aj-ana", "aj001", 1),
-      });
-
-      const result = await addParticipant(testEnv.env.DB, {
-        storyId: "aj001",
-        loadedVersion: 0,
-        next: { ...state, turnVersion: 1 },
-        participant: { id: "aj-p1", position: 1, userId: "aj-ben" },
-        displayName: { displayName: "cal", displayNameKey: "cal" },
-        joinedAt: 2,
-        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("aj-ben", "aj001", 2),
-      });
-
-      expect(result).toBe("name_taken");
-      const loaded = await loadStory(testEnv.env.DB, "aj001");
-      expect(loaded?.participants.map(({ id }) => id)).toEqual(["aj-p0"]);
-      expect(loaded?.state.turnVersion).toBe(0);
-    });
-
-    // Two overlapping requests from one unnamed user both send a name. The first names the user;
-    // without this the second would be refused with name_taken against the user making it.
-    it("does not count the requesting user as another holder", async () => {
+  describe("names", () => {
+    it("takes a name once in a story, a leaver's included, and frees it nowhere else", async () => {
       const db = testEnv.env.DB;
-      await insertUser(db, "self-holder", "Mine");
-      const mine = { displayName: "MINE", displayNameKey: "mine" };
+      await storyBy(db, "nm001");
+      await storyBy(db, "nm002", "Cal");
+      await insertUser(db, "nm-ben");
+      await insertUser(db, "nm-late");
+      expect(await add(db, "nm001", "nm-ben", displayNameInput("Ben"))).toBe(true);
+      await db.prepare("UPDATE participants SET left_at = 9 WHERE id = 'nm001-p1'").run();
 
-      expect(await isHeldByAnotherUser(db, mine, "self-holder")).toBe(false);
-      expect(await isHeldByAnotherUser(db, mine, "someone-else")).toBe(true);
-      expect(await isHeldByAnotherUser(db, mine, null)).toBe(true);
-      expect(await isHeldByAnotherUser(db, null, null)).toBe(false);
+      expect(await add(db, "nm001", "nm-late", displayNameInput("BEN"))).toBe(false);
+      expect(await add(db, "nm002", "nm-late", displayNameInput("BEN"))).toBe(true);
+
+      expect((await namesIn(db, "nm001")).writers).toEqual(["Ana", "Ben"]);
+      expect((await loadStory(db, "nm001"))?.state.turnVersion).toBe(1);
+      expect((await findUserById(db, "nm-late"))?.displayName).toBe("BEN");
     });
 
-    it("lets a user who already holds the name join with it, and keeps the name", async () => {
+    // The previous Worker adds participants with no name of their own while a deploy goes out.
+    it("shows and holds the default name of a row with none, and keeps it there after a change of default", async () => {
       const db = testEnv.env.DB;
-      await insertUser(db, "sj-ana");
-      await insertUser(db, "sj-ben", "Sjben");
-      await createStory(db, {
-        storyId: "sj001",
-        now: 1,
-        state,
-        creator: { id: "sj-p0", position: 0, userId: "sj-ana" },
-        displayName: { displayName: "Sjana", displayNameKey: "sjana" },
-        opening: { id: "sj-o0", text: "Once." },
-        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("sj-ana", "sj001", 1),
-      });
+      await storyBy(db, "nm003");
+      await insertUser(db, "nm-old", "Old");
+      await insertUser(db, "nm-other");
+      await db
+        .prepare(
+          `INSERT INTO participants (id, story_id, position, user_id, joined_at)
+           VALUES ('nm003-p1', 'nm003', 1, 'nm-old', 2)`,
+        )
+        .run();
+      expect((await namesIn(db, "nm003")).writers).toEqual(["Ana", "Old"]);
+      expect(await add(db, "nm003", "nm-other", displayNameInput("old"))).toBe(false);
 
-      const result = await addParticipant(db, {
-        storyId: "sj001",
-        loadedVersion: 0,
-        next: { ...state, turnVersion: 1 },
-        participant: { id: "sj-p1", position: 1, userId: "sj-ben" },
-        displayName: { displayName: "Sjben", displayNameKey: "sjben" },
-        joinedAt: 2,
-        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("sj-ben", "sj001", 2),
-      });
+      const renamed = await renameUser(
+        db,
+        "nm-old",
+        displayNameInput("New", "this_and_future_stories"),
+      );
 
-      expect(result).toBe("saved");
-      expect(await findUserByDisplayNameKey(db, "sjben")).toEqual({
-        id: "sj-ben",
-        displayName: "Sjben",
-        displayNameKey: "sjben",
-        suspendedAt: null,
-        suggestionConsentAt: null,
-      });
+      expect(renamed).toBe(true);
+      expect((await namesIn(db, "nm003")).writers).toEqual(["Ana", "Old"]);
+      expect((await findUserById(db, "nm-old"))?.displayName).toBe("New");
+    });
+
+    it("renames a user in each story where the name is free, beside what they wrote", async () => {
+      const db = testEnv.env.DB;
+      const ana = await storyBy(db, "nm004", "Ana");
+      await storyBy(db, "nm005", "Tom");
+      await add(db, "nm005", ana, displayNameInput("Annie"));
+
+      expect(await renameUser(db, ana, displayNameInput("Tom", "all_stories"))).toBe(true);
+
+      expect(await namesIn(db, "nm004")).toEqual({ writers: ["Tom"], authors: ["Tom"] });
+      expect((await namesIn(db, "nm005")).writers).toEqual(["Tom", "Annie"]);
+      expect(await loadNamesInStories(db, ana)).toEqual([
+        {
+          storyId: "nm005",
+          turnVersion: 1,
+          displayName: "Annie",
+          displayNameKey: "annie",
+          openingAuthorId: "nm005-ana",
+          opening: "Once in nm005.",
+          openingRemoved: false,
+        },
+        {
+          storyId: "nm004",
+          turnVersion: 0,
+          displayName: "Tom",
+          displayNameKey: "tom",
+          openingAuthorId: ana,
+          opening: "Once in nm004.",
+          openingRemoved: false,
+        },
+      ]);
+      // A change of capitals is not a clash with oneself.
+      await renameUser(db, ana, displayNameInput("TOM", "all_stories"));
+      expect((await namesIn(db, "nm004")).writers).toEqual(["TOM"]);
+    });
+
+    // A join that is refused must leave every other story, and the default name, as they were.
+    it("carries a name from a join to the other stories, and only once the join is written", async () => {
+      const db = testEnv.env.DB;
+      const ana = await storyBy(db, "nm006", "Ana");
+      await storyBy(db, "nm007", "Ana");
+      const everywhere = displayNameInput("Ana", "all_stories");
+
+      expect(await add(db, "nm007", ana, everywhere)).toBe(false);
+      await renameUser(db, ana, displayNameInput("Zoe", "this_and_future_stories"));
+      expect(await add(db, "nm007", ana, displayNameInput("Ana", "all_stories"))).toBe(false);
+      expect((await findUserById(db, ana))?.displayName).toBe("Zoe");
+
+      expect(await add(db, "nm007", ana, displayNameInput("Kit", "all_stories"))).toBe(true);
+      expect((await namesIn(db, "nm006")).writers).toEqual(["Kit"]);
+      expect((await findUserById(db, ana))?.displayName).toBe("Kit");
+    });
+
+    it("renames nobody who is suspended", async () => {
+      const db = testEnv.env.DB;
+      const ana = await storyBy(db, "nm008");
+      await db.prepare("UPDATE users SET suspended_at = 1 WHERE id = ?").bind(ana).run();
+
+      expect(await renameUser(db, ana, displayNameInput("Tom", "all_stories"))).toBe(false);
+
+      expect((await namesIn(db, "nm008")).writers).toEqual(["Ana"]);
+      expect((await findUserById(db, ana))?.displayName).toBe("Ana");
     });
   });
 });
+
+// A story by a user of its own, called `name`.
+async function storyBy(db: D1Database, storyId: string, name = "Ana"): Promise<string> {
+  const userId = `${storyId}-ana`;
+  await insertUser(db, userId);
+  await createStory(db, {
+    storyId,
+    now: 1,
+    state: newStoryState(),
+    creator: { id: `${storyId}-p0`, position: 0, userId },
+    displayName: displayNameInput(name),
+    opening: { id: `${storyId}-o0`, text: `Once in ${storyId}.` },
+    legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(userId, storyId, 1),
+  });
+
+  return userId;
+}
+
+// Adds a writer with no check first, so that only the repo's own test of the name can refuse them.
+async function add(
+  db: D1Database,
+  storyId: string,
+  userId: string,
+  displayName: ReturnType<typeof displayNameInput>,
+): Promise<boolean> {
+  const loaded = await loadStory(db, storyId);
+  if (loaded === null) {
+    throw new Error("story missing");
+  }
+  const { nextPosition, state } = loaded;
+
+  return addParticipant(db, {
+    storyId,
+    loadedVersion: state.turnVersion,
+    next: { ...state, turnVersion: state.turnVersion + 1 },
+    participant: { id: `${storyId}-p${String(nextPosition)}`, position: nextPosition, userId },
+    displayName,
+    joinedAt: 1 + nextPosition,
+    legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(userId, storyId, 2),
+  });
+}
+
+async function namesIn(db: D1Database, storyId: string) {
+  const found = await loadStoryWithPassages(db, storyId);
+
+  return {
+    writers: found?.loaded.participants.map(({ displayName }) => displayName),
+    authors: found?.passages.map(({ authorName }) => authorName),
+  };
+}
 
 // Ana wrote the opening of `storyId`; `${storyId}-p1` is a second participant.
 async function twoParticipants(db: D1Database, storyId: string, leftAt: number | null) {
@@ -221,7 +282,7 @@ async function twoParticipants(db: D1Database, storyId: string, leftAt: number |
     now: 1,
     state: newStoryState(),
     creator: { id: `${storyId}-p0`, position: 0, userId: `${storyId}-ana` },
-    displayName: null,
+    displayName: displayNameInput("Ana"),
     opening: { id: `${storyId}-o0`, text: "Once." },
     legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(`${storyId}-ana`, storyId, 1),
   });

@@ -18,30 +18,70 @@ export const storyIdSchema = z.string().refine((id) => normaliseStoryId(id) === 
 
 const copyrightTermsVersionSchema = z.number().int().positive();
 
+/** Where a name given in one story is used from now on. Passages already written show it too. */
+export const useDisplayNameInSchema = z.enum([
+  "this_story",
+  "this_and_future_stories",
+  "all_stories",
+]);
+export type UseDisplayNameIn = z.infer<typeof useDisplayNameInSchema>;
+
 /**
- * `displayName` is the user's one name across stories: required while the user has none (see
- * `GET /api/users/me`) and refused once they have one. `copyrightTermsVersion` is the version of the
- * copyright terms the user accepts for this story by sending the request.
+ * `displayName` is the user's name in this story. It is required while they have no default name
+ * (see `GET /api/users/me`), and then becomes their default name. Left out, the default name is
+ * used. `useDisplayNameIn` is for someone who has one, and `this_story` when left out.
+ * `copyrightTermsVersion` is the version of the copyright terms the user accepts for this story by
+ * sending the request.
  */
 export const createStoryRequestSchema = z.object({
   copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
+  useDisplayNameIn: useDisplayNameInSchema.optional(),
   opening: z.string(),
 });
 export type CreateStoryRequest = z.infer<typeof createStoryRequestSchema>;
 
-export const createStoryResponseSchema = z.object({ storyId: storyIdSchema });
+/**
+ * A story where a user kept their old name, `displayName`, because somebody else there has the new
+ * one. The rest is as in `storySummarySchema`.
+ */
+export const storyWithNameTakenSchema = z.object({
+  storyId: storyIdSchema,
+  displayName: z.string(),
+  opening: z.string(),
+  openingAuthorId: idSchema,
+  openingIsMine: z.boolean(),
+  openingRemoved: z.boolean().optional(),
+});
+export type StoryWithNameTaken = z.infer<typeof storyWithNameTakenSchema>;
+
+/** `storiesWithNameTaken` comes only with `all_stories`. */
+export const createStoryResponseSchema = z.object({
+  storyId: storyIdSchema,
+  storiesWithNameTaken: z.array(storyWithNameTakenSchema).optional(),
+});
 export type CreateStoryResponse = z.infer<typeof createStoryResponseSchema>;
 
-/** Both fields follow the same rules as in `createStoryRequestSchema`. */
+/**
+ * The fields follow the same rules as in `createStoryRequestSchema`. A `displayName` somebody else
+ * in the story has is `name_taken`. Left out, a default name that is taken gets a number after it,
+ * because a client from before names belonged to stories has no way to ask for another.
+ */
 export const joinRequestSchema = z.object({
   copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
+  useDisplayNameIn: useDisplayNameInSchema.optional(),
 });
 export type JoinRequest = z.infer<typeof joinRequestSchema>;
 
-/** The new participant's ID: the `me` the story view will report for this browser. */
-export const joinResponseSchema = z.object({ participantId: idSchema });
+/**
+ * The new participant's ID: the `me` the story view will report for this browser.
+ * `storiesWithNameTaken` comes only with `all_stories`.
+ */
+export const joinResponseSchema = z.object({
+  participantId: idSchema,
+  storiesWithNameTaken: z.array(storyWithNameTakenSchema).optional(),
+});
 export type JoinResponse = z.infer<typeof joinResponseSchema>;
 
 /**
@@ -149,8 +189,8 @@ export type CreateLegalDocumentAcceptanceResponse = z.infer<
 >;
 
 /**
- * The requesting user, as `GET /api/users/me` reports them. `displayName` is null until they have
- * one. `missingLegalDocumentAcceptances` lists the legal document versions they still have to
+ * The requesting user, as `GET /api/users/me` reports them. `displayName` is their default name,
+ * null until they have one. `missingLegalDocumentAcceptances` lists the legal document versions they still have to
  * accept. The Worker always sends it, but the schema leaves it optional so that a level-3 response
  * from before it existed still parses (`docs/api.md`, "Versioning").
  */
@@ -166,6 +206,20 @@ export const meResponseSchema = z.object({
   suggestionConsent: z.boolean().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
+
+/** The body of `PATCH /api/users/me`: a new default name, and whether stories they are in take it. */
+export const renameRequestSchema = z.object({
+  displayName: z.string(),
+  useDisplayNameIn: z.enum(["future_stories", "all_stories"]),
+});
+export type RenameRequest = z.infer<typeof renameRequestSchema>;
+
+/** `renamedStoryCount` counts the stories that now show the new name, ones they left included. */
+export const renameResponseSchema = z.object({
+  renamedStoryCount: z.number().int().nonnegative(),
+  storiesWithNameTaken: z.array(storyWithNameTakenSchema),
+});
+export type RenameResponse = z.infer<typeof renameResponseSchema>;
 
 /** `blockedUserId` is the ID a passage's `authorId` holds, so a client can match authors to blocks. */
 export const blockUserRequestSchema = z.object({ blockedUserId: idSchema });

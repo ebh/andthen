@@ -52,10 +52,18 @@ export const participantsTableSchema = z
       description:
         "The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.",
     }),
+    displayName: z.string().nullable().meta({
+      description:
+        "Name shown beside the participant's passages in this story. Null once the user deletes their data, and for a row written before names belonged to stories, which shows the user's default name.",
+    }),
+    displayNameKey: z.string().nullable().meta({
+      description:
+        "The display name trimmed, NFKC-normalised and case-folded; no other user in the story has the same. Null when the display name is.",
+    }),
   })
   .meta({
     description:
-      "One row per user who joins a story. A leaver's row stays, so the story keeps its turn order and the user keeps their place if they rejoin. After a merge, a user can also hold a left row in a story they are in.",
+      "One row per user who joins a story. A leaver's row stays, so the story keeps its turn order and the user keeps their place if they rejoin. After a merge, a user can also hold a left row in a story they are in; both rows then have one name.",
   });
 
 export const passagesTableSchema = z
@@ -103,11 +111,11 @@ export const usersTableSchema = z
     }),
     displayName: z.string().nullable().meta({
       description:
-        "Name shown beside the user's passages in every story; null until the user starts or joins a story.",
+        "The user's default name, filled in when they start or join a story; null until they first do. Users may share one.",
     }),
     displayNameKey: z.string().nullable().meta({
       description:
-        "The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.",
+        "The default name trimmed, NFKC-normalised and case-folded. Null exactly when the default name is.",
     }),
     createdAt: countSchema.meta({ description: "When the user was created, in epoch ms." }),
     suspendedAt: countSchema.nullable().meta({
@@ -125,7 +133,7 @@ export const usersTableSchema = z
   })
   .meta({
     description:
-      "One row per user, found by the hash of its device token or by its Clerk user ID. Passages, participants and push subscriptions belong to a user, and so does the display name.",
+      "One row per user, found by the hash of its device token or by its Clerk user ID. Passages, participants and push subscriptions belong to a user, and so does the default name.",
   });
 
 export const pushSubscriptionsTableSchema = z

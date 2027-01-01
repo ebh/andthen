@@ -21,6 +21,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder who has given suggestion consent. The body is ignored. See "Suggestions".                                          |
 | `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                                               |
 | `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing. `holdsData` says `DELETE` has work.                 |
+| `PATCH /api/users/me`                                    | 200 `RenameResponse`                  | Any user; 404 when the caller is none. Changes the default name, and stories if asked. See "Display names".                    |
 | `DELETE /api/users/me`                                   | 204                                   | Anyone, and a caller who is no user gets 204 too. Safe to repeat. See "Deleting data".                                         |
 | `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                                   |
 | `POST /api/users/me/legal-document-acceptances`          | 201 `{legalDocumentAcceptanceId}`     | Anyone. Creates the user. See "Legal document acceptances".                                                                    |
@@ -75,7 +76,7 @@ Two answers look like mistakes and are not:
 - **A malformed body is 400 even for a story that doesn't exist,** because the body is parsed before the story is looked up.
 - **A story that waits answers a passage that names the current turn with 403 `not_your_turn` and a skip with 409 `stale_turn`.** Nobody holds the turn, so the writer has none; the skipper's page showed a turn that is gone.
 
-Two answers tell a stranger something, and both are accepted. An unknown story is 404 and one you aren't in is 403, so a story's existence can be probed ("Accepted risks" in `docs/deployment.md`). `name_taken` says that a display name is in use.
+Two answers tell a stranger something, and both are accepted. An unknown story is 404 and one you aren't in is 403, so a story's existence can be probed ("Accepted risks" in `docs/deployment.md`). `name_taken` tells someone with the invite link that a writer of that name is in the story, or was.
 
 ## Identity
 
@@ -102,7 +103,7 @@ A request is identified in one of three ways, tried in this order. The first tha
 - **The account has no user yet:** the device user becomes the account user and loses its device token.
 - **The account already has a user:** the device user merges into it, in two steps.
   1. In each story where both are writers, the device user's participant leaves, as any leave does, and hands its last read passage on if it is further. This comes first because a user may have only one active participant in a story.
-  2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own display name if it has one, a block that would be a repeat or would point at itself is dropped, and the account user's suggestion consent, given or not, is the one that stays. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key. If either user is suspended, both are first suspended and taken out of every story.
+  2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own default name if it has one, each story keeps the name its participant has there, a block that would be a repeat or would point at itself is dropped, and the account user's suggestion consent, given or not, is the one that stays. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key. If either user is suspended, both are first suspended and taken out of every story.
 - **It gives up with 409 `stale_turn`** when other writes keep getting in first. The client tries once more.
 
 ## Deleting data
@@ -191,7 +192,12 @@ The server hides nothing. It lists the caller's blocks, and the client matches e
 
 ## Display names
 
-A user sends `displayName` with their first story or join, and never again. Sending one later is 400 `bad_request`, because a rename would rewrite the name on every old passage. `GET /api/users/me` says whether they have one.
+A display name belongs to one story and stands beside every passage its writer has there, old ones too. `GET /api/users/me` gives the default name, which a client fills in for the next story.
+
+- **A start or a join sends the `displayName` it showed the person.** A user with no default name must send one, and it becomes their default. `useDisplayNameIn` says where else a returning user's name goes, and is this story only when left out.
+- **A join with no `displayName` is never `name_taken`.** A store app from before names belonged to stories sends none and can't ask for another, so a default name that is taken gets a number after it, in that story only.
+- **A leaver holds their name in the story,** because their passages still show it. A deleted user's is free.
+- **A name taken in some stories is not an error when it goes to all of them.** Those stories keep the old name, and `storiesWithNameTaken` lists them.
 
 ## Content filter
 
@@ -244,6 +250,6 @@ A write or a timeout that hands someone the turn sends "Your turn" to every brow
 
 - **A write that touches the turn is atomic and takes effect only while the story is still at the `turn_version` the route loaded.** One that lost a race changes nothing and answers 409 `stale_turn`, or `story_full` or `name_taken` when that is why.
 - **Insert the new row before updating the story,** so both statements test the same unchanged version.
-- **Any change to participants or passages that the turn depends on must bump the version.** Membership and free places are checked against the loaded story. A display name belongs to no story, so only its unique index stops two people taking one name at once: the batch fails whole and answers 409 `name_taken`.
+- **Any change to participants or passages that the turn depends on must bump the version.** Membership and free places are checked against the loaded story. A rename doesn't bump it, because no turn depends on a name. So each write that gives a name tests in its own SQL that nobody else in the story has it.
 - **Two writes sit outside this guard.** Saving the last read passage only moves it forward, and the turn doesn't depend on it. A merge (`mergeUserInto`) tests the device user's name instead, although it can change the last contributor, so a write that loaded the story before the merge can undo that ([#547](https://github.com/ebh/andthen/issues/547)). A write by the device user that a merge has just deleted saves nothing and answers 500 ([#175](https://github.com/ebh/andthen/issues/175)).
 - **To learn why a batch failed, ask the database again.** The wording of a constraint error differs between Miniflare and D1.

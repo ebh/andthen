@@ -13,7 +13,7 @@ const THEIR_PARTICIPANTS = "SELECT id FROM participants WHERE user_id = ?";
 
 /**
  * Empties a user in one batch: the text of their passages, everything that is theirs, and their
- * name and sign-in. `deletedClerkUser` is kept with it for a user with an account. False when the
+ * names and sign-in. `deletedClerkUser` is kept with it for a user with an account. False when the
  * user is still a writer in a story, or is gone, and nothing is written then. Repeating it keeps
  * the times of the first.
  */
@@ -47,7 +47,12 @@ export async function eraseUser(db: Db, erasure: Erasure): Promise<boolean> {
     run("DELETE FROM blocks WHERE (user_id = ? OR blocked_user_id = ?)", userId, userId),
     run("DELETE FROM legal_document_acceptances WHERE user_id = ?", userId),
     run(`DELETE FROM suggestion_requests WHERE participant_id IN (${THEIR_PARTICIPANTS})`, userId),
-    run("UPDATE participants SET last_read_passage_id = NULL WHERE user_id = ?", userId),
+    run(
+      `UPDATE participants SET last_read_passage_id = NULL, display_name = NULL,
+         display_name_key = NULL
+       WHERE user_id = ?`,
+      userId,
+    ),
     run(
       `UPDATE users SET display_name = NULL, display_name_key = NULL, clerk_user_id = NULL,
          browser_token_hash = NULL, suggestion_consent_at = NULL, suspended_at = NULL,

@@ -28,6 +28,17 @@ export const FAVICON_PATH = "public/favicon.ico";
 /** The composed icon the browser uses as its SVG tab icon. */
 export const SVG_ICON_PATH = "public/icon.svg";
 
+export const LINK_CARD_SOURCE_PATH = "assets/brand/link-card.svg";
+
+/** The picture in a link's preview, which the Worker names in a story page's `og:image`. */
+export const LINK_CARD_PATH = "public/link-card.png";
+
+/** The fonts the link card's words are set in, one file for each weight its SVG asks for. */
+export const LINK_CARD_FONTS: readonly string[] = [
+  "@expo-google-fonts/source-serif-4/400Regular/SourceSerif4_400Regular.ttf",
+  "@expo-google-fonts/source-serif-4/600SemiBold/SourceSerif4_600SemiBold.ttf",
+];
+
 /** Every PNG made from `assets/brand/icon-foreground.svg`. Each consumer is listed in `docs/assets.md`. */
 export const PNG_OUTPUTS: readonly IconOutput[] = [
   { path: "assets/generated/icon.png", size: 1024, background: true },
@@ -43,6 +54,7 @@ export const OUTPUT_PATHS: readonly string[] = [
   ...PNG_OUTPUTS.map((output) => output.path),
   SVG_ICON_PATH,
   FAVICON_PATH,
+  LINK_CARD_PATH,
 ];
 
 /** The glyph's SVG with a square of the brand colour behind it. */
@@ -51,9 +63,15 @@ export function withBackground(foregroundSvg: string): string {
   return foregroundSvg.replace(/<svg[^>]*>/, (open) => `${open}${square}`);
 }
 
-/** Draws the SVG at `size` pixels wide. The wasm module must be initialised first. */
-export function rasterise(svg: string, size: number): Raster {
-  const image = new Resvg(svg, { fitTo: { mode: "width", value: size } }).render();
+/**
+ * Draws the SVG at `size` pixels wide. The wasm module must be initialised first. Text is drawn only
+ * in the `fonts` given, never the computer's own, so that every computer draws the same pixels.
+ */
+export function rasterise(svg: string, size: number, fonts: Uint8Array[] = []): Raster {
+  const image = new Resvg(svg, {
+    fitTo: { mode: "width", value: size },
+    font: { fontBuffers: fonts, loadSystemFonts: false },
+  }).render();
   return { png: image.asPng(), width: image.width, height: image.height, pixels: image.pixels };
 }
 

@@ -5,12 +5,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   BACKGROUND_COLOUR,
   FAVICON_SIZE,
+  LINK_CARD_FONTS,
+  LINK_CARD_SOURCE_PATH,
   OUTPUT_PATHS,
   PNG_OUTPUTS,
   icoFromPng,
   opaquePng,
   rasterise,
   withBackground,
+  type Raster,
 } from "./icons.ts";
 
 const foreground = readRepoFile("assets/brand/icon-foreground.svg");
@@ -33,6 +36,48 @@ describe("the icon paths the app names", () => {
   ])("%s is one the script makes: %s", (_where, path) => {
     expect(OUTPUT_PATHS).toContain(path);
   });
+});
+
+// Nothing else looks at the picture: a font that fails to load draws no text and no error, and a chat
+// app that crops the card square would cut words off.
+describe("the link card", () => {
+  const WIDTH = 1200;
+  const HEIGHT = 630;
+  /** The columns left when the card is cropped to its centre square. */
+  const SQUARE = { from: (WIDTH - HEIGHT) / 2, to: (WIDTH + HEIGHT) / 2 };
+  const source = readRepoFile(LINK_CARD_SOURCE_PATH);
+  const fonts = LINK_CARD_FONTS.map((font) =>
+    readFileSync(fileURLToPath(import.meta.resolve(font))),
+  );
+
+  it("is the size a large preview asks for", () => {
+    const { width, height } = rasterise(source, WIDTH, fonts);
+
+    expect([width, height]).toEqual([WIDTH, HEIGHT]);
+  });
+
+  it("draws its words in the fonts", () => {
+    const withWords = inkedPixels(rasterise(source, WIDTH, fonts));
+    const withoutWords = inkedPixels(rasterise(source, WIDTH));
+
+    expect(withWords.length).toBeGreaterThan(withoutWords.length * 10);
+  });
+
+  it("keeps everything inside the centre square", () => {
+    const columns = inkedPixels(rasterise(source, WIDTH, fonts)).map((pixel) => pixel % WIDTH);
+
+    const outside = columns.filter((x) => x < SQUARE.from || x >= SQUARE.to);
+
+    expect(outside).toEqual([]);
+  });
+
+  /** The indexes of the pixels that differ from the background, which the corner shows. */
+  function inkedPixels({ pixels }: Raster): number[] {
+    const background = pixels.subarray(0, 3).join();
+    return Array.from({ length: pixels.length / 4 }, (_, index) => index).filter(
+      (index) => pixels.subarray(index * 4, index * 4 + 3).join() !== background,
+    );
+  }
 });
 
 describe("the icons the script makes", () => {

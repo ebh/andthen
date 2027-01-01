@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Source Serif 4">
+  <!-- The picture a story's link shows in a chat. Everything stays inside the centre 630 px square,
+       which is all that some chat apps keep. -->
+  <rect width="1200" height="630" fill="#1f5c4d"/>
+  <text x="329" y="270" font-size="100" font-weight="600" fill="#f6f1e7">And then…</text>
+  <!-- The writing cursor: the sentence is waiting for someone to carry it on. -->
+  <rect x="864" y="189" width="8" height="101" rx="4" fill="#93d3b9"/>
+  <g font-size="48" fill="#93d3b9" text-anchor="middle">
+    <text x="600" y="377">Write it together,</text>
+    <text x="600" y="439">one turn at a time.</text>
+  </g>
+</svg>

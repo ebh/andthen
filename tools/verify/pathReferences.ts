@@ -32,6 +32,7 @@ export const ALLOWED_PATHS: ReadonlyArray<{ path: string; reason: string }> = [
   { path: "public/icon*", reason: "Icons made by `pnpm install`; ignored by git." },
   { path: "public/favicon.ico", reason: "Made by `pnpm install`; ignored by git." },
   { path: "public/apple-touch-icon.png", reason: "Made by `pnpm install`; ignored by git." },
+  { path: "public/link-card.png", reason: "Made by `pnpm install`; ignored by git." },
   { path: "src/entry", reason: "`main` in package.json: Metro resolves the file extension." },
   { path: "assets/fonts", reason: "Where a custom font will go; documented before it exists." },
   { path: "assets/store", reason: "Where store listing art will go; documented before it exists." },

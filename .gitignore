@@ -9,6 +9,7 @@ public/icon.svg
 public/favicon.ico
 public/icon-*.png
 public/apple-touch-icon.png
+public/link-card.png
 .wrangler/
 .local/
 .dev.vars

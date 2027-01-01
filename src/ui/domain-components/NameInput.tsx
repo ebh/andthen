@@ -1,8 +1,9 @@
-import { useContext, useId, useRef, type ReactNode } from "react";
+import { useContext, useId, useRef, useState, type ReactNode } from "react";
 import { Form, Input, Label, Paragraph, YStack, isWeb } from "tamagui";
 
 import type { NameEntry } from "../../client/hooks/useNameEntry";
 import { nameHint } from "../../client/logic/userName";
+import { onNewHeight } from "../../client/services/onNewHeight";
 import { primaryButton } from "../shell/buttonStyles";
 import { PageFieldsContext } from "../shell/PageFieldsContext";
 import { bodyTextStyle, noteStyle } from "../shell/textStyles";
@@ -23,6 +24,7 @@ export function NameInput({ entry, onSubmit, submitting, below }: NameInputProps
   const hintId = useId();
   const page = useContext(PageFieldsContext);
   const block = useRef<unknown>(null);
+  const [resized] = useState(() => onNewHeight(page.changed));
   const { attachField, typed, type, problem, focusChanged } = entry;
   const hint = nameHint(typed);
 
@@ -43,7 +45,7 @@ export function NameInput({ entry, onSubmit, submitting, below }: NameInputProps
         w="100%"
         maxW="narrow"
         // A longer line under the field may have gone behind the keyboard.
-        onLayout={page.changed}
+        onLayout={resized}
       >
         <Label {...bodyTextStyle} htmlFor={nameId} fontWeight="600">
           Your name

@@ -211,7 +211,9 @@ describe("Story", () => {
     // The name is taken: the message beside the field has the sign-in, and the writer can try another.
     expect(screen.getByText("Already writing in this story?")).toBeInTheDocument();
     joining.finish(jsonResponse(409, { error: "name_taken" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/^That name is taken\./);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This story already has a writer called Sam. Pick another name, or sign in if that’s you.",
+    );
     expect(name).toHaveFocus();
     expect(name).toHaveValue("  Sam ");
     expect(screen.queryByText("Already writing in this story?")).not.toBeInTheDocument();
@@ -230,11 +232,11 @@ describe("Story", () => {
     expect(api.urls("story")).toHaveLength(2);
   });
 
-  // Pins the join form for a browser whose name is already known: the check can fail and be
-  // retried, a known name gets no field and goes out as no name, a name that went stale is
-  // reloaded, and a full story ends the attempts. Without it a user who lost their name could
-  // never join, or a full story would invite endless retries.
-  it("lets a writer with a name join, reloads a stale name, and stops at a full story", async () => {
+  // Pins the join form for someone whose name is filled in: the check can fail and be retried, the
+  // name gets a field only once somebody else here has it, and a full story ends the attempts.
+  // Without it two people of one name could not write together, or a full story would invite
+  // endless retries.
+  it("lets a writer with a name join, asks for another where it is taken, and stops at a full story", async () => {
     setSignedIn(true);
     const api = stubApi();
     api.queue("story", jsonResponse(403, NOT_PARTICIPANT));
@@ -242,9 +244,8 @@ describe("Story", () => {
       "me",
       jsonResponse(500, { error: "internal_error" }),
       jsonResponse(200, { displayName: "Ana" }),
-      jsonResponse(200, { displayName: null }),
     );
-    api.queue("join", jsonResponse(400, { error: "invalid_display_name" }));
+    api.queue("join", jsonResponse(409, { error: "name_taken" }));
     api.queue(
       "join",
       jsonResponse(500, { error: "internal_error" }),
@@ -262,16 +263,26 @@ describe("Story", () => {
     // Someone signed in is not asked to sign in.
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
 
-    // A known name needs no field, and goes out as no name.
+    // A known name needs no field.
     expect(await screen.findByText(/^You’ll join as/)).toHaveTextContent("You’ll join as Ana.");
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Agree and join" }));
 
-    // The server calls that name invalid, so the form has lost it elsewhere and asks again.
+    // Somebody else here has it, so the field comes with the name in it, and asks how far a new one goes.
     const name = await screen.findByLabelText("Your name");
-    expect(screen.getByRole("alert")).toHaveTextContent("Check your name and try again.");
-    expect(api.sent("join")[0]?.body).toBe(JSON.stringify({ copyrightTermsVersion: 1 }));
-    expect(api.sent("me")).toHaveLength(3);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This story already has a writer called Ana. Pick another name to use here.",
+    );
+    expect(name).toHaveFocus();
+    expect(name).toHaveValue("Ana");
+    expect(screen.queryByText(/^You’ll join as/)).not.toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Use the new name in" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "This story only" })).toBeChecked();
+    expect(api.sent("join")[0]?.body).toBe(
+      JSON.stringify({ displayName: "Ana", copyrightTermsVersion: 1 }),
+    );
+    await user.clear(name);
+    expect(screen.getByText("Add your name to join.")).toBeInTheDocument();
 
     // Anything else that goes wrong shows by the button, and the join can be tried again.
     await user.type(name, "Sam");
@@ -291,8 +302,54 @@ describe("Story", () => {
       "/new-story",
     );
     expect(api.sent("join")[1]?.body).toBe(
-      JSON.stringify({ displayName: "Sam", copyrightTermsVersion: 1 }),
+      JSON.stringify({
+        displayName: "Sam",
+        useDisplayNameIn: "this_story",
+        copyrightTermsVersion: 1,
+      }),
     );
+  });
+
+  // Pins that someone who takes a new name everywhere hears of the stories that could not take it. The
+  // story they have just joined shows nothing of it.
+  it("says which of the joiner's stories keep their old name, until that is closed", async () => {
+    const api = stubApi();
+    api.queue("story", jsonResponse(403, NOT_PARTICIPANT));
+    api.queue("me", jsonResponse(200, { displayName: "Ana" }));
+    const kept = {
+      storyId: "def34",
+      displayName: "Ana",
+      opening: "Once.",
+      openingAuthorId: "u9",
+      openingIsMine: false,
+    };
+    api.queue(
+      "join",
+      jsonResponse(409, { error: "name_taken" }),
+      jsonResponse(201, { participantId: ME, storiesWithNameTaken: [kept] }),
+    );
+    api.queue(
+      "story",
+      jsonResponse(
+        200,
+        storyView({ participants: [ME, OTHER], holderId: ME, lastWriterId: OTHER }),
+      ),
+    );
+    renderPage(<Story />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Agree and join" }));
+    const name = await screen.findByLabelText("Your name");
+    await user.clear(name);
+    await user.type(name, "Sam");
+    await user.click(screen.getByRole("radio", { name: "All my stories, past ones too" }));
+    await user.click(screen.getByRole("button", { name: "Agree and join" }));
+
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You still have your old name in one other story, because it already has a writer called Sam.",
+      ),
+    ).toBeInTheDocument();
   });
 
   // Pins what someone may see before they join: the opening, as plain text, and who is writing. A

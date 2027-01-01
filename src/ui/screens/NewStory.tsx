@@ -36,7 +36,7 @@ import { passageType } from "../../client/logic/passageFieldHeight";
 import { lengthAnnouncement } from "../../client/logic/passageLength";
 import { SIGN_IN_FROM_NEW_STORY } from "../../client/logic/signInPath";
 import { PAGE_EDGE, STORY_COLUMN } from "../../client/logic/storyLayout";
-import { nameRefusal } from "../../client/logic/userName";
+import { START_CHOICES, type NameRequest } from "../../client/logic/userName";
 import { SUSPENDED_MESSAGE } from "../../client/logic/support";
 import { lacksLegalDocumentAcceptance } from "../../client/logic/termsOfService";
 import { isSubmitChord } from "../../client/logic/submitChord";
@@ -80,7 +80,12 @@ export function NewStory() {
   const [sentHere, setSentHere] = useState(false);
   const sending = storyIsSending || sentHere;
   const { opening, setOpening, account } = useOpeningDraft(sentHere);
-  const name = useNameEntry(useUserName(onStoryStarted), isSignedIn === true);
+  const name = useNameEntry(useUserName(onStoryStarted), {
+    isSignedIn: isSignedIn === true,
+    choices: START_CHOICES,
+    // Set when the page that sent the name had closed before the answer came.
+    refusedEarlier: failure,
+  });
   const [nameAsked, setNameAsked] = useState(false);
   const field = useRef<unknown>(null);
   const notice = useRef<TamaguiElement>(null);
@@ -93,7 +98,7 @@ export function NewStory() {
     nameReady: name.ready,
     nameAsked,
   };
-  const asksName = nameAsked && name.step !== "known";
+  const asksName = (nameAsked && name.step !== "known") || name.isChanging;
   // Kept through any change to the page: nothing on it can get past a suspension.
   const suspended = isSuspensionRefusal(failure);
   // Said with the button that accepts them, once there is an opening for it to start a story with.
@@ -105,12 +110,9 @@ export function NewStory() {
   const warnsOfAnEarlierTry = earlier === "unanswered" && startProblem(failure, earlier) !== null;
   const crowded = useIsDockCrowded(warnsOfAnEarlierTry);
   const summaryInPage = offersTerms && crowded;
-  // Set when the page that sent the name had closed before the answer came.
-  const refusedName = failure === null ? null : nameRefusal(failure, isSignedIn === true);
-  if (refusedName !== null && !nameAsked) {
+  if (name.problem !== null && !nameAsked) {
     setNameAsked(true);
   }
-  const nameProblem = asksName ? (refusedName?.problem ?? null) : null;
 
   // The opening can change from another tab or account while the refusal of it stands.
   const openingProblem =
@@ -126,7 +128,7 @@ export function NewStory() {
   };
 
   /** `agreed` when the terms were just accepted, so that a second refusal is not asked about again. */
-  const send = async (request: { displayName?: string }, agreed: boolean): Promise<void> => {
+  const send = async (request: NameRequest, agreed: boolean): Promise<void> => {
     setSentHere(true);
     const nameVisits = name.timesFocused();
     // A refusal over the name is told beside its field, which is gone once the page has closed.
@@ -149,6 +151,9 @@ export function NewStory() {
     );
 
     // The writer may have gone elsewhere meanwhile, and the story then waits in their list.
+    if (result?.ok === true) {
+      name.accepted(request);
+    }
     if (result?.ok === true && navigation.isFocused()) {
       Keyboard.dismiss();
       router.replace(`/${result.value}`);
@@ -235,7 +240,6 @@ export function NewStory() {
 
   const nameEntry: NameEntry = {
     ...name,
-    problem: name.problem ?? nameProblem,
     type(text) {
       name.type(text);
       storyStart.forgetOutcome("displayName");

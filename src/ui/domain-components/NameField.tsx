@@ -2,7 +2,9 @@ import { Button, Paragraph, YStack, isWeb } from "tamagui";
 
 import { useHasWaited } from "../../client/hooks/useHasWaited";
 import type { NameEntry } from "../../client/hooks/useNameEntry";
+import { USE_NAME_IN } from "../../client/logic/userName";
 import { secondaryButton } from "../shell/buttonStyles";
+import { ChoiceList } from "../shell/ChoiceList";
 import { RouteLink } from "../shell/RouteLink";
 import { linkStyle, noteStyle } from "../shell/textStyles";
 import { NameInput } from "./NameInput";
@@ -18,8 +20,8 @@ interface NameFieldProps {
 }
 
 /**
- * The name field, shown only while the user has no name. It waits for the answer rather than
- * showing the field and taking it away, and a user who has a name sees nothing here.
+ * The name field, shown while the user has no name or can't use theirs here. It waits for the answer
+ * rather than showing the field and taking it away, and a user whose name stands sees nothing.
  */
 export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }: NameFieldProps) {
   if (entry.step === "loading") {
@@ -35,7 +37,7 @@ export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }:
       </YStack>
     );
   }
-  if (entry.step === "known") {
+  if (entry.step === "known" && !entry.isChanging) {
     return null;
   }
 
@@ -45,13 +47,25 @@ export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }:
       onSubmit={onSubmit}
       submitting={submitting}
       below={
-        entry.problem?.offersSignIn === true && (
-          <YStack items="flex-start">
-            <RouteLink href={signInHref} {...(onSignIn && { onPress: onSignIn })} {...linkStyle}>
-              Sign in
-            </RouteLink>
-          </YStack>
-        )
+        <>
+          {entry.problem?.offersSignIn === true && (
+            <YStack items="flex-start">
+              <RouteLink href={signInHref} {...(onSignIn && { onPress: onSignIn })} {...linkStyle}>
+                Sign in
+              </RouteLink>
+            </YStack>
+          )}
+          {entry.isChanging && (
+            <YStack pt="2">
+              <ChoiceList
+                label={USE_NAME_IN}
+                choices={entry.choices}
+                chosen={entry.useDisplayNameIn}
+                onChoose={entry.chooseUse}
+              />
+            </YStack>
+          )}
+        </>
       }
     />
   );

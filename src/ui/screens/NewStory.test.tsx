@@ -13,7 +13,7 @@ import { STORY_WAIT_LIMIT_MS } from "../../client/services/requestLimit";
 import { jsonResponse } from "../../client/testing/testFixtures";
 import { clerk, resetClerk, setSignedIn } from "../testing/clerkStub";
 import { replace, setFocused } from "../testing/routerStub";
-import { inTheme, renderPage } from "../testing/testRender";
+import { inTheme, renderPage, scrollingElement } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { NewStory } from "./NewStory";
 
@@ -205,6 +205,10 @@ describe("NewStory", () => {
     await user.type(opening, " Slowly.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(opening).toHaveAttribute("aria-invalid", "false");
+    // Back to the very words refused: that try is over, and the reason does not return.
+    await user.type(opening, "{Backspace>8}");
+    expect(opening).toHaveValue("It began.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     const second = api.holdStory();
     await user.click(screen.getByRole("button", { name: "Agree and start" }));
@@ -287,6 +291,32 @@ describe("NewStory", () => {
     expect(lengthBar.compareDocumentPosition(screen.getByText(/You agree to the/))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  // Pins that a browser's keyboard, which takes height only from what is visible, leaves a
+  // tablet's action above it. In the page, the field's own scrolling holds the button under it.
+  it("docks the action when a browser's keyboard leaves a tablet too short", () => {
+    setViewport(834, 1210);
+    stubApi();
+    renderPage(<NewStory />);
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    const scrolls = () => {
+      let node = opening.parentElement;
+      while (node !== null && getComputedStyle(node).overflowY !== "auto") {
+        node = node.parentElement;
+      }
+
+      return node;
+    };
+    const action = { name: /^(Add your name|Agree and start)$/ };
+    expect(scrolls()).toContainElement(screen.getByRole("button", action));
+
+    vi.stubGlobal("visualViewport", { width: 834, height: 450, scale: 1 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(scrolls()).not.toContainElement(screen.getByRole("button", action));
+    vi.unstubAllGlobals();
   });
 
   // Pins that the page keeps room for a line as tall as the device draws it, not the unscaled one.
@@ -505,6 +535,30 @@ describe("NewStory", () => {
     // Pressed again while it waits, it sends nothing.
     await user.click(screen.getByRole("button", { name: "Agree and start" }));
     expect(api.sent).toEqual([]);
+  });
+
+  // Pins that the terms move into the page where the dock has no room for them, and are still said
+  // before the story starts.
+  it("says the terms in the page on a screen too short to dock them", async () => {
+    setViewport(390, 300);
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
+    renderPage(<NewStory />);
+    await userEvent.setup().type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+
+    const terms = await screen.findByText(/You agree to the/);
+    const lengthBar = screen.getByRole("progressbar", { hidden: true });
+    expect(terms.compareDocumentPosition(lengthBar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("goes to the opening for a press on the empty page under it", async () => {
+    stubApi();
+    renderPage(<NewStory />);
+    const empty = scrollingElement().firstElementChild?.firstElementChild?.lastElementChild;
+
+    await userEvent.setup().click(empty ?? document.body);
+
+    expect(screen.getByRole("textbox", { name: "Opening" })).toHaveFocus();
   });
 
   it("shows each account its own opening, and takes one along into a sign-in", async () => {

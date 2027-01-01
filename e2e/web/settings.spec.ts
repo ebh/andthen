@@ -1,6 +1,15 @@
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
-import { MY_TURN, PHONE, apiWriter, expectTurn, joinStory, newWriter, test } from "./writers.ts";
+import {
+  MY_TURN,
+  PHONE,
+  apiWriter,
+  expectTurn,
+  joinStory,
+  newWriter,
+  test,
+  pressOnceReady,
+} from "./writers.ts";
 
 // Tall enough for the whole page: places are measured in the window, which a scroll would move.
 const NARROW_PHONE = { width: 320, height: 1200 };
@@ -16,7 +25,7 @@ test("a writer who stops AI suggestions is asked again before the next", async (
   await joinStory(ben, `/${storyId}`, names.ben);
   await expectTurn(ben, MY_TURN);
   await askForSuggestions(ben);
-  await ben.getByRole("button", { name: "Continue" }).click();
+  await pressOnceReady(ben.getByRole("button", { name: "Continue" }));
   await expect(ben.getByRole("list", { name: "Suggestions" })).toBeVisible();
 
   await ben.goto("/");

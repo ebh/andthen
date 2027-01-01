@@ -1,10 +1,12 @@
-import { render, type RenderResult } from "@testing-library/react";
+import { render, screen, type RenderResult } from "@testing-library/react";
 import { useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { TamaguiProvider } from "tamagui";
+import { vi } from "vitest";
 
 import { tamaguiConfig } from "../../../tamagui.config";
 import { blockIdFor, type Block } from "../../client/logic/blocks";
 import { AccountSessionContext } from "../../client/hooks/useAccountSession";
+import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
 import { BlocksContext, type BlocksValue } from "../../client/hooks/useBlocks";
 import { accountSession, clerk } from "./clerkStub";
 
@@ -63,6 +65,14 @@ export function fakeBlocks(overrides: Partial<BlocksValue> & { blocked?: readonl
   } satisfies BlocksValue;
 }
 
+/** The question on the page, once it is open and old enough to be answered. */
+export async function answerableQuestion(name?: string): Promise<HTMLElement> {
+  const dialog = await screen.findByRole("alertdialog", name === undefined ? {} : { name });
+  letEarlyPressesPass();
+
+  return dialog;
+}
+
 /** What scrolls on a page inside `PageScroll`. */
 export function scrollingElement(): HTMLElement {
   const scroller = [...document.querySelectorAll("div")].find(
@@ -73,4 +83,26 @@ export function scrollingElement(): HTMLElement {
   }
 
   return scroller;
+}
+
+const readClock = performance.now.bind(performance);
+let skippedMs = 0;
+
+/** Ages what is on screen past the first moment, in which `useIgnoreEarlyPress` ignores a press. */
+export function letEarlyPressesPass(): void {
+  skippedMs += EARLY_PRESS_MS;
+  vi.spyOn(performance, "now").mockImplementation(() => readClock() + skippedMs);
+}
+
+/** What lays `element` out beside its neighbours: a theme's own element draws no box. */
+export function holderOf(element: HTMLElement): HTMLElement {
+  let holder = element.parentElement;
+  while (holder !== null && getComputedStyle(holder).display === "contents") {
+    holder = holder.parentElement;
+  }
+  if (holder === null) {
+    throw new Error("Nothing holds this element.");
+  }
+
+  return holder;
 }

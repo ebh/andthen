@@ -128,6 +128,17 @@ beforeEach(() => {
   vi.mocked(addDeviceUserToAccount).mockReset().mockResolvedValue(undefined);
 });
 
+/** What holds both the form and the page's heading, and so sets one beside or above the other. */
+function sideBySide(form: HTMLElement): HTMLElement | null {
+  const heading = screen.getByRole("heading", { level: 1 });
+  let holder = form.parentElement;
+  while (holder !== null && !holder.contains(heading)) {
+    holder = holder.parentElement;
+  }
+
+  return holder;
+}
+
 describe("SignIn", () => {
   // Pins the page's whole life: Clerk's form, set up with the app's colours and font, while
   // nobody is signed in; then, with a session, the status line, the device's stories added to
@@ -201,6 +212,33 @@ describe("SignIn", () => {
     });
     expect(screen.queryByText("Waiting for a code?")).not.toBeInTheDocument();
     expect(screen.queryByText(PRIVACY_NOTE)).not.toBeInTheDocument();
+
+    // A phone on its side is as wide as a tablet, and is still a phone. Turning a device keeps
+    // Clerk's form, with what was typed in it.
+    const form = screen.getByTestId("clerk-sign-in");
+    expect(sideBySide(form)?.lastElementChild).not.toHaveStyle({ flexBasis: "0px" });
+    act(() => {
+      setViewport(844, 390);
+    });
+    expect(screen.queryByText("Waiting for a code?")).not.toBeInTheDocument();
+    expect(sideBySide(form)).toHaveStyle({ flexDirection: "column" });
+    act(() => {
+      setViewport(834, 1210);
+    });
+    expect(screen.getByText("Waiting for a code?")).toBeInTheDocument();
+    expect(sideBySide(form)).toHaveStyle({ flexDirection: "row" });
+    // Beside the help, the form's column takes what is left; above it, only what it needs.
+    expect(sideBySide(form)?.lastElementChild).toHaveStyle({ flexBasis: "0px" });
+    expect(screen.getByTestId("clerk-sign-in")).toBe(form);
+
+    // A browser's keyboard takes height only from what is visible, and the page keeps its
+    // arrangement while somebody types.
+    vi.stubGlobal("visualViewport", { width: 834, height: 450, scale: 1 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(sideBySide(form)).toHaveStyle({ flexDirection: "row" });
+    vi.unstubAllGlobals();
   });
 
   // Pins that a wait that goes on says so. Without it a slow merge looks like a frozen page.
@@ -261,20 +299,21 @@ describe("SignIn on native", () => {
 
     expect(screen.queryByTestId("clerk-sign-in")).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Email"), "nope");
-    await user.click(screen.getByRole("button", { name: "Continue with email" }));
+    // Enter sends the field, which keeps focus so that a refused value can be typed over.
+    await user.type(screen.getByLabelText("Email"), "nope{Enter}");
 
     expect(
       await screen.findByText("That email address doesn’t look right. Check it and try again."),
     ).toHaveAttribute("role", "alert");
     expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveFocus();
 
     await user.clear(screen.getByLabelText("Email"));
-    await user.type(screen.getByLabelText("Email"), "writer@example.com");
+    await user.type(screen.getByLabelText("Email"), "writer@example.com ");
     await user.click(screen.getByRole("button", { name: "Continue with email" }));
 
     const code = await screen.findByLabelText("Code");
-    expect(screen.getByText("writer@example.com")).toBeInTheDocument();
+    expect(screen.getByText("writer@example.com").textContent).toBe("writer@example.com");
     expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
     expect(clerk.signInAttempt.create).toHaveBeenCalledTimes(2);
 
@@ -285,6 +324,7 @@ describe("SignIn on native", () => {
     await user.type(code, "42424");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await user.type(code, "2");
     expect(code).toHaveValue("424242");
     await user.clear(code);
@@ -333,13 +373,38 @@ describe("SignIn on native", () => {
     expect(screen.getByRole("button", { name: "Send a new code in 30s" })).toBeDisabled();
     expect(clerk.signInAttempt.emailCode.sendCode).toHaveBeenCalledTimes(4);
 
+    // Asking again takes down what was said about the last code, sent or refused.
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mockResolvedValueOnce({
+      error: { code: "form_code_incorrect", message: "m" },
+    });
+    await user.type(code, "333333");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    const again = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signInAttempt.emailCode.sendCode).mockReturnValueOnce(again.promise);
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    again.resolve({ error: null });
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    const third = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signInAttempt.emailCode.sendCode).mockReturnValueOnce(third.promise);
+    await user.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    third.resolve({ error: null });
+    await screen.findByRole("status");
+    await user.clear(code);
+
     // A second press while the code is being checked asks nothing more of Clerk.
     const verified = Promise.withResolvers<{ error: null }>();
     vi.mocked(clerk.signInAttempt.emailCode.verifyCode).mockReturnValueOnce(verified.promise);
     await user.type(code, "424242");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Signing in…" }));
-    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledTimes(verifications + 1);
+    expect(clerk.signInAttempt.emailCode.verifyCode).toHaveBeenCalledTimes(verifications + 2);
     verified.resolve({ error: null });
 
     await waitFor(() => {
@@ -380,9 +445,13 @@ describe("SignIn on native", () => {
 
     const password = await screen.findByLabelText("Password");
     expect(screen.getByText("At least 15 characters.")).toBeInTheDocument();
+    expect(password).toHaveValue("");
+    expect(password).toHaveAttribute("autocorrect", "off");
     await user.type(password, "a-password-long-enough");
     // jsdom's field does not hide what is typed, so only the button's two states show here.
+    expect(screen.getByRole("button", { name: "Show password" })).toHaveTextContent("Show");
     await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveTextContent("Hide");
     await user.click(screen.getByRole("button", { name: "Hide password" }));
     expect(screen.getByRole("button", { name: "Show password" })).toBeInTheDocument();
 
@@ -391,14 +460,28 @@ describe("SignIn on native", () => {
     held.resolve({ error: null });
 
     // The address can be changed from the code step too, which starts the fields again.
-    await screen.findByLabelText("Code");
+    await user.type(await screen.findByLabelText("Code"), "12");
+    vi.mocked(clerk.signUpAttempt.verifications.verifyEmailCode).mockResolvedValueOnce({
+      error: { code: "form_code_incorrect", message: "m" },
+    });
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Use a different email" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Continue with email" }));
     expect(await screen.findByLabelText("Password")).toHaveValue("");
     await user.type(screen.getByLabelText("Password"), "a-password-long-enough");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    await user.type(await screen.findByLabelText("Code"), "424242");
+    const emptied = await screen.findByLabelText("Code");
+    expect(emptied).toHaveValue("");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    // With nothing refused, a digit past the last one does not start the code again.
+    await user.type(emptied, "4242427");
+    expect(emptied).toHaveValue("4242427");
+    await user.clear(emptied);
+    await user.type(emptied, "424242");
+    vi.mocked(clerk.signUpAttempt.verifications.verifyEmailCode).mockClear();
     const checking = Promise.withResolvers<{ error: null }>();
     vi.mocked(clerk.signUpAttempt.verifications.verifyEmailCode).mockReturnValueOnce(
       checking.promise,
@@ -420,7 +503,13 @@ describe("SignIn on native", () => {
     );
     expect(screen.getByLabelText("Code")).not.toHaveAttribute("aria-invalid", "true");
 
+    const retried = Promise.withResolvers<{ error: null }>();
+    vi.mocked(clerk.signUpAttempt.verifications.verifyEmailCode).mockReturnValueOnce(
+      retried.promise,
+    );
     await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    retried.resolve({ error: null });
     await waitFor(() => {
       expect(clerk.signUpAttempt.finalize).toHaveBeenCalledOnce();
     });

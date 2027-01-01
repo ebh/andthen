@@ -13,6 +13,8 @@ describe("storyLayout", () => {
     ["iPad on its side", 1194, 834, false, "pad"],
     ["phone browser", 375, 667, true, "phone"],
     ["narrow browser window", 800, 800, true, "pad"],
+    ["smallest window that is a tablet's", 768, 500, true, "pad"],
+    ["window a pixel too short for a tablet", 768, 499, true, "phone"],
     ["last width before the left column", 959, 800, true, "pad"],
     ["desktop", 960, 800, true, "desk"],
     ["short desktop window", 1280, 480, true, "desk"],

@@ -50,7 +50,20 @@ Three layers, each built from the one before:
 - **Domain component:** knows about stories, writers, turns or passages, and is built from UI components. It carries no platform branch of its own.
 - **Screen:** a page put together from both, with a route.
 
-A responsive screen sets values with media conditions and branches on `useMedia` only where the tree itself differs. Conditions keep one tree for every size, which is what keeps platforms and sizes from drifting apart.
+A responsive screen keeps one tree for every size, and branches it only where the parts themselves differ. That is what keeps platforms and sizes from drifting apart.
+
+## How content uses width
+
+A wider screen does not by itself call for another arrangement. What the content is decides it.
+
+- **The regions of a page, and a heading beside its content, change with the page's layout:** a phone, a tablet or a desk. Height as well as width tells a phone from a tablet, because a phone on its side is as wide as a tablet. In a browser, width alone makes a desk; the store apps have none. "Wide" means not a phone.
+- **A set to pick one from stacks at every width,** such as a setting, a form answer, the reasons for a report or the ways to sign in. The choices are compared in one order, and stay in the same place on every screen. Past about five it is a Picker.
+- **A choice that only narrows what is listed right below it,** such as the writer filter, sits in a row, so that it doesn't push the list down. With more than six writers it is a Picker.
+- **Independent buttons sit in a row and wrap.** They stack where one would otherwise appear in the place that was just pressed, because a second tap could then agree to or destroy something. Where stacking can't keep them apart, the button ignores a press in its first moment. The rows of a list, such as the actions in a story's details, are a list and not buttons side by side.
+- **The answers to one question sit in a row,** equal in width on a phone, unless the labels don't fit or a second tap calls for them to stack.
+- **A button with something beside it keeps its place and width while its label changes,** so that nothing moves.
+- **Whatever sits in a row still works at large text:** it wraps, scrolls or stacks.
+- **Spare width alone is no reason to rearrange.** People find a thing by where it was.
 
 ## Component library
 
@@ -74,7 +87,7 @@ The table gives the first two for each UI component. The other two are written w
 | Checkbox       | An option sent with a form (`@expo/ui` `Checkbox` inside `Host`: a box on the web and Android, the platform switch on iOS, where only the switch toggles and not its label). "New paragraph" is the one exception: `.claude/rules/ui.md`, "Choosing a control" | A setting that applies at once                                                   |
 | Menu           | The actions on one item, opened by a visible trigger (Tamagui `Menu`; the platform's own menu in the apps)                                                                                                                                                     | Actions hidden behind a long-press or a right-click, which most people never try |
 | Sheet          | Detail about the current screen that is not the screen's own content: a sheet on a phone, a floating panel on a tablet (`RaisedPanel` draws both), and a column beside the content on a desk                                                                   | Content the screen is for, or a confirmation                                     |
-| Picker         | One choice from a list too long to show as buttons (`ChoicePicker`: Tamagui `Select` on the web, `Menu` in the apps)                                                                                                                                           | A short list, where buttons show every choice at once                            |
+| Picker         | One choice with too many options to show as buttons (`ChoicePicker`: Tamagui `Select` on the web, `Menu` in the apps)                                                                                                                                          | A choice with few enough to show as buttons: "How content uses width"            |
 | Toast          | How an action went once the control that started it has gone, with "Undo" where one tap undoes it, or a link to the page that says more                                                                                                                        | An error to act on beside its control                                            |
 | Confirm dialog | An action that cannot be undone in one tap and, in the store apps, that it failed where its page can't be scrolled to the words                                                                                                                                | An action one tap undoes                                                         |
 | List           | A run of like items                                                                                                                                                                                                                                            | One item, or a layout                                                            |

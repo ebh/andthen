@@ -11,6 +11,7 @@ import {
   storyText,
   tagPage,
   test,
+  pressOnceReady,
 } from "./writers.ts";
 
 const DESKTOP = { width: 1280, height: 800 };
@@ -31,10 +32,11 @@ test("a writer with no account deletes their data, and it goes from the other wr
 
   await ana.goto("/settings");
   await ana.getByRole("button", { name: "Delete my data" }).click();
-  await ana
-    .getByRole("alertdialog", { name: "Delete your data?" })
-    .getByRole("button", { name: "Delete my data" })
-    .click();
+  await pressOnceReady(
+    ana
+      .getByRole("alertdialog", { name: "Delete your data?" })
+      .getByRole("button", { name: "Delete my data" }),
+  );
   await expect(ana.getByRole("heading", { name: "Your data is deleted" })).toBeVisible();
 
   await expect(storyText(ben).getByRole("img", { name: REMOVED })).toBeVisible();
@@ -81,7 +83,7 @@ test("on a small phone, a failed deletion leaves its retry in view", async ({ na
     const under = await agree.boundingBox();
     expect(under?.y).toBeGreaterThan((cancel?.y ?? 0) + (cancel?.height ?? 0));
   }).toPass();
-  await agree.click();
+  await pressOnceReady(agree);
 
   await expect(ana.getByRole("button", { name: "Try again" })).toBeInViewport({ ratio: 1 });
   await expect(ana.getByText("Couldn’t finish deleting.")).toBeInViewport({ ratio: 1 });
@@ -136,10 +138,11 @@ async function leaveWhileDeleting(
   await page.goto("/");
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Delete my data" }).click();
-  await page
-    .getByRole("alertdialog", { name: "Delete your data?" })
-    .getByRole("button", { name: "Delete my data" })
-    .click();
+  await pressOnceReady(
+    page
+      .getByRole("alertdialog", { name: "Delete your data?" })
+      .getByRole("button", { name: "Delete my data" }),
+  );
   await expect(page.getByRole("button", { name: "Deleting…" })).toBeVisible();
   await page.goBack();
 

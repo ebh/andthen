@@ -13,7 +13,7 @@ import {
   storyView,
 } from "../../client/testing/testFixtures";
 import { StoryBoard } from "./StoryBoard";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
 
@@ -153,6 +153,14 @@ describe("StoryBoard", () => {
         fakeBlocks({ status: "failed", tryAgain }),
       ),
     );
+    expect(screen.queryByText(/Couldn’t load who you’ve blocked/)).not.toBeInTheDocument();
+
+    // One passage of somebody else's is enough, and a list that loaded needs no notice.
+    const mixed = [...mine, ...someoneElsesTurn.passages.slice(0, 1)];
+    const shown = { ...someoneElsesTurn, passages: mixed };
+    rerender(inTheme(board(shown), fakeBlocks({ status: "failed", tryAgain })));
+    expect(screen.getByText(/Couldn’t load who you’ve blocked/)).toBeInTheDocument();
+    rerender(inTheme(board(shown), fakeBlocks()));
     expect(screen.queryByText(/Couldn’t load who you’ve blocked/)).not.toBeInTheDocument();
   });
 
@@ -447,7 +455,7 @@ describe("StoryBoard", () => {
         within(await openDetails(user)).getByRole("button", { name: /^Skip .?Sam.?’s turn$/ }),
       );
 
-      return screen.findByRole("alertdialog");
+      return answerableQuestion();
     };
     await user.click(within(await ask()).getByRole("button", { name: "Cancel" }));
     expect(fetchMock).not.toHaveBeenCalled();
@@ -473,6 +481,7 @@ describe("StoryBoard", () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(jsonResponse(403, { error: "not_participant" }))
       .mockResolvedValueOnce(noContentResponse());
     vi.stubGlobal("fetch", fetchMock);
     const refetch = vi.fn<() => void>();
@@ -485,7 +494,7 @@ describe("StoryBoard", () => {
         within(await openDetails(user)).getByRole("button", { name: "Leave story" }),
       );
 
-      return screen.findByRole("alertdialog", { name: "Leave this story?" });
+      return answerableQuestion("Leave this story?");
     };
     const question = await ask();
     expect(question).toHaveTextContent(/The turn passes to .?Kim/);
@@ -493,13 +502,34 @@ describe("StoryBoard", () => {
     expect(await screen.findAllByText(/Can’t reach the server\./)).not.toHaveLength(0);
     expect(refetch).not.toHaveBeenCalled();
 
+    // A refusal that means the page is out of date loads the story again.
     await user.click(within(await ask()).getByRole("button", { name: /^Leave/ }));
     await waitFor(() => {
       expect(refetch).toHaveBeenCalledOnce();
     });
+    await user.click(within(await ask()).getByRole("button", { name: /^Leave/ }));
+    await waitFor(() => {
+      expect(refetch).toHaveBeenCalledTimes(2);
+    });
     unmount();
     renderPage(board(myTurn));
     expect(screen.getByLabelText("Your passage")).toHaveValue("");
+  });
+
+  // Pins that a writer mid-turn, whose page otherwise ends at their field, is still told that what
+  // they see may be out of date.
+  it("tells a writer mid-turn that the story could not be refreshed", () => {
+    renderPage(
+      <StoryBoard
+        onAnsweredLate={() => undefined}
+        storyId="abc12"
+        view={myTurn}
+        refreshFailed
+        refetch={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText(/Couldn’t refresh the story\./)).toHaveAttribute("role", "alert");
   });
 
   it("names a passage's author when it is pressed", async () => {

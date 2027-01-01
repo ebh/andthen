@@ -65,7 +65,10 @@ appId: page.andthen.app
     when:
       visible: "Agree and continue"
     commands:
-      - tapOn: "Agree and continue"
+      # The page ignores a press in its first moment, so a tap that changes nothing is made again.
+      - tapOn:
+          text: "Agree and continue"
+          retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Waiting for someone to join.*"
     timeout: 30000

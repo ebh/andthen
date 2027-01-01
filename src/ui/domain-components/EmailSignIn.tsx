@@ -207,6 +207,8 @@ export function EmailSignIn({ step, onStep, disabled, busy, onBusy }: EmailSignI
           </FieldBox>
         )}
       </StepForm>
+      {/* Stacked: in a row, the countdown's changing width would move "Use a different email"
+          under a second press, and that drops the code typed. */}
       <YStack items="flex-start">
         <Paragraph {...bodyTextStyle} color="muted">
           No email? Check your spam folder.

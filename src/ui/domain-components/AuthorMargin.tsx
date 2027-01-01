@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Button, Paragraph, YStack, isWeb, type TamaguiElement } from "tamagui";
+import { Button, Paragraph, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
 
 import { marginPlaces } from "../../client/logic/marginPlaces";
 import { describePassageTime } from "../../client/logic/passageTime";
@@ -231,38 +231,40 @@ function Name({
             {isMe && "You wrote this\n"}
             {describePassageTime(picked.createdAt, now)}
           </Paragraph>
-          {!isMe && picked.authorDeleted !== true && (
-            <Button
-              {...bareButton}
-              minH={isWeb ? "32px touchable:44px" : 44}
-              minW={isWeb ? "0px touchable:44px" : 44}
-              disabled={blocks.working !== null}
-              onPress={(event) => {
-                event.stopPropagation();
-                onBlockChange(picked);
-              }}
-            >
-              <Button.Text {...smallNoteStyle} color="primary" maxFontSizeMultiplier={1.3}>
-                {blocks.blockIdFor(authorId) === null ? "Block" : "Unblock"}
-              </Button.Text>
-            </Button>
-          )}
-          {mayReport(picked, myUserId) && (
-            <Button
-              id={`report-margin-${picked.id}`}
-              {...bareButton}
-              minH={isWeb ? "32px touchable:44px" : 44}
-              minW={isWeb ? "0px touchable:44px" : 44}
-              onPress={(event) => {
-                event.stopPropagation();
-                onReport(picked, `report-margin-${picked.id}`);
-              }}
-            >
-              <Button.Text {...smallNoteStyle} color="primary" maxFontSizeMultiplier={1.3}>
-                Report
-              </Button.Text>
-            </Button>
-          )}
+          <XStack flexWrap="wrap" columnGap={16}>
+            {!isMe && picked.authorDeleted !== true && (
+              <Button
+                {...bareButton}
+                minH={isWeb ? "32px touchable:44px" : 44}
+                minW={isWeb ? "0px touchable:44px" : 44}
+                disabled={blocks.working !== null}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  onBlockChange(picked);
+                }}
+              >
+                <Button.Text {...smallNoteStyle} color="primary" maxFontSizeMultiplier={1.3}>
+                  {blocks.blockIdFor(authorId) === null ? "Block" : "Unblock"}
+                </Button.Text>
+              </Button>
+            )}
+            {mayReport(picked, myUserId) && (
+              <Button
+                id={`report-margin-${picked.id}`}
+                {...bareButton}
+                minH={isWeb ? "32px touchable:44px" : 44}
+                minW={isWeb ? "0px touchable:44px" : 44}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  onReport(picked, `report-margin-${picked.id}`);
+                }}
+              >
+                <Button.Text {...smallNoteStyle} color="primary" maxFontSizeMultiplier={1.3}>
+                  Report
+                </Button.Text>
+              </Button>
+            )}
+          </XStack>
         </>
       )}
     </YStack>

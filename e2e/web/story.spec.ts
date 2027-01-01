@@ -16,6 +16,7 @@ import {
   test,
   turnLine,
   turnOf,
+  pressOnceReady,
 } from "./writers.ts";
 
 const LINE_HEIGHT = 32;
@@ -194,7 +195,7 @@ test("a suggestion, once agreed to, can be reported, and one picked is not sent"
   await ben.getByRole("button", { name: "Not now" }).click();
   await expect(consent).toHaveCount(0);
   await suggest.click();
-  await ben.getByRole("button", { name: "Continue" }).click();
+  await pressOnceReady(ben.getByRole("button", { name: "Continue" }));
   const list = ben.getByRole("list", { name: "Suggestions" });
 
   await ben.getByRole("button", { name: "Report suggestion 2" }).click();
@@ -682,7 +683,7 @@ function passageOf(number: number): string {
 
 async function skipTurn(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Skip this turn" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Skip turn" }).click();
+  await pressOnceReady(page.getByRole("alertdialog").getByRole("button", { name: "Skip turn" }));
 }
 
 async function topOf(element: Locator): Promise<number> {

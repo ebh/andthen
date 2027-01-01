@@ -28,6 +28,27 @@ const noHermesGaps = [
     message: "Hermes has no Intl.ListFormat. Join the words yourself.",
   },
 ];
+const WIDTH_BREAKPOINT_MESSAGE =
+  "A width breakpoint takes a phone on its side for a tablet. Arrange by useStoryLayout().kind; see docs/design.md.";
+const BREAKPOINT_NAME = "(max-)?(xxxs|xxs|xs|sm|md|lg|xl|xxl)";
+// A clause starts a style string, or follows a space, another condition or a container's "@".
+const IN_STYLE_STRING = `/(^|[\\s:@])${BREAKPOINT_NAME}:/`;
+// `useMedia` also names the two widest by number.
+const MEDIA_KEY = `/^(${BREAKPOINT_NAME}|(max-)?(100|200))$/`;
+const noWidthBreakpoints = [
+  `Literal[value=${IN_STYLE_STRING}]`,
+  `TemplateElement[value.raw=${IN_STYLE_STRING}]`,
+  // Called by its own name, or off the library's namespace.
+  ...["callee.name", "callee.property.name"].flatMap((call) => [
+    `VariableDeclarator[init.${call}='useMedia'] > ObjectPattern > Property[key.name=${MEDIA_KEY}]`,
+    `VariableDeclarator[init.${call}='useMedia'] > ObjectPattern > Property[key.value=${MEDIA_KEY}]`,
+    // Read any other way, what is taken from it can't be told.
+    `VariableDeclarator[init.${call}='useMedia'] > ObjectPattern > RestElement`,
+    `:not(VariableDeclarator[id.type='ObjectPattern']) > CallExpression[${call}='useMedia']`,
+  ]),
+  // Under another name, none of the above sees it.
+  "ImportSpecifier[imported.name='useMedia']:not([local.name='useMedia'])",
+].map((selector) => ({ selector, message: WIDTH_BREAKPOINT_MESSAGE }));
 const SERIF_MESSAGE =
   'The serif is for words in a story and for the brand; see .claude/rules/ui.md, "Type".';
 const noSerif = [
@@ -97,14 +118,16 @@ export default defineConfig(
     files: ["src/{app,client,shared,ui}/**/*.{ts,tsx}", "src/entry*.ts"],
     ignores: ["**/*.test.{ts,tsx}"],
     rules: {
-      "no-restricted-syntax": ["error", ...noHermesGaps],
+      "no-restricted-syntax": ["error", ...noHermesGaps, ...noWidthBreakpoints],
     },
   },
-  // A later block replaces the rule's options, so this one repeats noHermesGaps.
+  // A later block replaces the rule's options, so this one repeats those above.
   {
     files: ["src/ui/**/*.{ts,tsx}"],
     ignores: [...SERIF_FILES, "**/*.test.{ts,tsx}"],
-    rules: { "no-restricted-syntax": ["error", ...noHermesGaps, ...noSerif] },
+    rules: {
+      "no-restricted-syntax": ["error", ...noHermesGaps, ...noWidthBreakpoints, ...noSerif],
+    },
   },
   // oxlint has no no-restricted-syntax, so the database shape rules live here.
   {

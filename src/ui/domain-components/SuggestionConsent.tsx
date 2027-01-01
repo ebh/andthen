@@ -1,10 +1,25 @@
+import { useState } from "react";
+import type { LayoutChangeEvent } from "react-native";
 import { Button, H3, Paragraph, XStack, YStack } from "tamagui";
 
+import { useFontScale } from "../../client/hooks/useFontScale";
+import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { SUGGESTION_CONSENT_TITLE, type SuggestionsState } from "../../client/logic/suggestions";
 import { showInList } from "../../client/platform/platformFocus";
-import { primaryButton, quietButton, secondaryButton } from "../shell/buttonStyles";
+import {
+  answerButtonLayout,
+  buttonTextStyle,
+  primaryButton,
+  quietButton,
+  secondaryButton,
+} from "../shell/buttonStyles";
 import { LegalLink } from "../shell/LegalLink";
 import { bodyTextStyle, noteStyle, sectionTitleStyle } from "../shell/textStyles";
+import { useHeldLabelWidth } from "../shell/useHeldLabelWidth";
+
+/** A button label taller than this at the normal text size has taken a second line. */
+const TWO_LINES = 30;
 
 interface SuggestionConsentProps {
   consent: Extract<SuggestionsState, { type: "consent" }>;
@@ -23,8 +38,23 @@ export function SuggestionConsent({
   onNotNow,
 }: SuggestionConsentProps) {
   const { saving, error } = consent;
+  const ignoreEarly = useIgnoreEarlyPress();
+  const heldLabelWidth = useHeldLabelWidth(saving);
+  const phone = useStoryLayout().kind === "phone";
+  const fontScale = useFontScale();
+  // iOS breaks a word that is wider than its button, so a label that takes a second line gives
+  // each answer the whole row. A browser's row wraps by itself.
+  const [brokenAt, setBrokenAt] = useState<number | null>(null);
+  const layout =
+    brokenAt === fontScale
+      ? ({ ...answerButtonLayout(false), w: "100%" } as const)
+      : answerButtonLayout(phone);
+  const labelLaidOut = ({ nativeEvent }: LayoutChangeEvent) => {
+    if (nativeEvent.layout.height > TWO_LINES * fontScale) {
+      setBrokenAt(fontScale);
+    }
+  };
   const continueStyle = inSheet ? primaryButton : secondaryButton;
-  const Buttons = inSheet ? YStack : XStack;
   const message = error !== null && (
     <Paragraph ref={showInList} role="alert" {...noteStyle} color="error">
       {error}
@@ -49,14 +79,29 @@ export function SuggestionConsent({
       </Paragraph>
       {/* At large text the space under the buttons can be off the screen. */}
       {largeText && message}
-      <Buttons gap={8} mt={4} {...(!inSheet && { flexWrap: "wrap" })}>
-        <Button {...continueStyle} aria-busy={saving} onPress={onContinue}>
-          {saving ? "Saving…" : "Continue"}
+      <XStack gap={8} mt={4} flexWrap="wrap">
+        <Button {...continueStyle} {...layout} aria-busy={saving} onPress={ignoreEarly(onContinue)}>
+          <YStack
+            items="center"
+            {...heldLabelWidth}
+            onLayout={(event) => {
+              heldLabelWidth.onLayout(event);
+              labelLaidOut(event);
+            }}
+          >
+            <Button.Text {...buttonTextStyle} color={continueStyle.color}>
+              {saving ? "Saving…" : "Continue"}
+            </Button.Text>
+          </YStack>
         </Button>
-        <Button {...quietButton} disabled={saving} onPress={onNotNow}>
-          Not now
+        <Button {...quietButton} {...layout} disabled={saving} onPress={onNotNow}>
+          <YStack onLayout={labelLaidOut}>
+            <Button.Text {...buttonTextStyle} color={quietButton.color}>
+              Not now
+            </Button.Text>
+          </YStack>
         </Button>
-      </Buttons>
+      </XStack>
       {/* Under the buttons, so that the message pushes neither of them down. */}
       {!largeText && message}
     </YStack>

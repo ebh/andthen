@@ -32,7 +32,7 @@ const keyboard = vi.hoisted(() => {
   return state;
 });
 
-const phone = vi.hoisted(() => ({ fontScale: 1 }));
+const phone = vi.hoisted(() => ({ fontScale: 1, kind: "phone" }));
 
 vi.mock("expo-router/react-navigation", async () => {
   const { createContext } = await import("react");
@@ -40,7 +40,9 @@ vi.mock("expo-router/react-navigation", async () => {
   return { HeaderHeightContext: createContext(0) };
 });
 
-vi.mock("tamagui", () => ({ useMedia: () => ({ md: false }) }));
+vi.mock("../../client/hooks/useStoryLayout", () => ({
+  useStoryLayout: () => ({ kind: phone.kind }),
+}));
 
 vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ fontScale: phone.fontScale }),
@@ -142,12 +144,13 @@ function setUp(page: unknown, headerHeight = 0) {
   };
 }
 
-describe("useKeepAboveKeyboard on a phone", () => {
+describe("useKeepAboveKeyboard", () => {
   beforeEach(() => {
     keyboard.frame = null;
     keyboard.listeners.clear();
     keyboard.hideListeners.clear();
     phone.fontScale = 1;
+    phone.kind = "phone";
     vi.useFakeTimers();
   });
 
@@ -297,6 +300,22 @@ describe("useKeepAboveKeyboard on a phone", () => {
     expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(
       target.current,
       PAGE_TOP + 196 - 360,
+      true,
+    );
+  });
+
+  // Pins that a tablet or a desk draws the story larger: its line of room under the caret's line is
+  // 36 tall, not 32. Without it the caret's line ends behind the keyboard.
+  it("judges the caret's line at a tablet's story size", () => {
+    phone.kind = "pad";
+    keyboard.frame = LETTERS;
+    const { focus, scrollToKeyboard, target } = setUp("scroller");
+
+    focus(TEN_LINES.split("\n").slice(0, 6).join("\n").length);
+
+    expect(scrollToKeyboard).toHaveBeenCalledExactlyOnceWith(
+      target.current,
+      PAGE_TOP + 136 - 360,
       true,
     );
   });

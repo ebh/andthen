@@ -90,6 +90,39 @@ describe("Home", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
     // Nothing is held of a first visitor, so there is nothing to offer to delete.
     expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+
+    // One way to start, docked on a phone, and the steps one under another.
+    expect(screen.getAllByRole("link", { name: "Start a story" })).toHaveLength(1);
+    expect(steps()).not.toHaveStyle({ flexDirection: "row" });
+
+    // A phone on its side is as wide as a tablet, and keeps a phone's type.
+    const sizes = () =>
+      [screen.getByRole("heading", { name: PITCH }), screen.getByText(/^One person starts/)].map(
+        (words) => getComputedStyle(words).fontSize,
+      );
+    const upright = sizes();
+    expect(upright[1]).toBe("var(--f-size-lg)");
+    act(() => {
+      setViewport(844, 390);
+    });
+    expect(sizes()).toEqual(upright);
+    act(() => {
+      setViewport(834, 1210);
+    });
+    expect(sizes()).not.toContain(upright[0]);
+    expect(sizes()).not.toContain(upright[1]);
+    expect(sizes()[1]).toBe("var(--f-size-xl)");
+    expect(screen.getAllByRole("link", { name: "Start a story" })).toHaveLength(1);
+    expect(steps()).not.toHaveStyle({ flexDirection: "row" });
+
+    // A desk sets the steps side by side, offers the sign-in once, and its wordmark goes nowhere.
+    act(() => {
+      setViewport(1440, 900);
+    });
+    expect(steps()).toHaveStyle({ flexDirection: "row" });
+    expect(screen.getAllByText("Already have stories?")).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Start a story" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: /And then/ })).not.toBeInTheDocument();
   });
 
   // Pins that Settings, which holds the policies, can be reached by anyone in any state of the page, by
@@ -176,6 +209,13 @@ describe("Home", () => {
     const before = scrollingElement();
     act(dropKeptValues);
     expect(scrollingElement()).not.toBe(before);
+
+    // And signing in starts a new page, which a store app would otherwise leave drawn too high.
+    const signedOut = scrollingElement();
+    act(() => {
+      signInAs("user_ana");
+    });
+    expect(scrollingElement()).not.toBe(signedOut);
     third.unmount();
   });
 
@@ -413,6 +453,10 @@ describe("Home", () => {
     });
   });
 });
+
+function steps(): HTMLElement {
+  return screen.getByRole("list", { name: "How it works" });
+}
 
 function summary(overrides: Partial<StorySummary>): StorySummary {
   return {

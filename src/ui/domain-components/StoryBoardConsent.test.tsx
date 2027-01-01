@@ -1,8 +1,9 @@
 import type { BottomSheetProps } from "@expo/ui";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
 import { announcement } from "../../client/platform/platformAnnounce";
 import { setSessionSource } from "../../client/services/sessionToken";
 import { agreeToSuggestions, suggestionsSetting } from "../../client/services/suggestionsSetting";
@@ -14,10 +15,13 @@ import {
   storyView,
 } from "../../client/testing/testFixtures";
 import type { StoryView } from "../../shared/api";
-import { inTheme, renderPage } from "../testing/testRender";
+import { holderOf, inTheme, letEarlyPressesPass, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
+const layout = await vi.hoisted(async () =>
+  (await import("../testing/testScreen")).installLayout(),
+);
 const snapPointsOfSheet = vi.hoisted(() =>
   vi.fn<(snapPoints: BottomSheetProps["snapPoints"]) => void>(),
 );
@@ -60,9 +64,14 @@ const consentMissing = () => jsonResponse(403, { error: "suggestion_consent_miss
 const suggestions = () => jsonResponse(200, { suggestions: ["One.", "Two.", "Three."] });
 
 describe.each([
-  { screenSize: "a phone", width: 390, place: () => within(screen.getByRole("dialog")) },
-  { screenSize: "a desk", width: 1440, place: () => screen },
-])("consent to suggestions on $screenSize", ({ width, place }) => {
+  {
+    screenSize: "a phone",
+    width: 390,
+    shares: "1",
+    place: () => within(screen.getByRole("dialog")),
+  },
+  { screenSize: "a desk", width: 1440, shares: "0", place: () => screen },
+])("consent to suggestions on $screenSize", ({ width, shares, place }) => {
   // Pins the whole asking: "Not now" sends nothing and the next press asks again, a failed save can
   // be tried again, and one "Continue" then fetches what was asked for and keeps focus with it.
   it("is asked for, can be put off, and leads to the suggestions", async () => {
@@ -82,6 +91,10 @@ describe.each([
       "target",
       "_blank",
     );
+    // A phone gives the two answers equal halves of the line.
+    for (const name of ["Continue", "Not now"]) {
+      expect(place().getByRole("button", { name })).toHaveStyle({ flexGrow: shares });
+    }
     await user.click(place().getByRole("button", { name: "Not now" }));
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
@@ -95,6 +108,7 @@ describe.each([
     await user.click(suggestButton());
     await screen.findByRole("heading", { name: TITLE });
     fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    letEarlyPressesPass();
     await user.click(place().getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Can’t reach the server.");
 
@@ -112,6 +126,29 @@ describe.each([
     expect(suggestionsSetting.getSnapshot()).toMatchObject({ type: "agreed" });
   });
 
+  it("gives each answer the whole row once a label takes a second line", async () => {
+    setViewport(390, 844);
+    stubFetch(consentMissing());
+    renderPage(board(myTurn));
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Your passage"));
+    await user.click(suggestButton());
+    await screen.findByRole("heading", { name: TITLE });
+    const answers = () =>
+      ["Continue", "Not now"].map((name) => place().getByRole("button", { name }));
+    for (const answer of answers()) {
+      expect(answer).not.toHaveStyle({ width: "100%" });
+    }
+
+    const label = place().getByText("Continue");
+    layout.place(label.parentElement ?? label, { height: 40, width: 120 });
+    await act(() => layout.settle());
+
+    for (const answer of answers()) {
+      expect(answer).toHaveStyle({ width: "100%" });
+    }
+  });
+
   // Pins that one press saves the yes once, and that no story text is asked for after the writer
   // has closed the statement, lost the turn or left the page while it was on its way.
   it.each(["closes it", "loses the turn", "leaves the page"])(
@@ -127,8 +164,14 @@ describe.each([
       await user.click(suggestButton());
       await screen.findByRole("heading", { name: TITLE });
 
+      letEarlyPressesPass();
+      const label = place().getByText("Continue");
+      layout.place(label.parentElement ?? label, { height: 20, width: 120 });
+      await act(() => layout.settle());
       await user.click(place().getByRole("button", { name: "Continue" }));
       expect(place().getByRole("button", { name: "Saving…" })).toHaveAttribute("aria-busy", "true");
+      // Its shorter label leaves it the width it had, so "Not now" stays put.
+      expect(place().getByText("Saving…").parentElement).toHaveStyle({ minWidth: "120px" });
       expect(place().getByRole("button", { name: "Not now" })).toBeDisabled();
       await user.click(place().getByRole("button", { name: "Saving…" }));
       expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -147,6 +190,51 @@ describe.each([
       expect(screen.queryByText("Suggesting…")).not.toBeInTheDocument();
     },
   );
+});
+
+// Pins that the two answers sit side by side, and wrap at large text, on a phone's sheet as in the
+// page. A phone on its side is as wide as a tablet and still opens the sheet.
+it("sets the two answers in a row, in the sheet and in the page", async () => {
+  setViewport(844, 390);
+  stubFetch(consentMissing());
+  renderPage(board(myTurn));
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText("Your passage"));
+  await user.click(suggestButton());
+  await screen.findByRole("heading", { name: TITLE });
+
+  expect(screen.getByRole("dialog")).toContainElement(holderOf(continueButton()));
+  expect(holderOf(continueButton())).toHaveStyle({ flexDirection: "row", flexWrap: "wrap" });
+
+  act(() => {
+    setViewport(834, 1210);
+  });
+  expect(holderOf(continueButton())).toHaveStyle({ flexDirection: "row", flexWrap: "wrap" });
+});
+
+// Pins that a second tap on Suggest, which on a phone on its side lands on "Continue", agrees to
+// nothing, and that the button works and doesn't read as off. Without it a double tap agrees.
+it("ignores a press in the first moment of the question", async () => {
+  setViewport(844, 390);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  const fetchMock = stubFetch(consentMissing());
+  fetchMock.mockResolvedValueOnce(noContentResponse()).mockResolvedValueOnce(suggestions());
+  renderPage(board(myTurn));
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText("Your passage"));
+  await user.click(suggestButton());
+  await screen.findByRole("heading", { name: TITLE });
+
+  clock.mockReturnValue(1000 + EARLY_PRESS_MS - 1);
+  await user.click(continueButton());
+  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(continueButton()).toBeEnabled();
+  expect(continueButton()).not.toHaveAttribute("aria-disabled", "true");
+
+  clock.mockReturnValue(1000 + EARLY_PRESS_MS);
+  await user.click(continueButton());
+  expect(await screen.findByRole("button", { name: "One." })).toBeInTheDocument();
+  clock.mockRestore();
 });
 
 // Pins that a refusal belongs to whoever asked, so that it can't undo the yes of a user who has
@@ -206,6 +294,7 @@ it("makes a phone's sheet tall only while it asks", async () => {
 
   await screen.findByRole("heading", { name: TITLE });
   expect(snapPointsOfSheet).toHaveBeenLastCalledWith([{ fraction: 0.93 }]);
+  letEarlyPressesPass();
 
   await user.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByRole("button", { name: "One." });
@@ -222,7 +311,9 @@ it("takes no second request from a desk's Suggest button while the yes is saving
   const user = userEvent.setup();
   await user.click(screen.getByLabelText("Your passage"));
   await user.click(suggestButton());
-  await user.click(await screen.findByRole("button", { name: "Continue" }));
+  await screen.findByRole("button", { name: "Continue" });
+  letEarlyPressesPass();
+  await user.click(continueButton());
 
   await user.click(suggestButton());
   expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -240,6 +331,10 @@ function stubFetch(...responses: Response[]) {
   vi.stubGlobal("fetch", fetchMock);
 
   return fetchMock;
+}
+
+function continueButton(): HTMLElement {
+  return screen.getByRole("button", { name: "Continue" });
 }
 
 function suggestButton(): HTMLElement {

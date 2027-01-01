@@ -13,7 +13,7 @@ import {
 import type { BlockChange } from "../../client/logic/blocks";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -96,6 +96,13 @@ it("brings the writer's words back with the undo keys after they pick a suggesti
   await user.type(field, "{Meta>}z{/Meta}");
 
   expect(field).toHaveValue("My own words");
+
+  // The button under the field does the same, and leaves a writer ready to go on.
+  await user.click(screen.getByRole("button", { name: "Suggest" }));
+  await user.click(await screen.findByRole("button", { name: "Two." }));
+  await user.click(screen.getByRole("button", { name: "Bring back your words" }));
+  expect(field).toHaveValue("My own words");
+  expect(field).toHaveFocus();
 });
 
 // Pins that a tablet turned on its side never shows a list of passages under the title of another
@@ -123,7 +130,7 @@ it("says it is leaving while a slow server answers", async () => {
   renderPage(board(samsTurn));
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Leave story" }));
-  const question = await screen.findByRole("alertdialog");
+  const question = await answerableQuestion();
   await user.click(within(question).getByRole("button", { name: "Leave story" }));
 
   const leaving = await screen.findByRole("button", { name: "Leaving…" });
@@ -145,7 +152,7 @@ it.each(["{Escape}", "Cancel"])(
     renderPage(board(samsTurn));
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Leave story" }));
-    const question = await screen.findByRole("alertdialog");
+    const question = await answerableQuestion();
 
     await (answer === "Cancel"
       ? user.click(within(question).getByRole("button", { name: answer }))
@@ -169,6 +176,32 @@ it("says it is skipping over the page of a phone, whose details have closed", as
   answer.resolve(noContentResponse());
   await waitFor(() => {
     expect(screen.queryAllByText("Skipping…")).toEqual([]);
+  });
+});
+
+it("says it is leaving over the page of a phone, whose details have closed", async () => {
+  const answer = Promise.withResolvers<Response>();
+  vi.stubGlobal("fetch", () => answer.promise);
+  renderPage(board(samsTurn));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /Story details$/ }));
+  await user.click(await screen.findByRole("button", { name: "Leave story" }));
+  const question = await answerableQuestion("Leave this story?");
+  await user.click(within(question).getByRole("button", { name: "Leave story" }));
+
+  expect((await screen.findAllByText("Leaving…")).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Skipping…")).not.toBeInTheDocument();
+
+  await act(async () => {
+    answer.resolve(noContentResponse());
+    await answer.promise;
+  });
+
+  // The words stay in the announcement region, which is read and not seen.
+  await waitFor(() => {
+    expect(screen.queryAllByText("Leaving…").map((said) => said.getAttribute("role"))).toEqual([
+      "status",
+    ]);
   });
 });
 
@@ -247,5 +280,5 @@ async function askToSkip(user: ReturnType<typeof userEvent.setup>): Promise<HTML
     }),
   );
 
-  return screen.findByRole("alertdialog");
+  return answerableQuestion();
 }

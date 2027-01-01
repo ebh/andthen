@@ -14,6 +14,7 @@
     "testkit",
     "tools/dev/e2ePort.ts",
     "tools/dev/isPortFree.ts",
+    "src/client/hooks/useIgnoreEarlyPress.ts",
     "src/shared/api.ts",
     "src/shared/apiLevel.ts",
     "src/shared/deviceToken.ts",

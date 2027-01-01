@@ -90,6 +90,8 @@ export function setViewport(width: number, height: number): void {
   window.dispatchEvent(new Event("resize"));
 }
 
+/** Gives up before the shortest test timeout, so a stuck wait cannot hold `act` open. */
+const SETTLE_CHECKS = 40;
 // What the page changes once it has heard its size is measured in the next pass.
 const SETTLED_AFTER_PASSES = 3;
 
@@ -108,6 +110,8 @@ export function installLayout() {
   const boxes = new WeakMap<Element, Box>();
   const placed = new WeakSet<Element>();
   const scrolls: number[] = [];
+  // Taken now, so a wait still ends if it is started under fake timers.
+  const wait = globalThis.setTimeout.bind(globalThis);
   let change = 0;
   let passes = 0;
   let measuring = false;
@@ -176,15 +180,19 @@ export function installLayout() {
       // Tamagui waits longer between measurements on a busy machine, so time alone is no guide.
       const enough = passes + SETTLED_AFTER_PASSES;
 
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
+        let checksLeft = SETTLE_CHECKS;
         const check = (): void => {
           if (passes >= enough) {
             resolve();
+          } else if (checksLeft === 0) {
+            reject(new Error("The layout loop has stopped. Did fake timers run in this file?"));
           } else {
-            setTimeout(check, 80);
+            checksLeft -= 1;
+            wait(check, 80);
           }
         };
-        setTimeout(check, 80);
+        wait(check, 80);
       });
     },
   };

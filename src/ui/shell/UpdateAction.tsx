@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Paragraph } from "tamagui";
+import { Button, Paragraph, YStack } from "tamagui";
 
 import { DOCKED_BUTTON_TEXT, buttonTextStyle, primaryButton } from "./buttonStyles";
 import { noteStyle } from "./textStyles";
@@ -75,10 +75,24 @@ export function UpdateAction({
         </Paragraph>
       )}
       {updateReady ? (
-        <Button {...primaryButton} aria-busy={updating} onPress={update}>
-          <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="on-primary">
-            {updating ? updatingLabel : updateLabel}
-          </Button.Text>
+        <Button
+          {...primaryButton}
+          aria-busy={updating}
+          // Named outright, or a screen reader could read the other label too.
+          aria-label={updating ? updatingLabel : updateLabel}
+          onPress={update}
+        >
+          <YStack items="center">
+            <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="on-primary">
+              {updating ? updatingLabel : updateLabel}
+            </Button.Text>
+            {/* The other label, taking no height: the button is always as wide as the wider one. */}
+            <YStack h={0} overflow="hidden" opacity={0} aria-hidden>
+              <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle}>
+                {updating ? updateLabel : updatingLabel}
+              </Button.Text>
+            </YStack>
+          </YStack>
         </Button>
       ) : (
         openStore !== undefined && (

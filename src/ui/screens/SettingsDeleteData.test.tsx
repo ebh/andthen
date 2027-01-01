@@ -9,9 +9,8 @@ import { inFlight, jsonResponse } from "../../client/testing/testFixtures";
 import { stubApi } from "../testing/apiStub";
 import { clerk, resetClerk, setSignedIn, signInAs, signOut } from "../testing/clerkStub";
 import { dismissTo, push, setFocused } from "../testing/routerStub";
-import { renderPage } from "../testing/testRender";
+import { renderPage, answerableQuestion, letEarlyPressesPass } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
-import { HOLD_MS } from "./DataDeleted";
 import { Home } from "./Home";
 import { Settings } from "./Settings";
 
@@ -105,7 +104,7 @@ describe("Your data in Settings", () => {
     const goHome = screen.getByRole("button", { name: "Go to the home page" });
     await user.click(goHome);
     expect(dismissTo).not.toHaveBeenCalled();
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() + HOLD_MS);
+    letEarlyPressesPass();
     await user.click(goHome);
     expect(dismissTo).toHaveBeenCalledExactlyOnceWith("/");
     expect(screen.getByRole("heading", { name: "Your data is deleted" })).toBeInTheDocument();
@@ -458,7 +457,5 @@ const UNFINISHED = "Couldn’t finish deleting. Some of it may already be gone. 
 
 /** The question the delete button asks, once it has opened. */
 async function question(title: string) {
-  const dialog = await screen.findByRole("alertdialog", { name: title });
-
-  return within(dialog);
+  return within(await answerableQuestion(title));
 }

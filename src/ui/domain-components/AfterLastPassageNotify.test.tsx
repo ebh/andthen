@@ -1,12 +1,16 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TurnAlertsState } from "../../client/services/turnAlerts";
 import { ME, OTHER, THIRD, storyView } from "../../client/testing/testFixtures";
-import { inTheme, renderPage } from "../testing/testRender";
+import { holderOf, inTheme, renderPage } from "../testing/testRender";
+import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
+const layout = await vi.hoisted(async () =>
+  (await import("../testing/testScreen")).installLayout(),
+);
 const alerts = vi.hoisted((): { state: TurnAlertsState; turnOn: () => Promise<void> } => ({
   state: { type: "unavailable" },
   turnOn: vi.fn<() => Promise<void>>(),
@@ -24,7 +28,7 @@ vi.mock("../../client/services/turnAlerts", async (importOriginal) => ({
 
 afterEach(() => {
   vi.clearAllMocks();
-  vi.useRealTimers();
+  setViewport(0, 0);
 });
 
 const theirs = storyView({ participants: [ME, OTHER, THIRD], holderId: THIRD, lastWriterId: ME });
@@ -82,9 +86,8 @@ describe("the end of a story where it is someone else's turn", () => {
   });
 
   // Pins that a retry shows it is trying, then offers itself again if nothing changed.
-  it("shows that a reload is being tried", () => {
+  it("shows that a reload is being tried", async () => {
     alerts.state = off;
-    vi.useFakeTimers();
     const refetch = vi.fn<() => void>();
     renderPage(board(true, refetch));
     expect(screen.queryByText(/You’re next/)).not.toBeInTheDocument();
@@ -95,10 +98,16 @@ describe("the end of a story where it is someone else's turn", () => {
     expect(refetch).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Trying…" })).toHaveAttribute("aria-busy", "true");
 
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "false");
+    // Real timers: fake ones would stop the layout loop the last test in this file waits on.
+    await waitFor(
+      () => {
+        expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute(
+          "aria-busy",
+          "false",
+        );
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("says how far off the reader's turn is", () => {
@@ -138,10 +147,24 @@ describe("the end of a story nobody else has joined", () => {
     show(off);
     const offer = screen.getByRole("button", { name: OFFER });
     expect(invite.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // Side by side where there is room, and one above the other where there is not.
+    for (const [width, height] of [
+      [834, 1210],
+      [844, 390],
+    ] as const) {
+      act(() => {
+        setViewport(width, height);
+      });
+      expect(holderOf(offer)).toBe(holderOf(invite));
+      expect(holderOf(invite)).toHaveStyle({ flexDirection: "row", flexWrap: "wrap" });
+    }
+    layout.place(screen.getByText(OFFER).parentElement ?? offer, { height: 20, width: 210 });
+    await act(() => layout.settle());
     await user.click(offer);
     expect(alerts.turnOn).toHaveBeenCalledOnce();
     show({ ...off, busy: true });
-    expect(screen.getByRole("button", { name: "Turning on…" })).toBeInTheDocument();
+    // Its shorter label leaves it the width it had, so it stays on the line it was pressed on.
+    expect(screen.getByText("Turning on…").parentElement).toHaveStyle({ minWidth: "210px" });
     show({ ...off, failed: true });
     expect(screen.getByRole("alert")).toHaveTextContent("couldn’t be turned on");
 

@@ -3,6 +3,7 @@ import { useWindowDimensions } from "react-native";
 import { XStack, YStack, isWeb } from "tamagui";
 
 import { useStore } from "../../client/hooks/useStore";
+import { useIsKeyboardUp } from "../../client/hooks/useIsKeyboardUp";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { toolsInPage } from "../../client/logic/storyDock";
 import {
@@ -154,7 +155,7 @@ export function SimplePage({
 
 /** Whether the page's action is at the bottom of the screen, and not in the page after the text. */
 export function useIsActionDocked(): boolean {
-  return !toolsInPage(useStoryLayout().kind, useStore(keyboardHeight) > 0);
+  return !toolsInPage(useStoryLayout().kind, useIsKeyboardUp());
 }
 
 /** Whether what is said about the docked action goes in the page instead, to leave a field in view. */

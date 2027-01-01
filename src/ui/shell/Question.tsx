@@ -1,20 +1,19 @@
 import { useRef } from "react";
-import { AlertDialog, Button, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
+import {
+  AlertDialog,
+  Button,
+  XStack,
+  YStack,
+  isWeb,
+  type ButtonProps,
+  type TamaguiElement,
+} from "tamagui";
 
+import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
+import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import { focusInPlace } from "../../client/platform/platformFocus";
-import { primaryButton, secondaryButton } from "./buttonStyles";
+import { answerButtonLayout, primaryButton, secondaryButton } from "./buttonStyles";
 import { sectionTitleStyle } from "./textStyles";
-
-/**
- * Side by side on a phone, and equal where both labels fit in half. Labels too long to share a
- * line take a row each, Cancel first. On a wide screen each is as wide as its words.
- */
-const buttonLayout = {
-  flex: "1 md:none",
-  flexBasis: "0 md:auto",
-  minW: "max-content",
-  textProps: { fontWeight: "600", textAlign: "center" },
-} as const;
 
 interface QuestionProps {
   open: boolean;
@@ -35,6 +34,7 @@ export function Question(props: QuestionProps) {
   // The store apps' alert reads "Destructive" for a red button and "Action" for a plain one.
   const agreed = useRef(false);
   const Agree = destructive ? AlertDialog.Destructive : AlertDialog.Action;
+  const layout = answerButtonLayout(useStoryLayout().kind === "phone");
 
   return (
     <AlertDialog
@@ -74,9 +74,9 @@ export function Question(props: QuestionProps) {
           </AlertDialog.Description>
           <XStack flexWrap="wrap" justify="flex-end" gap={10} mt={12}>
             <AlertDialog.Cancel asChild aria-label="Cancel">
-              <Button {...secondaryButton} {...buttonLayout}>
+              <AnswerButton {...secondaryButton} {...layout}>
                 Cancel
-              </Button>
+              </AnswerButton>
             </AlertDialog.Cancel>
             <Agree
               asChild
@@ -86,17 +86,34 @@ export function Question(props: QuestionProps) {
                 onAgree();
               }}
             >
-              <Button
+              <AnswerButton
                 {...primaryButton}
-                {...buttonLayout}
+                {...layout}
                 {...(destructive && isWeb && { bg: "error hover:error press:error focus:error" })}
               >
                 {agree}
-              </Button>
+              </AnswerButton>
             </Agree>
           </XStack>
         </AlertDialog.Content>
       </AlertDialog.Portal>
     </AlertDialog>
+  );
+}
+
+/**
+ * Its own component so that the wait starts as the question opens: a second press on the button
+ * that asked can land on either answer.
+ */
+function AnswerButton({ onPress, ...props }: ButtonProps) {
+  const ignoreEarly = useIgnoreEarlyPress();
+
+  return (
+    <Button
+      {...props}
+      onPress={ignoreEarly((event) => {
+        onPress?.(event);
+      })}
+    />
   );
 }

@@ -1,5 +1,5 @@
 import { useState, type Ref } from "react";
-import { Button, Paragraph, Text, YStack, type TamaguiElement } from "tamagui";
+import { Button, Paragraph, Text, XStack, YStack, type TamaguiElement } from "tamagui";
 
 import { turnAlertsMessages } from "../../client/platform/platformTurnAlertsMessages";
 import { shareLinkLabel } from "../../client/platform/platformShareLink";
@@ -7,8 +7,9 @@ import { turnLine } from "../../client/logic/turnSummary";
 import { switchFlags, useTurnAlerts } from "../../client/services/turnAlerts";
 import type { StoryView } from "../../shared/api";
 import { BlocksLoadFailure } from "./BlocksLoadFailure";
-import { primaryButton, secondaryButton } from "../shell/buttonStyles";
+import { buttonTextStyle, primaryButton, secondaryButton } from "../shell/buttonStyles";
 import { noteStyle } from "../shell/textStyles";
+import { useHeldLabelWidth } from "../shell/useHeldLabelWidth";
 
 interface AfterLastPassageProps {
   view: StoryView;
@@ -79,8 +80,8 @@ function Turn({ view, composing, justAdded, onInvite }: AfterLastPassageProps) {
   const line = turnLine(view);
   if (view.turn.holderId === null) {
     return (
-      <YStack gap={12} items="flex-start">
-        <Paragraph {...noteStyle} color="muted">
+      <XStack w="100%" gap={12} items="flex-start" flexWrap="wrap">
+        <Paragraph {...noteStyle} color="muted" w="100%">
           Nobody else has joined yet. Share the invite link with your friends. The first to join
           gets the next turn.
         </Paragraph>
@@ -88,7 +89,7 @@ function Turn({ view, composing, justAdded, onInvite }: AfterLastPassageProps) {
           {shareLinkLabel}
         </Button>
         <NotifyOffer key={OFFER_KEY} />
-      </YStack>
+      </XStack>
     );
   }
   if (composing || line === null) {
@@ -96,8 +97,8 @@ function Turn({ view, composing, justAdded, onInvite }: AfterLastPassageProps) {
   }
 
   return (
-    <YStack gap={12} items="flex-start">
-      <Paragraph {...noteStyle} color="muted">
+    <XStack w="100%" gap={12} items="flex-start" flexWrap="wrap">
+      <Paragraph {...noteStyle} color="muted" w="100%">
         {justAdded && "Added. "}
         <Text {...noteStyle} fontFamily="body" color="color" fontWeight="600">
           {line.now}
@@ -105,13 +106,14 @@ function Turn({ view, composing, justAdded, onInvite }: AfterLastPassageProps) {
         {line.mine}
       </Paragraph>
       <NotifyOffer key={OFFER_KEY} />
-    </YStack>
+    </XStack>
   );
 }
 
 function NotifyOffer() {
   const { state, turnOn } = useTurnAlerts();
   const [asked, setAsked] = useState(false);
+  const heldLabelWidth = useHeldLabelWidth(state.type === "ready" && switchFlags(state).busy);
   if (state.type !== "ready") {
     return null;
   }
@@ -119,7 +121,7 @@ function NotifyOffer() {
   const { on, busy, failed } = switchFlags(state);
   if (on) {
     return asked ? (
-      <Paragraph role="status" {...noteStyle} color="muted">
+      <Paragraph role="status" {...noteStyle} color="muted" w="100%">
         You’ll be told when it’s your turn.
       </Paragraph>
     ) : null;
@@ -142,10 +144,14 @@ function NotifyOffer() {
           }
         }}
       >
-        {busy ? "Turning on…" : "Notify me when it’s my turn"}
+        <YStack items="center" {...heldLabelWidth}>
+          <Button.Text {...buttonTextStyle} color={secondaryButton.color}>
+            {busy ? "Turning on…" : "Notify me when it’s my turn"}
+          </Button.Text>
+        </YStack>
       </Button>
       {failed && (
-        <Paragraph role="alert" {...noteStyle} color="error">
+        <Paragraph role="alert" {...noteStyle} color="error" w="100%">
           {turnAlertsMessages.turnOnFailed}
         </Paragraph>
       )}

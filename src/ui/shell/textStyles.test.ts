@@ -10,10 +10,9 @@ import {
 describe("the heading styles", () => {
   // ESLint allows the serif in textStyles.ts, so it can't tell when a title goes back to it.
   it("keep the story's font for the brand, and give the app's titles the interface font", () => {
-    expect([wordmarkStyle, landingHeadlineStyle].map(({ fontFamily }) => fontFamily)).toEqual([
-      "story",
-      "story",
-    ]);
+    expect([wordmarkStyle, landingHeadlineStyle(true)].map(({ fontFamily }) => fontFamily)).toEqual(
+      ["story", "story"],
+    );
     expect([pageTitleStyle, sectionTitleStyle].map(({ fontFamily }) => fontFamily)).toEqual([
       "body",
       "body",

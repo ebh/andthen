@@ -56,6 +56,13 @@ export function storyLayout({ isWeb, width, height, textScale }: Screen): StoryL
 }
 
 /**
+ * Whether a window has too little height to be a tablet's.
+ */
+export function isShortForPad(height: number): boolean {
+  return height < PAD_MIN_HEIGHT;
+}
+
+/**
  * Whether a docked action has to keep to its button and its error, with the rest in the part of the
  * page that scrolls. `roomHeight` is the height of the screen above the on-screen keyboard, and a
  * long error is one of several sentences.
@@ -105,7 +112,7 @@ function layoutKind(isWeb: boolean, width: number, height: number): StoryLayoutK
     return "desk";
   }
 
-  return width >= PAD_MIN_WIDTH && height >= PAD_MIN_HEIGHT ? "pad" : "phone";
+  return width >= PAD_MIN_WIDTH && !isShortForPad(height) ? "pad" : "phone";
 }
 
 /** How wide a desk draws the column that says who wrote what. */

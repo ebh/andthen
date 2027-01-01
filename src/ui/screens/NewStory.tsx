@@ -60,6 +60,7 @@ import {
   primaryButton,
 } from "../shell/buttonStyles";
 import { PageFieldsContext } from "../shell/PageFieldsContext";
+import { useHeldLabelWidth } from "../shell/useHeldLabelWidth";
 import { SimplePage, useIsActionDocked, useIsDockCrowded } from "../shell/SimplePage";
 import { TextWithLinks } from "../shell/TextWithLinks";
 import { noteStyle, sectionTitleStyle } from "../shell/textStyles";
@@ -436,6 +437,7 @@ function StartTools(props: StartToolsProps) {
   const over = form.length > MAX_PASSAGE_LENGTH;
   const { label, ready } = newStoryButton(form);
   const looksReady = ready || sending;
+  const heldLabelWidth = useHeldLabelWidth(sending);
   // The length bar runs to the edges of a phone's dock, and what is under it lines up with the page.
   const rowInset = edgeToEdge ? ({ px: "2" } as const) : {};
 
@@ -449,13 +451,15 @@ function StartTools(props: StartToolsProps) {
       onPress={onPress}
       {...keepsFieldFocus}
     >
-      <Button.Text
-        {...DOCKED_BUTTON_TEXT}
-        {...buttonTextStyle}
-        color={looksReady ? "on-primary" : "muted"}
-      >
-        {sending ? "Starting…" : label}
-      </Button.Text>
+      <YStack items="center" {...heldLabelWidth}>
+        <Button.Text
+          {...DOCKED_BUTTON_TEXT}
+          {...buttonTextStyle}
+          color={looksReady ? "on-primary" : "muted"}
+        >
+          {sending ? "Starting…" : label}
+        </Button.Text>
+      </YStack>
     </Button>
   );
   const note = (

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
 
+import { EARLY_PRESS_MS } from "../../src/client/hooks/useIgnoreEarlyPress.ts";
 import { API_LEVEL, API_LEVEL_HEADER } from "../../src/shared/apiLevel.ts";
 import { DEVICE_TOKEN_HEADER } from "../../src/shared/deviceToken.ts";
 import { currentVersion } from "../../src/shared/legalDocuments.ts";
@@ -117,6 +118,13 @@ export async function startStory(page: Page, name: string, opening: string): Pro
   await expect(storyText(page)).toContainText(opening);
 
   return page.url();
+}
+
+/** Presses a button that ignores a press in its first moment, once that has passed. */
+export async function pressOnceReady(button: Locator): Promise<void> {
+  await expect(button).toBeVisible();
+  await button.page().waitForTimeout(EARLY_PRESS_MS);
+  await button.click();
 }
 
 /** Fills in the start page and sends it. Only a writer's first story or join asks for a name. */

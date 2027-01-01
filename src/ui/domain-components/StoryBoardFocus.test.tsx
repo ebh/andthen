@@ -14,7 +14,7 @@ import type { BlockChange } from "../../client/logic/blocks";
 import type { BlocksValue } from "../../client/hooks/useBlocks";
 import { pieceId } from "../../client/logic/pieceId";
 import type { StoryView } from "../../shared/api";
-import { fakeBlocks, inTheme, renderPage } from "../testing/testRender";
+import { fakeBlocks, inTheme, renderPage, answerableQuestion } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { StoryBoard } from "./StoryBoard";
 
@@ -428,7 +428,7 @@ function stubSuggestions(): void {
 }
 
 async function answerQuestion(user: User, name: string): Promise<void> {
-  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name }));
+  await user.click(within(await answerableQuestion()).getByRole("button", { name }));
 }
 
 async function blockFromMenu(user: User): Promise<void> {

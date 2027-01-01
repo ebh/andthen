@@ -17,6 +17,7 @@ function renderField(props: Partial<ComponentProps<typeof PassageField>> = {}) {
       onChange={() => undefined}
       describedBy="length"
       invalid={false}
+      wide={false}
       {...props}
     />,
   );

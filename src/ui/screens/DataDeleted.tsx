@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import { Button, H2, Paragraph, isWeb } from "tamagui";
 
+import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
 import { focusOrAnnounce } from "../../client/platform/platformFocus";
 import { AppleSteps } from "../domain-components/AppleSteps";
 import { DOCKED_BUTTON_TEXT, buttonTextStyle, secondaryButton } from "../shell/buttonStyles";
@@ -12,16 +12,12 @@ const ACCOUNT_DELETED = "Your account is deleted";
 
 const DATA_DELETED = "Your data is deleted";
 
-/**
- * How long the way home ignores a press. It can come up under the finger of someone still pressing
- * the button that deletes, who would then never see that it was done.
- */
-export const HOLD_MS = 500;
-
 /** What the settings page shows after a deletion, until the person leaves it. */
 export function DataDeleted({ account, apple }: { account: boolean; apple: boolean }) {
   const router = useRouter();
-  const [shownAt] = useState(() => Date.now());
+  // The button can come up under the finger of someone still pressing the one that deletes, who
+  // would then never see that it was done.
+  const ignoreEarly = useIgnoreEarlyPress();
 
   return (
     <SimplePage
@@ -30,11 +26,9 @@ export function DataDeleted({ account, apple }: { account: boolean; apple: boole
       action={
         <Button
           {...secondaryButton}
-          onPress={() => {
-            if (Date.now() - shownAt >= HOLD_MS) {
-              router.dismissTo("/");
-            }
-          }}
+          onPress={ignoreEarly(() => {
+            router.dismissTo("/");
+          })}
         >
           <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="color" text="center">
             Go to the home page

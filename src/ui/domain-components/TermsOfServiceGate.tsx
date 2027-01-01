@@ -1,7 +1,8 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Keyboard } from "react-native";
 import { Button, H2, Paragraph, XStack, YStack, isWeb, type TamaguiElement } from "tamagui";
 
+import { useIgnoreEarlyPress } from "../../client/hooks/useIgnoreEarlyPress";
 import type { TermsOfServiceRequest } from "../../client/hooks/useTermsOfService";
 import { useLatestCall } from "../../client/hooks/useLatestCall";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
@@ -15,6 +16,7 @@ import {
 } from "../shell/buttonStyles";
 import { LegalLink } from "../shell/LegalLink";
 import { SimplePage } from "../shell/SimplePage";
+import { useHeldLabelWidth } from "../shell/useHeldLabelWidth";
 import { bodyTextStyle, noteStyle, pageTitleStyle } from "../shell/textStyles";
 import { TermsChangedAction } from "./TermsChangedAction";
 
@@ -137,27 +139,19 @@ function TermsOfServicePage({
 function TermsButtons({ terms, onAgreed }: { terms: TermsOfServiceRequest; onAgreed: () => void }) {
   const { agreeing, error, agree, back } = terms;
   const phone = useStoryLayout().kind === "phone";
-  const [labelWidth, setLabelWidth] = useState(0);
+  const heldLabelWidth = useHeldLabelWidth(agreeing);
+  const ignoreEarly = useIgnoreEarlyPress();
 
   const buttons = (
     <>
       <Button
         {...primaryButton}
         aria-busy={agreeing}
-        onPress={() => {
+        onPress={ignoreEarly(() => {
           agree(onAgreed);
-        }}
+        })}
       >
-        <YStack
-          items="center"
-          // "Agreeing…" is shorter, and "Back" beside it would move under the pointer.
-          minW={agreeing ? labelWidth : 0}
-          onLayout={(event) => {
-            if (!agreeing) {
-              setLabelWidth(event.nativeEvent.layout.width);
-            }
-          }}
-        >
+        <YStack items="center" {...heldLabelWidth}>
           <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="on-primary">
             {agreeing ? "Agreeing…" : "Agree and continue"}
           </Button.Text>
@@ -189,8 +183,10 @@ function TermsButtons({ terms, onAgreed }: { terms: TermsOfServiceRequest; onAgr
 }
 
 function BackButton({ centred, onPress }: { centred: boolean; onPress: () => void }) {
+  const ignoreEarly = useIgnoreEarlyPress();
+
   return (
-    <Button {...quietButton} {...(centred && { self: "center" })} onPress={onPress}>
+    <Button {...quietButton} {...(centred && { self: "center" })} onPress={ignoreEarly(onPress)}>
       <Button.Text {...DOCKED_BUTTON_TEXT} {...buttonTextStyle} color="primary">
         Back
       </Button.Text>

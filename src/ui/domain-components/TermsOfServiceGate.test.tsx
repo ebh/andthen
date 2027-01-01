@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { EARLY_PRESS_MS } from "../../client/hooks/useIgnoreEarlyPress";
 import { TERMS_CHANGED } from "../../client/platform/platformTermsChanged";
 import { drafts } from "../../client/services/drafts";
 import { openingDraft } from "../../client/services/openingDraft";
@@ -18,7 +19,7 @@ import { clerk, resetClerk } from "../testing/clerkStub";
 import { params, refocus, replace } from "../testing/routerStub";
 import { NewStory } from "../screens/NewStory";
 import { Story } from "../screens/Story";
-import { renderPage } from "../testing/testRender";
+import { letEarlyPressesPass, renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 
 vi.mock("expo-router", async () => (await import("../testing/routerStub")).routerStub);
@@ -114,7 +115,10 @@ const update = () =>
 
 const termsHeading = () => screen.queryByRole("heading", { name: "Terms of service" });
 const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click(await screen.findByRole("button", { name }));
+  const button = await screen.findByRole("button", { name });
+  // A reader takes longer than the moment in which the terms page ignores a press.
+  letEarlyPressesPass();
+  await user.click(button);
 };
 
 describe("a write refused for the terms of service", () => {
@@ -135,7 +139,12 @@ describe("a write refused for the terms of service", () => {
     await press(user, "Agree and join");
     const heading = await screen.findByRole("heading", { name: "Terms of service" });
     expect(heading).toHaveFocus();
-    expect(document.body).toHaveTextContent("Before you join, you need to agree to the terms of");
+    expect(document.body).toHaveTextContent(
+      "Before you join, you need to agree to the terms of service.",
+    );
+    // The page under the terms can't be reached, and "Back" goes under the button on a phone.
+    expect(screen.getByText("Agree and join").closest("[inert]")).not.toBeNull();
+    expect(backHolder()).not.toHaveStyle({ flexDirection: "row" });
     expect(screen.getByRole("link", { name: "terms of service" })).toHaveAttribute(
       "href",
       "/legal/terms-of-service",
@@ -145,9 +154,12 @@ describe("a write refused for the terms of service", () => {
       "_blank",
     );
 
+    // On a phone "Back" sits centred under the button.
+    expect(screen.getByRole("button", { name: "Back" })).toHaveStyle({ alignSelf: "center" });
     await press(user, "Back");
     expect(termsHeading()).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agree and join" })).toHaveFocus();
+    expect(screen.getByText("Agree and join").closest("[inert]")).toBeNull();
     expect(api.writes.map(({ path }) => path)).toEqual([PARTICIPANTS]);
 
     await press(user, "Agree and join");
@@ -160,6 +172,63 @@ describe("a write refused for the terms of service", () => {
       ACCEPT,
       PARTICIPANTS,
     ]);
+  });
+
+  // Pins that the second press of a double click, which lands on a page just drawn, neither agrees
+  // nor goes back, and that the button works and doesn't read as off. Without it a double click
+  // agrees, or closes the page it opened.
+  it("ignores a press in the first moment of the terms page", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const api = stubApi({
+      "/api/stories/abc12": [jsonResponse(403, NOT_PARTICIPANT), jsonResponse(200, myTurn)],
+      [PARTICIPANTS]: [jsonResponse(403, MISSING), jsonResponse(201, { participantId: ME })],
+    });
+    renderPage(<Story />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Agree and join" }));
+    const agree = await screen.findByRole("button", { name: "Agree and continue" });
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(termsHeading()).toBeInTheDocument();
+    await user.click(agree);
+    clock.mockReturnValue(1000 + EARLY_PRESS_MS - 1);
+    agree.focus();
+    await user.keyboard("{Enter}");
+    expect(api.bodies(ACCEPT)).toHaveLength(0);
+    expect(agree).toBeEnabled();
+    expect(agree).not.toHaveAttribute("aria-disabled", "true");
+
+    clock.mockReturnValue(1000 + EARLY_PRESS_MS);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("region", { name: "The story so far" })).toBeInTheDocument();
+    expect(api.bodies(ACCEPT)).toHaveLength(1);
+    clock.mockRestore();
+  });
+
+  it("says why an agreement did not go through, and lets it be sent again", async () => {
+    const api = stubApi({
+      "/api/stories": [jsonResponse(403, MISSING), jsonResponse(201, { storyId: "abc12" })],
+      [ACCEPT]: [
+        jsonResponse(500, { error: "internal_error" }),
+        jsonResponse(201, { legalDocumentAcceptanceId: "a1" }),
+      ],
+    });
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    await press(user, "Agree and start");
+    await screen.findByRole("heading", { name: "Terms of service" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await press(user, "Agree and continue");
+    expect(await screen.findByRole("alert")).not.toHaveTextContent(/^$/);
+    await press(user, "Agree and continue");
+
+    await vi.waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/abc12");
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(api.bodies(ACCEPT)).toHaveLength(2);
   });
 
   it("offers a reload in place of the button when refused again after agreeing", async () => {
@@ -183,6 +252,25 @@ describe("a write refused for the terms of service", () => {
     expect(applyUpdate).toHaveBeenCalledOnce();
   });
 
+  // Pins that a second refusal is not asked about again: the build is behind the terms, and nothing
+  // it sends will be taken.
+  it("offers a reload, and sends no more, when a new story is refused again after agreeing", async () => {
+    const api = stubApi({
+      "/api/stories": [jsonResponse(403, MISSING), jsonResponse(403, MISSING)],
+    });
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    const opening = screen.getByRole("textbox", { name: "Opening" });
+    await user.type(opening, "It began.");
+    await press(user, "Agree and start");
+    await press(user, "Agree and continue");
+
+    expect(await screen.findByRole("button", { name: "Reload" })).toBeInTheDocument();
+    expect(termsHeading()).not.toBeInTheDocument();
+    await user.type(opening, "{Meta>}{Enter}{/Meta}");
+    expect(api.bodies("/api/stories")).toHaveLength(2);
+  });
+
   it("offers a reload when the acceptance is refused, on both pages", async () => {
     stubApi({
       "/api/stories": [jsonResponse(403, MISSING)],
@@ -198,6 +286,7 @@ describe("a write refused for the terms of service", () => {
     expect(await screen.findAllByRole("button", { name: "Reload" })).toHaveLength(2);
     expect(screen.getAllByRole("alert")[0]).toHaveTextContent(TERMS_CHANGED);
     expect(screen.queryByRole("button", { name: "Agree and continue" })).not.toBeInTheDocument();
+    expect(backHolder()).not.toHaveStyle({ flexDirection: "row" });
 
     await press(user, "Back");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
@@ -220,6 +309,8 @@ describe("a write refused for the terms of service", () => {
     await press(user, "Agree and continue");
 
     expect(await screen.findAllByRole("button", { name: "Reload" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Back" })).not.toHaveStyle({ alignSelf: "center" });
+    expect(backHolder()).toHaveStyle({ flexDirection: "row" });
     await press(user, "Back");
     expect(termsHeading()).not.toBeInTheDocument();
   });
@@ -284,6 +375,9 @@ describe("a write refused for the terms of service", () => {
     await press(user, "Add to the story");
     expect(await screen.findByRole("heading", { name: "Terms of service" })).toBeInTheDocument();
     expect(field).toHaveValue("Then the door opened.");
+    expect(document.body).toHaveTextContent(
+      "Before your passage is added, you need to agree to the terms of service.",
+    );
     expect(document.body).toHaveTextContent("It’s kept, and is added when you agree.");
     await press(user, "Agree and continue");
 
@@ -336,6 +430,7 @@ describe("while the acceptance is on its way", () => {
     },
   ])("$name", async ({ next, sent }) => {
     const { api, answer } = await agreeToAdd([jsonResponse(200, next)]);
+    expect(screen.getByRole("button", { name: "Agreeing…" })).toHaveAttribute("aria-busy", "true");
     await update();
 
     await answer();
@@ -396,6 +491,10 @@ describe("rejoining", () => {
     const user = userEvent.setup();
 
     await press(user, "Rejoin as Ana");
+    await screen.findByRole("heading", { name: "Terms of service" });
+    expect(document.body).toHaveTextContent(
+      "Before you rejoin, you need to agree to the terms of service.",
+    );
     await press(user, "Agree and continue");
 
     expect(
@@ -433,6 +532,11 @@ describe("rejoining", () => {
     expect(api.bodies(REJOIN).map(({ body }) => body)).toEqual(["{}", "{}"]);
   });
 });
+
+/** What lays "Back" out, past the wrapper that only carries its theme. */
+function backHolder(): HTMLElement | null | undefined {
+  return screen.getByRole("button", { name: "Back" }).parentElement?.parentElement;
+}
 
 function turnVersionOf(body: string): unknown {
   return z.object({ turnVersion: z.number() }).parse(JSON.parse(body)).turnVersion;

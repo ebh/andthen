@@ -8,6 +8,7 @@ import { useBlocksAnswered } from "../../client/hooks/useBlocks";
 import { useHasWaited } from "../../client/hooks/useHasWaited";
 import { useMyStories } from "../../client/hooks/useMyStories";
 import { useStore } from "../../client/hooks/useStore";
+import { useFontScale } from "../../client/hooks/useFontScale";
 import { useStoryLayout } from "../../client/hooks/useStoryLayout";
 import {
   MARGIN_GAP,
@@ -36,7 +37,7 @@ import { PageRail } from "../shell/PageRail";
 import { PageScroll } from "../shell/PageScroll";
 import { RouteButtonLink } from "../shell/RouteButtonLink";
 import { SettingsLink } from "../shell/SettingsLink";
-import { landingHeadlineStyle } from "../shell/textStyles";
+import { HEADLINE_MAX_SCALE, landingHeadlineStyle } from "../shell/textStyles";
 import { Wordmark } from "../shell/Wordmark";
 
 /** Any height but none: iOS hides from VoiceOver what is inside a view with no height. */
@@ -44,6 +45,9 @@ const OUTCOME_ROOM = 400;
 
 /** How wide the page for someone with no stories runs on a desk. */
 const LANDING_WIDTH = 960;
+// Holds either half of the headline at a phone's size and no word more, so that it breaks after the
+// comma wherever a half fits.
+const HALF_HEADLINE_WIDTH = 340;
 
 /** Puts a 44px row's middle level with the wordmark's. */
 const DESK_CORNER_TOP = RAIL_TOP - 8;
@@ -306,12 +310,20 @@ function LoadingStories() {
 }
 
 function Pitch() {
+  const phone = useStoryLayout().kind === "phone";
+  const introSize = phone ? "lg" : "xl";
+  const fontScale = useFontScale();
+
   return (
     <YStack gap="4" items="flex-start">
-      <H2 {...landingHeadlineStyle} maxW={STORY_COLUMN}>
-        Write it together, one turn at a time.
+      <H2
+        {...landingHeadlineStyle(phone)}
+        maxW={phone ? HALF_HEADLINE_WIDTH * Math.min(fontScale, HEADLINE_MAX_SCALE) : STORY_COLUMN}
+      >
+        {/* The last two words stay together, or a narrow screen leaves "time." alone. */}
+        {"Write it together, one turn at a\u00A0time."}
       </H2>
-      <Paragraph fontSize="lg md:xl" lineHeight="lg md:xl" color="muted" maxW="narrow">
+      <Paragraph fontSize={introSize} lineHeight={introSize} color="muted" maxW="narrow">
         One person starts a story. Everyone else adds a passage when it’s their turn.
       </Paragraph>
     </YStack>

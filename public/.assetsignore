@@ -1,0 +1,2 @@
+# Wrangler leaves these out of a deploy. Source maps go to PostHog instead (docs/deployment.md).
+*.map

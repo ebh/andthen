@@ -32,8 +32,9 @@ const precache = await getManifest({
     "_expo/static/**/*",
     "assets/node_modules/.pnpm/**/*.ttf",
   ],
-  // The default ignores `node_modules`, where those fonts are.
-  globIgnores: [],
+  // Source maps are for error reports and never deployed. This list replaces the default, which ignores
+  // `node_modules`, where those fonts are.
+  globIgnores: ["**/*.map"],
   modifyURLPrefix: { "": "/" },
   // Expo puts a content hash in these names, so the URL already changes with the content.
   dontCacheBustURLsMatching: /[-.][0-9a-f]{32}\./,

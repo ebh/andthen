@@ -250,7 +250,7 @@ JavaScript-only changes reach an installed app over the air, from [EAS Update](h
 
 The Apple credentials are on EAS, so nothing asks for an Apple login.
 
-1. Run `gh workflow run testflight.yml --ref main`. It builds on Expo's servers, which uses the monthly allowance, and submits the build. Stopping a run does not stop the build on EAS, so a rerun can make a second one.
+1. Wait until the Deploy run of the newest commit on `main` has reached its `ota-update` job, which uploads the build's source map. Then run `gh workflow run testflight.yml --ref main`. It builds on Expo's servers, which uses the monthly allowance, and submits the build. Stopping a run does not stop the build on EAS, so a rerun can make a second one.
 2. Wait for App Store Connect to process the upload, then answer any export-compliance question. The build then shows to the "Internal testers" group.
 3. A tester must be a user of the App Store Connect team, be on the "Internal testers" list, and use that Apple Account in the TestFlight app. Otherwise they see no build.
 
@@ -262,6 +262,10 @@ Unexpected errors in the Worker, the web app and the iOS app go to one [PostHog]
 
 - **Turn on "Enable exception autocapture"** in the project's error tracking settings. While it is off, the iOS app reports nothing. The Worker and the web app report either way.
 - **Keep "Discard client IP data" on.**
+- **Let `deploy.yml` upload source maps,** so that a report names the real file, line and commit. Without this the upload steps fail, the deploy goes on, and reports point at the bundles. A deploy or an update made by hand uploads none.
+  - In the project's settings, under Trusted workloads, [add this repository](https://posthog.com/docs/workload-identity/github-actions) with a service account, the scope `error_tracking:write` and one condition: the claim `event_name` is `workflow_run`. The preset for pushes to a branch does not match, because CI starts the deploy.
+  - Set the repository variable `POSTHOG_PROJECT_ID` to the number in the project's URL: `gh variable set POSTHOG_PROJECT_ID`.
+  - An iOS report names the first commit that made its bundle, because a later commit that leaves the bundle as it was shares its map.
 - **Opt out of AI training** in the organisation's settings, and complete the [data processing agreement](https://posthog.com/dpa). The privacy policy and the terms of service rest on both, because an error can hold words that someone wrote.
 - **Everything but a native crash passes `cleanErrorProperties`** (`src/shared/errorReport.ts`), which keeps a short list of fields and takes quoted text, addresses and IDs out of the message. So never put what a person wrote in an error's message without double quotes.
 

@@ -64,6 +64,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
+    permissions:
+      contents: read
+      # Lets `hog` sign in to PostHog as this job, so no PostHog key is stored. GitHub gives it to
+      # every step, so a package that runs in the build could also add or replace source maps.
+      id-token: write
     outputs:
       current: ${{ steps.latest.outputs.current }}
     steps:
@@ -120,9 +125,39 @@ jobs:
           # Public, and the same as `POSTHOG_PROJECT_TOKEN` in wrangler.jsonc.
           EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_uy2D8eD8iL2ZguybaR5H45wWPcqqHPAEnaHSBF9utNBG
 
+      - name: Bundle the Worker
+        if: steps.latest.outputs.current == 'true'
+        run: pnpm wrangler deploy --env production --dry-run --outdir "$RUNNER_TEMP/worker"
+
+      # Marks each bundle with an ID and uploads its source map under that ID, so an error report names
+      # the real file and line. A failure or a stall must not hold up a deploy whose migrations have
+      # run: reports still arrive, and point at the bundle. `symbol-set` ties the commit to the map, so
+      # a report takes its version from there.
+      - name: Upload the web source map to PostHog
+        if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm hog error-tracking process dist/_expo --release-mode symbol-set --release-name andthen-web --release-version "$DEPLOY_SHA"
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          HOG_HOST: https://eu.posthog.com
+          HOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+
+      - name: Upload the Worker source map to PostHog
+        if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm hog error-tracking process "$RUNNER_TEMP/worker" --release-mode symbol-set --release-name andthen-worker --release-version "$DEPLOY_SHA"
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          HOG_HOST: https://eu.posthog.com
+          HOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+
+      # Deploys the bundle made above, because bundling again would lose its ID. Wrangler looks for its
+      # config beside the script it is given, so the config is named.
       - name: Deploy (production)
         if: steps.latest.outputs.current == 'true'
-        run: pnpm wrangler deploy --env production
+        run: pnpm wrangler deploy "$RUNNER_TEMP/worker/index.js" --no-bundle --config wrangler.jsonc --env production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -141,6 +176,11 @@ jobs:
     timeout-minutes: 20
     # Reuses the environment that holds EXPO_TOKEN for native-build.yml and testflight.yml.
     environment: native-preview
+    permissions:
+      contents: read
+      # Lets `hog` sign in to PostHog as this job, so no PostHog key is stored. GitHub gives it to
+      # every step, so a package that runs in the build could also add or replace source maps.
+      id-token: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -194,6 +234,31 @@ jobs:
           ' --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # The store build of a commit holds the same bundle as this export, under the same ID, so one map
+      # serves the build and the update, and the iOS build needs no PostHog key. That rests on
+      # `SOURCEMAP_FILE` in eas.json: without it Xcode compiles the bundle with other positions, which
+      # the map does not fit. This runs before the fingerprint check, which fails until that store
+      # build exists.
+      - name: Export the iOS source map
+        if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm eas env:exec production 'pnpm expo export --platform ios --source-maps --output-dir .expo/ios-source-map' --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # A commit that leaves the bundle as it was has an ID that PostHog already holds. The first map
+      # stays, because PostHog ties it to the first commit for good.
+      - name: Upload the iOS source map to PostHog
+        if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm hog error-tracking upload .expo/ios-source-map --kind hermes --skip-on-conflict --release-mode symbol-set --release-name andthen-ios --release-version "$DEPLOY_SHA"
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+          HOG_HOST: https://eu.posthog.com
+          HOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
 
       # An update reaches only builds with the same native fingerprint, so a store build with this
       # commit's fingerprint must exist. A failed run here means: run testflight.yml, then re-run the

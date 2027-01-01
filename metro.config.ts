@@ -1,4 +1,4 @@
 import { withTamagui } from "@tamagui/cli/metro";
-import { getDefaultConfig } from "expo/metro-config";
+import { getPostHogExpoConfig } from "posthog-react-native/metro";
 
-export default withTamagui(getDefaultConfig(import.meta.dirname));
+export default withTamagui(getPostHogExpoConfig(import.meta.dirname));

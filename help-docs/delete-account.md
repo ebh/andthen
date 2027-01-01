@@ -32,7 +32,7 @@ Your Apple Account may still list “And then” after you delete your account, 
 ## What is deleted
 
 - Your account and the details you sign in with, if you have an account.
-- Your display name, and the text of your passages in every story.
+- Your display names, and the text of your passages in every story.
 - The rest of what is held about you, such as who you blocked and what you agreed to, apart from what is listed below.
 
 You also leave every story you are in.

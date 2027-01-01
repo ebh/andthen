@@ -8,7 +8,7 @@ describe("legalPages", () => {
 
   // Pins one file per version plus one current page per document: 19 versions and 3 current pages.
   it("lists every version and one current page per document", () => {
-    expect(files).toHaveLength(22);
+    expect(files).toHaveLength(23);
     expect(files).toEqual(
       expect.arrayContaining([
         "legal/terms-of-service/v1.html",
@@ -30,6 +30,7 @@ describe("legalPages", () => {
         "legal/privacy-policy/v11.html",
         "legal/privacy-policy/v12.html",
         "legal/privacy-policy/v13.html",
+        "legal/privacy-policy/v14.html",
         "legal/privacy-policy.html",
         "legal/copyright-terms/equal-shares/v1.html",
         "legal/copyright-terms/equal-shares.html",
@@ -44,7 +45,7 @@ describe("legalPages", () => {
   it("builds the current page from the newest version", () => {
     expect(pages.find((page) => page.file === "legal/privacy-policy.html")).toEqual({
       id: "privacy-policy",
-      version: 13,
+      version: 14,
       file: "legal/privacy-policy.html",
     });
   });
@@ -72,16 +73,17 @@ describe("legalVersionList", () => {
       { label: "Version 10, effective 2026-12-25", href: "/legal/privacy-policy/v10" },
       { label: "Version 11, effective 2026-12-25", href: "/legal/privacy-policy/v11" },
       { label: "Version 12, effective 2026-12-26", href: "/legal/privacy-policy/v12" },
+      { label: "Version 13, effective 2026-12-27", href: "/legal/privacy-policy/v13" },
       {
-        label: "Version 13 (current), effective 2026-12-27",
-        href: "/legal/privacy-policy/v13",
+        label: "Version 14 (current), effective 2027-01-02",
+        href: "/legal/privacy-policy/v14",
       },
     ]);
   });
 
   it("marks the current version when it is the page shown", () => {
-    expect(legalVersionList("privacy-policy", 13).at(-1)).toEqual({
-      label: "Version 13 (current), effective 2026-12-27 (this page)",
+    expect(legalVersionList("privacy-policy", 14).at(-1)).toEqual({
+      label: "Version 14 (current), effective 2027-01-02 (this page)",
       href: null,
     });
   });

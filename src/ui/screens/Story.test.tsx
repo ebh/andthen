@@ -283,6 +283,8 @@ describe("Story", () => {
     );
     await user.clear(name);
     expect(screen.getByText("Add your name to join.")).toBeInTheDocument();
+    // Settings can't change a name that is for this story only, so the hint does not send them there.
+    expect(screen.getByText("Others see it next to your passages.")).toBeInTheDocument();
 
     // Anything else that goes wrong shows by the button, and the join can be tried again.
     await user.type(name, "Sam");

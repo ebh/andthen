@@ -114,6 +114,10 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
   scrollContentBackground: nothing,
   shapes: { rectangle: nothing },
 }));
+/** The name is loaded with a request like the suggestions' own. ChangeName.test.tsx has its states. */
+vi.mock("../../client/hooks/useUserName", () => ({
+  useUserName: () => ({ load: { type: "loaded", displayName: "Ana" }, reload: () => undefined }),
+}));
 /** The page asks it whether there is anything to delete, with a request like the suggestions' own. */
 vi.mock("../../client/services/heldData", async () => {
   const { createStore } = await import("../../client/services/store");

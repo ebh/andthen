@@ -14,19 +14,27 @@ interface NameInputProps {
   /** What Return in the field does, and whether that is under way, when the name must not change. */
   onSubmit: () => void;
   submitting: boolean;
+  /** Whether the hint says the name can be changed in Settings. */
+  offersSettings?: boolean;
   /** Under the field and what is said about it. */
   below?: ReactNode;
 }
 
 /** A field for a display name, with what the name is for or what is wrong with it. */
-export function NameInput({ entry, onSubmit, submitting, below }: NameInputProps) {
+export function NameInput({
+  entry,
+  onSubmit,
+  submitting,
+  offersSettings = true,
+  below,
+}: NameInputProps) {
   const nameId = useId();
   const hintId = useId();
   const page = useContext(PageFieldsContext);
   const block = useRef<unknown>(null);
   const [resized] = useState(() => onNewHeight(page.changed));
   const { attachField, typed, type, problem, focusChanged } = entry;
-  const hint = nameHint(typed);
+  const hint = nameHint(typed, offersSettings);
 
   return (
     // A browser submits a form on Enter, but not on the Enter that ends a word in an input method,

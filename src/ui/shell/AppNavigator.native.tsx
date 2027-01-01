@@ -66,6 +66,10 @@ export function AppNavigator() {
         options={{ title: "Settings", headerBackTitle: "Your stories" }}
       />
       <Stack.Screen
+        name="change-name"
+        options={{ title: "Change your name", headerBackTitle: "Settings" }}
+      />
+      <Stack.Screen
         name="[storyId]"
         dangerouslySingular={ONE_STORY_PAGE}
         options={{ title: "", headerBackTitle: "Your stories" }}

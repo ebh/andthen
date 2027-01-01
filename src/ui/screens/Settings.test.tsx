@@ -9,6 +9,10 @@ import { renderPage } from "../testing/testRender";
 import { setViewport } from "../testing/testScreen";
 import { Settings } from "./Settings";
 
+/** The name is loaded with a request like the suggestions' own. ChangeName.test.tsx has its states. */
+vi.mock("../../client/hooks/useUserName", () => ({
+  useUserName: () => ({ load: { type: "loaded", displayName: "Ana" }, reload: () => undefined }),
+}));
 /** The page asks it whether there is anything to delete, with a request like the suggestions' own. */
 vi.mock("../../client/services/heldData", async () => {
   const { createStore } = await import("../../client/services/store");
@@ -143,6 +147,23 @@ describe("Settings", () => {
     expect(
       await suggestions().findByRole("button", { name: "Stop using AI suggestions" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the name filled in next time, with the way to change it", async () => {
+    fetchMock.mockResolvedValueOnce(says(false));
+    renderPage(<Settings />);
+    const name = within(screen.getByRole("group", { name: "Your name" }));
+
+    expect(name.getByText("Ana")).toBeInTheDocument();
+    // On a line of its own, so that it does not read on from the name.
+    expect(
+      name.getByText("New stories use this name. A story can have its own."),
+    ).toBeInTheDocument();
+    expect(name.getByRole("link", { name: "Change your name" })).toHaveAttribute(
+      "href",
+      "/change-name",
+    );
+    await suggestions().findByText(/^On your turn/, SEEN);
   });
 
   // Pins that the way to write to us and the policies need nothing from the server, and that Back from a

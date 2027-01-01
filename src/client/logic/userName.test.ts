@@ -4,11 +4,15 @@ import type { PlainErrorCode } from "../../shared/api";
 import { MAX_DISPLAY_NAME_LENGTH } from "../../shared/validation";
 import type { ApiFailure } from "../api/api";
 import {
+  keptNameNotice,
   joinKeptNameNotice,
+  isRenameReady,
   nameHint,
   nameRefusal,
+  nameSettingView,
   nameStep,
   nameToSend,
+  renamedLine,
   setsDefaultName,
   type UserNameLoad,
 } from "./userName";
@@ -78,6 +82,74 @@ describe("setsDefaultName", () => {
     };
 
     expect(setsDefaultName(known, request)).toBe(sets);
+  });
+});
+
+describe("renamedLine", () => {
+  const kept = {
+    storyId: "abc12",
+    displayName: "Ben",
+    opening: "Once.",
+    openingAuthorId: "u1",
+    openingIsMine: false,
+  };
+
+  const now = "You’re now Tom. Your new stories will use it too.";
+
+  it.each([
+    ["all_stories", 0, [], now],
+    ["all_stories", 3, [], now],
+    ["all_stories", 1, [kept], now],
+    ["all_stories", 0, [kept], "No stories changed. New stories will use Tom."],
+    [
+      "future_stories",
+      0,
+      [],
+      "New stories will use Tom. The stories you’re in now keep the name they have.",
+    ],
+  ] as const)(
+    "for %s with %d stories renamed and %j kept",
+    (useDisplayNameIn, renamedStoryCount, storiesWithNameTaken, line) => {
+      const answer = { renamedStoryCount, storiesWithNameTaken: [...storiesWithNameTaken] };
+
+      expect(renamedLine("Tom", useDisplayNameIn, answer)).toBe(line);
+    },
+  );
+});
+
+describe("isRenameReady", () => {
+  it.each([
+    ["nothing changed", "Ben", false, false],
+    ["spaces around the name alone", " Ben ", false, false],
+    ["the name in another case", "ben", false, true],
+    ["another name", "Tom", false, true],
+    ["a choice made about the same name", "Ben", true, true],
+    ["an empty field, whatever was chosen", "", true, false],
+  ])("for %s", (_case, typed, hasChosen, ready) => {
+    expect(isRenameReady("Ben", typed, hasChosen)).toBe(ready);
+  });
+});
+
+describe("nameSettingView", () => {
+  const ownNames = ["New stories use this name. A story can have its own."];
+
+  it.each([
+    [loading, { text: "Loading…", is: "loading" }, []],
+    [failed, { text: "Couldn’t load your name.", is: "failure" }, []],
+    [unnamed, { text: "You haven’t chosen a name yet.", is: "fact" }, []],
+    [named, { text: "Ana", is: "fact" }, ownNames],
+  ] as const)("for %j", (load, lead, notes) => {
+    expect(nameSettingView(load)).toEqual({ lead, notes, action: null, problem: null });
+  });
+});
+
+describe("keptNameNotice", () => {
+  it.each([
+    [0, null],
+    [1, "One story still has your old name, because it already has a writer called Tom."],
+    [2, "2 stories still have your old name, because each already has a writer called Tom."],
+  ])("for %d stories says %j", (count, notice) => {
+    expect(keptNameNotice("Tom", count)).toBe(notice);
   });
 });
 
@@ -169,9 +241,14 @@ describe("nameHint", () => {
       /^2 over\. Names can be at most 40 characters\.$/,
     ],
   ])("for %j is over: %s", (typed, isOver, text) => {
-    const hint = nameHint(typed);
+    const hint = nameHint(typed, true);
 
     expect(hint.isOver).toBe(isOver);
     expect(hint.text).toMatch(text);
+  });
+
+  it("says where to change the name, only where that is offered", () => {
+    expect(nameHint("Ana", true).text).toMatch(/ You can change it in Settings\.$/);
+    expect(nameHint("Ana", false).text).toBe("Others see it next to your passages.");
   });
 });

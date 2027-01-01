@@ -10,6 +10,7 @@ import {
   DeleteDataQuestions,
   useDeleteData,
 } from "../domain-components/DeleteData";
+import { NameSetting } from "../domain-components/NameSetting";
 import { SuggestionsSetting } from "../domain-components/SuggestionsSetting";
 import {
   SettingsGroup,
@@ -47,13 +48,14 @@ function notePage(marker: unknown): void {
   }
 }
 
-/** The account, what the user has agreed to, how to reach us, the policies, and deleting it all. */
+/** The name, the account, what the user has agreed to, how to reach us, the policies, and deleting it all. */
 function SettingsGroups() {
   const deleteData = useDeleteData();
 
   return (
     <>
       <SettingsPage>
+        <NameSetting />
         <AccountSetting />
         <SuggestionsSetting />
         <SettingsGroup title="Help">

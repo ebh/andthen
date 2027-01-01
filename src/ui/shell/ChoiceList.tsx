@@ -1,11 +1,11 @@
 import { useId } from "react";
 import { Label, Paragraph, RadioGroup, XStack, YStack } from "tamagui";
 
-import { bodyTextStyle } from "./textStyles";
+import { bodyTextStyle, noteStyle } from "./textStyles";
 
 export interface ChoiceListProps<Value extends string> {
   label: string;
-  choices: readonly { value: Value; label: string }[];
+  choices: readonly { value: Value; label: string; note?: string }[];
   chosen: Value;
   onChoose: (value: Value) => void;
 }
@@ -48,13 +48,27 @@ export function ChoiceList<Value extends string>({
               id={`${id}${choice.value}`}
               value={choice.value}
               size="xl"
+              {...(choice.note !== undefined && {
+                "aria-describedby": `${id}${choice.value}note`,
+              })}
+              // A press on the chosen one changes no value, and is still a choice made.
+              onPress={() => {
+                onChoose(choice.value);
+              }}
               {...ringOnAnyFocus}
             >
               <RadioGroup.Indicator />
             </RadioGroup.Item>
-            <Label htmlFor={`${id}${choice.value}`} {...bodyTextStyle} flex={1} minH={44}>
-              {choice.label}
-            </Label>
+            <YStack flex={1}>
+              <Label htmlFor={`${id}${choice.value}`} {...bodyTextStyle} minH={44}>
+                {choice.label}
+              </Label>
+              {choice.note !== undefined && (
+                <Paragraph id={`${id}${choice.value}note`} {...noteStyle} color="muted" pb="2">
+                  {choice.note}
+                </Paragraph>
+              )}
+            </YStack>
           </XStack>
         ))}
       </RadioGroup>

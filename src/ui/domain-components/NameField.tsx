@@ -46,6 +46,8 @@ export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }:
       entry={entry}
       onSubmit={onSubmit}
       submitting={submitting}
+      // A new name may be for this story only, which Settings can't change.
+      offersSettings={!entry.isChanging}
       below={
         <>
           {entry.problem?.offersSignIn === true && (

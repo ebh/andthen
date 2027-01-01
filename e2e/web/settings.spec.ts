@@ -45,9 +45,61 @@ async function askForSuggestions(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Suggest" }).click();
 }
 
+/** Scrolls `target` to the top, then gives whatever would scroll the page back the time to do it. */
+async function scrollToAndWait(target: Locator): Promise<void> {
+  await target.evaluate(async (element) => {
+    element.scrollIntoView({ block: "start" });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  });
+}
+
 function stopped(page: Page): Locator {
   return page.getByRole("status").filter({ hasText: "You’ve stopped using AI suggestions." });
 }
+
+// The one journey through a change of name, against the real Worker: a clash on joining, then Settings.
+test("a writer takes another name where theirs is taken, then one for every story", async ({
+  names,
+  browser,
+}) => {
+  const other = await apiWriter().start("The bell rang once.", names.cy);
+  const taken = await apiWriter().start("The door had no handle.", names.ben);
+  const ben = await newWriter(browser, PHONE);
+  await joinStory(ben, `/${other}`, names.ben);
+  await ben.goto(`/${taken}`);
+  await pressOnceReady(ben.getByRole("button", { name: "Agree and join" }));
+  const name = ben.getByRole("textbox", { name: "Your name" });
+  await expect(name).toBeFocused();
+  await name.fill(names.ana);
+
+  // A short window, as an open keyboard leaves: the page scrolls past the field to what is under the
+  // choices, and stays there.
+  await ben.setViewportSize({ width: PHONE.width, height: 420 });
+  await expect(name).toBeFocused();
+  const underChoices = ben.getByRole("link", { name: "copyright terms" });
+  // Twice, as a wheel or a finger scrolls in many steps.
+  await scrollToAndWait(underChoices);
+  await scrollToAndWait(underChoices);
+  await expect(underChoices).toBeInViewport({ ratio: 1 });
+  await ben.setViewportSize(PHONE);
+  await expect(ben.getByRole("radio", { name: "This story only" })).toBeChecked();
+  await ben.getByRole("button", { name: "Agree and join" }).click();
+  await expect(ben.getByLabel("Your passage")).toBeVisible();
+
+  await ben.goto("/settings");
+  await expect(ben.getByRole("group", { name: "Your name" })).toContainText(names.ben);
+  await ben.getByRole("link", { name: "Change your name" }).click();
+  await ben.getByRole("textbox", { name: "Your name" }).fill(names.cy);
+  await ben.getByRole("button", { name: "Change my name" }).click();
+  await expect(
+    ben.getByText(`You’re now ${names.cy}. Your new stories will use it too.`),
+  ).toBeFocused();
+  await expect(ben.getByText("The bell rang once.")).toBeVisible();
+  await expect(ben.getByText(`You’re still ${names.ben} here.`)).toBeVisible();
+
+  await ben.getByRole("link", { name: "Back to Settings" }).click();
+  await expect(ben.getByRole("group", { name: "Your name" })).toContainText(names.cy);
+});
 
 // A policy is a page of its own outside the app, so only a browser shows that Back is the way to it.
 test("Back from a policy returns to its link in Settings", async ({ browser }) => {
@@ -117,11 +169,12 @@ for (const [size, viewport] of Object.entries({
 
     await page.goto("/settings");
     await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
+    const suggestions = page.getByRole("group", { name: "AI suggestions" });
+    await expect(suggestions.getByRole("status")).toHaveText("Loading…");
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     seen.push(await controlsOf(page));
-    // The page asks twice: for the suggestions, and whether there is anything to delete.
-    await load.reply({ status: 500, json: { error: "internal_error" } }, 2);
+    // The page asks for the name, for the suggestions, and whether there is anything to delete.
+    await load.reply({ status: 500, json: { error: "internal_error" } }, 3);
     await page.getByRole("button", { name: "Try again" }).hover();
     seen.push(await controlsOf(page));
     await page.getByRole("button", { name: "Try again" }).click();
@@ -135,7 +188,7 @@ for (const [size, viewport] of Object.entries({
     await expect(page.getByRole("button", { name: "Stopping…" })).toBeVisible();
     seen.push(await controlsOf(page));
     await stop.reply({ status: 500, json: { error: "internal_error" } });
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(suggestions.getByRole("alert")).toBeVisible();
     seen.push(await controlsOf(page));
     await stopButton.click();
     await stop.reply({ status: 204 });
@@ -145,6 +198,7 @@ for (const [size, viewport] of Object.entries({
     const all = seen.flat();
     expect([...new Set(all.map(({ name }) => name))].toSorted()).toEqual([
       "And then…",
+      "Change your name",
       "Privacy policy",
       "Sign in",
       "Stop using AI suggestions",

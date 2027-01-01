@@ -73,6 +73,7 @@ const SERIF_FILES = [
   "src/ui/screens/SignIn.tsx",
   "src/ui/domain-components/JoinStory.tsx",
   "src/ui/domain-components/LeftStory.tsx",
+  "src/ui/domain-components/NameChanged.tsx",
   "src/ui/domain-components/MyStories.tsx",
   // The ¶ sign.
   "src/ui/domain-components/NewParagraph.tsx",

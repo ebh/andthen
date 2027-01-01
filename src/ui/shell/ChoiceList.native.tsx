@@ -2,6 +2,7 @@ import { Button, Divider, HStack, Host, Image, Spacer, Text, VStack } from "@exp
 import {
   accessibilityAddTraits,
   accessibilityHidden,
+  accessibilityHint,
   accessibilityLabel,
   buttonStyle,
   contentShape,
@@ -50,6 +51,7 @@ export function ChoiceList<Value extends string>({
                 modifiers={[
                   buttonStyle("plain"),
                   accessibilityLabel(choice.label),
+                  ...(choice.note === undefined ? [] : [accessibilityHint(choice.note)]),
                   ...(choice.value === chosen ? [accessibilityAddTraits(["isSelected"])] : []),
                 ]}
               >
@@ -62,15 +64,28 @@ export function ChoiceList<Value extends string>({
                     contentShape(shapes.rectangle()),
                   ]}
                 >
-                  <Text
-                    modifiers={[
-                      font({ textStyle: "body" }),
-                      foregroundStyle(theme.color.val),
-                      multilineTextAlignment("leading"),
-                    ]}
-                  >
-                    {choice.label}
-                  </Text>
+                  <VStack alignment="leading" spacing={2}>
+                    <Text
+                      modifiers={[
+                        font({ textStyle: "body" }),
+                        foregroundStyle(theme.color.val),
+                        multilineTextAlignment("leading"),
+                      ]}
+                    >
+                      {choice.label}
+                    </Text>
+                    {choice.note !== undefined && (
+                      <Text
+                        modifiers={[
+                          font({ textStyle: "footnote" }),
+                          foregroundStyle(theme.muted.val),
+                          multilineTextAlignment("leading"),
+                        ]}
+                      >
+                        {choice.note}
+                      </Text>
+                    )}
+                  </VStack>
                   <Spacer />
                   <Image
                     systemName="checkmark"

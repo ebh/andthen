@@ -1,0 +1,66 @@
+appId: page.andthen.app
+---
+# The phone changes its name from Settings, and the story it is already in shows the new one. The phone
+# joins the host's story, so that it is in one before the change.
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: host
+      BASE: Host
+- runFlow:
+    file: subflows/second-writer.yaml
+    env:
+      ACTION: start
+      DEVICE_TOKEN: ${output.hostToken}
+      NAME: ${output.hostName}
+      TEXT: The lighthouse blinked twice.
+- runFlow:
+    file: subflows/join-by-app-link.yaml
+    env:
+      STORY_ID: ${output.startedStoryId}
+- extendedWaitUntil:
+    visible: "It’s your turn.*"
+    timeout: 30000
+
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Your stories"
+    timeout: 30000
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Change your name"
+    timeout: 30000
+- tapOn: "Change your name"
+- extendedWaitUntil:
+    visible: "Change my name"
+    timeout: 30000
+# The choice that reaches the stories there are is already made.
+- assertVisible:
+    text: "All my stories, past ones too"
+    selected: true
+- runScript:
+    file: scripts/new-writer.js
+    env:
+      WHO: renamed
+      BASE: Renamed
+- runFlow:
+    file: subflows/type-in-field.yaml
+    env:
+      LABEL: Your name
+      TEXT: ${output.renamedName}
+- tapOn: "Change my name"
+- extendedWaitUntil:
+    visible: "You’re now ${output.renamedName}\\..*"
+    timeout: 30000
+
+- launchApp:
+    stopApp: true
+- openLink: andthen://${output.startedStoryId}
+- extendedWaitUntil:
+    visible: "It’s your turn.*"
+    timeout: 30000
+- runFlow: subflows/open-story-details.yaml
+- extendedWaitUntil:
+    visible: ".*${output.renamedName}.*"
+    timeout: 10000

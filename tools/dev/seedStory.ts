@@ -41,7 +41,7 @@ export async function seedStory(state: SeedState, ports: DevPorts): Promise<Seed
   // A `.local/ports.json` left by a `pnpm dev` that was killed names a Worker that is gone.
   await assertAnswers("Worker", origin, "/api/health");
   const deviceToken = newToken();
-  // A display name is unique across all users, and the database keeps the users of earlier runs.
+  // The tag tells this run's writers from those of earlier runs in the same database.
   const tag = randomBytes(3).toString("hex");
   const names = { me: `Dev me ${tag}`, other: `Dev other ${tag}` };
   const storyId = await runSeedPlan(

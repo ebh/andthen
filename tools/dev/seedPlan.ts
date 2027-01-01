@@ -82,7 +82,7 @@ export function seedPlan(state: SeedState): SeedStep[] {
 
 /**
  * Sends the plan's steps in order, each as its actor, and returns the story's ID. `names` are the
- * display names a writer gives with their first step: a user names themselves once.
+ * display names a writer gives with their first step, which their later steps use again.
  */
 export async function runSeedPlan(
   plan: SeedStep[],

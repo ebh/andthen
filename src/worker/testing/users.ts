@@ -1,4 +1,6 @@
+import { displayNameKey } from "../../shared/validation";
 import { hashBrowserToken } from "../http/cookies";
+import type { NewDisplayName } from "../db/typeSchemas";
 import { findUserByBrowserTokenHash } from "../db/userRepo";
 import type { Browser } from "./browser";
 
@@ -20,6 +22,14 @@ export async function insertUser(
     .run();
 
   return id;
+}
+
+/** A name as the routes hand it to the repo, for one story unless `useDisplayNameIn` says more. */
+export function displayNameInput(
+  displayName: string,
+  useDisplayNameIn: NewDisplayName["useDisplayNameIn"] = "this_story",
+): NewDisplayName {
+  return { displayName, displayNameKey: displayNameKey(displayName), useDisplayNameIn };
 }
 
 /** The ID of the user a browser's token names; the browser must have a cookie. */

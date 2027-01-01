@@ -20,7 +20,7 @@ import {
 } from "../testing/browser";
 import { createModerator } from "../testing/moderator";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { insertUser, userIdOf } from "../testing/users";
+import { displayNameInput, insertUser, userIdOf } from "../testing/users";
 
 async function writersOf(browser: Browser, storyId: string): Promise<number> {
   return (await readStory(browser, storyId)).participants.length;
@@ -217,7 +217,7 @@ describe("a suspended user", () => {
           now: T0,
           state: newStoryState(),
           creator: { id: `p-${storyId}`, position: 0, userId: id },
-          displayName: null,
+          displayName: displayNameInput("Ben in many"),
           opening: { id: `o-${storyId}`, text: "Once." },
           legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(id, storyId, T0),
         }),

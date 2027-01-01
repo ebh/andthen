@@ -791,52 +791,51 @@ describe("story access", () => {
       }
     });
 
-    it("gives a user one name in every story: later stories send none, a name is refused", async () => {
+    it("uses the default name when none is sent, and a name sent for one story only there", async () => {
       const { ana, storyId } = await twoPersonStory();
       const second = await createStory(ana);
-      const other = await createStory(newBrowser(), nameInTest("Zoe"));
 
-      const view = await readStory(ana, second);
-      const refusals = [
-        await ana.post("/api/stories", {
-          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
-          displayName: nameInTest("Anna"),
-          opening: "Hi.",
-        }),
-        await ana.post(`/api/stories/${other}/participants`, {
-          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
-          displayName: nameInTest("Anna"),
-        }),
-      ];
-
-      expect(view.passages.map((p) => p.authorName)).toEqual([ana.displayName]);
-      expect((await readStory(ana, storyId)).passages[0]?.authorName).toBe(ana.displayName);
-      expect(refusals.map((response) => response.status)).toEqual([400, 400]);
-      expect(await Promise.all(refusals.map(readError))).toEqual(["bad_request", "bad_request"]);
-    });
-
-    it("answers 409 name_taken to a name held by a user in another story", async () => {
-      const { ana } = await twoPersonStory();
-      const displayName = (ana.displayName ?? "").toUpperCase();
-      const elsewhere = await createStory(newBrowser());
-
-      const creator = await accepting(newBrowser());
-      const created = await creator.post("/api/stories", {
+      const third = await ana.post("/api/stories", {
         copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
-        displayName,
+        displayName: nameInTest("Anna"),
         opening: "Hi.",
       });
-      const joiner = await accepting(newBrowser());
-      const joined = await joiner.post(`/api/stories/${elsewhere}/participants`, {
+
+      expect(third.status).toBe(201);
+      const created = createStoryResponseSchema.parse(await third.json());
+      expect(created).toEqual({ storyId: created.storyId });
+      const authors = await Promise.all(
+        [storyId, second, created.storyId].map(
+          async (id) => (await readStory(ana, id)).passages[0]?.authorName,
+        ),
+      );
+      expect(authors).toEqual([ana.displayName, ana.displayName, nameInTest("Anna")]);
+      expect(await (await ana.get("/api/users/me")).json()).toMatchObject({
+        displayName: ana.displayName,
+      });
+    });
+
+    it("takes a name sent for every story to the others, and lists those where it is taken", async () => {
+      const { ana, ben, storyId } = await twoPersonStory();
+      const old = ben.displayName;
+      const other = await createStory(ben);
+
+      const response = await ben.post("/api/stories", {
         copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
-        displayName,
+        displayName: ana.displayName,
+        useDisplayNameIn: "all_stories",
+        opening: "Hi.",
       });
 
-      expect([created.status, joined.status]).toEqual([409, 409]);
-      expect([await readError(created), await readError(joined)]).toEqual([
-        "name_taken",
-        "name_taken",
+      expect(response.status).toBe(201);
+      const { storiesWithNameTaken } = createStoryResponseSchema.parse(await response.json());
+      expect(storiesWithNameTaken?.map((story) => [story.storyId, story.displayName])).toEqual([
+        [storyId, old],
       ]);
+      expect((await readStory(ben, other)).passages[0]?.authorName).toBe(ana.displayName);
+      expect(await (await ben.get("/api/users/me")).json()).toMatchObject({
+        displayName: ana.displayName,
+      });
     });
 
     it("answers 404 for an unknown route under a valid story ID", async () => {

@@ -12,6 +12,7 @@ const ana: ParticipantRow = {
   userId: "u0",
   leftAt: null,
   lastReadPassageId: null,
+  displayNameKey: null,
 };
 
 const ben: ParticipantRow = {
@@ -21,6 +22,7 @@ const ben: ParticipantRow = {
   userId: "u1",
   leftAt: null,
   lastReadPassageId: null,
+  displayNameKey: null,
 };
 
 const waiting: LoadedStory = {

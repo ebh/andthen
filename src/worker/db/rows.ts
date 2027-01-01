@@ -33,22 +33,28 @@ export const storyRowSchema = z.intersection(
 export type StoryRow = z.infer<typeof storyRowSchema>;
 
 /**
- * A participant with their user's display name, which every participant's user has, or the words
- * that stand in for a deleted user's.
+ * A participant with the display name the story shows, or the words that stand in for a deleted
+ * user's. Those take up no name, so their key is null.
  */
 export const participantRowSchema = participantsTableSchema
-  .pick({ id: true, position: true, userId: true, leftAt: true, lastReadPassageId: true })
-  .extend({ displayName: usersTableSchema.shape.displayName.unwrap() });
+  .pick({
+    id: true,
+    position: true,
+    userId: true,
+    leftAt: true,
+    lastReadPassageId: true,
+    displayNameKey: true,
+  })
+  .extend({ displayName: participantsTableSchema.shape.displayName.unwrap() });
 export type ParticipantRow = z.infer<typeof participantRowSchema>;
 
 // SQLite answers a test with 0 or 1.
 const flagSchema = z.union([z.literal(0), z.literal(1)]).transform((flag) => flag === 1);
 
-/** A passage with its author's name, as the story view shows it. */
+/** A passage as the story view shows it, without its author's name. */
 export const passageRowSchema = passagesTableSchema
   .pick({ id: true, authorId: true, text: true, createdAt: true })
   .extend({
-    authorName: usersTableSchema.shape.displayName.unwrap(),
     startsParagraph: passagesTableSchema.shape.startsParagraph.transform((flag) => flag === 1),
     // The story view carries each mark only where it applies.
     removed: flagSchema.transform((removed) => (removed ? true : undefined)),
@@ -66,7 +72,7 @@ export type MyStoryRow = z.infer<typeof myStoryRowSchema>;
 /** One writer who has not left a story, for the list of a user's stories. */
 export const storyWriterRowSchema = participantsTableSchema
   .pick({ storyId: true, position: true })
-  .extend({ displayName: usersTableSchema.shape.displayName.unwrap() });
+  .extend({ displayName: participantsTableSchema.shape.displayName.unwrap() });
 export type StoryWriterRow = z.infer<typeof storyWriterRowSchema>;
 
 /** A story's first passage and when its newest passage was written. */
@@ -83,6 +89,18 @@ export const openingRowSchema = passagesTableSchema
   .pick({ authorId: true, text: true })
   .extend({ removed: flagSchema });
 export type OpeningRow = z.infer<typeof openingRowSchema>;
+
+/** A story a user has joined, with the name they have in it. */
+export const nameInStoryRowSchema = participantsTableSchema
+  .pick({ storyId: true, displayNameKey: true })
+  .extend({
+    displayName: participantsTableSchema.shape.displayName.unwrap(),
+    turnVersion: storiesTableSchema.shape.turnVersion,
+    opening: passagesTableSchema.shape.text,
+    openingAuthorId: passagesTableSchema.shape.authorId,
+    openingRemoved: flagSchema,
+  });
+export type NameInStoryRow = z.infer<typeof nameInStoryRowSchema>;
 
 export const participantStoryIdRowSchema = participantsTableSchema.pick({ storyId: true });
 

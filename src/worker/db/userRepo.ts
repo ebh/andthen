@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { participantStoryIdRowSchema, userRowSchema, type UserRow } from "./rows";
+import { nameUnnamedParticipants } from "./displayNameRepo";
 import type { Db } from "./storyRepo";
 import type { NewAccountUser, NewAnonymousUser } from "./typeSchemas";
 
@@ -85,20 +86,6 @@ export async function createAccountUser(db: Db, input: NewAccountUser): Promise<
   return findUserByClerkUserId(db, input.clerkUserId);
 }
 
-/** The user who holds this display name key, or null when nobody does. */
-export async function findUserByDisplayNameKey(
-  db: Db,
-  displayNameKey: string,
-): Promise<UserRow | null> {
-  const result = await db
-    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE display_name_key = ?`)
-    .bind(displayNameKey)
-    .all();
-  const [row] = z.array(userRowSchema).parse(result.results);
-
-  return row ?? null;
-}
-
 /**
  * Makes `userId`, an anonymous user, the holder of `clerkUserId` and drops its browser token, so
  * the cookie names no user from now on. False when `userId` is not anonymous or is deleted,
@@ -176,27 +163,33 @@ export async function withdrawSuggestionConsent(db: Db, userId: string): Promise
   return result.meta.changes === 1;
 }
 
+// The name another user has in the same story. That user has one name there, on each of their rows.
+const NAME_OF_OTHER_USER = `(display_name, display_name_key) = (
+  SELECT display_name, display_name_key FROM participants other
+  WHERE other.story_id = participants.story_id AND other.user_id = ? LIMIT 1)`;
+
 /**
  * Hands everything `from` has to `intoUserId` and deletes `from`, in one batch. The two users must
  * not both be active in one story: a user has one active participant per story, and the batch fails
- * whole if that would break. The display name of `intoUserId` stays; it takes the name of `from`
- * only when it has none. Suggestion consent is not handed on: the answer of `intoUserId` stands.
- * Repeating it after it succeeded changes nothing.
+ * whole if that would break. Every story keeps the name it shows. Where both users have a
+ * participant, the one who has not left gives the name, and otherwise that of `intoUserId` does. The
+ * default name of `intoUserId` stays; it takes that of `from` only when it has none. Suggestion
+ * consent is not handed on: the answer of `intoUserId` stands. Repeating it after it succeeded
+ * changes nothing.
  *
  * In a story where `from` has left and `intoUserId` is active, a passage by `from` becomes a passage
  * by the active participant, so the last contributor moves to that participant too. Otherwise the
  * turn could pass straight back to the person who just wrote.
  *
- * `from` is the row as read before the batch: its name is cleared first, because the key is unique,
- * and then handed on from the values read. False when `from` no longer has the name it was read
- * with, when just one of the two users is suspended, when either is deleted, or when `from` is
- * gone; nothing is written then, and the caller reads both again.
+ * `from` is the row as read before the batch: its default name is cleared, which tells the last
+ * steps that the others ran, and handed on from the values read. False when `from` no longer has
+ * the default name it was read with, when just one of the two users is suspended, when either is
+ * deleted, or when `from` is gone; nothing is written then, and the caller reads both again.
  */
 export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): Promise<boolean> {
   // Every step before the name moves runs only while `from` still has the name it was read with,
-  // while either both users are suspended or neither is, and while neither is deleted. A user's
-  // name only ever goes from none to one until they are deleted, so the first catches `from` being
-  // named by a join or start that ran after the read. The second catches a suspension that would
+  // while either both users are suspended or neither is, and while neither is deleted. The first
+  // catches `from` being named or renamed after the read. The second catches a suspension that would
   // leave one of them in a story, so the caller takes both out first. The third keeps what belongs
   // to a deleted user from moving. The steps after the name go only once it is gone.
   const bothOrNeitherSuspended = `(SELECT suspended_at IS NULL FROM users WHERE id = ?)
@@ -229,6 +222,23 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(`UPDATE passages SET author_id = ? WHERE author_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),
+    nameUnnamedParticipants(db, from.id, asRead, ...readValues),
+    nameUnnamedParticipants(db, intoUserId, asRead, ...readValues),
+    // One user has one name in one story, however many participants of theirs it holds.
+    db
+      .prepare(
+        `UPDATE participants SET ${NAME_OF_OTHER_USER}
+         WHERE user_id = ? AND left_at IS NOT NULL AND story_id IN (
+           SELECT story_id FROM participants WHERE user_id = ?) AND ${asRead}`,
+      )
+      .bind(intoUserId, from.id, intoUserId, ...readValues),
+    db
+      .prepare(
+        `UPDATE participants SET ${NAME_OF_OTHER_USER}
+         WHERE user_id = ? AND story_id IN (
+           SELECT story_id FROM participants WHERE user_id = ? AND left_at IS NULL) AND ${asRead}`,
+      )
+      .bind(from.id, intoUserId, from.id, ...readValues),
     db
       .prepare(`UPDATE participants SET user_id = ? WHERE user_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),

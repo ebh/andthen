@@ -1,7 +1,7 @@
 import type { NotParticipantErrorBody, StoryView, TurnView } from "../../shared/api";
 import { resolveTurn, turnEndsAt } from "../../shared/turnOrder";
-import type { LoadedStory, LoadedStoryWithPassages } from "../db/typeSchemas";
-import type { ParticipantRow, PassageRow } from "../db/rows";
+import type { LoadedStory, LoadedStoryWithPassages, NamedPassage } from "../db/typeSchemas";
+import type { ParticipantRow } from "../db/rows";
 
 /**
  * What a participant sees. The turn comes from `resolveTurn(state, now)`, not the stored row:
@@ -9,7 +9,7 @@ import type { ParticipantRow, PassageRow } from "../db/rows";
  */
 export function buildStoryView(
   loaded: LoadedStory,
-  passages: PassageRow[],
+  passages: NamedPassage[],
   me: ParticipantRow,
   now: number,
 ): StoryView {

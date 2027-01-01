@@ -15,11 +15,11 @@ import {
   REFUSED_WORD,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { leftStoryErrorBodySchema } from "../../shared/api";
+import { joinResponseSchema, leftStoryErrorBodySchema } from "../../shared/api";
 import { TURN_WINDOW_MS, MAX_PARTICIPANTS } from "../../shared/validation";
-import { userIdOf, insertUser } from "../testing/users";
+import { displayNameInput, userIdOf, insertUser } from "../testing/users";
 import { newStoryState } from "../../shared/turnOrder";
-import { addParticipant, loadStory, rejoinStory } from "../db/storyRepo";
+import { addParticipant, loadStory, rejoinStory, renameUser } from "../db/storyRepo";
 import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { beforeWrite, gateLoads } from "../testing/gatedDb";
 
@@ -102,9 +102,9 @@ describe("leaving and rejoining a story", () => {
       expect(view.turn.endsAt).toBe(T0 + 1000 + TURN_WINDOW_MS);
     });
 
-    // Ben's passage must stay under his name after he leaves: the author name comes from a SQL
-    // join, not from the participant list. Every later round is refused with left_story, and
-    // the join route reports already_joined and name_taken because the name belongs to the user.
+    // Ben's passage must stay under his name after he leaves. Every later round is refused with
+    // left_story, and the join route reports already_joined, and name_taken because his name still
+    // stands beside his passage.
     it("tells a leaver their name and the opening, 403 left_story, and refuses every route to them", async () => {
       const { storyId, as } = await storyWith([nameInTest("Ben")]);
       const ana = as(nameInTest("Ana"));
@@ -494,12 +494,12 @@ describe("the participant cap", () => {
           position: MAX_PARTICIPANTS,
           userId: extraUserId,
         },
-        displayName: null,
+        displayName: displayNameInput("Extra"),
         joinedAt: T0,
         legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(extraUserId, storyId, T0),
       });
 
-      expect(saved).toBe("refused");
+      expect(saved).toBe(false);
       const rows = await testEnv.env.DB.prepare(
         "SELECT COUNT(*) AS n FROM legal_document_acceptances WHERE user_id = ?",
       )
@@ -622,12 +622,15 @@ describe("joining a story", () => {
       expect(await readError(response)).toBe("invalid_display_name");
     });
 
-    // The rival takes the name after the route has found it free, so only the write can refuse it.
+    // A rename doesn't move the turn version, so only the write's own test of the name can refuse it.
     it("answers 409 name_taken when the name is taken between the check and the write", async () => {
       const { ana, storyId } = await twoPersonStory();
+      const anaId = await userIdOf(testEnv.env.DB, ana);
       const name = nameInTest("Dee");
       const env = {
-        DB: beforeWrite(testEnv.env.DB, () => insertUser(testEnv.env.DB, `rival-${storyId}`, name)),
+        DB: beforeWrite(testEnv.env.DB, () =>
+          renameUser(testEnv.env.DB, anaId, displayNameInput(name, "all_stories")),
+        ),
       };
 
       const dee = await accepting(newBrowser());
@@ -640,6 +643,54 @@ describe("joining a story", () => {
       expect(response.status).toBe(409);
       expect(await readError(response)).toBe("name_taken");
       expect((await readStory(ana, storyId)).participants).toHaveLength(2);
+    });
+
+    // A store app from before names belonged to stories sends no name for someone who has one, and
+    // has no screen for a name that is taken. It must still get them in.
+    it("numbers the default name of a client that sends none, in this story only", async () => {
+      const { ana, storyId } = await twoPersonStory();
+      const name = nameInTest("Dee");
+      const dee = newBrowser();
+      const own = await createStory(dee, name);
+      await joinStory(newBrowser(), storyId, name);
+
+      const response = await dee.post(joinPath(storyId), {
+        copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+      });
+
+      expect(response.status).toBe(201);
+      expect(participantNames(await readStory(ana, storyId))).toContain(`${name} 2`);
+      expect(participantNames(await readStory(dee, own))).toEqual([name]);
+    });
+
+    it("refuses a returning person's taken name, and takes their new one where they ask", async () => {
+      const { ana, storyId } = await twoPersonStory();
+      const old = nameInTest("Dee");
+      const dee = newBrowser();
+      const own = await createStory(dee, old);
+      await joinStory(newBrowser(), own, nameInTest("Dot"));
+      const taken = await createStory(newBrowser(), nameInTest("Dot"));
+      clock.now = T0 + 1;
+      await joinStory(dee, taken, old);
+      await joinStory(newBrowser(), storyId, old);
+      const join = (displayName: string) =>
+        dee.post(joinPath(storyId), {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          displayName,
+          useDisplayNameIn: "all_stories",
+        });
+
+      const refused = await join(old);
+      expect([refused.status, await readError(refused)]).toEqual([409, "name_taken"]);
+
+      const joined = await join(nameInTest("Dot"));
+      expect(joined.status).toBe(201);
+      const { storiesWithNameTaken } = joinResponseSchema.parse(await joined.json());
+      expect(storiesWithNameTaken?.map((story) => [story.storyId, story.displayName])).toEqual([
+        [taken, old],
+        [own, old],
+      ]);
+      expect(participantNames(await readStory(ana, storyId))).toContain(nameInTest("Dot"));
     });
 
     it("answers 400 text_not_allowed for a name the content filter refuses, and joins nobody", async () => {
@@ -699,7 +750,8 @@ async function raced(
 }
 
 // Every race below holds all requests at the story load until each has loaded, so they all
-// write against the same stored version. Exactly one write may win; the rest get 409 stale_turn.
+// write against the same stored version. Exactly one write may win; the rest are refused, except a
+// join that sends no name, which is tried once more.
 describe("concurrent writes to one story", () => {
   let testEnv: TestEnv;
   const clock: Clock = { now: T0 };
@@ -783,6 +835,75 @@ describe("concurrent writes to one story", () => {
 
     expect(statuses.filter((status) => status === 409)).toHaveLength(1);
     expect(errors).toEqual(["stale_turn"]);
+  });
+
+  // A store app from before names belonged to stories sends none, and can't be told to pick another.
+  it("gets in both of two joins that send no name and have one default name", async () => {
+    const { as, storyId } = await storyWith([nameInTest("Ben")]);
+    const ana = as(nameInTest("Ana"));
+    const name = nameInTest("Dee");
+    const joiners = await Promise.all(
+      [newBrowser(), newBrowser()].map(async (browser) => {
+        await createStory(browser, name);
+        return browser;
+      }),
+    );
+    const gate = gated(2);
+    const join = { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION };
+
+    const { statuses } = await raced(
+      joiners.map(
+        (browser) => () => browser.post(`/api/stories/${storyId}/participants`, join, gate),
+      ),
+    );
+
+    expect(statuses).toEqual([201, 201]);
+    expect(participantNames(await readStory(ana, storyId))).toEqual(
+      expect.arrayContaining([name, `${name} 2`]),
+    );
+  });
+
+  it("answers stale_turn to a join with no name that loses its write twice", async () => {
+    const { as, storyId } = await storyWith([nameInTest("Ben")]);
+    const ana = as(nameInTest("Ana"));
+    const dee = newBrowser();
+    await createStory(dee, nameInTest("Dee"));
+    const firstLost = beforeWrite(testEnv.env.DB, () =>
+      joinStory(newBrowser(), storyId, nameInTest("Cat")),
+    );
+    const bothLost = beforeWrite(
+      firstLost,
+      () => joinStory(newBrowser(), storyId, nameInTest("Eve")),
+      { loads: 3 },
+    );
+
+    const response = await dee.post(
+      `/api/stories/${storyId}/participants`,
+      { copyrightTermsVersion: COPYRIGHT_TERMS_VERSION },
+      { env: { DB: bothLost } },
+    );
+
+    expect([response.status, await readError(response)]).toEqual([409, "stale_turn"]);
+    expect((await readStory(ana, storyId)).participants).toHaveLength(4);
+  });
+
+  it("lets one of two joins with one name win, and tells the other it is taken", async () => {
+    const { storyId } = await storyWith([nameInTest("Ben")]);
+    const joiners = await Promise.all([accepting(newBrowser()), accepting(newBrowser())]);
+    const gate = gated(2);
+    const join = {
+      copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+      displayName: nameInTest("Dee"),
+    };
+
+    const { statuses, errors } = await raced(
+      joiners.map(
+        (browser) => () => browser.post(`/api/stories/${storyId}/participants`, join, gate),
+      ),
+    );
+
+    expect(statuses).toEqual([201, 409]);
+    expect(errors).toEqual(["name_taken"]);
   });
 
   it("lets one of several joins win, and adds no participant for the losers", async () => {

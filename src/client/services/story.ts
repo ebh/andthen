@@ -9,7 +9,6 @@ import { drafts } from "./drafts";
 import { dropKeptValues } from "./keptValue";
 import { createLoadRetry, mayPass } from "./loadRetry";
 import { keptStories } from "./myStories";
-import { keptName } from "./ownName";
 import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
@@ -238,7 +237,6 @@ export function createStory(
     if (load.type === "loaded") {
       storyAfterSignIn.clear(storyId);
     }
-    keepName(load);
     keepForHome(load);
     story.update(() => load);
 
@@ -280,19 +278,6 @@ export function createStory(
 /** Whether the server has said how the story stands, so that no other request need be waited for. */
 function isAnswer(result: ApiResult<StoryView>): boolean {
   return result.ok || !mayPass(result.failure);
-}
-
-// A writer may have given their name to start or join this story.
-function keepName(load: StoryLoad): void {
-  if (load.type !== "loaded") {
-    return;
-  }
-
-  const { me, participants } = load.view;
-  const writer = participants.find(({ id }) => id === me);
-  if (writer !== undefined) {
-    keptName.keep({ type: "loaded", displayName: writer.displayName });
-  }
 }
 
 /** The user IDs of everyone but the reader whose text the page shows for this load. */

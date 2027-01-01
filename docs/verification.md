@@ -111,7 +111,7 @@ To look at the web's production build yourself, run `pnpm build` with `pnpm dev`
 - **The other writers act through the Worker's API,** with `subflows/second-writer.yaml`. A script can't fail a flow, so that subflow asserts that `output.secondWriterError` is empty.
 - **Maestro's JavaScript engine is neither a browser nor Node.** It has no `fetch`, `Request` or `Response`, only a synchronous `http`. A script is an entry in `e2e/store-app/entries/`, with no Node built-in and no top-level await.
 - **Match a name on the story page as `.?<name>.?`,** because invisible characters around it keep its direction.
-- **Display names are unique across users,** so a flow makes one up for each run. A simulator whose user already has a name keeps it.
+- **Two writers in one story can't have the same display name,** so a flow makes one up for each run. A simulator whose user already has a default name starts with it filled in.
 - **A wait for the network is 30 seconds,** because the CI runner is slow. Maestro counts a wait from the last tap or link, so a step in between uses it up. No network step is retried.
 - **Type a name or an email with `subflows/type-in-field.yaml`, and a passage with `subflows/type-passage.yaml`.** On the CI runner, typed text can be lost or land out of order ([#556](https://github.com/ebh/andthen/issues/556)). The first subflow types the text again while it is wrong. The second does so only when the box is still empty.
 

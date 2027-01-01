@@ -44,9 +44,9 @@ interface WriterNames {
 }
 
 /**
- * A test that takes `names` gets display names no other test uses. A name is unique across all
- * users, and every test shares one database, so the names carry a tag made from the test's ID and
- * retry. A fixture, because only a running test has an ID to make the tag from.
+ * A test that takes `names` gets display names no other test uses, so a failure in the shared
+ * database names the test it came from. They carry a tag made from the test's ID and retry. A
+ * fixture, because only a running test has an ID to make the tag from.
  */
 export const test = base.extend<{ names: WriterNames }>({
   // Playwright reads the fixtures a callback uses from its first parameter, so it must destructure.
@@ -60,8 +60,8 @@ export const test = base.extend<{ names: WriterNames }>({
 /**
  * A writer with no browser: the story steps sent to the e2e server with a device token of their
  * own, as a store app sends them. Use it for a writer whose pages the test never looks at, or give
- * `newWriter` the same token to open their pages. A user names themselves once, so only the
- * writer's first `start` or `join` takes a name.
+ * `newWriter` the same token to open their pages. The writer's first `start` or `join` needs a
+ * name. Later ones may leave it out.
  */
 export function apiWriter(deviceToken = newDeviceToken()): StorySteps {
   return storySteps({

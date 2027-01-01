@@ -35,7 +35,7 @@ export function gateLoads(db: D1Database, requests: number): Pick<D1Database, "p
  * `{ DB: beforeWrite(...) }`.
  */
 export function beforeWrite(
-  db: D1Database,
+  db: Pick<D1Database, "prepare" | "batch">,
   action: () => Promise<unknown>,
   { loads = 1 }: { loads?: number } = {},
 ): Pick<D1Database, "prepare" | "batch"> {

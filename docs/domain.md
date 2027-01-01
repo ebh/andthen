@@ -21,10 +21,11 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 
 ## People
 
-- **User:** one person across stories. Passages, participants, push subscriptions and the display name belong to a user. A user is anonymous until it has an account, and is then an account user.
+- **User:** one person across stories. Passages, participants, push subscriptions and the default name belong to a user. A user is anonymous until it has an account, and is then an account user.
 - **Participant:** someone who has joined a story. The same person in two stories is two participants. After a merge, a user can also hold a participant who has left a story the user is still in.
 - **Writer:** a participant who may write passages. Today every participant is a writer, so the role is not stored. A writer's user is the author of the passages they write.
-- **Display name:** the name shown beside a user's passages, in every story. A user chooses it once, when they start or join their first story. No two users share one, ignoring case.
+- **Display name:** the name shown beside a participant's passages in one story. No two users in a story share one, ignoring case, and one who left still holds theirs. The same person can have different names in different stories.
+- **Default name:** the display name filled in for a user the next time they start or join a story. The first name a user gives becomes it. Two users can have the same one. In code it is the user's `displayName`.
 - **Invite link:** a story's URL, shared so others can join. Anyone with it sees the opening and the writers' names, and can join. It is the same https link on the web and in the store apps.
 - **Device token:** the random secret that identifies an anonymous user on one device. A browser carries it in the browser token cookie, and a store app sends it in a header. A user with an account has no device token.
 - **Browser token:** the cookie that carries the device token on the web. The code still says "browser token" in places where it means the device token (`hashBrowserToken`, `users.browser_token_hash`).
@@ -33,7 +34,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
   - **Signing in:** the first time an account signs in on a device, the account is attached to that device's user, who keeps their stories. When the account already belongs to another user, the two merge (see "Merge").
   - **Signing out:** the device is anonymous again. Its stories are not on it any more, because they belong to the account.
   - **Sign-in provider:** a service the person chooses to sign in with instead of an emailed code, such as Google or Apple. We keep only the Clerk user ID, as for any account.
-- **Merge:** folding the device user into the account user. What the device user holds moves to the account user, and the device user is deleted. The account user keeps its display name and takes the device user's only when it has none. When both are writers in one story, the device user's participant leaves it first; joining the two participants into one is [#48](https://github.com/ebh/andthen/issues/48).
+- **Merge:** folding the device user into the account user. What the device user holds moves to the account user, and the device user is deleted. The account user keeps its default name and takes the device user's only when it has none. Each story keeps showing the name it showed. When both are writers in one story, the device user's participant leaves it first; joining the two participants into one is [#48](https://github.com/ebh/andthen/issues/48).
 - **Block:** one user chooses to hide another user's passages, in every story. They are hidden only from the user who blocks. It points from user to user, never at a participant. The blocked user is not told, and can still write and hold turns.
 - **Obscured:** how a passage or an opening shows when its author is blocked: a short label stands in for the text. Pressing a passage shows its text without unblocking the author. While the list of blocks can't be loaded, everyone else's text is obscured too. `src/client/platform/platformHiddenLabels.ts` and `src/client/logic/blockMessages.ts` have the labels.
 - **Suspended user:** a user we have stopped from writing. They are out of every story, and can't start, join, rejoin, write or ask for suggestions until the suspension is lifted. They can still delete their data.

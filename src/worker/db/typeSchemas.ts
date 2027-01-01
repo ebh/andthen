@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { useDisplayNameInSchema } from "../../shared/api";
 import type { TurnState } from "../../shared/turnOrder";
 import {
   databaseColumnRowSchema,
@@ -45,10 +46,16 @@ const loadedStorySchema = z.object({
 });
 export type LoadedStory = z.infer<typeof loadedStorySchema>;
 
+/** A passage with the name its author has in the story. */
+const namedPassageSchema = passageRowSchema.extend({
+  authorName: participantRowSchema.shape.displayName,
+});
+export type NamedPassage = z.infer<typeof namedPassageSchema>;
+
 /** A loaded story with its passages, oldest first. */
 const loadedStoryWithPassagesSchema = z.object({
   loaded: loadedStorySchema,
-  passages: z.array(passageRowSchema),
+  passages: z.array(namedPassageSchema),
 });
 export type LoadedStoryWithPassages = z.infer<typeof loadedStoryWithPassagesSchema>;
 
@@ -68,10 +75,11 @@ const newParticipantSchema = participantsTableSchema.pick({
 });
 export type NewParticipant = z.infer<typeof newParticipantSchema>;
 
-/** The name a user takes when they start or join their first story. */
+/** A name for a user, and where else than in the story at hand, if there is one, they use it. */
 const newDisplayNameSchema = z.object({
-  displayName: usersTableSchema.shape.displayName.unwrap(),
-  displayNameKey: usersTableSchema.shape.displayNameKey.unwrap(),
+  displayName: participantsTableSchema.shape.displayName.unwrap(),
+  displayNameKey: participantsTableSchema.shape.displayNameKey.unwrap(),
+  useDisplayNameIn: useDisplayNameInSchema,
 });
 export type NewDisplayName = z.infer<typeof newDisplayNameSchema>;
 
@@ -91,8 +99,7 @@ const createStoryInputSchema = z.object({
   /** `newStoryState()`. */
   state: turnStateSchema,
   creator: newParticipantSchema,
-  /** Null when the creator's user already has a name. */
-  displayName: newDisplayNameSchema.nullable(),
+  displayName: newDisplayNameSchema,
   opening: passagesTableSchema.pick({ id: true, text: true }),
   /** The creator's yes to the copyright terms, for this story. */
   legalDocumentAcceptance: newLegalDocumentAcceptanceSchema,
@@ -137,8 +144,7 @@ const addParticipantInputSchema = z.object({
   loadedVersion: z.number(),
   next: turnStateSchema,
   participant: newParticipantSchema,
-  /** Null when the joiner's user already has a name. */
-  displayName: newDisplayNameSchema.nullable(),
+  displayName: newDisplayNameSchema,
   joinedAt: participantsTableSchema.shape.joinedAt,
   /** The joiner's yes to the copyright terms, for this story. */
   legalDocumentAcceptance: newLegalDocumentAcceptanceSchema,

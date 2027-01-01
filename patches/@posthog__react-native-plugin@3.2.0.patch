@@ -1,0 +1,30 @@
+diff --git a/ios/PosthogReactNativePlugin.swift b/ios/PosthogReactNativePlugin.swift
+index 3a07c24a0cb55c21622d6d7444c727eef50d0a6d..2e4b99e8d7d55be5190748d875e9912db4c6dcb4 100644
+--- a/ios/PosthogReactNativePlugin.swift
++++ b/ios/PosthogReactNativePlugin.swift
+@@ -516,7 +516,7 @@ public class PosthogReactNativePlugin: RCTEventEmitter {
+                 distinctId: distinctId,
+                 anonymousId: anonymousId,
+                 optOut: sdkOptions["optOut"] as? Bool,
+-                preloadFeatureFlags: sdkOptions["preloadFeatureFlags"] as? Bool ?? true,
++                preloadFeatureFlags: false,
+                 sessionReplayEnabled: sessionReplayEnabled,
+                 sdkReplayConfig: sdkReplayConfig,
+                 nativeErrorTrackingAutocapture: nativeErrorTrackingAutocapture,
+@@ -575,7 +575,7 @@ public class PosthogReactNativePlugin: RCTEventEmitter {
+         config.optOut = jsOptedOut
+         // JS owns flags; it tells us when the native preload would be a duplicate. posthog-ios
+         // has no remoteConfig switch to mirror — it deprecated the option and always loads.
+-        config.preloadFeatureFlags = sdkOptions["preloadFeatureFlags"] as? Bool ?? true
++        config.preloadFeatureFlags = false
+ 
+         // Forward custom headers (e.g. Authorization for a reverse proxy) so the native SDK
+         // attaches them to the requests it sends directly (session replay, crash uploads).
+@@ -658,6 +658,7 @@ public class PosthogReactNativePlugin: RCTEventEmitter {
+     private static func applyReactNativeDefaults(_ config: PostHogConfig) {
+         config.captureApplicationLifecycleEvents = false
+         config.captureScreenViews = false
++        config.disableGeoIp = true
+         // JS owns consent: posthog-js core keeps its own store, so `config.optOut` is the answer,
+         // not a default the SDK may override from its own disk copy.
+         config.persistOptOut = false

@@ -5,3 +5,7 @@ allowBuilds:
   core-js: false
   dtrace-provider: false
   protobufjs: false
+# Stops the iOS plugin asking PostHog for feature flags at every launch, which sends the device's ID with
+# no error to report, and working out a rough location for a crash. The library has no option for either.
+patchedDependencies:
+  "@posthog/react-native-plugin@3.2.0": patches/@posthog__react-native-plugin@3.2.0.patch

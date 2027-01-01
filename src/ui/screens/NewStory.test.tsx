@@ -122,19 +122,8 @@ describe("NewStory", () => {
     await user.type(opening, "Slowly.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
-    // A name that is taken says so beside the name, and typing another takes it away.
-    const taken = api.holdStory();
-    await user.type(name, "{Enter}");
-    taken(jsonResponse(409, { error: "name_taken" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That name is taken.");
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/sign-in?from=new-story",
-    );
+    // A refused name says so beside the name, and typing another takes it away.
     await user.type(name, " L");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-
-    // A refused name says so beside the name in the same way.
     const badName = api.holdStory();
     await user.click(screen.getByRole("button", { name: "Agree and start" }));
     badName(jsonResponse(400, { error: "text_not_allowed", field: "displayName" }));
@@ -365,7 +354,9 @@ describe("NewStory", () => {
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith("/abc12");
     });
-    expect(api.sent).toEqual([{ copyrightTermsVersion: 1, opening: "x".repeat(280) }]);
+    expect(api.sent).toEqual([
+      { copyrightTermsVersion: 1, displayName: "Ada", opening: "x".repeat(280) },
+    ]);
   });
 
   // Pins that a writer who goes away and comes back finds their words, and a story still on its way,
@@ -424,32 +415,65 @@ describe("NewStory", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("asks for another name when the first was taken while the writer was away", async () => {
+  it("asks for another name when the first was refused while the writer was away", async () => {
     const api = stubApi();
     api.name.push(jsonResponse(200, { displayName: null }));
     const first = renderPage(<NewStory />);
     const user = userEvent.setup();
     await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
     await user.click(await screen.findByRole("button", { name: "Add your name" }));
-    const taken = api.holdStory();
+    const refused = api.holdStory();
     await user.keyboard("Ada{Enter}");
     first.unmount();
     await act(async () => {
-      taken(jsonResponse(409, { error: "name_taken" }));
+      refused(jsonResponse(400, { error: "text_not_allowed", field: "displayName" }));
       await Promise.resolve();
     });
 
     api.name.push(jsonResponse(200, { displayName: null }));
     renderPage(<NewStory />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("That name is taken.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That name breaks the rules.");
     await user.type(screen.getByRole("textbox", { name: "Your name" }), "Ada L");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Your name" })).toHaveValue("Ada L");
   });
 
-  // Pins that a refusal still shows when the name turns out to be known and its field goes, and that a
-  // story that started late says so.
-  it("says why a story did not start once the name field has gone, and when one started late", async () => {
+  // Pins that a name filled in for the writer can be changed when the rules have come to refuse it. It
+  // has no field of its own until then.
+  it("shows the field for a name that was filled in and is refused, and how far a new one goes", async () => {
+    const api = stubApi();
+    api.name.push(jsonResponse(200, { displayName: "Ada" }));
+    renderPage(<NewStory />);
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
+    const refused = api.holdStory();
+    await user.click(await screen.findByRole("button", { name: "Agree and start" }));
+    refused(jsonResponse(400, { error: "text_not_allowed", field: "displayName" }));
+
+    const name = await screen.findByRole("textbox", { name: "Your name" });
+    expect(name).toHaveFocus();
+    expect(name).toHaveValue("Ada");
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    await user.clear(name);
+    await user.type(name, "Zoe");
+    await user.click(screen.getByRole("radio", { name: "This and future stories" }));
+    const started = api.holdStory();
+    await user.click(screen.getByRole("button", { name: "Agree and start" }));
+    started(jsonResponse(201, { storyId: "abc12" }));
+
+    await waitFor(() => {
+      expect(replace).toHaveBeenCalledWith("/abc12");
+    });
+    expect(api.sent.at(-1)).toEqual({
+      copyrightTermsVersion: 1,
+      displayName: "Zoe",
+      useDisplayNameIn: "this_and_future_stories",
+      opening: "It began.",
+    });
+    expect(keptName.get()).toEqual({ type: "loaded", displayName: "Zoe" });
+  });
+
+  it("says why a story did not start, and when one started late", async () => {
     const api = stubApi();
     api.name.push(jsonResponse(200, { displayName: null }));
     renderPage(<NewStory />);
@@ -457,13 +481,9 @@ describe("NewStory", () => {
     await user.type(screen.getByRole("textbox", { name: "Opening" }), "It began.");
     await user.click(await screen.findByRole("button", { name: "Add your name" }));
     const refused = api.holdStory();
-    api.name.push(jsonResponse(200, { displayName: "Ada" }));
     await user.keyboard("Ada{Enter}");
     refused(jsonResponse(400, { error: "bad_request" }));
 
-    await waitFor(() => {
-      expect(screen.queryByRole("textbox", { name: "Your name" })).not.toBeInTheDocument();
-    });
     expect(await screen.findByRole("alert")).toHaveTextContent("That didn’t work. Try again.");
     expect(screen.queryByText(/^Your story has started/)).not.toBeInTheDocument();
 
@@ -484,7 +504,7 @@ describe("NewStory", () => {
   });
 
   // Pins that a first story that started late is told of although the page has moved on, and that the
-  // name it gave its writer is taken up: sent again with the next story, it would be refused.
+  // name it gave its writer is filled in for the next one.
   it("tells a new writer whose try again was refused that the first try worked", async () => {
     const api = stubApi();
     api.name.push(jsonResponse(200, { displayName: null }));

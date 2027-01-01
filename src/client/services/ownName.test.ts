@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { jsonResponse } from "../testing/testFixtures";
 import { dropKeptValues } from "./keptValue";
-import { createOwnName, keptName } from "./ownName";
+import { createOwnName, keepDefaultName, keptName } from "./ownName";
 import { setSessionSource, type SessionSource } from "./sessionToken";
 
 const added = vi.hoisted((): { listener: (() => void) | null } => ({ listener: null }));
@@ -53,6 +53,22 @@ describe("createOwnName", () => {
     const third = openForm();
     expect(third.name.getSnapshot()).toEqual({ type: "loaded", displayName: "Ana" });
     third.close();
+  });
+
+  // Pins that Settings, still open under the page that changes the name, shows the new one.
+  it("shows a default name just set, over an answer that was read before it", async () => {
+    const before = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockReturnValue(before.promise));
+    const open = openForm();
+
+    keepDefaultName("Zoe");
+    before.resolve(jsonResponse(200, { displayName: "Ana" }));
+    await before.promise;
+    await Promise.resolve();
+
+    expect(open.name.getSnapshot()).toEqual({ type: "loaded", displayName: "Zoe" });
+    expect(keptName.get()).toEqual({ type: "loaded", displayName: "Zoe" });
+    open.close();
   });
 
   // Pins that a home page left open under a story, as in the store apps, stops asking for a name given there.

@@ -4,7 +4,7 @@ import type { UserNameLoad } from "../logic/userName";
 import { createOwnName } from "../services/ownName";
 
 /**
- * Loads the user's display name when the form mounts and again on `reload`. `onMayHaveChanged` says
+ * Loads the user's default name when the form mounts and again on `reload`. `onMayHaveChanged` says
  * when to check it in place, such as when the user can have been given a name elsewhere.
  */
 export function useUserName(

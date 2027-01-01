@@ -8,6 +8,7 @@ import { useUserName } from "../../client/hooks/useUserName";
 import { joinOutcome } from "../../client/logic/joinOutcome";
 import { isStoryFull, writersLine } from "../../client/logic/joinWords";
 import { describeFailure, isSuspensionRefusal } from "../../client/logic/messages";
+import { JOIN_CHOICES, keptNameNotice } from "../../client/logic/userName";
 import { SIGN_IN_FROM_STORY } from "../../client/logic/signInPath";
 import { passageType } from "../../client/logic/passageFieldHeight";
 import { updateThen } from "../../client/platform/platformCommit";
@@ -43,8 +44,11 @@ interface JoinStoryProps {
   storyId: string;
   /** What may be seen of the story before joining it. An older Worker does not say. */
   story: OpeningAndWriters | null;
-  /** Called after the join, or when the story's page has something else to show. */
-  onJoined: () => void;
+  /**
+   * Called after the join, or when the story's page has something else to show. `notice` is what the
+   * join did that this story doesn't show.
+   */
+  onJoined: (notice: string | null) => void;
 }
 
 const SUSPENDED_TITLE = "You can’t join this story";
@@ -57,7 +61,10 @@ const FULL_TITLE = "This story is full";
  */
 export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
   const { isSignedIn } = useAccountSession();
-  const name = useNameEntry(useUserName(), isSignedIn === true);
+  const name = useNameEntry(useUserName(), {
+    isSignedIn: isSignedIn === true,
+    choices: JOIN_CHOICES,
+  });
   const docked = useIsActionDocked();
   const scrollsWithPage = useIsDockCrowded();
   const [failure, setFailure] = useState<ApiFailure | null>(null);
@@ -98,10 +105,15 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
     void (async () => {
       const { version } = currentVersion(COPYRIGHT_TERMS_ID);
       const sent = { ...request, copyrightTermsVersion: version };
-      const outcome = joinOutcome(await joinStory(storyId, sent));
+      const result = await joinStory(storyId, sent);
+      const outcome = joinOutcome(result);
       setSubmitting(false);
-      if (outcome.type !== "failed") {
-        onJoined();
+      if (result.ok) {
+        name.accepted(request);
+        const keepingName = result.value.storiesWithNameTaken?.length ?? 0;
+        onJoined(keptNameNotice(request.displayName, keepingName));
+      } else if (outcome.type !== "failed") {
+        onJoined(null);
       } else if (lacksLegalDocumentAcceptance(outcome.failure)) {
         if (agreed) {
           terms.refusedAgain();
@@ -142,7 +154,11 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
   };
 
   const addsName =
-    docked && name.step === "ask" && name.typed.trim() === "" && error === null && !full;
+    docked &&
+    (name.step === "ask" || name.isChanging) &&
+    name.typed.trim() === "" &&
+    error === null &&
+    !full;
   // Nothing is agreed to where there is no button to agree with.
   const offersTerms = !full && !terms.outdated;
   const nameHint = addsName && !terms.outdated && (
@@ -220,7 +236,7 @@ export function JoinStory({ storyId, story, onJoined }: JoinStoryProps) {
               ? "Someone shared this story with you. Join to read it and add to it when it’s your turn."
               : writersLine(story.writerNames)}
           </Paragraph>
-          {name.known !== null && (
+          {name.known !== null && !name.isChanging && (
             <Paragraph {...bodyTextStyle}>
               You’ll join as <Text fontWeight="600">{name.known}</Text>.
             </Paragraph>

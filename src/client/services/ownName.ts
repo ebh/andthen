@@ -11,13 +11,24 @@ const LOADING: UserNameLoad = { type: "loading" };
 /** The name as it was last loaded, for the next form that asks for it. */
 export const keptName = createKeptValue<UserNameLoad>();
 
+const nameSetListeners = new Set<(load: UserNameLoad) => void>();
+
+/** Shows the default name a request has just set, here and on the pages under this one. */
+export function keepDefaultName(displayName: string): void {
+  const load: UserNameLoad = { type: "loaded", displayName };
+  keptName.keep(load);
+  for (const listener of nameSetListeners) {
+    listener(load);
+  }
+}
+
 export interface OwnNameStore extends Store<UserNameLoad> {
   /** Goes back to loading and fetches the name again. */
   reload: () => void;
 }
 
 /**
- * The user's display name, loaded when the form that shows it mounts, again each time
+ * The user's default name, loaded when the form that shows it mounts, again each time
  * `onMayHaveChanged` says so, and after a device user is added to the account. The last two are in place.
  * When the session ends it is loaded afresh, for whoever is left.
  */
@@ -35,6 +46,7 @@ export function createOwnName(
       name.update((load) => keptName.get() ?? (load.type === "failed" ? LOADING : load));
       fetchName();
     });
+    nameSetListeners.add(showSet);
     const stopSessionEnd = onSessionEnd(reload);
     const stopDropped = onKeptValuesDropped(() => {
       latest.cancel();
@@ -46,6 +58,7 @@ export function createOwnName(
 
     return () => {
       latest.cancel();
+      nameSetListeners.delete(showSet);
       stopAdded();
       stopChanged();
       stopSessionEnd();
@@ -80,6 +93,12 @@ export function createOwnName(
         dropKeptValues();
       }
     })();
+  }
+
+  function showSet(load: UserNameLoad): void {
+    // An answer on its way may have been read before the name was set.
+    latest.cancel();
+    name.update(() => load);
   }
 
   function reload(): void {

@@ -116,7 +116,7 @@ export function createStory(request: CreateStoryRequest): Promise<ApiResult<Crea
   return call("/api/stories", postJson(request), createStoryResponseSchema);
 }
 
-/** The requesting user's display name; null until they have chosen one. Creates no user. */
+/** The requesting user, with their default name; null until they have one. Creates no user. */
 export function fetchMe(): Promise<ApiResult<MeResponse>> {
   return call("/api/users/me", { method: "GET" }, meResponseSchema);
 }

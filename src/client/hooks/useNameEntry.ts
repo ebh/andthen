@@ -14,6 +14,7 @@ import {
   type NameStep,
   type UserNameLoad,
 } from "../logic/userName";
+import { updateThen } from "../platform/platformCommit";
 import { focusAtEnd } from "../platform/platformFocus";
 import { keeperForDefaultName } from "../services/ownName";
 
@@ -182,14 +183,17 @@ export function useNameEntry(
         return false;
       }
 
-      setRefusal({ failure, tried });
-      setWasRefused(true);
+      const show = (): void => {
+        setRefusal({ failure, tried });
+        setWasRefused(true);
+      };
       if (asks) {
-        focus();
+        updateThen(show, focus);
       } else {
         // A name that was filled in had no field until now, and it starts with that name.
-        setText(null);
         focusesWhenShown.current = true;
+        setText(null);
+        show();
       }
 
       return true;

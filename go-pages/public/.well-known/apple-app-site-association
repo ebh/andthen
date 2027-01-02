@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TVSP9Q7BNG.page.andthen.app"],
+        "components": [{ "/": "/open" }]
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # Deployment
 
-The app is one Cloudflare Worker with static assets, a D1 database, a `StoryRoom` Durable Object and the Workers AI binding. The Worker code is the same in every environment.
+The app is one Cloudflare Worker with static assets, a D1 database, a `StoryRoom` Durable Object and the Workers AI binding. The Worker code is the same in every environment. A second Worker with no code serves `go.andthen.page`: see [The second host](#the-second-host).
 
 ## Local, preview, production
 
@@ -49,7 +49,7 @@ Raising it in `src/shared/apiLevel.ts` locks out every client below it: the next
    - Account, D1, Edit
    - Account, Workers AI, Read (because the Worker binds `AI`)
    - Account, Account Settings, Read
-   - Zone, Workers Routes, Edit (the `app.andthen.page` custom domain)
+   - Zone, Workers Routes, Edit (the custom domains `app.andthen.page` and `go.andthen.page`)
    - Zone, DNS, Edit (wrangler creates the domain's DNS record)
    - Zone, Zone, Read
 3. **Databases.** After `pnpm wrangler login`, run `pnpm wrangler d1 create andthen-preview` and `pnpm wrangler d1 create andthen-prod`. Put each `database_id` in its environment in `wrangler.jsonc`. An ID is not a secret. A fork uses its own.
@@ -272,6 +272,14 @@ The redirect works only for `https://` addresses. To make it again, in the dashb
    - Target URL: `https://app.andthen.page/${1}`
    - Status code **301**, with **Preserve query string** ticked.
 
+### The second host
+
+`go.andthen.page` exists so that a tap on a page of `app.andthen.page` can open the app. iOS keeps a link to the host the person is already on in the browser. It is its own Worker, `andthen-go` in `wrangler.go.jsonc`, with static files from `go-pages/` and no code. The app would otherwise be served there too, under a second cookie.
+
+- **`deploy.yml` deploys it in jobs of their own,** after the app in production. A failure there doesn't hold back the app. The first production deploy makes the domain's DNS record and certificate.
+- **No installed build opens its links until one claims the host.** Its association file must have been live for a day before such a build is made, because Apple keeps a copy.
+- **The page shows only when the app didn't open.** To look at it, run `pnpm build:go && pnpm wrangler dev --config wrangler.go.jsonc`.
+
 ## Deploying
 
 `deploy.yml` deploys a pull request to preview, and `main` to production once CI passes. It migrates the database before the new Worker goes out, so the previous Worker runs against the new schema for a while (`.claude/rules/migrations.md`).
@@ -327,6 +335,7 @@ An invite link opens the iOS app because `public/.well-known/apple-app-site-asso
 - [ ] `curl -i https://<host>/.well-known/apple-app-site-association` answers 200 with `Content-Type: application/json` and the JSON. Apple's copy at `https://app-site-association.cdn-apple.com/a/v1/<host>` matches it.
 - [ ] On a real iPhone with a TestFlight build, a tap on an invite link in Messages opens the story in the app. iOS remembers a choice of "Open in Safari", so reinstall the app to reset it.
 - [ ] On an iPhone without the app, the same link opens the story in Safari.
+- [ ] `curl -i https://go.andthen.page/.well-known/apple-app-site-association` answers 200 with `Content-Type: application/json`. `https://go.andthen.page/open#x` shows how to get the app, and the `#x` goes from the address.
 
 ## Trying the real model locally
 

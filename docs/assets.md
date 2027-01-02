@@ -15,6 +15,8 @@ public/         served at the web root unchanged
 tools/build/renderIcons.ts, tools/build/icons.ts    make every generated file
 dist/legal/     the legal pages: made by `pnpm build`, not in git
 dist/docs/      the help docs: made by `pnpm build` from `help-docs/`, not in git
+go-pages/       the files of the second host, `go.andthen.page`; `public/` in it is served unchanged
+dist-go/        that host's files: made by `pnpm build`, not in git
 src/ui/         an image that one screen shows sits beside that screen
 ```
 

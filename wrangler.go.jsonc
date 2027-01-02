@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // `go.andthen.page`: the host whose links open the app, and the page people see when it did not open.
+  // It is a Worker of its own with no code, so that the app and its cookie stay on one host. The top
+  // level is for a local look: `pnpm build:go && pnpm wrangler dev -c wrangler.go.jsonc`.
+  "name": "andthen-go-dev",
+  "compatibility_date": "2026-10-23",
+  "assets": { "directory": "dist-go" },
+  "env": {
+    "preview": {
+      "name": "andthen-go-preview",
+      "workers_dev": true,
+    },
+    "production": {
+      "name": "andthen-go",
+      "workers_dev": false,
+      "routes": [{ "pattern": "go.andthen.page", "custom_domain": true }],
+    },
+  },
+}

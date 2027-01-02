@@ -12,6 +12,7 @@
     "*.config.ts",
     "eslint.config.ts",
     "tools",
+    "src/client/logic/appStoreLink.ts",
     "src/shared/api.ts",
     "src/shared/apiLevel.ts",
     "src/shared/contrast.ts",

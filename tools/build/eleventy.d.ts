@@ -9,6 +9,7 @@ declare module "@11ty/eleventy" {
     ): void;
     getFilter(name: "slugify"): (text: string) => string;
     setLibrary(extension: string, library: { render(text: string): string }): void;
+    addPassthroughCopy(targets: Record<string, string>): void;
     addGlobalData(key: string, value: unknown): void;
     addTemplate(inputPath: string, content: string, data: Record<string, unknown>): void;
   };

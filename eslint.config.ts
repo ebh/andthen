@@ -91,6 +91,7 @@ const SERIF_FILES = [
 export default defineConfig(
   globalIgnores([
     "dist/**",
+    "dist-go/**",
     ".expo/**",
     ".tamagui/**",
     "reports/**",

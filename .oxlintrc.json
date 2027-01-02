@@ -18,6 +18,7 @@
   "ignorePatterns": [
     "worker-configuration.d.ts",
     "dist/**",
+    "dist-go/**",
     ".expo/**",
     ".tamagui/**",
     "reports/**",

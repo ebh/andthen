@@ -1,0 +1,47 @@
+---
+title: Open And then
+---
+<style>
+.icon {
+  display: block;
+  width: 4rem;
+  height: 4rem;
+  margin-top: 1.5rem;
+  border-radius: 22%;
+}
+.main-action {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: .75rem 1.25rem;
+  border-radius: 10px;
+  background: var(--link);
+  color: var(--page);
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.main-action:focus-visible {
+  border-radius: 10px;
+}
+@media (min-width: 48rem) {
+  .icon {
+    margin-top: 4rem;
+  }
+}
+</style>
+<main>
+<img class="icon" src="/icon.svg" alt="" width="64" height="64">
+<h1>Get And&nbsp;then</h1>
+<p>What you wrote is still in your browser. To carry on in the app on your iPhone or iPad:</p>
+<ol>
+<li>Get And&nbsp;then, or update it if you have it.</li>
+<li>Go back to the page where you wrote and tap “Open And&nbsp;then” again.</li>
+</ol>
+<p><a class="main-action" href="{{ appStoreUrl }}">Get And&nbsp;then</a></p>
+<p>If you still see this page, get a code on the page where you wrote, and enter it in And&nbsp;then.</p>
+</main>
+<script>
+// The pass after the `#` says who the person is, so it stays in neither the address nor the history.
+history.replaceState(null, "", location.pathname);
+</script>

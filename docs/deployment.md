@@ -376,6 +376,7 @@ AI_REMOTE=1 pnpm dev
 - **A session lasts at most 7 days,** however active the user is. A longer one needs a paid Clerk plan.
 - **Hiding your email from Apple makes a separate account.** Clerk joins sign-ins by email address, and Apple's "Hide My Email" gives another one.
 - **An Apple Account with no email address probably can't sign in,** because both Clerk instances require one.
+- **In a large story, the writers furthest from their turn can miss a notification** in a browser, because one request posts to `MAX_BROWSER_PUSHES_PER_REQUEST` browsers at most. A suspension or a deletion that leaves many stories can likewise miss a new holder's second or third browser.
 - **A push can be lost without the app knowing.** A push service that fails or refuses a message is logged and not retried.
 - **"Update now" can switch notifications off.** With no waiting build to hand over to, it removes the service worker, and the browser's push subscription goes with it.
 - **After a deploy, a tab with no service worker can go blank,** such as one in a private window, because the old build's files are gone. A reload fixes it.

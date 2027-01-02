@@ -71,7 +71,11 @@ describe("story journeys", () => {
     const name = await create("Once upon a time.", `${nameInTest("Ana")} ${REFUSED_WORD}`);
 
     expect([opening.status, name.status]).toEqual([400, 400]);
-    expect(await opening.json()).toEqual({ error: "text_not_allowed", field: "opening" });
+    expect(await opening.json()).toEqual({
+      error: "text_not_allowed",
+      field: "opening",
+      words: `${REFUSED_WORD}.`,
+    });
     expect(await name.json()).toEqual({ error: "text_not_allowed", field: "displayName" });
     expect(await (await ana.get("/api/stories")).json()).toEqual({ stories: [], nextCursor: null });
     expect(await (await ana.get("/api/users/me")).json()).toMatchObject({ displayName: null });

@@ -111,7 +111,11 @@ describe("POST /api/stories/:storyId/passages", () => {
       const tooLong = await send(`${REFUSED_WORD} `.repeat(100));
 
       expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({ error: "text_not_allowed", field: "passage" });
+      expect(await response.json()).toEqual({
+        error: "text_not_allowed",
+        field: "passage",
+        words: `${REFUSED_WORD}.`,
+      });
       expect(await readError(tooLong)).toBe("invalid_passage");
       const view = await readStory(ben, storyId);
       expect(view.passages).toHaveLength(1);

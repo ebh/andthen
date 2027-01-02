@@ -205,6 +205,8 @@ A display name belongs to one story and stands beside every passage its writer h
 
 A create, a join and a passage pass their text to the content filter before anything is written, after its length is checked. A refused request writes nothing.
 
+For a passage or an opening, `text_not_allowed` also carries `words`, the part the filter refused, as its writer typed it. It is left out when the filter, asked about that part alone, allows it, and when the folded text is too long to search within the CPU a request has.
+
 ## Legal document acceptances
 
 - **Only the current version of a `per-user` legal document can be accepted.** Anything else is 400, so nobody accepts a text that no longer applies.

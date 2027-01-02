@@ -27,6 +27,10 @@ describe("the exported app", () => {
       opening: `A ${listed}.`,
     });
 
-    expect(await response.json()).toEqual({ error: "text_not_allowed", field: "opening" });
+    expect(await response.json()).toEqual({
+      error: "text_not_allowed",
+      field: "opening",
+      words: `${listed}.`,
+    });
   });
 });

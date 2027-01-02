@@ -278,6 +278,8 @@ The redirect works only for `https://` addresses. To make it again, in the dashb
 
 **The first deploy** needs the Cloudflare, push key and Clerk setup above. Open a pull request, run the preview smoke tests, merge, add the apex redirect, then run the production smoke tests.
 
+**Don't go back to a Worker from before reserved turns** (migration `0016`) once people use them. It can't merge a user who has reserved a turn, so that person can't sign in to their account. Fix forward instead.
+
 **To deploy by hand,** after `pnpm wrangler login`:
 
 ```sh
@@ -344,6 +346,7 @@ AI_REMOTE=1 pnpm dev
 
 - **Story IDs are guessable.** 5 characters from `[a-z0-9]` is about 60 million values, and the link is the only secret. Anyone who guesses an ID sees the story's opening passage and its writers' display names, and can join to read the rest. A 403 or a 404 tells them whether a story exists.
 - **Nothing limits how fast stories are created or joined.** A Cloudflare rate-limiting rule on `POST /api/stories*` is the fix when it matters. A story holds at most 50 writers, so a leaked link can fill it but not grow it without bound.
+- **Anyone with a story's link can hold its turn while it waits,** by starting to write and never finishing. It costs a friend who joins ten minutes, and then the turn is theirs.
 - **The suggestion limit is per participant.** Someone who clears cookies and joins again gets a fresh allowance ([#167](https://github.com/ebh/andthen/issues/167)).
 - **Nothing limits the report emails for passages.** A participant can report every passage of a story once, and each new report is an email.
 - **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.

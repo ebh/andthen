@@ -9,7 +9,7 @@ export type JoinRefusal = "already_joined" | "name_taken" | "story_full";
 export interface JoinFacts {
   alreadyJoined: boolean;
   nameTaken: boolean;
-  activeWriterCount: number;
+  placesTaken: number;
 }
 
 export const MAX_PASSAGE_LENGTH = 280;
@@ -132,7 +132,7 @@ export function normaliseStoryId(raw: string): string | null {
 export function joinRefusalBeforeWrite({
   alreadyJoined,
   nameTaken,
-  activeWriterCount,
+  placesTaken,
 }: JoinFacts): JoinRefusal | null {
   if (alreadyJoined) {
     return "already_joined";
@@ -140,7 +140,7 @@ export function joinRefusalBeforeWrite({
   if (nameTaken) {
     return "name_taken";
   }
-  if (activeWriterCount >= MAX_PARTICIPANTS) {
+  if (placesTaken >= MAX_PARTICIPANTS) {
     return "story_full";
   }
 

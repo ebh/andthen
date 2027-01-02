@@ -349,10 +349,10 @@ describe("the legal document acceptances a write needs", () => {
           newDisplayName(),
         );
         await testEnv.env.DB.prepare(
-          `INSERT INTO participants (id, story_id, position, user_id, joined_at)
-           VALUES (?, ?, ?, ?, 0)`,
+          `INSERT INTO participants (id, story_id, position, user_id, joined_at, display_name,
+             display_name_key) VALUES (?, ?, ?, ?, 0, ?, ?)`,
         )
-          .bind(filler, storyId, position, filler)
+          .bind(filler, storyId, position, filler, filler, filler)
           .run();
       }
       const loaded = await loadStory(testEnv.env.DB, storyId);
@@ -365,6 +365,7 @@ describe("the legal document acceptances a write needs", () => {
         storyId,
         loadedVersion: loaded.state.turnVersion,
         next: loaded.state,
+        placeLimit: MAX_PARTICIPANTS,
         participantId: leaver.id,
         position: loaded.nextPosition,
         legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(userId, storyId, T0),

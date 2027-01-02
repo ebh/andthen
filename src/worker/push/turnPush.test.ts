@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_RESERVATION } from "../testing/reservations";
 import {
   afterContribution,
   newStoryState,
@@ -46,7 +47,7 @@ function participant(position: number, leftAt: number | null = null): Participan
 // The story as a request loads it. `rows` are everyone who ever joined, a leaver included.
 function loadedAs(state: TurnState, rows: readonly ParticipantRow[]): LoadedStory {
   return {
-    story: { id: "abc12", createdAt: T0, ...state },
+    story: { id: "abc12", createdAt: T0, ...NO_RESERVATION, ...state },
     participants: [...rows],
     activeParticipants: rows.filter((row) => row.leftAt === null),
     nextPosition: Math.max(...rows.map((row) => row.position)) + 1,
@@ -190,11 +191,17 @@ describe("requesterPositionInSavedOrder", () => {
     expect(requesterPositionInSavedOrder(loaded, saved, requester)).toBe(expected);
   });
 
-  it("throws for a user who is neither new to the turn order nor already in the story", () => {
+  // A merge can leave a user with two rows in a story, and the older is the one they left.
+  it("returns the position of the row the requester is active in, not one they left", () => {
+    const merged = [participant(ANA), { ...participant(BEN, T0), userId: "u2" }, participant(CY)];
+    const loaded = loadedAs(afterBenLeft, merged);
+
+    expect(requesterPositionInSavedOrder(loaded, afterBenLeft, "u2")).toBe(CY);
+  });
+
+  it("has none for someone who gives up a turn they had reserved", () => {
     const stored = benHolds();
 
-    expect(() =>
-      requesterPositionInSavedOrder(loadedAs(stored, rows), stored, "u-stranger"),
-    ).toThrow("not a participant");
+    expect(requesterPositionInSavedOrder(loadedAs(stored, rows), stored, "u-stranger")).toBeNull();
   });
 });

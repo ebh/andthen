@@ -29,6 +29,7 @@ import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
 import { suggestionRoutes } from "./routes/suggestions";
 import { userRoutes, type UserDeps } from "./routes/users";
+import { writingRoutes } from "./routes/writing";
 import { selectSuggestionProvider } from "./suggestions/select";
 
 export function createApp(
@@ -69,6 +70,7 @@ export function createApp(
   app.route("/", lastReadPassageRoutes(deps));
   app.route("/", reportRoutes(deps));
   app.route("/", skipRoutes(deps));
+  app.route("/", writingRoutes(deps));
   app.route("/", suggestionRoutes(deps));
   app.route("/", liveRoutes(deps));
   app.route("/", userRoutes(deps));

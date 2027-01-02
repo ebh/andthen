@@ -70,6 +70,15 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
     return c.json(response);
   });
 
+  // Makes the user and its cookie when there is none, so that a later request whose answer is lost
+  // can be sent again by the same person.
+  routes.put("/api/users/me", async (c) => {
+    await parseJsonBody(c, emptyRequestSchema);
+    await requireOrCreateMe(c, deps);
+
+    return c.body(null, 204);
+  });
+
   routes.patch("/api/users/me", async (c) => {
     const body = await parseJsonBody(c, renameRequestSchema);
     await requireNotSuspended(c, deps);

@@ -21,6 +21,11 @@ export const storyRowSchema = z.intersection(
     createdAt: true,
     turnVersion: true,
     lastContributorPosition: true,
+    reservedUserId: true,
+    reservedPosition: true,
+    reservedUntil: true,
+    reservedEmptiedAt: true,
+    writingTurnStartedAt: true,
   }),
   z.union([
     z.object({ currentPosition: z.null(), turnStartedAt: z.null() }),

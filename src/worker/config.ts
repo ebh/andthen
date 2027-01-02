@@ -14,6 +14,9 @@ export const STORY_ID_ATTEMPTS = 5;
  */
 export const LEAVE_ATTEMPTS = 3;
 
+/** Times a request about someone starting or stopping to write reads the story and tries to save. */
+export const WRITING_ATTEMPTS = 3;
+
 /**
  * Times the account route reads the device user and merges it, when the device user was named
  * between the read and the merge.

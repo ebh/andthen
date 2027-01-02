@@ -83,6 +83,9 @@ function summarise(
       holderName: holder?.displayName ?? null,
       isMyTurn: state.currentPosition === story.myPosition,
       endsAt: turnEndsAt(state),
+      ...(state.reservation !== null && {
+        reservedTurn: { isMine: story.reservedUserId === userId },
+      }),
       writerCount: writers.length,
     },
     latestAt: passage.latestAt,

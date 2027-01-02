@@ -143,5 +143,78 @@
     },
     "me": "p1",
     "lastReadPassageId": "c1"
+  },
+  "storyViewWithReservedTurn": {
+    "passages": [
+      {
+        "id": "c1",
+        "authorId": "u1",
+        "authorName": "Ana",
+        "text": "Once upon a time.",
+        "startsParagraph": true,
+        "createdAt": 1700000000000
+      }
+    ],
+    "participants": [
+      { "id": "p1", "userId": "u1", "displayName": "Ana" },
+      { "id": "p2", "userId": "u2", "displayName": "Ben" }
+    ],
+    "turn": {
+      "holderId": null,
+      "endsAt": null,
+      "version": 2,
+      "reservedTurn": {
+        "isMine": false,
+        "isWriting": true,
+        "nextHolderId": "p2",
+        "endsAt": 1700000600000
+      }
+    },
+    "me": "p2",
+    "lastReadPassageId": null
+  },
+  "storyViewWithReservedTurnPastItsTime": {
+    "passages": [
+      {
+        "id": "c1",
+        "authorId": "u1",
+        "authorName": "Ana",
+        "text": "Once upon a time.",
+        "startsParagraph": true,
+        "createdAt": 1700000000000
+      }
+    ],
+    "participants": [
+      { "id": "p1", "userId": "u1", "displayName": "Ana" },
+      { "id": "p2", "userId": "u2", "displayName": "Ben" }
+    ],
+    "turn": {
+      "holderId": "p2",
+      "endsAt": 1700087000000,
+      "version": 3,
+      "holderIsWriting": false,
+      "reservedTurn": {
+        "isMine": false,
+        "isWriting": true,
+        "nextHolderId": "p2",
+        "endsAt": 1700000600000
+      }
+    },
+    "me": "p2",
+    "lastReadPassageId": null
+  },
+  "myStoriesWithReservedTurn": {
+    "stories": [
+      {
+        "id": "abc12",
+        "opening": "Once upon a time.",
+        "holderName": null,
+        "isMyTurn": false,
+        "endsAt": null,
+        "reservedTurn": { "isMine": false },
+        "writerCount": 2
+      }
+    ],
+    "nextCursor": null
   }
 }

@@ -17,7 +17,7 @@ describe("rejoinRefusalBeforeWrite", () => {
     ["a stranger and a full story", undefined, MAX_PARTICIPANTS, { refusal: "not_participant" }],
     ["someone in the story", ACTIVE, ROOM_LEFT, { refusal: "already_joined" }],
     ["someone in a full story", ACTIVE, MAX_PARTICIPANTS, { refusal: "already_joined" }],
-  ])("with %s answers as expected", (_case, participant, activeWriterCount, expected) => {
-    expect(rejoinRefusalBeforeWrite({ participant, activeWriterCount })).toEqual(expected);
+  ])("with %s answers as expected", (_case, participant, placesTaken, expected) => {
+    expect(rejoinRefusalBeforeWrite({ participant, placesTaken })).toEqual(expected);
   });
 });

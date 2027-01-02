@@ -326,8 +326,8 @@ describe("the participant cap", () => {
       ...joiners.map((position) =>
         db
           .prepare(
-            `INSERT INTO participants (id, story_id, position, user_id, joined_at)
-             VALUES (?, ?, ?, ?, ?)`,
+            `INSERT INTO participants (id, story_id, position, user_id, joined_at, display_name,
+               display_name_key) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             `${storyId}-${String(position)}`,
@@ -335,6 +335,8 @@ describe("the participant cap", () => {
             position,
             `${storyId}-${String(position)}`,
             T0,
+            `Writer ${String(position)}`,
+            `writer ${String(position)}`,
           ),
       ),
       // The first joiner took the turn and every join bumped the version.
@@ -489,6 +491,7 @@ describe("the participant cap", () => {
         storyId,
         loadedVersion: loaded.state.turnVersion,
         next: { ...newStoryState(), turnVersion: loaded.state.turnVersion + 1 },
+        placeLimit: MAX_PARTICIPANTS,
         participant: {
           id: "extra",
           position: MAX_PARTICIPANTS,
@@ -530,6 +533,7 @@ describe("the participant cap", () => {
         storyId,
         loadedVersion: loaded.state.turnVersion,
         next: { ...newStoryState(), turnVersion: loaded.state.turnVersion + 1 },
+        placeLimit: MAX_PARTICIPANTS,
         participantId: leaverId,
         position: MAX_PARTICIPANTS + 1,
         legalDocumentAcceptance: null,

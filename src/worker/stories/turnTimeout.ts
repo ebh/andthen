@@ -73,7 +73,13 @@ export async function passTimedOutTurn(
     return { saved: false, turn: timed(loaded.state) };
   }
 
-  const saved = await saveTurn(db, storyId, loaded.state.turnVersion, resolved.state);
+  const saved = await saveTurn(db, {
+    storyId,
+    loadedVersion: loaded.state.turnVersion,
+    next: resolved.state,
+    // The box can be filled again without a new version, and that must not be undone.
+    loadedEmptiedAt: loaded.story.reservedEmptiedAt,
+  });
   if (!saved) {
     // A write got in first. It notifies the room itself; this reports the turn it left.
     const current = await loadStory(db, storyId);

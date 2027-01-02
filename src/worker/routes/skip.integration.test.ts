@@ -123,7 +123,12 @@ describe("POST /api/stories/:storyId/skip", () => {
 
     expect(skipped.status).toBe(204);
     const view = await readStory(cat, storyId);
-    expect(view.turn).toEqual({ holderId: catId, endsAt: T0 + 5000 + TURN_WINDOW_MS, version: 4 });
+    expect(view.turn).toEqual({
+      holderId: catId,
+      holderIsWriting: false,
+      endsAt: T0 + 5000 + TURN_WINDOW_MS,
+      version: 4,
+    });
   });
 
   it("saves a skip over two expired windows, from the version it loaded", async () => {

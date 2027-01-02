@@ -21,16 +21,35 @@ export const storiesTableSchema = z
     }),
     turnVersion: countSchema.meta({
       description:
-        "Starts at 0 and goes up by one on each contribution, skip, expired window, join, rejoin and leave.",
+        "Starts at 0 and goes up by one on each contribution, skip, expired window, join, rejoin and leave, and on each change to a reserved turn.",
     }),
     lastContributorPosition: countSchema.nullable().meta({
       description:
         "Position of the last contributor, whom the turn passes over. Set from the opening on, so never null in practice.",
     }),
+    reservedUserId: idSchema.nullable().meta({
+      description:
+        "The user who reserved the turn, who has not joined; null when nobody has. Kept after the reservation has ended, until the next write that touches the turn.",
+    }),
+    reservedPosition: countSchema.nullable().meta({
+      description: "The place the reserved turn holds in the turn order; null without one.",
+    }),
+    reservedUntil: countSchema.nullable().meta({
+      description:
+        "When the next writer's turn starts although the turn is reserved, in epoch ms; null until a writer waits for it.",
+    }),
+    reservedEmptiedAt: countSchema.nullable().meta({
+      description:
+        "When the text box of whoever reserved the turn became empty, in epoch ms; null while it holds words.",
+    }),
+    writingTurnStartedAt: countSchema.nullable().meta({
+      description:
+        "The turn start of the last turn whose holder started writing, in epoch ms. The holder is writing while it equals the current turn's start.",
+    }),
   })
   .meta({
     description:
-      "One row per story. The turn fields hold the turn as last saved: an expired window moves the turn only on the next write, so read them through resolveTurn. A waiting story has no turn holder, so its current position and turn start are null.",
+      "One row per story. The turn fields hold the turn as last saved: an expired window moves the turn only on the next write, so read them through resolveTurn. The same goes for the reserved turn, which also counts as gone once a turn has started at another time than it ran out, or a participant has its place. A waiting story has no turn holder, so its current position and turn start are null.",
   });
 
 export const participantsTableSchema = z

@@ -33,7 +33,12 @@ import {
   skipRequestSchema,
   storyViewSchema,
   suggestionsResponseSchema,
+  writingRequestSchema,
 } from "./api";
+import {
+  release1MyStoriesResponseSchema,
+  release1StoryViewSchema,
+} from "./fixtures/level5/release1Schemas";
 
 const responseSchemas = {
   health: healthResponseSchema,
@@ -45,8 +50,11 @@ const responseSchemas = {
   createLegalDocumentAcceptance: createLegalDocumentAcceptanceResponseSchema,
   storyView: storyViewSchema,
   storyViewWithLastReadPassage: storyViewSchema,
+  storyViewWithReservedTurn: storyViewSchema,
+  storyViewWithReservedTurnPastItsTime: storyViewSchema,
   myStories: myStoriesResponseSchema,
   myStoriesWithOpeningAuthor: myStoriesResponseSchema,
+  myStoriesWithReservedTurn: myStoriesResponseSchema,
   suggestions: suggestionsResponseSchema,
   suggestionsOfOne: suggestionsResponseSchema,
   liveMessage: liveMessageSchema,
@@ -69,6 +77,7 @@ const requestSchemas = {
   blockUser: blockUserRequestSchema,
   createLegalDocumentAcceptance: createLegalDocumentAcceptanceRequestSchema,
   saveLastReadPassage: saveLastReadPassageRequestSchema,
+  writing: writingRequestSchema,
 };
 
 const responseFixtures = readFixture(5, "responses", z.record(z.string(), z.unknown()));
@@ -98,6 +107,32 @@ describe("level 5 responses", () => {
 
     expect(stories.some((story) => story.holderName === null && story.endsAt === null)).toBe(true);
     expect(nextCursor).not.toBeNull();
+  });
+});
+
+describe("level 5 responses with a reserved turn, in the first release of the app", () => {
+  it("reads a waiting story until the reservation's time is up, then the next writer's turn", () => {
+    const [reserved, pastItsTime] = [
+      "storyViewWithReservedTurn",
+      "storyViewWithReservedTurnPastItsTime",
+    ].map((name) => release1StoryViewSchema.parse(responseFixtures[name]).turn);
+
+    expect(reserved).toEqual({ holderId: null, endsAt: null, version: 2 });
+    expect(pastItsTime).toEqual({
+      holderId: "p2",
+      endsAt: 1_700_087_000_000,
+      version: 3,
+    });
+  });
+
+  it("lists the story as one that waits", () => {
+    const { stories } = release1MyStoriesResponseSchema.parse(
+      responseFixtures["myStoriesWithReservedTurn"],
+    );
+
+    expect(stories).toEqual([
+      expect.objectContaining({ holderName: null, isMyTurn: false, endsAt: null }),
+    ]);
   });
 });
 

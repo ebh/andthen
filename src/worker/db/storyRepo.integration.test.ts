@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { newStoryState } from "../../shared/turnOrder";
+import { MAX_PARTICIPANTS } from "../../shared/validation";
 import {
   addParticipant,
   appendPassage,
@@ -73,8 +74,8 @@ describe("storyRepo", () => {
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("u0", "lv001", 1),
     });
     await testEnv.env.DB.prepare(
-      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
-       VALUES ('p1', 'lv001', 1, 'u1', 2, 3)`,
+      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at,
+         display_name, display_name_key) VALUES ('p1', 'lv001', 1, 'u1', 2, 3, 'Ben', 'ben')`,
     ).run();
 
     const loaded = await loadStory(testEnv.env.DB, "lv001");
@@ -257,6 +258,7 @@ async function add(
     storyId,
     loadedVersion: state.turnVersion,
     next: { ...state, turnVersion: state.turnVersion + 1 },
+    placeLimit: MAX_PARTICIPANTS,
     participant: { id: `${storyId}-p${String(nextPosition)}`, position: nextPosition, userId },
     displayName,
     joinedAt: 1 + nextPosition,
@@ -288,8 +290,8 @@ async function twoParticipants(db: D1Database, storyId: string, leftAt: number |
   });
   await db
     .prepare(
-      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
-       VALUES (?, ?, 1, ?, 2, ?)`,
+      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at,
+         display_name, display_name_key) VALUES (?, ?, 1, ?, 2, ?, 'Ben', 'ben')`,
     )
     .bind(`${storyId}-p1`, storyId, `${storyId}-ben`, leftAt)
     .run();

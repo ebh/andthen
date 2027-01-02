@@ -15,12 +15,14 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/stories/:storyId/passages`                    | 201 `{passageId}`                     | Turn holder who has accepted the terms of service.                                                                             |
 | `POST /api/stories/:storyId/reports`                     | 201 `{reportId}`, or 200 for a repeat | A participant. 404 for a passage not in the story or removed, 400 for their own, 429 past the suggestion limit. See "Reports". |
 | `PUT /api/stories/:storyId/last-read-passage`            | 204                                   | Participant. Only moves forward; a passage no further on still answers 204. A passage of another story is 404.                 |
+| `PUT /api/stories/:storyId/writing`                      | 204                                   | A user who holds the turn, or has it reserved or can; 404 when the caller is none. Safe to repeat. See "Reserved turns".       |
 | `POST /api/stories/:storyId/skip`                        | 204                                   | Participant who does not hold the turn.                                                                                        |
 | `POST /api/stories/:storyId/leave`                       | 204                                   | Participant.                                                                                                                   |
 | `POST /api/stories/:storyId/rejoin`                      | 204                                   | A user who left the story and has accepted the terms of service. See "Joining, leaving and rejoining".                         |
 | `POST /api/stories/:storyId/suggestions`                 | 200 `{suggestions: [s, …]}`           | Turn holder who has given suggestion consent. The body is ignored. See "Suggestions".                                          |
 | `GET /api/stories/:storyId/live`                         | 101 (WebSocket)                       | Participant. See "Live updates".                                                                                               |
 | `GET /api/users/me`                                      | 200 `MeResponse`                      | Anyone; no user gets a null name and every `per-user` document as missing. `holdsData` says `DELETE` has work.                 |
+| `PUT /api/users/me`                                      | 204                                   | Anyone. Creates the user. An empty body. Safe to repeat.                                                                       |
 | `PATCH /api/users/me`                                    | 200 `RenameResponse`                  | Any user; 404 when the caller is none. Changes the default name, and stories if asked. See "Display names".                    |
 | `DELETE /api/users/me`                                   | 204                                   | Anyone, and a caller who is no user gets 204 too. Safe to repeat. See "Deleting data".                                         |
 | `PUT /api/users/me/account`                              | 204                                   | A session token is required. See "Accounts".                                                                                   |
@@ -218,6 +220,18 @@ A create, a join and a passage pass their text to the content filter before anyt
 - **A story holds `MAX_PARTICIPANTS` writers,** because each can hold the turn for a whole turn window. One who left frees their place.
 - **When several refusals fit a join,** the order is `already_joined`, `name_taken`, `story_full`.
 
+- **While a turn is reserved, its place counts towards that limit** for everyone but the person it is for.
+
+## Reserved turns
+
+`PUT /api/stories/:storyId/writing` says that the caller's text box gained its first letter or lost its last. In a waiting story the first letter reserves the turn. 204 means that the caller may write: the turn is theirs, or they reserved it and may still finish first.
+
+- **Nobody has to agree to anything to reserve a turn,** because nothing they wrote has been sent.
+- **The route never creates a user.** If it did, a browser that lost the answer would lose its cookie too, come back as somebody else and find the turn taken. So a client waits for `PUT /api/users/me` first.
+- **The caller names no turn version.** A write that gets in first makes the route read the story again, and 409 `stale_turn` comes only after `WRITING_ATTEMPTS`.
+- **No answer says who reserved a turn.** `reservedTurn` in the story view says only whether it is the caller, and a client without it reads a story that waits.
+- **A reserver who joins without a passage gives the turn up,** and takes a place at the end as anyone does.
+
 ## Suggestions
 
 - **The limit is `SUGGESTION_LIMIT` per participant, so per story,** in any rolling hour. A person with a new cookie who joins again gets a fresh limit, and old `suggestion_requests` rows are not cleaned up.
@@ -228,12 +242,12 @@ A create, a join and a passage pass their text to the content filter before anyt
 
 ## Live updates
 
-The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket after each passage, skip, join, rejoin and leave, and after a turn times out. A client refetches the story on every open and on every JSON message, whatever its shape. It also refetches when its own clock says the turn has ended, in case the message is lost, and when the reader comes back to it, without waiting for the socket. In a browser it also refetches when the network returns.
+The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket after each passage, skip, join, rejoin, leave and change to a reserved turn, when the turn holder starts or stops writing, and after time changes the turn. A client refetches the story on every open and on every JSON message, whatever its shape. It also refetches when its own clock says the turn has ended, in case the message is lost, and when the reader comes back to it, without waiting for the socket. In a browser it also refetches when the network returns.
 
 - **A write never waits for the room.** The route tells the room after the D1 write, under `waitUntil`, and a failure is only logged.
 - **The session token rides in the subprotocols,** because a browser can't set a header on a WebSocket (`src/shared/liveSubprotocol.ts`). A store app offers its session token the same way, and also sends `X-Device-Token` as a header. React Native adds an `Origin` to the upgrade, the Worker's own, so it passes the guard.
 - **Identity is read at the upgrade only.** A writer who leaves, or whose session ends, keeps receiving version numbers until the socket closes. Nothing else is sent, and their next refetch is refused.
-- **The room's alarm times the turn out.** A notification only brings it earlier, because notifications can arrive in another order than their writes, and two can carry one version. One with no such moment leaves it, because an alarm that finds nothing to do changes nothing. It reads the story again and decides from the clock, so firing twice, early or late does no harm (`src/worker/stories/turnTimeout.ts`).
+- **The room's alarm makes the changes that time brings.** A notification only brings it earlier, because notifications can arrive in another order than their writes, and two can carry one version. One with no such moment leaves it, because an alarm that finds nothing to do changes nothing. It reads the story again and decides from the clock, so firing twice, early or late does no harm (`src/worker/stories/turnTimeout.ts`).
 
 ## Push
 
@@ -251,5 +265,5 @@ A write or a timeout that hands someone the turn sends "Your turn" to every brow
 - **A write that touches the turn is atomic and takes effect only while the story is still at the `turn_version` the route loaded.** One that lost a race changes nothing and answers 409 `stale_turn`, or `story_full` or `name_taken` when that is why. A join with no `displayName` is the exception (see "Display names").
 - **Insert the new row before updating the story,** so both statements test the same unchanged version.
 - **Any change to participants or passages that the turn depends on must bump the version.** Membership and free places are checked against the loaded story. A rename doesn't bump it, because no turn depends on a name. So each write that gives a name tests in its own SQL that nobody else in the story has it.
-- **Two writes sit outside this guard.** Saving the last read passage only moves it forward, and the turn doesn't depend on it. A merge (`mergeUserInto`) tests the device user's name instead, although it can change the last contributor, so a write that loaded the story before the merge can undo that ([#547](https://github.com/ebh/andthen/issues/547)). A write by the device user that a merge has just deleted saves nothing and answers 500 ([#175](https://github.com/ebh/andthen/issues/175)).
+- **Three writes sit outside this guard.** Saving the last read passage only moves it forward, and the turn doesn't depend on it. Saving that the turn holder is writing, or that the reserver's box is empty once somebody holds the turn, tests the version and doesn't raise it, because the holder's own passage names the version they saw. A merge (`mergeUserInto`) tests the device user's name instead, although it can change the last contributor, so a write that loaded the story before the merge can undo that ([#547](https://github.com/ebh/andthen/issues/547)). A write by the device user that a merge has just deleted saves nothing and answers 500 ([#175](https://github.com/ebh/andthen/issues/175)).
 - **To learn why a batch failed, ask the database again.** The wording of a constraint error differs between Miniflare and D1.

@@ -122,7 +122,7 @@ describe("userRepo", () => {
       const device = await userWhoStarted(db, "mn-device", "mnd01", "Ben");
       await userWhoStarted(db, "mn-host", "mnh01", "Cal");
       await userWhoStarted(db, "mn-host-2", "mnh02", "Cal");
-      const join = (id: string, storyId: string, leftAt: number | null, name: string | null) =>
+      const join = (id: string, storyId: string, leftAt: number | null, name: string) =>
         db
           .prepare(
             `INSERT INTO participants
@@ -136,11 +136,11 @@ describe("userRepo", () => {
             id,
             leftAt,
             name,
-            name?.toLowerCase() ?? null,
+            name.toLowerCase(),
           )
           .run();
-      // In the first the account still writes. Its row has no name, as the previous Worker wrote it.
-      await join("mn-account", "mnh01", null, null);
+      // In the first the account still writes.
+      await join("mn-account", "mnh01", null, "Ada");
       await join("mn-device", "mnh01", 3, "Benji");
       // In the second the device still writes.
       await join("mn-account", "mnh02", 3, "Ada L");

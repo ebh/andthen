@@ -42,13 +42,7 @@ import type {
   TurnUpdate,
   ReservationBoxInput,
 } from "./typeSchemas";
-import {
-  carryNameFromStory,
-  changeDefaultName,
-  heldNameKey,
-  nameIsFree,
-  shownName,
-} from "./displayNameRepo";
+import { carryNameFromStory, changeDefaultName, nameIsFree, shownName } from "./displayNameRepo";
 import { insertStoryLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
 
 /** The two D1 methods the repo uses, so a test can hand it a stand-in. */
@@ -74,7 +68,7 @@ const STORY_COLUMNS = `id, created_at AS createdAt, current_position AS currentP
   writing_turn_started_at AS writingTurnStartedAt`;
 
 const PARTICIPANT_COLUMNS = `p.id, ${shownName("p", "u")} AS displayName,
-  ${heldNameKey("p", "u")} AS displayNameKey, p.position,
+  p.display_name_key AS displayNameKey, p.position,
   p.user_id AS userId, p.left_at AS leftAt, p.last_read_passage_id AS lastReadPassageId`;
 
 /** The story and its participants from one snapshot, or null for an unknown ID. */
@@ -386,7 +380,7 @@ export async function loadNamesInStories(db: Db, userId: string): Promise<NameIn
   const result = await db
     .prepare(
       `SELECT p.story_id AS storyId, s.turn_version AS turnVersion,
-         ${shownName("p", "u")} AS displayName, ${heldNameKey("p", "u")} AS displayNameKey,
+         ${shownName("p", "u")} AS displayName, p.display_name_key AS displayNameKey,
          o.author_id AS openingAuthorId, ${readerText("o")} AS opening,
          ${isRemoved("o")} AS openingRemoved
        FROM participants p JOIN users u ON u.id = p.user_id

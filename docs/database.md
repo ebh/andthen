@@ -228,17 +228,17 @@ One row per user who joins a story. A leaver's row stays, so the story keeps its
 
 ### Columns
 
-| Column                 | Type    | Required | Default | Description                                                                                                                                                                                     |
-| ---------------------- | ------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                                                                                                   |
-| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                                                                                                               |
-| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.                                                                                          |
-| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                                                                                                           |
-| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                                                                                                              |
-| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                                                                                                    |
-| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.                                                                                   |
-| `display_name`         | TEXT    | no       |         | Name shown beside the participant's passages in this story. Null once the user deletes their data, and for a row written before names belonged to stories, which shows the user's default name. |
-| `display_name_key`     | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; no other user in the story has the same. Null when the display name is.                                                              |
+| Column                 | Type    | Required | Default | Description                                                                                                                        |
+| ---------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                                      |
+| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                                                  |
+| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.                             |
+| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                                              |
+| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                                                 |
+| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                                       |
+| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.                      |
+| `display_name`         | TEXT    | no       |         | Name shown beside the participant's passages in this story. Null once the user deletes their data.                                 |
+| `display_name_key`     | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; no other user in the story has the same. Null when the display name is. |
 
 ### Indexes
 

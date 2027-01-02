@@ -9,7 +9,6 @@ import {
   type ReservationRow,
   type UserRow,
 } from "./rows";
-import { nameUnnamedParticipants } from "./displayNameRepo";
 import { rowsAt, type Db } from "./storyRepo";
 import type { NewAccountUser, NewAnonymousUser } from "./typeSchemas";
 
@@ -274,8 +273,6 @@ export async function mergeUserInto(
     db
       .prepare(`UPDATE passages SET author_id = ? WHERE author_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),
-    nameUnnamedParticipants(db, from.id, asRead, ...readValues),
-    nameUnnamedParticipants(db, intoUserId, asRead, ...readValues),
     // One user has one name in one story, however many participants of theirs it holds.
     db
       .prepare(

@@ -73,7 +73,7 @@ export const participantsTableSchema = z
     }),
     displayName: z.string().nullable().meta({
       description:
-        "Name shown beside the participant's passages in this story. Null once the user deletes their data, and for a row written before names belonged to stories, which shows the user's default name.",
+        "Name shown beside the participant's passages in this story. Null once the user deletes their data.",
     }),
     displayNameKey: z.string().nullable().meta({
       description:

@@ -133,32 +133,6 @@ describe("storyRepo", () => {
       expect((await findUserById(db, "nm-late"))?.displayName).toBe("BEN");
     });
 
-    // The previous Worker adds participants with no name of their own while a deploy goes out.
-    it("shows and holds the default name of a row with none, and keeps it there after a change of default", async () => {
-      const db = testEnv.env.DB;
-      await storyBy(db, "nm003");
-      await insertUser(db, "nm-old", "Old");
-      await insertUser(db, "nm-other");
-      await db
-        .prepare(
-          `INSERT INTO participants (id, story_id, position, user_id, joined_at)
-           VALUES ('nm003-p1', 'nm003', 1, 'nm-old', 2)`,
-        )
-        .run();
-      expect((await namesIn(db, "nm003")).writers).toEqual(["Ana", "Old"]);
-      expect(await add(db, "nm003", "nm-other", displayNameInput("old"))).toBe(false);
-
-      const renamed = await renameUser(
-        db,
-        "nm-old",
-        displayNameInput("New", "this_and_future_stories"),
-      );
-
-      expect(renamed).toBe(true);
-      expect((await namesIn(db, "nm003")).writers).toEqual(["Ana", "Old"]);
-      expect((await findUserById(db, "nm-old"))?.displayName).toBe("New");
-    });
-
     it("renames a user in each story where the name is free, beside what they wrote", async () => {
       const db = testEnv.env.DB;
       const ana = await storyBy(db, "nm004", "Ana");

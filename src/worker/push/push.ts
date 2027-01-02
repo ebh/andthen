@@ -55,6 +55,15 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 /** The most messages Expo's push service takes in one request. */
 export const EXPO_MESSAGES_PER_REQUEST = 100;
 
+/**
+ * Expo refuses a whole request that holds tokens of more than one Expo project, so a token of
+ * another project, which anyone can register, would silence everyone it is sent with. Such a
+ * request is sent again project by project, the largest first, this many at most. Each is an
+ * external call, of which a Free plan request makes 50, and browsers take
+ * MAX_BROWSER_PUSHES_PER_REQUEST of those.
+ */
+export const EXPO_PROJECTS_PER_REQUEST = 30;
+
 const senders = new WeakMap<object, PushSender>();
 
 // Looked up on each call, so a test's spy on the global `fetch` reaches the senders built earlier.
@@ -132,6 +141,16 @@ export function createWebPushSender({
 // can't be read fails only its own message.
 const expoAnswerSchema = z.object({ data: z.array(z.unknown()) });
 
+// A request refused whole. For mixed projects, `details` maps each one to its tokens.
+const expoMixedProjectsSchema = z.object({
+  errors: z.tuple([
+    z.object({
+      code: z.literal("PUSH_TOO_MANY_EXPERIENCE_IDS"),
+      details: z.record(z.string(), z.array(z.string())),
+    }),
+  ]),
+});
+
 // Accepted, or an error whose `details.error` says why.
 const expoTicketSchema = z.object({
   status: z.enum(["ok", "error"]),
@@ -146,7 +165,10 @@ const expoTicketSchema = z.object({
 export function createStoreAppPushSender({
   fetch: post,
 }: AppPushSenderOptions): Pick<PushSender, "sendToStoreApps"> {
-  const sendOneRequest = async (pushes: readonly StoreAppPush[]): Promise<PushOutcome[]> => {
+  const sendOneRequest = async (
+    pushes: readonly StoreAppPush[],
+    mayBeSplit: boolean,
+  ): Promise<PushOutcome[]> => {
     const allFailed = () => pushes.map((): PushOutcome => "failed");
     try {
       const response = await post(EXPO_PUSH_URL, {
@@ -156,8 +178,10 @@ export function createStoreAppPushSender({
       });
       if (!response.ok) {
         console.error(`Push to Expo answered ${String(response.status)}`);
-        await response.body?.cancel();
-        return allFailed();
+        const refusal = expoMixedProjectsSchema.safeParse(await response.json());
+        return mayBeSplit && refusal.success
+          ? await sendByProject(pushes, Object.values(refusal.data.errors[0].details))
+          : allFailed();
       }
 
       const answer = expoAnswerSchema.safeParse(await response.json());
@@ -174,6 +198,26 @@ export function createStoreAppPushSender({
     }
   };
 
+  const sendByProject = async (
+    pushes: readonly StoreAppPush[],
+    projects: readonly string[][],
+  ): Promise<PushOutcome[]> => {
+    const answered = await Promise.all(
+      projects
+        .toSorted((a, b) => b.length - a.length)
+        .slice(0, EXPO_PROJECTS_PER_REQUEST)
+        .map(async (tokens) => {
+          const ofProject = pushes.filter(({ appToken }) => tokens.includes(appToken.token));
+          const outcomes = await sendOneRequest(ofProject, false);
+
+          return ofProject.map((push, index) => [push, outcomes[index] ?? "failed"] as const);
+        }),
+    );
+    const outcomeOfPush = new Map(answered.flat());
+
+    return pushes.map((push) => outcomeOfPush.get(push) ?? "failed");
+  };
+
   return {
     sendToStoreApps: async (pushes) => {
       const requests = Math.ceil(pushes.length / EXPO_MESSAGES_PER_REQUEST);
@@ -181,7 +225,7 @@ export function createStoreAppPushSender({
         Array.from({ length: requests }, (_, request) => {
           const start = request * EXPO_MESSAGES_PER_REQUEST;
 
-          return sendOneRequest(pushes.slice(start, start + EXPO_MESSAGES_PER_REQUEST));
+          return sendOneRequest(pushes.slice(start, start + EXPO_MESSAGES_PER_REQUEST), true);
         }),
       );
 

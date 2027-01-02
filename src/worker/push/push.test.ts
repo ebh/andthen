@@ -299,6 +299,31 @@ describe("createStoreAppPushSender", () => {
     ]);
   });
 
+  // Anyone can register a token of their own Expo project, and Expo refuses a mixed request whole.
+  it("sends each project's tokens by themselves when Expo refuses them together", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const ours = "ExponentPushToken[ours]";
+    const theirs = "ExponentPushToken[theirs]";
+    const post = vi.fn<typeof fetch>((_url, init) => {
+      const body = typeof init?.body === "string" ? init.body : "[]";
+      const messages = z.array(z.object({ to: z.string() })).parse(JSON.parse(body));
+      if (messages.length > 1) {
+        const details = { "@a/ours": [ours], "@b/theirs": [theirs] };
+        const errors = [{ code: "PUSH_TOO_MANY_EXPERIENCE_IDS", details }];
+
+        return Promise.resolve(Response.json({ errors }, { status: 400 }));
+      }
+      const status = messages[0]?.to === ours ? "ok" : "error";
+
+      return Promise.resolve(Response.json({ data: [{ status }] }));
+    });
+    const sender = createStoreAppPushSender({ fetch: post });
+    const pushes = [theirs, ours].map((token) => ({ appToken: { token }, message: MESSAGE }));
+
+    expect(await sender.sendToStoreApps(pushes)).toEqual(["failed", "delivered"]);
+    expect(post).toHaveBeenCalledTimes(3);
+  });
+
   it("splits more messages than one request takes", async () => {
     const post = vi.fn<typeof fetch>((_url, init) => {
       const body = typeof init?.body === "string" ? init.body : "[]";

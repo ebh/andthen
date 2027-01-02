@@ -140,6 +140,35 @@ export function onReserverContribution(state: TurnState, now: number): ReservedT
   };
 }
 
+/** Somebody sending a passage who is not a writer of the story. */
+export type NewcomerAction = Pick<WritingAction, "isReserver" | "positions" | "nextPosition">;
+
+export type NewcomerResult =
+  /** `position` is the place in the turn order they write from. */
+  { ok: true; state: TurnState; changed: boolean; position: number } | typeof NOT_YOUR_TURN;
+
+/**
+ * Someone who is not a writer joins and adds a passage in one step: the reserver, or anyone whose
+ * first letter would have reserved the turn, as when it was typed without signal. The second is the
+ * first letter and the passage at once, so the version goes up by one either way.
+ */
+export function onNewcomerContribution(
+  state: TurnState,
+  now: number,
+  action: NewcomerAction,
+): NewcomerResult {
+  const { state: current } = resolveTurn(state, now);
+  const held = action.isReserver ? current.reservation : null;
+  if (held === null && !canReserve(current, action.positions)) {
+    return NOT_YOUR_TURN;
+  }
+
+  const reservation = held ?? { position: action.nextPosition, until: null, emptiedAt: null };
+  const result = onReserverContribution({ ...current, reservation }, now);
+
+  return result.ok ? { ...result, position: reservation.position } : result;
+}
+
 /**
  * Takes the reservation away at once: the reserver is suspended, deleted or merged with a writer of
  * the story, or joins without a passage, which they do as anyone else. Always a new version, so

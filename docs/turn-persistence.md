@@ -29,7 +29,11 @@ Each passage, skip, expired window, join, rejoin, leave and change to a reserved
 
 ## A send whose answer never comes
 
-The page stops waiting for a passage after `STORY_WAIT_LIMIT_MS` (`src/client/services/requestLimit.ts`), but the server may still add it. Sending it again is safe, whatever version the page then shows:
+The page stops waiting for a passage after `STORY_WAIT_LIMIT_MS` (`src/client/services/requestLimit.ts`), but the server may still add it.
+
+A send with a `requestId` is looked up before the turn is weighed, and after the story is read, so that a twin which landed before that read is found. Finding it answers as the first did and tells the room again, as the first may have failed before it could, but pushes nobody. It is looked up once more before a newcomer is refused for an old `lastPassageId`, as the newer passage may be their own. The ID is stored on the passage, unique for its author, so two copies can't both land.
+
+A send without one is still safe to repeat, whatever version the page then shows:
 
 - **The same version.** Both sends name it, and the guard lets one of them through.
 - **A later version, and the first send landed.** The story and its version are read together, so the view holds the passage and the page clears the matching draft (`wasAdded` in `src/client/services/drafts.ts`).

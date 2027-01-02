@@ -29,7 +29,7 @@ import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { notifyRoom } from "../http/live";
 import { resolveMe } from "../http/me";
 import { newId } from "../ids";
-import { notifyTurnHolder } from "../push/turnPush";
+import { queueStoryEvent } from "../push/turnPush";
 import { requireAllowedText } from "../stories/allowedText";
 import {
   copyrightTermsLegalDocumentAcceptance,
@@ -47,6 +47,7 @@ import {
   storiesWithNameTakenOnRepeat,
 } from "../stories/storyRequest";
 import { requireNotSuspended } from "../stories/suspension";
+import type { Writer } from "../push/storyEventNotifications";
 import type { StoryDeps } from "./stories";
 
 /** Who sends a passage, and what the send writes besides it. */
@@ -58,6 +59,8 @@ interface Author {
   arrival?: Arrival;
   /** The name they take with a first join. */
   newName?: NewDisplayName;
+  /** Them as a writer of the story, when the send brings them in. */
+  arrivingAs?: Writer;
 }
 
 export function passageRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
@@ -131,11 +134,13 @@ async function sendPassage(
   }
 
   notifyRoom(c, storyId, state);
-  notifyTurnHolder(c, {
+  queueStoryEvent(c, {
     storyId,
     loaded,
     saved: state,
-    requesterUserId: author.userId,
+    actorUserId: author.userId,
+    arrival: author.arrivingAs,
+    happened: { kind: "passage", text },
     now,
   });
 
@@ -209,7 +214,10 @@ async function asNewcomer(
   );
   const leaver = participantOfUser(loaded.participants, me.id);
   const copyright = await requireCopyrightTerms(c, loaded.story.id, me.id, leaver, join, now);
-  const newName = leaver === undefined ? await requireFreeName(c, deps, loaded, me, join) : null;
+  const named =
+    leaver === undefined
+      ? { newName: await requireFreeName(c, deps, loaded, me, join) }
+      : { leaver };
   const text = await requirePassage(c, deps, body.text);
 
   const turn = onNewcomerContribution(loaded.state, now, {
@@ -225,14 +233,20 @@ async function asNewcomer(
   const place = { position: turn.position, placeLimit: MAX_PARTICIPANTS };
   const participantId = leaver?.id ?? newId();
   const author = { userId: me.id, participantId, acceptances: [...terms, ...copyright] };
-  if (newName === null) {
+  const writingAs = (name: string): Writer => ({ position: place.position, userId: me.id, name });
+  if ("leaver" in named) {
     return {
       state: turn.state,
       text,
-      author: { ...author, arrival: { kind: "rejoin", participantId, ...place } },
+      author: {
+        ...author,
+        arrival: { kind: "rejoin", participantId, ...place },
+        arrivingAs: writingAs(named.leaver.displayName),
+      },
     };
   }
 
+  const { newName } = named;
   const arrival: Arrival = {
     kind: "join",
     participant: { id: participantId, position: place.position, userId: me.id },
@@ -240,8 +254,9 @@ async function asNewcomer(
     joinedAt: now,
     placeLimit: place.placeLimit,
   };
+  const arrivingAs = writingAs(newName.displayName);
 
-  return { state: turn.state, text, author: { ...author, arrival, newName } };
+  return { state: turn.state, text, author: { ...author, arrival, newName, arrivingAs } };
 }
 
 // A first join accepts the copyright terms. Someone coming back needs to only when they hold no

@@ -13,6 +13,8 @@ export interface Push {
   userId: string;
   /** How long until the user writes: 0 for the turn holder. The browser budget goes in this order. */
   turnsAway: number;
+  /** Whether only a device that asked for all story events gets it. */
+  allStoryEventsOnly: boolean;
   message: PushMessage;
 }
 
@@ -60,7 +62,7 @@ export async function sendPushes(
 }
 
 // `devices` are each user's newest first.
-function soonestFirst<Device extends { userId: string }>(
+function soonestFirst<Device extends { userId: string; allStoryEvents: boolean }>(
   pushes: readonly Push[],
   devices: readonly Device[],
 ): DevicePush<Device>[] {
@@ -68,7 +70,9 @@ function soonestFirst<Device extends { userId: string }>(
 
   return pushes
     .flatMap((push) =>
-      (ofUser.get(push.userId) ?? []).map((device, age) => ({ push, device, age })),
+      (ofUser.get(push.userId) ?? [])
+        .map((device, age) => ({ push, device, age }))
+        .filter(({ device }) => device.allStoryEvents || !push.allStoryEventsOnly),
     )
     .toSorted((a, b) => a.push.turnsAway - b.push.turnsAway || a.age - b.age);
 }

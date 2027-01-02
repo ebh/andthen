@@ -1,15 +1,9 @@
 import { z } from "zod";
 
-import {
-  nextTurnChangeAt,
-  resolveTurn,
-  turnEndsAt,
-  turnPassedTo,
-  type TurnState,
-} from "../../shared/turnOrder";
+import { nextTurnChangeAt, resolveTurn, type TurnState } from "../../shared/turnOrder";
 import { loadStory, saveTurn, type Db } from "../db/storyRepo";
 import type { PushSender } from "../push/push";
-import { holderAt, pushToHolders } from "../push/turnPush";
+import { sendStoryEvents, writersAfter } from "../push/turnPush";
 
 export interface TurnTimeoutInput {
   storyId: string;
@@ -87,14 +81,18 @@ export async function passTimedOutTurn(
     return { saved: false, turn: current && timed(current.state) };
   }
 
-  const endsAt = turnEndsAt(resolved.state);
-  const holderPosition = turnPassedTo(loaded.state, resolved.state);
-  if (holderPosition !== null && endsAt !== null) {
-    const holderUserId = holderAt(storyId, loaded, holderPosition);
-    await pushToHolders(db, buildSender, [
-      { storyId, holderUserId, origin, now, turnEndsAt: endsAt },
-    ]);
-  }
+  await sendStoryEvents(db, buildSender, [
+    {
+      storyId,
+      origin,
+      now,
+      stored: loaded.state,
+      saved: resolved.state,
+      writers: writersAfter(loaded, resolved.state),
+      actorUserId: null,
+      happened: { kind: "turnMoved" },
+    },
+  ]);
 
   return { saved: true, turn: timed(resolved.state) };
 }

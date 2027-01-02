@@ -97,7 +97,7 @@ export async function loadNewestPushSubscriptions(
   // One parameter holds every ID, because D1 takes at most 100 in a statement.
   const result = await db
     .prepare(
-      `SELECT endpoint, p256dh, auth, user_id AS userId
+      `SELECT endpoint, p256dh, auth, user_id AS userId, all_story_events AS allStoryEvents
        FROM (
          SELECT *, ROW_NUMBER() OVER (
            PARTITION BY user_id ORDER BY created_at DESC, endpoint) AS newness

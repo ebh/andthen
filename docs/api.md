@@ -166,7 +166,7 @@ The owner can remove a passage that breaks the rules. It keeps its place, its au
 - **`text` is `""` with `removed: true`** on a passage, and `openingRemoved: true` beside an empty `opening` in a story summary and in the `left_story` and `not_participant` bodies. All three marks are absent otherwise.
 - **The author gets it blank too.**
 - **Deleting a user's data removes their passages for good,** and empties the stored text. Each also carries `authorDeleted: true`, and its `authorName` is a stand-in. A client goes by the mark, never by the name, and offers no block on such an author.
-- **A push quotes nothing, and suggestions skip it.** A story with nothing left to continue answers `ai_unavailable`, at no cost to the quota.
+- **A push quotes nothing of it, and suggestions skip it.** A story with nothing left to continue answers `ai_unavailable`, at no cost to the quota.
 - **`src/worker/db/storyRepo.ts` blanks the text in the query,** and only the owner's reports read it as stored (`tools/verify/removedPassageText.repo.test.ts`).
 - **Removing and restoring change no turn.** The live socket sends the current version, which is enough for a page to refetch.
 
@@ -184,7 +184,7 @@ The owner can suspend a user who breaks the terms of service. A suspended user c
 
 The server hides nothing. It lists the caller's blocks, and the client matches each `blockedUserId` against the author's user ID on a passage, a story summary and the `left_story` and `not_participant` bodies. The list is not paged, because the client needs all of it.
 
-- **The one exception is a push.** It quotes the story's opening on a lock screen, where nobody can choose to reveal it, so the quote is left out when the reader blocks the author.
+- **The one exception is a push.** It quotes a passage on a lock screen, where nobody can choose to reveal it, so the quote is left out when the reader blocks the author.
 - **A merge can give a blocked author a new user ID,** and nothing tells the readers who blocked them. So the client fetches its list again whenever a page is about to show an author it has not seen, and shows "…" for that author until the list arrives (`src/client/services/blockList.ts`).
 - **Known limits:**
   - A block made on one device shows on another only when that one next fetches its list, such as on a reload.
@@ -265,7 +265,10 @@ The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket 
 
 ## Push
 
-A write or a timeout that hands someone the turn sends "Your turn" to every browser and store app of that user. Nobody is pushed when the turn stays put, when the story starts waiting, or when the new holder made the request (a merge can push the person whose devices are being joined). `src/worker/push/turnPush.ts` decides.
+A write or a timeout that hands someone the turn sends "Your turn" to that user's browsers and store apps. A passage or a join also tells the other writers, on the devices that asked for all story events. A rejoin with no passage tells them nothing, or leaving and rejoining could spam them. Each event sends a device at most one notification, and all of a story's replace each other. `src/worker/push/storyEventNotifications.ts` decides who is told, and `turnNotification.ts` what it says.
+
+- **The turn holder is never told of a join,** because it would replace their "Your turn". Whoever made the request is told nothing (a merge can push the person whose devices are being joined).
+- **A request sends what its writes queued once it has answered,** even when it failed part way. It posts to `MAX_BROWSER_PUSHES_PER_REQUEST` browsers at most, those of the soonest writers first.
 
 - **A subscription belongs to a user, not a story,** and to whoever sent it last: holding the endpoint or token proves the request comes from that device.
 - **A user keeps the `PUSH_DEVICES_PER_USER` browsers saved last, and as many store apps.** A `PUT` of one more drops the one saved longest ago. Each `PUT` counts as a save, so a device in use outlasts one that isn't.

@@ -6,7 +6,7 @@ import { loadStory, leaveStory, saveTurn } from "../db/storyRepo";
 import type { LoadedStory } from "../db/typeSchemas";
 import { ApiError, type AppContext } from "../http/http";
 import { notifyRoom } from "../http/live";
-import { notifyTurnHolder } from "../push/turnPush";
+import { queueStoryEvent } from "../push/turnPush";
 
 export interface LeaveOptions {
   /** As in `leaveStory`. */
@@ -22,7 +22,7 @@ export interface LeaveDeps {
 
 /**
  * Takes `participant` out of the story as `loaded` found it: marks them left, passes the turn on
- * as a leave does, then tells the story's open sockets and the new turn holder. False when the
+ * as a leave does, then tells the story's open sockets and queues the notification. False when the
  * story moved on since it was loaded; nothing is written then, so the caller can reload and retry.
  */
 export async function leaveAsParticipant(
@@ -49,11 +49,12 @@ export async function leaveAsParticipant(
   }
 
   notifyRoom(c, storyId, next);
-  notifyTurnHolder(c, {
+  queueStoryEvent(c, {
     storyId,
     loaded,
     saved: next,
-    requesterUserId: participant.userId,
+    actorUserId: participant.userId,
+    happened: { kind: "turnMoved" },
     now,
     unquotedAuthorIds,
   });
@@ -138,11 +139,12 @@ async function releaseReservation(
   }
 
   notifyRoom(c, storyId, next);
-  notifyTurnHolder(c, {
+  queueStoryEvent(c, {
     storyId,
     loaded,
     saved: next,
-    requesterUserId: userId,
+    actorUserId: userId,
+    happened: { kind: "turnMoved" },
     now,
     unquotedAuthorIds,
   });

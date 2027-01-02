@@ -163,6 +163,7 @@ export type PushSubscriptionRow = z.infer<typeof pushSubscriptionRowSchema>;
 /** A subscription with its user, to push several users at once. */
 export const recipientPushSubscriptionRowSchema = pushSubscriptionRowSchema.extend({
   userId: pushSubscriptionsTableSchema.shape.userId,
+  allStoryEvents: flagSchema,
 });
 export type RecipientPushSubscriptionRow = z.infer<typeof recipientPushSubscriptionRowSchema>;
 
@@ -173,6 +174,7 @@ export type StoreAppPushTokenRow = z.infer<typeof storeAppPushTokenRowSchema>;
 /** A token with its user, to push several users at once. */
 export const recipientStoreAppPushTokenRowSchema = storeAppPushTokenRowSchema.extend({
   userId: storeAppPushTokensTableSchema.shape.userId,
+  allStoryEvents: flagSchema,
 });
 export type RecipientStoreAppPushTokenRow = z.infer<typeof recipientStoreAppPushTokenRowSchema>;
 

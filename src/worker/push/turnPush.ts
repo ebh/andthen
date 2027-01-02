@@ -1,40 +1,35 @@
 import type { Context, MiddlewareHandler } from "hono";
 
-import { resolveTurn, turnEndsAt, turnPassedTo, type TurnState } from "../../shared/turnOrder";
+import { turnEndsAt, type TurnState } from "../../shared/turnOrder";
 import { loadBlocksAmong } from "../db/blockRepo";
-import { loadOpenings, participantOfUser, type Db } from "../db/storyRepo";
+import type { OpeningRow } from "../db/rows";
+import { loadOpenings, type Db } from "../db/storyRepo";
 import type { LoadedStory } from "../db/typeSchemas";
 import type { AppContext } from "../http/http";
 import type { PushSender } from "./push";
 import { sendPushes, type Push } from "./sendPushes";
-import { turnNotification } from "./turnNotification";
+import {
+  storyEventNotifications,
+  type StoryEvent,
+  type StoryEventNotification,
+  type Writer,
+} from "./storyEventNotifications";
+import { storyNotification } from "./turnNotification";
 
-export interface TurnChange {
-  storyId: string;
+/** What a request's write did to a story. */
+export interface StoryChange extends Pick<
+  StoryEvent,
+  "storyId" | "saved" | "actorUserId" | "happened" | "now" | "unquotedAuthorIds"
+> {
   /** The story as the request loaded it, before its write. */
   loaded: LoadedStory;
-  /** The turn the request's write saved. */
-  saved: TurnState;
-  /** The requester is never pushed: they just acted and have the story open. */
-  requesterUserId: string;
-  now: number;
-  /** Authors whose words the notification must not quote. */
-  unquotedAuthorIds?: readonly string[] | undefined;
-}
-
-export interface HolderPush {
-  storyId: string;
-  holderUserId: string;
-  /** The app's origin, so the notification opens the story on the host that sent it. */
-  origin: string;
-  now: number;
-  turnEndsAt: number;
-  unquotedAuthorIds?: readonly string[] | undefined;
+  /** Whoever the write joined to the story, at their new place. */
+  arrival?: Writer | undefined;
 }
 
 // What a request's writes have to tell, sent together once it has answered, so that all of them
 // share one request's limit of external calls.
-const queued = new WeakMap<Context, HolderPush[]>();
+const queued = new WeakMap<Context, StoryEvent[]>();
 
 /**
  * Sends what the request's writes queued, whether it succeeded or not: what was written stays
@@ -47,149 +42,115 @@ export function sendQueuedPushes(
   return async (c, next) => {
     await next();
 
-    const pushes = queued.get(c);
-    if (pushes !== undefined) {
-      c.executionCtx.waitUntil(pushToHolders(c.env.DB, () => pushSender(c.env), pushes));
+    const events = queued.get(c);
+    if (events !== undefined) {
+      c.executionCtx.waitUntil(sendStoryEvents(c.env.DB, () => pushSender(c.env), events));
     }
   };
 }
 
-/**
- * Queues "your turn" for the person a write handed the turn to, once the write has succeeded.
- * Nothing is sent when the same person keeps the turn, when the story goes to waiting or when the
- * requester is the new holder.
- */
-export function notifyTurnHolder(c: AppContext, change: TurnChange): void {
-  const requesterPosition = requesterPositionInSavedOrder(
-    change.loaded,
-    change.saved,
-    change.requesterUserId,
-  );
-  const holderPosition = turnPassedToSomeoneOtherThanRequester(
-    change.loaded.state,
-    change.saved,
-    requesterPosition,
-    change.now,
-  );
-  const endsAt = turnEndsAt(change.saved);
-  if (holderPosition === null || endsAt === null) {
-    return;
-  }
-
-  const pushes = queued.get(c) ?? [];
-  queued.set(c, pushes);
-  pushes.push({
-    storyId: change.storyId,
-    holderUserId: holderAt(change.storyId, change.loaded, holderPosition),
+/** Queues the notifications for a write, once it has succeeded. */
+export function queueStoryEvent(c: AppContext, change: StoryChange): void {
+  const { loaded, arrival, ...event } = change;
+  const events = queued.get(c) ?? [];
+  queued.set(c, events);
+  events.push({
+    ...event,
     origin: new URL(c.req.url).origin,
-    now: change.now,
-    turnEndsAt: endsAt,
-    unquotedAuthorIds: change.unquotedAuthorIds,
+    stored: loaded.state,
+    writers: writersAfter(loaded, event.saved, arrival),
   });
 }
 
-/** The user of the writer at `position`, which a turn has just landed on. */
-export function holderAt(storyId: string, { activeParticipants }: LoadedStory, position: number) {
-  const holder = activeParticipants.find((p) => p.position === position);
-  if (holder === undefined) {
-    throw new Error(`Story ${storyId} has no writer at position ${String(position)}`);
-  }
-
-  return holder.userId;
-}
-
-/**
- * The requester's position in `saved`'s turn order. A join or rejoin takes a new place at the end,
- * which the story as loaded did not have. Positions are never reused, so a position that appears
- * only in `saved` is the requester's. Any other write leaves the requester where they were loaded.
- * Null for someone with no place, who gave up a turn they had reserved.
- */
-export function requesterPositionInSavedOrder(
-  loaded: LoadedStory,
+/** The story's writers once `saved` is stored. */
+export function writersAfter(
+  { activeParticipants }: LoadedStory,
   saved: TurnState,
-  requesterUserId: string,
-): number | null {
-  const added = saved.participantPositions.find(
-    (position) => !loaded.state.participantPositions.includes(position),
+  arrival?: Writer,
+): Writer[] {
+  const known = new Map(
+    activeParticipants.map(({ position, userId, displayName }) => [
+      position,
+      { position, userId, name: displayName },
+    ]),
   );
-  if (added !== undefined) {
-    return added;
+  if (arrival !== undefined) {
+    known.set(arrival.position, arrival);
   }
 
-  return participantOfUser(loaded.participants, requesterUserId)?.position ?? null;
+  return saved.participantPositions.flatMap((position) => known.get(position) ?? []);
 }
 
-/**
- * The position of the writer a write handed the turn to, or null when no one should be pushed: the
- * turn did not move, the story went to waiting, or the new holder is the requester.
- *
- * `stored` is the turn as it was saved, without expiry applied. A write can save what time has
- * changed before the story's alarm does, and the alarm then finds nothing to do, so the write tells
- * the writer whose turn time started. The turn version lets only one of the two save it, so nobody
- * is told twice. A turn that time took from its holder and the write gave back also passed to them.
- */
-export function turnPassedToSomeoneOtherThanRequester(
-  stored: TurnState,
-  saved: TurnState,
-  requesterPosition: number | null,
-  now: number,
-): number | null {
-  const holderPosition =
-    turnPassedTo(stored, saved) ?? turnPassedTo(resolveTurn(stored, now).state, saved);
-
-  return holderPosition === requesterPosition ? null : holderPosition;
+interface Planned extends StoryEventNotification {
+  event: StoryEvent;
 }
 
-/**
- * Sends "your turn" to each holder. A failure is logged and swallowed, never thrown.
- */
-export async function pushToHolders(
+/** Sends what each event has to tell. A failure is logged and swallowed, never thrown. */
+export async function sendStoryEvents(
   db: Db,
   buildSender: () => PushSender,
-  holderPushes: readonly HolderPush[],
+  events: readonly StoryEvent[],
 ): Promise<void> {
   try {
-    await sendPushes(db, buildSender, await turnPushes(db, holderPushes));
+    const planned = events.flatMap((event) =>
+      storyEventNotifications(event).map((notification) => Object.assign(notification, { event })),
+    );
+    if (planned.length > 0) {
+      await sendPushes(db, buildSender, await written(db, planned));
+    }
   } catch (error) {
     console.error("Turn push failed", error);
   }
 }
 
-// A notification shows on the lock screen, where the holder can't choose to reveal anything, so it
-// must not quote an author the holder has blocked, or one the write says not to. A removed opening
-// has nothing to quote.
-async function turnPushes(db: Db, holderPushes: readonly HolderPush[]): Promise<Push[]> {
-  const openings = await loadOpenings(
-    db,
-    holderPushes.map((push) => push.storyId),
-  );
+// A notification shows on the lock screen, where its reader can't choose to reveal anything, so it
+// must not quote an author they have blocked, or one the write says not to. A removed opening has
+// nothing to quote.
+async function written(db: Db, planned: readonly Planned[]): Promise<Push[]> {
+  const openings = await loadOpenings(db, [...new Set(planned.map((p) => p.event.storyId))]);
+  const quotes = planned.map((to) => ({ to, source: quoteSource(to, openings) }));
   const blocks = await loadBlocksAmong(
     db,
-    holderPushes.map((push) => push.holderUserId),
-    [...openings.values()].map((opening) => opening.authorId),
+    [...new Set(planned.map((p) => p.userId))],
+    [...new Set(quotes.map((p) => p.source.authorId))],
   );
+  const blocked = new Set(blocks.map((b) => `${b.userId} ${b.blockedUserId}`));
 
-  return holderPushes.map((push) => {
-    const { storyId, holderUserId, origin, now, turnEndsAt: endsAt } = push;
-    const opening = openings.get(storyId);
-    if (opening === undefined) {
-      throw new Error(`Story ${storyId} has no opening passage`);
-    }
+  return quotes.map(({ to, source }) => {
+    const { event, userId, turnsAway, allStoryEventsOnly, notice } = to;
     const unquotable =
-      opening.removed ||
-      (push.unquotedAuthorIds ?? []).includes(opening.authorId) ||
-      blocks.some((b) => b.userId === holderUserId && b.blockedUserId === opening.authorId);
+      source.removed ||
+      (event.unquotedAuthorIds ?? []).includes(source.authorId) ||
+      blocked.has(`${userId} ${source.authorId}`);
 
     return {
-      userId: holderUserId,
-      turnsAway: 0,
-      message: turnNotification({
-        storyId,
-        opening: unquotable ? null : opening.text,
-        origin,
-        now,
-        turnEndsAt: endsAt,
+      userId,
+      turnsAway,
+      allStoryEventsOnly,
+      message: storyNotification({
+        storyId: event.storyId,
+        notice,
+        quote: unquotable ? null : source.text,
+        origin: event.origin,
+        now: event.now,
+        turnEndsAt: turnEndsAt(event.saved),
       }),
     };
   });
+}
+
+// The passage the notice is about, or else the story's opening, which names the story.
+function quoteSource(
+  { notice, event }: Planned,
+  openings: ReadonlyMap<string, OpeningRow>,
+): OpeningRow {
+  if (notice.kind === "passage" || notice.kind === "passageForHolder") {
+    return { authorId: notice.authorId, text: notice.text, removed: false };
+  }
+  const opening = openings.get(event.storyId);
+  if (opening === undefined) {
+    throw new Error(`Story ${event.storyId} has no opening passage`);
+  }
+
+  return opening;
 }

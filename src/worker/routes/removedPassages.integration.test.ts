@@ -253,12 +253,15 @@ describe("a removed passage", () => {
   const pushedBodies = () => sender.sent.map(({ message }) => message.data.notification.body);
 
   it("is not quoted in the push a write sends", async () => {
-    const { ana, ben, storyId } = await removedStory();
-    await subscribe(ana, "route");
+    const { ana, storyId } = await removedStory();
+    // With a third writer, a skip passes the turn on and is pushed.
+    const cy = newBrowser();
+    await joinStory(cy, storyId, nameInTest("Cy"));
+    await subscribe(cy, "route");
     sender.sent.length = 0;
 
-    await ben.steps.write(storyId, "A turn.");
-    await Promise.all(ben.backgroundWork);
+    await ana.steps.skip(storyId);
+    await Promise.all(ana.backgroundWork);
 
     expect(pushedBodies()).toEqual([""]);
   });

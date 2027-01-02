@@ -6,7 +6,7 @@ import { saveTurn } from "../db/storyRepo";
 import { ApiError, parseJsonBody } from "../http/http";
 import { notifyRoom } from "../http/live";
 import { parseStoryId, requireParticipant, requireStory } from "../stories/storyRequest";
-import { notifyTurnHolder } from "../push/turnPush";
+import { queueStoryEvent } from "../push/turnPush";
 import type { StoryDeps } from "./stories";
 
 export function skipRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
@@ -37,11 +37,12 @@ export function skipRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     }
 
     notifyRoom(c, storyId, result.state);
-    notifyTurnHolder(c, {
+    queueStoryEvent(c, {
       storyId,
       loaded,
       saved: result.state,
-      requesterUserId: me.userId,
+      actorUserId: me.userId,
+      happened: { kind: "turnMoved" },
       now,
     });
 

@@ -1,31 +1,50 @@
 import { describe, expect, it } from "vitest";
 
 import { turnPushPayloadSchema } from "../../shared/api";
-
+import { TURN_WINDOW_MS } from "../../shared/validation";
+import type { Notice } from "./storyEventNotifications";
 import {
   excerpt,
   MAX_EXCERPT_LENGTH,
   MIN_PUSH_TTL_SECONDS,
-  turnNotification,
+  storyNotification,
 } from "./turnNotification";
 
 const T0 = 1_700_000_000_000;
 
 const input = {
   storyId: "abc12",
-  opening: "It was a dark and stormy night.",
+  notice: { kind: "turnPassed" } as const,
+  quote: "It was a dark and stormy night.",
   origin: "https://app.andthen.page",
   now: T0,
   turnEndsAt: T0 + 24 * 60 * 60 * 1000,
 };
 
-describe("turnNotification", () => {
-  it("builds what the service worker parses", () => {
-    expect(turnPushPayloadSchema.safeParse(turnNotification(input).data).success).toBe(true);
-  });
+const passage = {
+  kind: "passage",
+  authorId: "u-ben",
+  authorName: "Ben",
+  text: "Then the lamp went out.",
+  holderName: "Cal",
+  between: [],
+  isPlaceCertain: true,
+} as const;
 
+const shown = (notice: Notice, quote: string | null = input.quote) => {
+  const { title, body } = storyNotification({ ...input, notice, quote }).data.notification;
+
+  return { title, body };
+};
+
+const ttl = (turnEndsAt: number | null) => storyNotification({ ...input, turnEndsAt }).ttlSeconds;
+
+describe("storyNotification", () => {
   it("is a declarative push that opens the story and replaces the story's earlier one", () => {
-    expect(turnNotification(input)).toEqual({
+    const message = storyNotification(input);
+
+    expect(turnPushPayloadSchema.safeParse(message.data).success).toBe(true);
+    expect(message).toEqual({
       storyId: "abc12",
       data: {
         web_push: 8030,
@@ -41,35 +60,71 @@ describe("turnNotification", () => {
     });
   });
 
-  it("quotes nothing when the opening is withheld", () => {
-    const { data } = turnNotification({ ...input, opening: null });
+  it.each<[string, Notice, string, string]>([
+    ["a turn that passed", { kind: "turnPassed" }, "Your turn", "It was a dark and stormy night."],
+    [
+      "a passage, to the holder",
+      { kind: "passageForHolder", authorId: "u-ben", text: "unread" },
+      "Your turn",
+      "It was a dark and stormy night.",
+    ],
+    ["a turn that time started", { kind: "canStart" }, "Your turn", "You can start now."],
+    [
+      "a new writer",
+      { kind: "joined", name: "Dee" },
+      "Dee joined",
+      "It was a dark and stormy night.",
+    ],
+  ])("words %s", (_name, notice, title, body) => {
+    expect(shown(notice)).toEqual({ title, body });
+  });
 
-    expect(data.notification).toEqual({
-      title: "Your turn",
-      body: "",
-      navigate: "https://app.andthen.page/abc12",
-      tag: "turn-abc12",
+  it.each([
+    [[], true, "You’re next."],
+    [[], false, "You’re next, unless someone joins first."],
+    [["Ada"], true, "Then Ada’s, then yours."],
+    [["Ada", "Eve"], true, "Then Ada’s, then Eve’s, then yours."],
+    [["Ada", "Eve", "Fay"], true, "Yours is 4 turns away."],
+  ])("tells a writer behind %j their place", (between, isPlaceCertain, place) => {
+    expect(shown({ ...passage, between, isPlaceCertain })).toEqual({
+      title: "Ben wrote",
+      body: `“It was a dark and stormy night.” It’s Cal’s turn. ${place}`,
     });
-    expect(turnPushPayloadSchema.safeParse(data).success).toBe(true);
+  });
+
+  it("gives speech inside a quoted passage single marks", () => {
+    expect(shown(passage, "“Run,” she said.").body).toBe(
+      "“‘Run,’ she said.” It’s Cal’s turn. You’re next.",
+    );
+  });
+
+  it("quotes nothing when the words are withheld", () => {
+    expect(shown({ kind: "turnPassed" }, null).body).toBe("");
+    expect(shown({ kind: "joined", name: "Dee" }, null).body).toBe("");
+    expect(shown(passage, null).body).toBe("It’s Cal’s turn. You’re next.");
   });
 
   it("takes the origin it is given, so a preview links to the preview", () => {
-    const { data } = turnNotification({ ...input, origin: "https://andthen-preview.example.dev" });
+    const { data } = storyNotification({ ...input, origin: "https://andthen-preview.example.dev" });
 
     expect(data.notification.navigate).toBe("https://andthen-preview.example.dev/abc12");
   });
 
   it("lives for the seconds left in the turn, rounded up", () => {
-    expect(turnNotification({ ...input, turnEndsAt: T0 + 3_600_001 }).ttlSeconds).toBe(3601);
-    expect(turnNotification({ ...input, turnEndsAt: T0 + 3_600_000 }).ttlSeconds).toBe(3600);
+    expect(ttl(T0 + 3_600_001)).toBe(3601);
+    expect(ttl(T0 + 3_600_000)).toBe(3600);
   });
 
   it("lives at least a minute, however little of the turn is left", () => {
     expect(MIN_PUSH_TTL_SECONDS).toBe(60);
-    expect(turnNotification({ ...input, turnEndsAt: T0 + 59_000 }).ttlSeconds).toBe(60);
-    expect(turnNotification({ ...input, turnEndsAt: T0 + 60_000 }).ttlSeconds).toBe(60);
-    expect(turnNotification({ ...input, turnEndsAt: T0 + 61_000 }).ttlSeconds).toBe(61);
-    expect(turnNotification({ ...input, turnEndsAt: T0 }).ttlSeconds).toBe(60);
+    expect(ttl(T0 + 59_000)).toBe(60);
+    expect(ttl(T0 + 60_000)).toBe(60);
+    expect(ttl(T0 + 61_000)).toBe(61);
+    expect(ttl(T0)).toBe(60);
+  });
+
+  it("lives a whole turn window while nobody holds the turn", () => {
+    expect(ttl(null)).toBe(TURN_WINDOW_MS / 1000);
   });
 });
 

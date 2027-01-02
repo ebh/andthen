@@ -17,7 +17,12 @@ const message: PushMessage = {
   ttlSeconds: 60,
 };
 
-const push = (userId: string, turnsAway: number): Push => ({ userId, turnsAway, message });
+const push = (userId: string, turnsAway: number): Push => ({
+  userId,
+  turnsAway,
+  allStoryEventsOnly: false,
+  message,
+});
 
 const endpoints = (sender: ReturnType<typeof createFakePushSender>) =>
   sender.sent.map(({ subscription }) => subscription.endpoint);
@@ -78,7 +83,11 @@ describe("sendPushes", () => {
     const sender = createFakePushSender();
 
     // Given furthest first, so the order sent is not the order given.
-    await sendPushes(db, () => sender, writers.map(push).toReversed());
+    await sendPushes(
+      db,
+      () => sender,
+      writers.map((userId, turnsAway) => push(userId, turnsAway)).toReversed(),
+    );
 
     expect(endpoints(sender)).toEqual(
       writers.slice(0, MAX_BROWSER_PUSHES_PER_REQUEST).map((userId) => `${userId}-web1`),
@@ -94,6 +103,24 @@ describe("sendPushes", () => {
     await sendPushes(db, () => sender, [push("left", 0), push("right", 0)]);
 
     expect(endpoints(sender)).toEqual(["left-web2", "right-web2", "left-web1", "right-web1"]);
+  });
+
+  it("sends a push for all story events only to the devices that asked for them", async () => {
+    await insertDevices("chooser", 2);
+    await db.batch([
+      db.prepare(
+        "UPDATE push_subscriptions SET all_story_events = 1 WHERE endpoint = 'chooser-web1'",
+      ),
+      db.prepare(
+        "UPDATE store_app_push_tokens SET all_story_events = 1 WHERE token = 'chooser-app2'",
+      ),
+    ]);
+    const sender = createFakePushSender();
+
+    await sendPushes(db, () => sender, [{ ...push("chooser", 1), allStoryEventsOnly: true }]);
+
+    expect(endpoints(sender)).toEqual(["chooser-web1"]);
+    expect(sender.sentToStoreApps.map(({ appToken }) => appToken.token)).toEqual(["chooser-app2"]);
   });
 
   it("builds no sender when no one has a device", async () => {

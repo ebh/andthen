@@ -488,8 +488,7 @@ describe("DELETE /api/users/me", () => {
     );
   });
 
-  // A push goes out while the deletion is still running, so it can read an opening not yet erased.
-  // One story would hide that: its push is read after the erasure.
+  // A deletion's pushes go out after it has answered, and quote nothing it erased.
   it("quotes no opening the deleted writer wrote in the pushes its leaves send", async () => {
     const browser = anonymous();
     const ben = anonymous();

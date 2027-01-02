@@ -6,7 +6,6 @@ import { loadStory, leaveStory, saveTurn } from "../db/storyRepo";
 import type { LoadedStory } from "../db/typeSchemas";
 import { ApiError, type AppContext } from "../http/http";
 import { notifyRoom } from "../http/live";
-import type { PushSender } from "../push/push";
 import { notifyTurnHolder } from "../push/turnPush";
 
 export interface LeaveOptions {
@@ -19,8 +18,6 @@ export interface LeaveOptions {
 export interface LeaveDeps {
   /** The clock, in epoch milliseconds. */
   now: () => number;
-  /** The sender for this request's bindings. */
-  pushSender: (env: Env) => PushSender;
 }
 
 /**
@@ -52,7 +49,7 @@ export async function leaveAsParticipant(
   }
 
   notifyRoom(c, storyId, next);
-  notifyTurnHolder(c, deps.pushSender, {
+  notifyTurnHolder(c, {
     storyId,
     loaded,
     saved: next,
@@ -141,7 +138,7 @@ async function releaseReservation(
   }
 
   notifyRoom(c, storyId, next);
-  notifyTurnHolder(c, deps.pushSender, {
+  notifyTurnHolder(c, {
     storyId,
     loaded,
     saved: next,

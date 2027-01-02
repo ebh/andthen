@@ -95,6 +95,11 @@ export const openingRowSchema = passagesTableSchema
   .extend({ removed: flagSchema });
 export type OpeningRow = z.infer<typeof openingRowSchema>;
 
+/** A story's opening, among those of several stories. */
+export const storyOpeningRowSchema = openingRowSchema.extend({
+  storyId: passagesTableSchema.shape.storyId,
+});
+
 /** The passage a user's send added, with their participant in its story. */
 export const sentRequestRowSchema = passagesTableSchema.pick({ storyId: true, seq: true }).extend({
   passageId: passagesTableSchema.shape.id,
@@ -143,6 +148,10 @@ export type UserRow = z.infer<typeof userRowSchema>;
 export const blockRowSchema = blocksTableSchema.pick({ id: true, blockedUserId: true });
 export type BlockRow = z.infer<typeof blockRowSchema>;
 
+/** Who blocks whom. */
+export const blockPairRowSchema = blocksTableSchema.pick({ userId: true, blockedUserId: true });
+export type BlockPairRow = z.infer<typeof blockPairRowSchema>;
+
 /** What a push needs to reach one browser. */
 export const pushSubscriptionRowSchema = pushSubscriptionsTableSchema.pick({
   endpoint: true,
@@ -151,9 +160,21 @@ export const pushSubscriptionRowSchema = pushSubscriptionsTableSchema.pick({
 });
 export type PushSubscriptionRow = z.infer<typeof pushSubscriptionRowSchema>;
 
+/** A subscription with its user, to push several users at once. */
+export const recipientPushSubscriptionRowSchema = pushSubscriptionRowSchema.extend({
+  userId: pushSubscriptionsTableSchema.shape.userId,
+});
+export type RecipientPushSubscriptionRow = z.infer<typeof recipientPushSubscriptionRowSchema>;
+
 /** What a push needs to reach one installed app. */
 export const storeAppPushTokenRowSchema = storeAppPushTokensTableSchema.pick({ token: true });
 export type StoreAppPushTokenRow = z.infer<typeof storeAppPushTokenRowSchema>;
+
+/** A token with its user, to push several users at once. */
+export const recipientStoreAppPushTokenRowSchema = storeAppPushTokenRowSchema.extend({
+  userId: storeAppPushTokensTableSchema.shape.userId,
+});
+export type RecipientStoreAppPushTokenRow = z.infer<typeof recipientStoreAppPushTokenRowSchema>;
 
 /** Which version of which legal document a user has accepted. */
 export const legalDocumentAcceptanceRowSchema = legalDocumentAcceptancesTableSchema.pick({

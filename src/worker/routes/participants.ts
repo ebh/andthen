@@ -119,7 +119,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     }
 
     notifyRoom(c, storyId, joinedState);
-    notifyTurnHolder(c, deps.pushSender, {
+    notifyTurnHolder(c, {
       storyId,
       loaded,
       saved: joinedState,
@@ -191,7 +191,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     }
 
     notifyRoom(c, storyId, next);
-    notifyTurnHolder(c, deps.pushSender, {
+    notifyTurnHolder(c, {
       storyId,
       loaded,
       saved: next,

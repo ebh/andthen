@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import { PUSH_DEVICES_PER_USER } from "../config";
-import { storeAppPushTokenRowSchema, type StoreAppPushTokenRow } from "./rows";
+import {
+  recipientStoreAppPushTokenRowSchema,
+  type RecipientStoreAppPushTokenRow,
+  storeAppPushTokenRowSchema,
+  type StoreAppPushTokenRow,
+} from "./rows";
 import type { Db } from "./storyRepo";
 import type { NewStoreAppPushToken } from "./typeSchemas";
 
@@ -74,4 +79,38 @@ export async function deleteStoreAppPushToken(
 /** Removes `token`, whoever owns it: Expo's answer that the app no longer exists is the proof. */
 export async function deleteStoreAppPushTokenByToken(db: Db, token: string): Promise<void> {
   await db.prepare("DELETE FROM store_app_push_tokens WHERE token = ?").bind(token).run();
+}
+
+/** The newest `perUser` of each user's, each user's newest first. */
+export async function loadNewestStoreAppPushTokens(
+  db: Db,
+  userIds: readonly string[],
+  perUser: number,
+): Promise<RecipientStoreAppPushTokenRow[]> {
+  // One parameter holds every ID, because D1 takes at most 100 in a statement.
+  const result = await db
+    .prepare(
+      `SELECT token, user_id AS userId
+       FROM (
+         SELECT *, ROW_NUMBER() OVER (
+           PARTITION BY user_id ORDER BY created_at DESC, token) AS newness
+         FROM store_app_push_tokens WHERE user_id IN (SELECT value FROM json_each(?))
+       )
+       WHERE newness <= ? ORDER BY user_id, newness`,
+    )
+    .bind(JSON.stringify(userIds), perUser)
+    .all();
+
+  return z.array(recipientStoreAppPushTokenRowSchema).parse(result.results);
+}
+
+/** Removes the tokens that their push service reports gone, whoever owns them. */
+export async function deleteStoreAppPushTokensByTokens(
+  db: Db,
+  tokens: readonly string[],
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM store_app_push_tokens WHERE token IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(tokens))
+    .run();
 }

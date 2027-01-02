@@ -40,10 +40,17 @@ export const MERGE_ATTEMPTS = 2;
 export const PUSH_DEVICES_PER_USER = 3;
 
 /**
- * Stories one request takes users out of, for a suspension or a deletion. At two devices for each
- * next writer, their pushes use 40 of a Free plan request's 50 external calls and leave 10 for Clerk.
+ * Browsers one request pushes to. Encrypting and signing each takes about 0.5 ms of CPU, and a Free
+ * plan request has 10 ms, so this leaves about half for the rest of the request.
  */
-export const SUSPENSION_LEAVES_PER_REQUEST = 20;
+export const MAX_BROWSER_PUSHES_PER_REQUEST = 12;
+
+/**
+ * Stories one request takes users out of, for a suspension or a deletion, so that its work stays
+ * bounded. Each can hand one writer the turn, so no more than the browsers a request pushes to,
+ * which leaves every one of them a push.
+ */
+export const SUSPENSION_LEAVES_PER_REQUEST = MAX_BROWSER_PUSHES_PER_REQUEST;
 
 /**
  * Times a deletion reads the requester's users and empties them, when another request changes them

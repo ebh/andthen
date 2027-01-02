@@ -37,7 +37,7 @@ export function skipRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     }
 
     notifyRoom(c, storyId, result.state);
-    notifyTurnHolder(c, deps.pushSender, {
+    notifyTurnHolder(c, {
       storyId,
       loaded,
       saved: result.state,

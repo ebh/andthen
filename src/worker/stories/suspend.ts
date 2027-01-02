@@ -10,8 +10,7 @@ export type EveryStoryOptions = Pick<UserLeave, "intoUserId" | "unquotedAuthorId
 
 /**
  * Takes a user out of the stories they are writing in, or have reserved the turn of, one after
- * another, and returns how many. A request makes only so many external calls, and each leave may push
- * to the next writer, so past `atMost` stories it stops with `stale_turn`, as it does when a story
+ * another, and returns how many. A request can only do so much work, so past `atMost` stories it stops with `stale_turn`, as it does when a story
  * keeps moving on. What it did stays done, and the next call carries on.
  */
 export async function leaveEveryStory(

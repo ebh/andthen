@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import { createApp } from "../app";
+import { SUSPENSION_LEAVES_PER_REQUEST } from "../config";
 import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../db/pushRepo";
 import type { PushSender } from "./push";
@@ -22,6 +23,7 @@ import {
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { putPushSubscription } from "../testing/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
+import { createModerator } from "../testing/moderator";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { userIdOf } from "../testing/users";
 
@@ -252,6 +254,31 @@ describe("pushing the turn", () => {
       await settle(ben);
       expect(sentTo()).toEqual([endpoints.cy]);
     });
+  });
+
+  describe("when one request takes a holder out of many stories", () => {
+    // The browsers one request pushes to are fewer than it could leave stories, unless both match.
+    it("reaches every new holder's newest browser", async () => {
+      setUp();
+      const ben = newBrowser();
+      const newest: string[] = [];
+      for (let index = 0; index < SUSPENSION_LEAVES_PER_REQUEST; index += 1) {
+        const [ana, cy] = [newBrowser(), newBrowser()];
+        const storyId = await createStory(ana, nameInTest("Ana"), OPENING);
+        await joinStory(ben, storyId, nameInTest("Ben"));
+        await joinStory(cy, storyId, nameInTest("Cy"));
+        clock.now += 1;
+        await subscribe(cy, `many-old${String(index)}`);
+        clock.now += 1;
+        newest.push(await subscribe(cy, `many-new${String(index)}`));
+      }
+      const owner = createModerator(app, env);
+
+      await owner.post(`/api/users/${await userIdOf(env.DB, ben)}/suspend`, {});
+      await settle(owner);
+
+      expect(sentTo().toSorted()).toEqual(newest.toSorted());
+    }, 30_000);
   });
 
   describe("when the push service or the setup fails", () => {

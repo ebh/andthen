@@ -1,7 +1,12 @@
 import { z } from "zod";
 
 import { PUSH_DEVICES_PER_USER } from "../config";
-import { pushSubscriptionRowSchema, type PushSubscriptionRow } from "./rows";
+import {
+  recipientPushSubscriptionRowSchema,
+  type RecipientPushSubscriptionRow,
+  pushSubscriptionRowSchema,
+  type PushSubscriptionRow,
+} from "./rows";
 import type { Db } from "./storyRepo";
 import type { NewPushSubscription } from "./typeSchemas";
 
@@ -81,4 +86,38 @@ export async function deletePushSubscription(
 /** Removes the subscription at `endpoint`, whoever owns it: the endpoint is the proof of title. */
 export async function deletePushSubscriptionByEndpoint(db: Db, endpoint: string): Promise<void> {
   await db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").bind(endpoint).run();
+}
+
+/** The newest `perUser` of each user's, each user's newest first. */
+export async function loadNewestPushSubscriptions(
+  db: Db,
+  userIds: readonly string[],
+  perUser: number,
+): Promise<RecipientPushSubscriptionRow[]> {
+  // One parameter holds every ID, because D1 takes at most 100 in a statement.
+  const result = await db
+    .prepare(
+      `SELECT endpoint, p256dh, auth, user_id AS userId
+       FROM (
+         SELECT *, ROW_NUMBER() OVER (
+           PARTITION BY user_id ORDER BY created_at DESC, endpoint) AS newness
+         FROM push_subscriptions WHERE user_id IN (SELECT value FROM json_each(?))
+       )
+       WHERE newness <= ? ORDER BY user_id, newness`,
+    )
+    .bind(JSON.stringify(userIds), perUser)
+    .all();
+
+  return z.array(recipientPushSubscriptionRowSchema).parse(result.results);
+}
+
+/** Removes the endpoints that their push service reports gone, whoever owns them. */
+export async function deletePushSubscriptionsByEndpoints(
+  db: Db,
+  endpoints: readonly string[],
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM push_subscriptions WHERE endpoint IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(endpoints))
+    .run();
 }

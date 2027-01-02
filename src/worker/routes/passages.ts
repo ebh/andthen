@@ -131,7 +131,7 @@ async function sendPassage(
   }
 
   notifyRoom(c, storyId, state);
-  notifyTurnHolder(c, deps.pushSender, {
+  notifyTurnHolder(c, {
     storyId,
     loaded,
     saved: state,

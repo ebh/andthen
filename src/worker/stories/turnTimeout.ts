@@ -9,7 +9,7 @@ import {
 } from "../../shared/turnOrder";
 import { loadStory, saveTurn, type Db } from "../db/storyRepo";
 import type { PushSender } from "../push/push";
-import { pushToHolder } from "../push/turnPush";
+import { holderAt, pushToHolders } from "../push/turnPush";
 
 export interface TurnTimeoutInput {
   storyId: string;
@@ -90,14 +90,10 @@ export async function passTimedOutTurn(
   const endsAt = turnEndsAt(resolved.state);
   const holderPosition = turnPassedTo(loaded.state, resolved.state);
   if (holderPosition !== null && endsAt !== null) {
-    await pushToHolder(db, buildSender, {
-      storyId,
-      activeParticipants: loaded.activeParticipants,
-      holderPosition,
-      origin,
-      now,
-      turnEndsAt: endsAt,
-    });
+    const holderUserId = holderAt(storyId, loaded, holderPosition);
+    await pushToHolders(db, buildSender, [
+      { storyId, holderUserId, origin, now, turnEndsAt: endsAt },
+    ]);
   }
 
   return { saved: true, turn: timed(resolved.state) };

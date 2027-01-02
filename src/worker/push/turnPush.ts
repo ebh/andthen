@@ -1,15 +1,12 @@
+import type { Context, MiddlewareHandler } from "hono";
+
 import { resolveTurn, turnEndsAt, turnPassedTo, type TurnState } from "../../shared/turnOrder";
-import { blocksUser } from "../db/blockRepo";
-import {
-  deleteStoreAppPushTokenByToken,
-  loadStoreAppPushTokens,
-} from "../db/storeAppPushTokenRepo";
-import { deletePushSubscriptionByEndpoint, loadPushSubscriptions } from "../db/pushRepo";
-import type { StoreAppPushTokenRow, ParticipantRow, PushSubscriptionRow } from "../db/rows";
-import { loadOpening, participantOfUser, type Db } from "../db/storyRepo";
+import { loadBlocksAmong } from "../db/blockRepo";
+import { loadOpenings, participantOfUser, type Db } from "../db/storyRepo";
 import type { LoadedStory } from "../db/typeSchemas";
 import type { AppContext } from "../http/http";
-import type { PushMessage, PushSender } from "./push";
+import type { PushSender } from "./push";
+import { sendPushes, type Push } from "./sendPushes";
 import { turnNotification } from "./turnNotification";
 
 export interface TurnChange {
@@ -27,9 +24,7 @@ export interface TurnChange {
 
 export interface HolderPush {
   storyId: string;
-  /** The story's writers who have not left; the holder is one of them. */
-  activeParticipants: readonly ParticipantRow[];
-  holderPosition: number;
+  holderUserId: string;
   /** The app's origin, so the notification opens the story on the host that sent it. */
   origin: string;
   now: number;
@@ -37,17 +32,34 @@ export interface HolderPush {
   unquotedAuthorIds?: readonly string[] | undefined;
 }
 
+// What a request's writes have to tell, sent together once it has answered, so that all of them
+// share one request's limit of external calls.
+const queued = new WeakMap<Context, HolderPush[]>();
+
 /**
- * Pushes "your turn" to the person a write handed the turn to, once the write has succeeded.
- * Nothing is sent when the same person keeps the turn, when the story goes to waiting or when the
- * requester is the new holder. The work runs under `waitUntil`: a slow push service can't delay a
- * write that is already committed, and no failure here reaches the response.
+ * Sends what the request's writes queued, whether it succeeded or not: what was written stays
+ * written. The work runs under `waitUntil`: a slow push service can't delay a write that is already
+ * committed, and no failure here reaches the response.
  */
-export function notifyTurnHolder(
-  c: AppContext,
+export function sendQueuedPushes(
   pushSender: (env: Env) => PushSender,
-  change: TurnChange,
-): void {
+): MiddlewareHandler<{ Bindings: Env }> {
+  return async (c, next) => {
+    await next();
+
+    const pushes = queued.get(c);
+    if (pushes !== undefined) {
+      c.executionCtx.waitUntil(pushToHolders(c.env.DB, () => pushSender(c.env), pushes));
+    }
+  };
+}
+
+/**
+ * Queues "your turn" for the person a write handed the turn to, once the write has succeeded.
+ * Nothing is sent when the same person keeps the turn, when the story goes to waiting or when the
+ * requester is the new holder.
+ */
+export function notifyTurnHolder(c: AppContext, change: TurnChange): void {
   const requesterPosition = requesterPositionInSavedOrder(
     change.loaded,
     change.saved,
@@ -64,17 +76,26 @@ export function notifyTurnHolder(
     return;
   }
 
-  c.executionCtx.waitUntil(
-    pushToHolder(c.env.DB, () => pushSender(c.env), {
-      storyId: change.storyId,
-      activeParticipants: change.loaded.activeParticipants,
-      holderPosition,
-      origin: new URL(c.req.url).origin,
-      now: change.now,
-      turnEndsAt: endsAt,
-      unquotedAuthorIds: change.unquotedAuthorIds,
-    }),
-  );
+  const pushes = queued.get(c) ?? [];
+  queued.set(c, pushes);
+  pushes.push({
+    storyId: change.storyId,
+    holderUserId: holderAt(change.storyId, change.loaded, holderPosition),
+    origin: new URL(c.req.url).origin,
+    now: change.now,
+    turnEndsAt: endsAt,
+    unquotedAuthorIds: change.unquotedAuthorIds,
+  });
+}
+
+/** The user of the writer at `position`, which a turn has just landed on. */
+export function holderAt(storyId: string, { activeParticipants }: LoadedStory, position: number) {
+  const holder = activeParticipants.find((p) => p.position === position);
+  if (holder === undefined) {
+    throw new Error(`Story ${storyId} has no writer at position ${String(position)}`);
+  }
+
+  return holder.userId;
 }
 
 /**
@@ -120,44 +141,15 @@ export function turnPassedToSomeoneOtherThanRequester(
 }
 
 /**
- * Sends "your turn" to every subscription and installed app of the user who is the writer at `holderPosition`. A
- * failure is logged and swallowed, never thrown.
- *
- * `buildSender` is called only once there is someone to send to.
+ * Sends "your turn" to each holder. A failure is logged and swallowed, never thrown.
  */
-export async function pushToHolder(
+export async function pushToHolders(
   db: Db,
   buildSender: () => PushSender,
-  push: HolderPush,
+  holderPushes: readonly HolderPush[],
 ): Promise<void> {
-  const { storyId, activeParticipants, holderPosition, origin, now, turnEndsAt: endsAt } = push;
-
   try {
-    const holder = activeParticipants.find((p) => p.position === holderPosition);
-    if (holder === undefined) {
-      throw new Error(`Story ${storyId} has no writer at position ${String(holderPosition)}`);
-    }
-
-    const [subscriptions, appTokens] = await Promise.all([
-      loadPushSubscriptions(db, holder.userId),
-      loadStoreAppPushTokens(db, holder.userId),
-    ]);
-    if (subscriptions.length === 0 && appTokens.length === 0) {
-      return;
-    }
-
-    const sender = buildSender();
-    const message = turnNotification({
-      storyId,
-      opening: await quotableOpening(db, storyId, holder.userId, push.unquotedAuthorIds),
-      origin,
-      now,
-      turnEndsAt: endsAt,
-    });
-    await Promise.all([
-      ...subscriptions.map((subscription) => sendAndForgetGone(db, sender, subscription, message)),
-      sendToStoreAppsAndForgetGone(db, sender, appTokens, message),
-    ]);
+    await sendPushes(db, buildSender, await turnPushes(db, holderPushes));
   } catch (error) {
     console.error("Turn push failed", error);
   }
@@ -166,54 +158,38 @@ export async function pushToHolder(
 // A notification shows on the lock screen, where the holder can't choose to reveal anything, so it
 // must not quote an author the holder has blocked, or one the write says not to. A removed opening
 // has nothing to quote.
-async function quotableOpening(
-  db: Db,
-  storyId: string,
-  holderUserId: string,
-  unquotedAuthorIds: readonly string[] = [],
-): Promise<string | null> {
-  const opening = await loadOpening(db, storyId);
-  const unquotable = opening.removed || unquotedAuthorIds.includes(opening.authorId);
+async function turnPushes(db: Db, holderPushes: readonly HolderPush[]): Promise<Push[]> {
+  const openings = await loadOpenings(
+    db,
+    holderPushes.map((push) => push.storyId),
+  );
+  const blocks = await loadBlocksAmong(
+    db,
+    holderPushes.map((push) => push.holderUserId),
+    [...openings.values()].map((opening) => opening.authorId),
+  );
 
-  if (unquotable || (await blocksUser(db, holderUserId, opening.authorId))) {
-    return null;
-  }
-
-  return opening.text;
-}
-
-// One subscription's failure, even a failed delete, must not stop the holder's others.
-async function sendAndForgetGone(
-  db: Db,
-  sender: PushSender,
-  subscription: PushSubscriptionRow,
-  message: PushMessage,
-): Promise<void> {
-  try {
-    if ((await sender.send(subscription, message)) === "gone") {
-      await deletePushSubscriptionByEndpoint(db, subscription.endpoint);
+  return holderPushes.map((push) => {
+    const { storyId, holderUserId, origin, now, turnEndsAt: endsAt } = push;
+    const opening = openings.get(storyId);
+    if (opening === undefined) {
+      throw new Error(`Story ${storyId} has no opening passage`);
     }
-  } catch (error) {
-    console.error("Push to one subscription failed", error);
-  }
-}
+    const unquotable =
+      opening.removed ||
+      (push.unquotedAuthorIds ?? []).includes(opening.authorId) ||
+      blocks.some((b) => b.userId === holderUserId && b.blockedUserId === opening.authorId);
 
-async function sendToStoreAppsAndForgetGone(
-  db: Db,
-  sender: PushSender,
-  appTokens: readonly StoreAppPushTokenRow[],
-  message: PushMessage,
-): Promise<void> {
-  try {
-    const outcomes = await sender.sendToStoreApps(
-      appTokens.map((appToken) => ({ appToken, message })),
-    );
-    for (const [index, { token }] of appTokens.entries()) {
-      if (outcomes[index] === "gone") {
-        await deleteStoreAppPushTokenByToken(db, token);
-      }
-    }
-  } catch (error) {
-    console.error("Push to installed apps failed", error);
-  }
+    return {
+      userId: holderUserId,
+      turnsAway: 0,
+      message: turnNotification({
+        storyId,
+        opening: unquotable ? null : opening.text,
+        origin,
+        now,
+        turnEndsAt: endsAt,
+      }),
+    };
+  });
 }

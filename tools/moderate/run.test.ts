@@ -280,7 +280,7 @@ describe("pnpm moderate", () => {
     });
 
     expect(result.code).toBe(1);
-    expect(result.sent).toHaveLength(10);
+    expect(result.sent).toHaveLength(17);
     expect(result.output).toContain(
       "Not finished: some stories are left. Run the same command again.",
     );

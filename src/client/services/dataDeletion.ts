@@ -64,7 +64,7 @@ export interface DataDeletion extends Store<DeletionState> {
 }
 
 /** One call takes a few stories and answers `stale_turn` while some are left, so it is made again. */
-export const DELETE_CALLS = 20;
+export const DELETE_CALLS = 34;
 
 /** How long one step of clearing up may take before the next one starts anyway. */
 export const STEP_LIMIT_MS = 10_000;

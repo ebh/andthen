@@ -48,6 +48,7 @@ erDiagram
     INTEGER created_at
     INTEGER starts_paragraph
     INTEGER removed_at
+    TEXT request_id
   }
   push_subscriptions {
     TEXT endpoint PK
@@ -272,24 +273,26 @@ Every passage of a story. The app never edits the text. A removed passage keeps 
 
 ### Columns
 
-| Column             | Type    | Required | Default | Description                                                                                  |
-| ------------------ | ------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
-| `id`               | TEXT    | yes      |         | Opaque ID of the passage.                                                                    |
-| `story_id`         | TEXT    | yes      |         | The story the passage belongs to.                                                            |
-| `author_id`        | TEXT    | yes      |         | The user who wrote it, its author.                                                           |
-| `seq`              | INTEGER | yes      |         | Place in the story, 1 for the opening, unique within the story.                              |
-| `text`             | TEXT    | yes      |         | The text of the passage.                                                                     |
-| `created_at`       | INTEGER | yes      |         | When the passage was written, in epoch ms.                                                   |
-| `starts_paragraph` | INTEGER | yes      | `1`     | 1 if the passage begins a new paragraph, 0 if it continues the last one.                     |
-| `removed_at`       | INTEGER | no       |         | When the passage was removed for breaking the rules, in epoch ms; null while readers see it. |
+| Column             | Type    | Required | Default | Description                                                                                                                          |
+| ------------------ | ------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`               | TEXT    | yes      |         | Opaque ID of the passage.                                                                                                            |
+| `story_id`         | TEXT    | yes      |         | The story the passage belongs to.                                                                                                    |
+| `author_id`        | TEXT    | yes      |         | The user who wrote it, its author.                                                                                                   |
+| `seq`              | INTEGER | yes      |         | Place in the story, 1 for the opening, unique within the story.                                                                      |
+| `text`             | TEXT    | yes      |         | The text of the passage.                                                                                                             |
+| `created_at`       | INTEGER | yes      |         | When the passage was written, in epoch ms.                                                                                           |
+| `starts_paragraph` | INTEGER | yes      | `1`     | 1 if the passage begins a new paragraph, 0 if it continues the last one.                                                             |
+| `removed_at`       | INTEGER | no       |         | When the passage was removed for breaking the rules, in epoch ms; null while readers see it.                                         |
+| `request_id`       | TEXT    | no       |         | ID the page gave the send that added the passage, so that a repeat adds nothing. Unique for the author; null for a send without one. |
 
 ### Indexes
 
-| Name                          | Kind              | Columns       | Condition |
-| ----------------------------- | ----------------- | ------------- | --------- |
-| `passages_by_author`          | index             | author_id     |           |
-| `sqlite_autoindex_passages_1` | primary key       | id            |           |
-| `sqlite_autoindex_passages_2` | unique constraint | story_id, seq |           |
+| Name                          | Kind              | Columns               | Condition                |
+| ----------------------------- | ----------------- | --------------------- | ------------------------ |
+| `passages_by_author`          | index             | author_id             |                          |
+| `passages_by_author_request`  | unique index      | author_id, request_id | `request_id IS NOT NULL` |
+| `sqlite_autoindex_passages_1` | primary key       | id                    |                          |
+| `sqlite_autoindex_passages_2` | unique constraint | story_id, seq         |                          |
 
 <details>
 <summary>CREATE TABLE statement</summary>
@@ -302,7 +305,7 @@ CREATE TABLE passages (
   seq INTEGER NOT NULL,
   text TEXT NOT NULL,
   created_at INTEGER NOT NULL,
-  starts_paragraph INTEGER NOT NULL DEFAULT 1 CHECK (starts_paragraph IN (0, 1)), removed_at INTEGER,
+  starts_paragraph INTEGER NOT NULL DEFAULT 1 CHECK (starts_paragraph IN (0, 1)), removed_at INTEGER, request_id TEXT,
   UNIQUE (story_id, seq)
 )
 ```

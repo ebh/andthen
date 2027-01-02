@@ -40,7 +40,8 @@ export async function eraseUser(db: Db, erasure: Erasure): Promise<boolean> {
       userId,
     ),
     run(
-      "UPDATE passages SET text = '', removed_at = COALESCE(removed_at, ?) WHERE author_id = ?",
+      `UPDATE passages SET text = '', request_id = NULL, removed_at = COALESCE(removed_at, ?)
+       WHERE author_id = ?`,
       now,
       userId,
     ),

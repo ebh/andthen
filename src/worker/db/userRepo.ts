@@ -270,6 +270,15 @@ export async function mergeUserInto(
          RETURNING id, turn_version AS turnVersion`,
       )
       .bind(intoUserId, from.id, ...readValues),
+    // A send whose answer was lost before signing in can have been repeated after it. One author
+    // can't hold a request ID twice, so the device user's gives way.
+    db
+      .prepare(
+        `UPDATE passages SET request_id = NULL
+         WHERE author_id = ? AND request_id IN (
+           SELECT request_id FROM passages WHERE author_id = ?) AND ${asRead}`,
+      )
+      .bind(from.id, intoUserId, ...readValues),
     db
       .prepare(`UPDATE passages SET author_id = ? WHERE author_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),

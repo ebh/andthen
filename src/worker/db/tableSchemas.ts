@@ -102,6 +102,10 @@ export const passagesTableSchema = z
       description:
         "When the passage was removed for breaking the rules, in epoch ms; null while readers see it.",
     }),
+    requestId: z.string().nullable().meta({
+      description:
+        "ID the page gave the send that added the passage, so that a repeat adds nothing. Unique for the author; null for a send without one.",
+    }),
   })
   .meta({
     description:

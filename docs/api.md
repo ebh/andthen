@@ -268,7 +268,7 @@ The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket 
 A write or a timeout that hands someone the turn sends "Your turn" to that user's browsers and store apps. A passage or a join also tells the other writers, on the devices that asked for all story events. A rejoin with no passage tells them nothing, or leaving and rejoining could spam them. Each event sends a device at most one notification, and all of a story's replace each other. `src/worker/push/storyEventNotifications.ts` decides who is told, and `turnNotification.ts` what it says.
 
 - **The turn holder is never told of a join,** because it would replace their "Your turn". Whoever made the request is told nothing (a merge can push the person whose devices are being joined).
-- **A request sends what its writes queued once it has answered,** even when it failed part way. It posts to `MAX_BROWSER_PUSHES_PER_REQUEST` browsers at most, those of the soonest writers first.
+- **A request sends what its writes queued once it has answered,** even when it failed part way. It posts to `MAX_BROWSER_PUSHES_PER_REQUEST` browsers at most, those of the soonest writers first. The holders' browsers and the store apps go before the other browsers.
 
 - **A subscription belongs to a user, not a story,** and to whoever sent it last: holding the endpoint or token proves the request comes from that device.
 - **A user keeps the `PUSH_DEVICES_PER_USER` browsers saved last, and as many store apps.** A `PUT` of one more drops the one saved longest ago. Each `PUT` counts as a save, so a device in use outlasts one that isn't.

@@ -123,6 +123,31 @@ describe("sendPushes", () => {
     expect(sender.sentToStoreApps.map(({ appToken }) => appToken.token)).toEqual(["chooser-app2"]);
   });
 
+  // A request that runs out of CPU while encrypting the others must already have sent these.
+  it("starts no other writer's browser until the holder's and the apps' have answered", async () => {
+    await insertDevices("first", 1);
+    await insertDevices("later", 1);
+    const sender = createFakePushSender();
+    const held = Promise.withResolvers<null>();
+    const send = vi.fn<PushSender["send"]>(async (subscription, sent) => {
+      await held.promise;
+      return sender.send(subscription, sent);
+    });
+
+    const sending = sendPushes(db, () => ({ ...sender, send }), [
+      push("later", 1),
+      push("first", 0),
+    ]);
+    await vi.waitFor(() => {
+      expect(sender.sentToStoreApps).toHaveLength(2);
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    held.resolve(null);
+    await sending;
+
+    expect(endpoints(sender)).toEqual(["first-web1", "later-web1"]);
+  });
+
   it("builds no sender when no one has a device", async () => {
     const buildSender = vi.fn<() => PushSender>();
 

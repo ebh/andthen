@@ -51,10 +51,15 @@ export async function sendPushes(
   }
 
   const sender = buildSender();
-  const [goneEndpoints, goneTokens] = await Promise.all([
-    sendToBrowsers(sender, browsers),
+  // Each browser push is encrypted and signed here, so a request can run out of CPU part way
+  // through them. The holders' and the apps' go first, so that the others are what is lost.
+  const holders = browsers.filter(({ push }) => push.turnsAway === 0);
+  const [goneHolderEndpoints, goneTokens] = await Promise.all([
+    sendToBrowsers(sender, holders),
     sendToApps(sender, apps),
   ]);
+  const others = browsers.filter(({ push }) => push.turnsAway > 0);
+  const goneEndpoints = [...goneHolderEndpoints, ...(await sendToBrowsers(sender, others))];
   await Promise.all([
     goneEndpoints.length > 0 && deletePushSubscriptionsByEndpoints(db, goneEndpoints),
     goneTokens.length > 0 && deleteStoreAppPushTokensByTokens(db, goneTokens),

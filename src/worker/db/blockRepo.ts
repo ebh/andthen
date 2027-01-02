@@ -61,18 +61,6 @@ export async function listBlocks(db: Db, userId: string): Promise<BlockRow[]> {
   return z.array(blockRowSchema).parse(result.results);
 }
 
-/** Whether `userId` blocks `blockedUserId`. */
-export async function blocksUser(db: Db, userId: string, blockedUserId: string): Promise<boolean> {
-  const result = await db
-    .prepare(
-      "SELECT id, blocked_user_id AS blockedUserId FROM blocks WHERE user_id = ? AND blocked_user_id = ?",
-    )
-    .bind(userId, blockedUserId)
-    .all();
-
-  return z.array(blockRowSchema).parse(result.results).length > 0;
-}
-
 /** The blocks that any of `userIds` holds on any of `blockedUserIds`. */
 export async function loadBlocksAmong(
   db: Db,

@@ -433,7 +433,7 @@ export const turnPushPayloadSchema = z.object({
     /** The address to open on a tap: the story's page. */
     navigate: z.url(),
     /** A newer notification with the same tag replaces the older one. */
-    tag: z.string(),
+    tag: z.string().min(1),
   }),
 });
 export type TurnPushPayload = z.infer<typeof turnPushPayloadSchema>;

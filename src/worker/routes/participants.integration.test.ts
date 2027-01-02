@@ -157,9 +157,6 @@ describe("leaving and rejoining a story", () => {
         }),
         await ben.post(`/api/stories/${storyId}/skip`, { turnVersion: 1 }),
         await ben.post(`/api/stories/${storyId}/suggestions`, {}),
-        await ben.get(`/api/stories/${storyId}/live`, {
-          headers: { Upgrade: "websocket", Origin: "http://localhost" },
-        }),
       ];
 
       for (const refusal of refused) {

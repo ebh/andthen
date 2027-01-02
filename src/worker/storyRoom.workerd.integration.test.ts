@@ -14,6 +14,7 @@ import {
 } from "../shared/api";
 import { COPYRIGHT_TERMS_ID, currentVersion } from "../shared/legalDocuments";
 import { TURN_WINDOW_MS } from "../shared/validation";
+import { NON_PARTICIPANT_SOCKETS_PER_ADDRESS } from "./config";
 import { MODERATION_SECRET } from "./testing/moderator";
 import { signSessionToken, TEST_JWT_KEY } from "./testing/sessionToken";
 
@@ -51,11 +52,9 @@ describe("StoryRoom in workerd", () => {
   });
 
   describe("upgrade guard", () => {
-    it("refuses every upgrade that isn't a participant's same-origin one, and says why", async () => {
+    it("refuses every upgrade that isn't same-origin, and says why", async () => {
       const { storyId, cookie } = await createStory("Ana");
       const attempts: [Record<string, string>, string][] = [
-        [{ Origin: origin }, "not_participant"],
-        [{ Origin: origin, Cookie: "andthen_bt=not-a-participant" }, "not_participant"],
         [{ Origin: "https://evil.example", Cookie: cookie }, "forbidden_origin"],
         [{ Cookie: cookie }, "forbidden_origin"],
       ];
@@ -87,6 +86,46 @@ describe("StoryRoom in workerd", () => {
       const socket = await openSocket(storyId, cookie);
 
       expect(socket.readyState).toBe(WebSocket.OPEN);
+    });
+  });
+
+  describe("someone with the link", () => {
+    it("hears that the story changed, and nothing but its version", async () => {
+      const { storyId } = await createStory("Ana");
+      const response = await listen(storyId);
+      const socket = response.webSocket;
+      if (socket === null) {
+        throw new Error(`Upgrade refused with ${String(response.status)}`);
+      }
+      socket.accept();
+      openSockets.push(socket);
+      const heard = nextMessages(socket, 1);
+
+      await join(storyId, "Ben");
+
+      const [message = ""] = await heard;
+      const env = await server.getWorker<Env>().getEnv();
+      const { turnVersion } = await readTurn(env.DB, storyId);
+      expect(JSON.parse(message)).toEqual({ version: turnVersion });
+    });
+
+    // One address can't take every place, and a full story still has room for its writers.
+    it("is refused past the limit for one address, and a writer is not", async () => {
+      const { storyId, cookie } = await createStory("Ana");
+      const responses = [];
+      for (let socket = 0; socket < NON_PARTICIPANT_SOCKETS_PER_ADDRESS; socket += 1) {
+        responses.push(await listen(storyId));
+      }
+      for (const { webSocket } of responses) {
+        webSocket?.accept();
+        if (webSocket !== null) {
+          openSockets.push(webSocket);
+        }
+      }
+
+      expect(responses.map(({ status }) => status)).not.toContain(429);
+      expect((await listen(storyId)).status).toBe(429);
+      expect((await openSocket(storyId, cookie)).readyState).toBe(WebSocket.OPEN);
     });
   });
 
@@ -501,6 +540,11 @@ describe("StoryRoom in workerd", () => {
       body: JSON.stringify(body),
     });
   }
+
+  const listen = (storyId: string, headers: Record<string, string> = {}) =>
+    server.fetch(`/api/stories/${storyId}/live`, {
+      headers: { Upgrade: "websocket", Origin: origin, ...headers },
+    });
 
   async function openSocket(storyId: string, cookie: string): Promise<Socket> {
     const response = await server.fetch(`/api/stories/${storyId}/live`, {

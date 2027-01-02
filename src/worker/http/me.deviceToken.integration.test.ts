@@ -123,8 +123,8 @@ describe("a request with a device token and no Origin (the store apps)", () => {
       headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": `${LIVE_SUBPROTOCOL}, ${token}` },
     });
 
-    // Past the Origin guard: the token names no participant of this story.
-    expect(await readError(response)).toBe("not_participant");
+    // Past the Origin guard: the token names no participant, and anyone with the link may listen.
+    expect(await response.text()).toBe("room");
   });
 
   it("is refused on a write with a wrong Origin, even with the header", async () => {

@@ -6,7 +6,9 @@ import {
   databaseColumnRowSchema,
   foreignKeyRowSchema,
   indexRowSchema,
+  lastPassageRowSchema,
   myStoryRowSchema,
+  openingRowSchema,
   participantRowSchema,
   reportDetailsRowSchema,
   passageRowSchema,
@@ -61,6 +63,14 @@ const loadedStoryWithPassagesSchema = z.object({
   passages: z.array(namedPassageSchema),
 });
 export type LoadedStoryWithPassages = z.infer<typeof loadedStoryWithPassagesSchema>;
+
+/** A story as someone who is not in it is shown it: no passage after the opening. */
+const storyOutlineSchema = z.object({
+  loaded: loadedStorySchema,
+  opening: openingRowSchema,
+  lastPassage: lastPassageRowSchema,
+});
+export type StoryOutline = z.infer<typeof storyOutlineSchema>;
 
 /** What the list of one user's stories is built from. */
 const myStoryRowsSchema = z.object({

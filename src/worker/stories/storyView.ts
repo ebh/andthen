@@ -1,4 +1,5 @@
 import type {
+  NonParticipantTurnView,
   NotParticipantErrorBody,
   ReservedTurnView,
   StoryView,
@@ -6,7 +7,7 @@ import type {
 } from "../../shared/api";
 import { nextWriter, resolveTurn, type Reservation, type TurnState } from "../../shared/turnOrder";
 import { TURN_WINDOW_MS } from "../../shared/validation";
-import type { LoadedStory, LoadedStoryWithPassages, NamedPassage } from "../db/typeSchemas";
+import type { LoadedStory, NamedPassage, StoryOutline } from "../db/typeSchemas";
 import type { ParticipantRow } from "../db/rows";
 
 /**
@@ -32,15 +33,11 @@ export function buildStoryView(
   };
 }
 
-/** What someone who has not joined the story sees of it. */
+/** What someone who has not joined the story sees of who wrote it and what it starts with. */
 export function openingAndWriters({
   loaded,
-  passages: [opening],
-}: LoadedStoryWithPassages): Omit<NotParticipantErrorBody, "error"> {
-  if (opening === undefined) {
-    throw new Error(`Story ${loaded.story.id} has no passages`);
-  }
-
+  opening,
+}: StoryOutline): Omit<NotParticipantErrorBody, "error"> {
   return {
     opening: opening.text,
     openingAuthorId: opening.authorId,
@@ -49,7 +46,47 @@ export function openingAndWriters({
   };
 }
 
-function buildTurnView(loaded: LoadedStory, userId: string, now: number): TurnView {
+type StoryProgress = Pick<NotParticipantErrorBody, "passageCount" | "lastPassageId" | "turn">;
+
+/**
+ * How far the story has got, for someone who is not in it. `userId` is theirs, or null when the
+ * request names no user: a reserved turn can be theirs before they have joined.
+ */
+export function storyProgress(
+  { loaded, lastPassage }: StoryOutline,
+  userId: string | null,
+  now: number,
+): { [Field in keyof StoryProgress]-?: NonNullable<StoryProgress[Field]> } {
+  return {
+    // Passages are numbered from 1 and never deleted, so the newest one's place is their number.
+    passageCount: lastPassage.seq,
+    lastPassageId: lastPassage.id,
+    turn: nonParticipantTurnView(loaded, buildTurnView(loaded, userId, now)),
+  };
+}
+
+// The same turn with each participant ID changed for that writer's name. Nothing else is copied.
+function nonParticipantTurnView(loaded: LoadedStory, turn: TurnView): NonParticipantTurnView {
+  const nameOf = (participantId: string | null): string | null =>
+    loaded.activeParticipants.find(({ id }) => id === participantId)?.displayName ?? null;
+  const { reservedTurn } = turn;
+
+  return {
+    holderName: nameOf(turn.holderId),
+    holderIsWriting: turn.holderId !== null && turn.holderIsWriting === true,
+    endsAt: turn.endsAt,
+    ...(reservedTurn !== undefined && {
+      reservedTurn: {
+        isMine: reservedTurn.isMine,
+        isWriting: reservedTurn.isWriting,
+        nextHolderName: nameOf(reservedTurn.nextHolderId),
+        endsAt: reservedTurn.endsAt,
+      },
+    }),
+  };
+}
+
+function buildTurnView(loaded: LoadedStory, userId: string | null, now: number): TurnView {
   const { story, state: stored } = loaded;
   const { state } = resolveTurn(stored, now);
   const turn = {
@@ -74,7 +111,7 @@ function reservedTurnView(
   loaded: LoadedStory,
   state: TurnState,
   reservation: Reservation,
-  userId: string,
+  userId: string | null,
 ): ReservedTurnView {
   const nextId = nextHolderId(loaded, state, reservation);
 

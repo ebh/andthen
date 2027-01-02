@@ -17,6 +17,7 @@ import {
   COPYRIGHT_TERMS_VERSION,
   REFUSED_WORD,
 } from "../testing/browser";
+import { beforeWrite } from "../testing/gatedDb";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import {
   createPassageResponseSchema,
@@ -522,6 +523,46 @@ describe("story access", () => {
   }
 
   describe("reading a story", () => {
+    // Pins that the two snapshots of a read share one lookup of the user.
+    it("looks the user up once for a writer's read", async () => {
+      const { ben, storyId } = await twoPersonStory();
+      let lookups = 0;
+      const { DB } = testEnv.env;
+
+      const response = await ben.get(`/api/stories/${storyId}`, {
+        env: {
+          ...testEnv.env,
+          DB: {
+            prepare: (query: string) => {
+              lookups += query.includes("WHERE browser_token_hash = ?") ? 1 : 0;
+
+              return DB.prepare(query);
+            },
+            batch: (statements: D1PreparedStatement[]) => DB.batch(statements),
+          },
+        },
+      });
+
+      expect(response.status).toBe(200);
+      expect(lookups).toBe(1);
+    });
+
+    // Pins the check on the second snapshot: the first one still had Ben in the story.
+    it("gives no passage to a writer who leaves while their read is under way", async () => {
+      const { ben, storyId } = await twoPersonStory();
+      await ben.steps.write(storyId, "Then the tide came in.");
+      const DB = beforeWrite(testEnv.env.DB, () => ben.post(`/api/stories/${storyId}/leave`, {}));
+
+      const response = await ben.get(`/api/stories/${storyId}`, {
+        env: { ...testEnv.env, DB },
+      });
+
+      expect(response.status).toBe(403);
+      const text = await response.text();
+      expect(text).toContain('"error":"left_story"');
+      expect(text).not.toContain("Then the tide came in.");
+    });
+
     it("answers 404 for an unknown story and for text that isn't an ID", async () => {
       const browser = newBrowser();
 
@@ -567,6 +608,13 @@ describe("story access", () => {
           opening: "Once upon a time.",
           openingAuthorId: passages[0]?.authorId,
           writerNames: [ana.displayName, ben.displayName],
+          passageCount: 1,
+          lastPassageId: passages[0]?.id,
+          turn: {
+            holderName: ben.displayName,
+            holderIsWriting: false,
+            endsAt: T0 + TURN_WINDOW_MS,
+          },
         });
       }
     });

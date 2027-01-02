@@ -15,7 +15,11 @@ import {
   REFUSED_WORD,
 } from "../testing/browser";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { joinResponseSchema, leftStoryErrorBodySchema } from "../../shared/api";
+import {
+  createPassageResponseSchema,
+  joinResponseSchema,
+  leftStoryErrorBodySchema,
+} from "../../shared/api";
 import { TURN_WINDOW_MS, MAX_PARTICIPANTS } from "../../shared/validation";
 import { displayNameInput, userIdOf, insertUser } from "../testing/users";
 import { newStoryState } from "../../shared/turnOrder";
@@ -129,6 +133,13 @@ describe("leaving and rejoining a story", () => {
         openingAuthorId: await userIdOf(testEnv.env.DB, ana),
         openingIsMine: false,
         missingLegalDocumentAcceptances: [],
+        passageCount: 2,
+        lastPassageId: createPassageResponseSchema.parse(await written.json()).passageId,
+        turn: {
+          holderName: nameInTest("Ana"),
+          holderIsWriting: false,
+          endsAt: T0 + TURN_WINDOW_MS,
+        },
       });
       const view = await readStory(ana, storyId);
       expect(view.participants).toHaveLength(1);

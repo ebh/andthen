@@ -2,11 +2,12 @@ import type { JoinRequest, RenameResponse, StoryWithNameTaken } from "../../shar
 import { chooseDisplayName, normaliseStoryId } from "../../shared/validation";
 import type { NameInStoryRow, ParticipantRow, UserRow } from "../db/rows";
 import { loadNamesInStories, loadOpening, loadStory, participantOfUser } from "../db/storyRepo";
-import type { LoadedStory, NewDisplayName } from "../db/typeSchemas";
-import { ApiError, LeftStoryError, type AppContext } from "../http/http";
+import type { LoadedStory, NewDisplayName, StoryOutline } from "../db/typeSchemas";
+import { ApiError, LeftStoryError, NotParticipantError, type AppContext } from "../http/http";
 import { refreshRoom } from "../http/live";
 import { resolveMe, type MeDeps } from "../http/me";
 import { missingStoryLegalDocumentAcceptances } from "./legalDocumentAcceptance";
+import { openingAndWriters, storyProgress } from "./storyView";
 
 type NameRequest = Pick<JoinRequest, "displayName" | "useDisplayNameIn">;
 
@@ -93,23 +94,36 @@ export async function requireStory(c: AppContext, storyId: string): Promise<Load
   return loaded;
 }
 
-// The caller is the participant in the story who has not left, as the requesting user. Someone who has
-// never joined it gets `strangerError`.
+// The caller is the participant in the story who has not left, as the requesting user.
 export async function requireParticipant(
   c: AppContext,
   deps: MeDeps,
   loaded: LoadedStory,
-  strangerError: () => Error = () => new ApiError("not_participant"),
 ): Promise<ParticipantRow> {
-  const me = await findParticipant(c, deps, loaded);
+  return requireUserInStory(c, deps, await resolveMe(c, deps), loaded);
+}
+
+// `requireParticipant` for a route that has already resolved the requesting user. With an
+// `outline`, as only reading the story has one, the refusal of anyone else says what their page shows.
+export async function requireUserInStory(
+  c: AppContext,
+  deps: MeDeps,
+  user: UserRow | null,
+  loaded: LoadedStory,
+  outline?: StoryOutline,
+): Promise<ParticipantRow> {
+  const me = user === null ? undefined : participantOfUser(loaded.participants, user.id);
   if (me === undefined) {
-    throw strangerError();
+    if (outline === undefined) {
+      throw new ApiError("not_participant");
+    }
+    throw new NotParticipantError({
+      ...openingAndWriters(outline),
+      ...storyProgress(outline, user?.id ?? null, deps.now()),
+    });
   }
   if (me.leftAt !== null) {
-    const [opening, user] = await Promise.all([
-      loadOpening(c.env.DB, loaded.story.id),
-      resolveMe(c, deps),
-    ]);
+    const opening = outline?.opening ?? (await loadOpening(c.env.DB, loaded.story.id));
     throw new LeftStoryError({
       participantId: me.id,
       displayName: me.displayName,
@@ -117,12 +131,13 @@ export async function requireParticipant(
       openingAuthorId: opening.authorId,
       openingIsMine: opening.authorId === me.userId,
       ...(opening.removed && { openingRemoved: true }),
-      ...(user !== null && user.suspendedAt !== null && { suspended: true }),
+      ...(user?.suspendedAt != null && { suspended: true }),
       missingLegalDocumentAcceptances: await missingStoryLegalDocumentAcceptances(
         c.env.DB,
         me.userId,
         loaded.story.id,
       ),
+      ...(outline !== undefined && storyProgress(outline, me.userId, deps.now())),
     });
   }
 

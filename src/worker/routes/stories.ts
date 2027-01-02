@@ -10,9 +10,15 @@ import { newStoryState } from "../../shared/turnOrder";
 import { validatePassage } from "../../shared/validation";
 import { STORY_ID_ATTEMPTS } from "../config";
 import type { ContentFilter } from "../contentFilter/contentFilter";
-import { createStory, loadMyStories, loadStoryWithPassages, type Db } from "../db/storyRepo";
+import {
+  createStory,
+  loadMyStories,
+  loadStoryOutline,
+  loadStoryWithPassages,
+  type Db,
+} from "../db/storyRepo";
 import type { CreateStoryInput } from "../db/typeSchemas";
-import { ApiError, NotParticipantError, parseJsonBody, parseQuery } from "../http/http";
+import { ApiError, parseJsonBody, parseQuery } from "../http/http";
 import { newId } from "../ids";
 import { requireAllowedText } from "../stories/allowedText";
 import { decodeStoryCursor } from "../stories/storyCursor";
@@ -23,13 +29,13 @@ import {
   requireCurrentCopyrightTerms,
   requireTermsOfServiceLegalDocumentAcceptance,
 } from "../stories/legalDocumentAcceptance";
-import { buildStoryView, openingAndWriters } from "../stories/storyView";
+import { buildStoryView } from "../stories/storyView";
 import { requireNotSuspended } from "../stories/suspension";
 import { summariseMyStories } from "../stories/storySummaries";
 import {
   parseStoryId,
   requireDisplayName,
-  requireParticipant,
+  requireUserInStory,
   storiesWithNameTaken,
 } from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
@@ -115,16 +121,19 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
 
   routes.get("/api/stories/:storyId", async (c) => {
     const storyId = parseStoryId(c.req.param("storyId"));
+    // Refused from the outline, so that only someone in the story has its passages loaded.
+    const outline = await loadStoryOutline(c.env.DB, storyId);
+    if (outline === null) {
+      throw new ApiError("not_found");
+    }
+    const user = await resolveMe(c, deps);
+    await requireUserInStory(c, deps, user, outline.loaded, outline);
     const found = await loadStoryWithPassages(c.env.DB, storyId);
     if (found === null) {
       throw new ApiError("not_found");
     }
-    const me = await requireParticipant(
-      c,
-      deps,
-      found.loaded,
-      () => new NotParticipantError(openingAndWriters(found)),
-    );
+    // Asked again of this snapshot, so that someone who has just left gets no passages.
+    const me = await requireUserInStory(c, deps, user, found.loaded);
 
     return c.json(buildStoryView(found.loaded, found.passages, me, deps.now()));
   });

@@ -52,11 +52,12 @@ export class ApiError extends Error {
   }
 }
 
-/** What `left_story` sends, each part there but the marks that only apply at times. */
-type LeftStoryDetails = Required<
-  Omit<LeftStoryErrorBody, "error" | "openingRemoved" | "suspended">
-> &
-  Pick<LeftStoryErrorBody, "openingRemoved" | "suspended">;
+// The marks that only apply at times, and what only reading the story adds.
+type SometimesSent = "openingRemoved" | "suspended" | "passageCount" | "lastPassageId" | "turn";
+
+/** What `left_story` sends, each other part there. */
+type LeftStoryDetails = Required<Omit<LeftStoryErrorBody, "error" | SometimesSent>> &
+  Pick<LeftStoryErrorBody, SometimesSent>;
 
 /** Thrown for a browser that left the story, with what its page needs to offer the way back. */
 export class LeftStoryError extends Error {

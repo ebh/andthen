@@ -520,8 +520,7 @@ describe("DELETE /api/users/me", () => {
     expect(JSON.stringify(pushes.sent)).not.toContain("Secret");
   });
 
-  // The limit is on the request, however many users it names: past it, pushes would use up the
-  // external calls Clerk needs.
+  // The limit is on the request, however many users it names, so that its work stays bounded.
   it("shares one limit of leaves between the account's user and the device's", async () => {
     const browser = anonymous();
     const half = SUSPENSION_LEAVES_PER_REQUEST / 2;

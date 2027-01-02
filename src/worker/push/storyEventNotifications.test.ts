@@ -293,13 +293,22 @@ describe("storyEventNotifications", () => {
     });
 
     // A write can save the passed time before the alarm does, and then the alarm finds nothing.
-    it.each([
-      ["joins", (state: TurnState) => onJoin(state, DAN, due), DAN, JOINED],
-      ["leaves", (state: TurnState) => onLeave(onJoin(state, DAN, T0), DAN, due), DAN, MOVED],
-    ])("still does when somebody %s first", (_name, write, actor, happened) => {
-      const stored = waiting();
+    // A third writer joins, so that a skip has somewhere to go and passes to them.
+    const withDan = () => onJoin(waiting(), DAN, T0);
+    const skipped = () =>
+      unwrap(
+        skip(withDan(), due, {
+          skipperPosition: ANA,
+          turnVersion: resolveTurn(withDan(), due).state.turnVersion,
+        }),
+      );
 
-      expect(told(eventOf(stored, write(stored), actor, happened, due))).toContain("u2 canStart*");
+    it.each([
+      ["joins", waiting, () => onJoin(waiting(), DAN, due), DAN, JOINED, "u2"],
+      ["leaves", withDan, () => onLeave(withDan(), DAN, due), DAN, MOVED, "u2"],
+      ["skips", withDan, skipped, ANA, MOVED, "u3"],
+    ])("still does when somebody %s first", (_name, stored, saved, actor, happened, next) => {
+      expect(told(eventOf(stored(), saved(), actor, happened, due))).toContain(`${next} canStart*`);
     });
 
     it("tells them it is their turn when the reservation is given up instead", () => {

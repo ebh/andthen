@@ -36,9 +36,10 @@ export function ChoiceList<Value extends string>({
         aria-label={label}
         value={chosen}
         onValueChange={(value) => {
-          const choice = choices.find((one) => one.value === value);
-          if (choice !== undefined) {
-            onChoose(choice.value);
+          for (const choice of choices) {
+            if (choice.value === value) {
+              onChoose(choice.value);
+            }
           }
         }}
       >

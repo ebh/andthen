@@ -53,13 +53,13 @@ test("a writer with no account deletes their data, and it goes from the other wr
     await expect(ana.getByRole("heading", { name: /^Write it together/ })).toBeVisible();
   }).toPass();
   await homeAsked;
-  // Two groups ask: whether suggestions may be used, and whether anything is held to delete.
+  // Three groups ask: the name, whether suggestions may be used, and whether anything is held to delete.
   let answers = 0;
   ana.on("response", (response) => {
     answers += isAboutMe(response) ? 1 : 0;
   });
   await ana.getByRole("link", { name: "Settings" }).click();
-  await expect.poll(() => answers).toBe(2);
+  await expect.poll(() => answers).toBe(3);
   await expect(ana.getByRole("group", { name: "Help" })).toBeVisible();
   await expect(ana.getByRole("button", { name: /^Delete my/ })).toHaveCount(0);
 });

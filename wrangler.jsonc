@@ -5,6 +5,9 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-10-23",
   "observability": { "enabled": true },
+  // Once a day, to clear up what nobody can use any more. Every environment inherits it. 18:30 UTC is
+  // the small hours in Australia.
+  "triggers": { "crons": ["30 18 * * *"] },
   "assets": {
     "directory": "dist",
     "not_found_handling": "single-page-application",

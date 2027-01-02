@@ -24,5 +24,8 @@ appId: page.andthen.app
             notVisible: ".*${OPENING}.*"
           commands:
             - tapOn: "Show more"
+# The button docked at the foot of the home page covers a row that Maestro already counts as visible,
+# and would take the tap meant for it, so the row is brought up to the middle of the screen.
 - scrollUntilVisible:
     element: ".*${OPENING}.*"
+    centerElement: true

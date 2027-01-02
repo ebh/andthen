@@ -102,7 +102,7 @@ export function nameUnnamedParticipants(
   db: Db,
   userId: string,
   condition: string,
-  ...conditionValues: readonly (string | null)[]
+  ...conditionValues: readonly (string | number | null)[]
 ): D1PreparedStatement {
   return db
     .prepare(

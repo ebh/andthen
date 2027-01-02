@@ -8,7 +8,7 @@ import {
 import type { DeletedClerkUser } from "../db/typeSchemas";
 import { findUserByClerkUserId } from "../db/userRepo";
 import { hashClerkUserId, readDeviceToken } from "../http/cookies";
-import { ApiError, type AppContext } from "../http/http";
+import { ApiError, NO_TOKEN_CHALLENGE, type AppContext } from "../http/http";
 import { refreshRoom } from "../http/live";
 import { findDeviceUser, type VerifiedSession } from "../http/me";
 import type { LeaveDeps } from "./leave";
@@ -37,7 +37,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * every story, and remembers a signed-in account as deleted. The users are read afresh on each
  * attempt, because a merge or a join can run meanwhile. Gives up with `stale_turn`, as a leave
  * does; what is done stays done, and the next call carries on. Throws `not_found` for a device token
- * that names nobody, as a merge may have moved what it held to an account.
+ * that names nobody, as a merge may have moved what it held to an account. Throws
+ * `invalid_session_token` for a device whose user has an account the request is not signed in to, as
+ * the account itself would then stay, or two people would go.
  */
 export async function eraseRequester(
   c: AppContext,
@@ -86,8 +88,12 @@ async function requesterUserIds(c: AppContext, session: VerifiedSession | null):
   const account =
     session === null ? null : await findUserByClerkUserId(c.env.DB, session.clerkUserId);
   const device = await findDeviceUser(c);
+  if (device !== null && device.clerkUserId !== null && device.id !== account?.id) {
+    throw new ApiError("invalid_session_token", session === null ? NO_TOKEN_CHALLENGE : undefined);
+  }
 
-  return [account, device].flatMap((user) => (user === null ? [] : [user.id]));
+  // A device linked to an account names the same user as its session.
+  return [...new Set([account, device].flatMap((user) => (user === null ? [] : [user.id])))];
 }
 
 // One user after the other. False when one was still writing somewhere, or was gone.

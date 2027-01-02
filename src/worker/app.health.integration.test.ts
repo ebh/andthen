@@ -30,6 +30,8 @@ describe("GET /api/health", () => {
     expect(tables.results).toEqual([
       { name: "blocks" },
       { name: "deleted_clerk_users" },
+      { name: "device_tokens" },
+      { name: "handovers" },
       { name: "legal_document_acceptances" },
       { name: "participants" },
       { name: "passages" },

@@ -90,6 +90,11 @@ export function hashBrowserToken(token: string): Promise<string> {
   return sha256Hex(token);
 }
 
+/** What is stored of a pass or a code, and what an app shows of the secret it keeps. */
+export function hashHandoverSecret(secret: string): Promise<string> {
+  return sha256Hex(secret);
+}
+
 /** What is kept of a deleted account's Clerk user ID. */
 export function hashClerkUserId(clerkUserId: string): Promise<string> {
   return sha256Hex(clerkUserId);

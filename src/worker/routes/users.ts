@@ -14,6 +14,7 @@ import {
 } from "../../shared/legalDocuments";
 import { MERGE_ATTEMPTS } from "../config";
 import { isDeletedClerkUser } from "../db/deletionRepo";
+import { forgetDeviceOfAccount } from "../db/deviceTokenRepo";
 import {
   loadPerUserLegalDocumentAcceptances,
   saveLegalDocumentAcceptance,
@@ -28,11 +29,13 @@ import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
 import { requireAllowedText } from "../stories/allowedText";
 import { eraseRequester } from "../stories/eraseRequester";
-import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
+import type { LeaveDeps } from "../stories/leave";
+import { leaveSharedAndMerge } from "../stories/mergeUsers";
 import { requireDisplayName, settleNamesInStories } from "../stories/storyRequest";
 import { leaveEveryStory } from "../stories/suspend";
 import { requireNotSuspended } from "../stories/suspension";
 import {
+  findDeviceTokenHash,
   findDeviceUser,
   findSession,
   requireMe,
@@ -65,6 +68,7 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
       // Someone signed in always has something to delete: the account itself.
       holdsData: me !== null || (await findSession(c, deps)) !== null,
       suggestionConsent: me !== null && me.suggestionConsentAt !== null,
+      movedToApp: me !== null && me.movedToAppAt !== null,
     };
 
     return c.json(response);
@@ -204,48 +208,68 @@ async function addDeviceUser(
     throw new ApiError("invalid_session_token");
   }
 
+  const deviceTokenHash = await findDeviceTokenHash(c);
   const deviceUser = await findDeviceUser(c);
-  if (deviceUser === null) {
+  if (deviceTokenHash === null || deviceUser === null) {
+    return;
+  }
+  // Somebody signed in to an account on another device of this user. Its stories are that account's,
+  // whichever account this one is, and signing out here must leave nobody.
+  if (deviceUser.clerkUserId !== null) {
+    await forgetDeviceOfAccount(c.env.DB, deviceTokenHash);
     return;
   }
 
-  if (!(await attachAccount(c, deps, deviceUser, clerkUserId))) {
+  if (!(await attachAccount(c, deps, { deviceUser, deviceTokenHash }, clerkUserId))) {
     await addDeviceUser(c, deps, clerkUserId, attemptsLeft - 1);
   }
 }
 
-// The device user's browser token is cleared when it becomes the account user, so a repeated
-// call finds no device user and does nothing. False when the merge found the device user changed.
+interface Device {
+  deviceUser: UserRow;
+  deviceTokenHash: string;
+}
+
+// This device's token names nobody once its user has become the account user, so a repeated call
+// finds no device user and does nothing. False when either user changed since it was read.
 async function attachAccount(
   c: AppContext,
   deps: UserDeps,
-  deviceUser: UserRow,
+  { deviceUser, deviceTokenHash }: Device,
   clerkUserId: string,
 ): Promise<boolean> {
+  const now = deps.now();
   const accountUser = await userRepo.findUserByClerkUserId(c.env.DB, clerkUserId);
-  if (accountUser?.id === deviceUser.id) {
-    return true;
-  }
   // The account may be claimed between the lookup and the update; the update then writes nothing.
   if (
     accountUser === null &&
-    (await userRepo.attachAccount(
-      c.env.DB,
-      deviceUser.id,
+    (await userRepo.attachAccount(c.env.DB, {
+      userId: deviceUser.id,
       clerkUserId,
-      await hashClerkUserId(clerkUserId),
-    ))
+      clerkUserIdHash: await hashClerkUserId(clerkUserId),
+      deviceTokenHash,
+      now,
+    }))
   ) {
     return true;
   }
 
   const holder = accountUser ?? (await userRepo.findUserByClerkUserId(c.env.DB, clerkUserId));
-  // Either user was deleted after it was read. The next attempt reads them again.
-  if (holder === null) {
+  // Either user was deleted after it was read, or the same person signed in on another device and
+  // the device user is the account user by now. The next attempt reads them again.
+  if (holder === null || holder.id === deviceUser.id) {
     return false;
   }
 
-  return mergeDeviceUserInto(c, deps, deviceUser, holder);
+  if (deviceUser.suspendedAt !== null || holder.suspendedAt !== null) {
+    await suspendBoth(c, deps, deviceUser, holder);
+  }
+
+  return leaveSharedAndMerge(c, deps, deviceUser, holder.id, {
+    type: "sign_in",
+    deviceTokenHash,
+    now,
+  });
 }
 
 // A suspended user is in no story, and the merged user is suspended if either of the two was. So
@@ -262,28 +286,4 @@ async function suspendBoth(
   await userRepo.suspendUser(c.env.DB, accountUser.id, now);
   await leaveEveryStory(c, deps, deviceUser.id, { intoUserId: accountUser.id });
   await leaveEveryStory(c, deps, accountUser.id);
-}
-
-// A story can't hold both users as writers, so the device user leaves the shared ones. A leave
-// clears the last read passage, so each one hands it to the account user's participant. The device
-// user's rows then move to the account user: the left row in a shared story ties it to the account
-// user, which a full merge of the two participants can later find.
-async function mergeDeviceUserInto(
-  c: AppContext,
-  deps: UserDeps,
-  deviceUser: UserRow,
-  accountUser: UserRow,
-): Promise<boolean> {
-  if (deviceUser.suspendedAt !== null || accountUser.suspendedAt !== null) {
-    await suspendBoth(c, deps, deviceUser, accountUser);
-  }
-
-  const shared = await userRepo.storiesWithBothActive(c.env.DB, deviceUser.id, accountUser.id);
-  await Promise.all(
-    shared.map((storyId) =>
-      leaveStoryAsUser(c, deps, { storyId, userId: deviceUser.id, intoUserId: accountUser.id }),
-    ),
-  );
-
-  return userRepo.mergeUserInto(c.env.DB, deviceUser, accountUser.id);
 }

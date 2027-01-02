@@ -276,6 +276,8 @@ The redirect works only for `https://` addresses. To make it again, in the dashb
 
 `deploy.yml` deploys a pull request to preview, and `main` to production once CI passes. It migrates the database before the new Worker goes out, so the previous Worker runs against the new schema for a while (`.claude/rules/migrations.md`).
 
+**Never go back to a Worker from before handovers.** It finds no user for a device that a handover linked, so a person's app would show none of their stories, and a sign-in that merges two users would fail. Fix forward.
+
 **The first deploy** needs the Cloudflare, push key and Clerk setup above. Open a pull request, run the preview smoke tests, merge, add the apex redirect, then run the production smoke tests.
 
 **To deploy by hand,** after `pnpm wrangler login`:
@@ -348,6 +350,11 @@ AI_REMOTE=1 pnpm dev
 - **Nothing limits the report emails for passages.** A participant can report every passage of a story once, and each new report is an email.
 - **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.
 - **A report of a suggestion can carry made-up text,** because suggestions aren't stored. `SUGGESTION_REPORT_LIMIT` caps one user in one story, so someone who joins many stories, or clears cookies and joins again, can send more.
+- **Someone who accepts a stranger's link in a new app writes as that stranger,** who can read and delete what they join. The app asks first and shows the story. It ends when the person undoes it, signs in or brings in their own stories. If the stranger signs in first, those stories stay in the stranger's account and the person's app stops.
+- **A merge brings a stranger's passages in as well.** Before you suspend someone, check in `handovers` and with the report's dates whether the passages came from a merge in the last day.
+- **Whoever first uses a link or code that was passed on becomes its maker,** in a new app. The maker isn't told, and no page lists linked devices. Signing in on their own device ends it.
+- **Another app on the same phone could run an app-started handover of its own.** The person would have to agree to it, and iOS names the app that asks.
+- **A browser linked to an account by an app-started handover stays linked** after a sign-out in the app or a new password. Signing in and out in that browser ends it.
 - **A suspended anonymous user can come back** by clearing cookies or reinstalling the app, which makes them a new user.
 - **A suspended user can delete everything and come back,** with or without an account. Deleting clears the suspension with the rest, and nothing ties a later sign-up to it.
 - **An acceptance of the terms in flight while its sender deletes their data can leave a new user** with no name and no text.

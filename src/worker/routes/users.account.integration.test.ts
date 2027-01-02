@@ -38,7 +38,7 @@ import { deletePushSubscription, putPushSubscription } from "../testing/pushSubs
 import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
 import { signSessionToken, type SessionTokenOptions } from "../testing/sessionToken";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { userIdOf } from "../testing/users";
+import { SIGN_IN, userIdOf } from "../testing/users";
 
 const ORIGIN = "http://localhost";
 const PATH = "/api/users/me/account";
@@ -195,12 +195,14 @@ describe("PUT /api/users/me/account", () => {
         missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
         holdsData: false,
         suggestionConsent: false,
+        movedToApp: false,
       });
       expect(meResponseSchema.parse(await signedInBefore.json())).toEqual({
         displayName: null,
         missingLegalDocumentAcceptances: [CURRENT_TERMS_OF_SERVICE],
         holdsData: true,
         suggestionConsent: false,
+        movedToApp: false,
       });
       expect([before.headers.getSetCookie(), signedInBefore.headers.getSetCookie()]).toEqual([
         [],
@@ -217,6 +219,7 @@ describe("PUT /api/users/me/account", () => {
         missingLegalDocumentAcceptances: [],
         holdsData: true,
         suggestionConsent: false,
+        movedToApp: false,
       });
     });
   });
@@ -441,7 +444,7 @@ describe("PUT /api/users/me/account", () => {
       expect(await storyIds(phone)).toEqual([]);
     });
 
-    it("changes nothing for a user that already holds the account and still has its cookie", async () => {
+    it("makes the cookie name nobody for a user that already holds the account", async () => {
       setUp();
       const phone = anonymous();
       const storyId = await createStory(phone);
@@ -453,8 +456,9 @@ describe("PUT /api/users/me/account", () => {
       const response = await signIn(phone, "user_both");
 
       expect(response.status).toBe(204);
-      expect(await userIdOf(testEnv.env.DB, phone)).toBe(userId);
       expect(await storyIds(phone)).toEqual([storyId]);
+      phone.sessionToken = null;
+      expect(await storyIds(phone)).toEqual([]);
     });
 
     it("lets the next sign-in find the stories again", async () => {
@@ -872,7 +876,9 @@ describe("PUT /api/users/me/account", () => {
       await suspendStored(testEnv.env.DB, accountId);
 
       expect(device).not.toBeNull();
-      expect(device && (await mergeUserInto(testEnv.env.DB, device, accountId))).toBe(false);
+      expect(device && (await mergeUserInto(testEnv.env.DB, device, accountId, SIGN_IN))).toBe(
+        false,
+      );
       expect((await standingOf(testEnv.env.DB, deviceId)).users).toHaveLength(1);
     });
   });
@@ -1013,31 +1019,17 @@ function outpacedLeaves(base: Env, storyId: string): Env {
   return Object.assign(Object.create(null), base, { DB: outpaced });
 }
 
-// The first time the account is attached, another request has just claimed it.
+// The first time the account is attached, which is the request's first batch, another request has
+// just claimed it.
 function claimedJustBeforeAttach(base: Env, clerkUserId: string): Env {
-  const db = base.DB;
-  const raced = {
-    batch: <T>(statements: D1PreparedStatement[]) => db.batch<T>(statements),
-    prepare: (query: string) => {
-      const statement = db.prepare(query);
-      if (!query.includes("SET clerk_user_id")) {
-        return statement;
-      }
-
-      return {
-        bind: (...values: unknown[]) => ({
-          run: async () => {
-            await db
-              .prepare("INSERT INTO users (id, clerk_user_id, created_at) VALUES (?, ?, 0)")
-              .bind(`claimed-${clerkUserId}`, clerkUserId)
-              .run();
-
-            return statement.bind(...values).run();
-          },
-        }),
-      };
-    },
-  };
+  const raced = beforeWrite(
+    base.DB,
+    () =>
+      base.DB.prepare("INSERT INTO users (id, clerk_user_id, created_at) VALUES (?, ?, 0)")
+        .bind(`claimed-${clerkUserId}`, clerkUserId)
+        .run(),
+    { loads: 0 },
+  );
 
   // oxlint-disable-next-line typescript/no-unsafe-return -- a partial Env is the point
   return Object.assign(Object.create(null), base, { DB: raced });

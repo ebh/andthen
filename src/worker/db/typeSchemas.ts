@@ -18,6 +18,8 @@ import {
 import {
   blocksTableSchema,
   deletedClerkUsersTableSchema,
+  deviceTokensTableSchema,
+  handoversTableSchema,
   legalDocumentAcceptancesTableSchema,
   participantsTableSchema,
   passagesTableSchema,
@@ -261,3 +263,75 @@ const erasureSchema = z.object({
   deletedClerkUser: deletedClerkUserSchema.nullable(),
 });
 export type Erasure = z.infer<typeof erasureSchema>;
+
+/** A handover as the browser asks for it. */
+const newHandoverSchema = handoversTableSchema.pick({
+  secretHash: true,
+  type: true,
+  challenge: true,
+  userId: true,
+  storyId: true,
+  browserTokenHash: true,
+  unsentPassage: true,
+  createdAt: true,
+  expiresAt: true,
+});
+export type NewHandover = z.infer<typeof newHandoverSchema>;
+
+const attachmentSchema = z.object({
+  /** The anonymous user this device's token names. */
+  userId: usersTableSchema.shape.id,
+  clerkUserId: usersTableSchema.shape.clerkUserId.unwrap(),
+  clerkUserIdHash: deletedClerkUsersTableSchema.shape.clerkUserIdHash,
+  /** The token of the device that signed in, which uses its session from now on. */
+  deviceTokenHash: deviceTokensTableSchema.shape.tokenHash,
+  now: z.number(),
+});
+export type Attachment = z.infer<typeof attachmentSchema>;
+
+/** The handover that a merge carries out. */
+const mergeHandoverSchema = z.object({
+  secretHash: handoversTableSchema.shape.secretHash,
+  type: handoversTableSchema.shape.type,
+  /** The app that uses it. */
+  appTokenHash: deviceTokensTableSchema.shape.tokenHash,
+  /** Whether the surviving user is found by `appTokenHash`, not by a session token. */
+  appIsDevice: z.boolean(),
+});
+
+/**
+ * Why two users merge, which decides whose devices keep working.
+ *
+ * - `sign_in`: the device of `deviceTokenHash` signed in, so its user folds into the account user.
+ * - `handover`: the browser's user folds into the app's user, which had stories or an account.
+ * - `empty_app`: the app's user has nothing, and folds into the browser's user.
+ */
+const mergeReasonSchema = z.union([
+  z.object({
+    type: z.literal("sign_in"),
+    deviceTokenHash: deviceTokensTableSchema.shape.tokenHash,
+    now: z.number(),
+  }),
+  z.object({
+    type: z.literal("handover"),
+    handover: mergeHandoverSchema.extend({
+      browserTokenHash: handoversTableSchema.shape.browserTokenHash,
+    }),
+    now: z.number(),
+  }),
+  z.object({ type: z.literal("empty_app"), handover: mergeHandoverSchema, now: z.number() }),
+]);
+export type MergeReason = z.infer<typeof mergeReasonSchema>;
+
+/** The app that takes over a browser's user with nothing of its own to fold in. */
+const appLinkSchema = mergeHandoverSchema
+  .omit({ appIsDevice: true })
+  .extend({ userId: usersTableSchema.shape.id, now: z.number() });
+export type AppLink = z.infer<typeof appLinkSchema>;
+
+/** A test to add to a statement's WHERE, and what its question marks stand for, in order. */
+const conditionSchema = z.object({
+  sql: z.string(),
+  values: z.array(z.union([z.string(), z.number(), z.null()])),
+});
+export type Condition = z.infer<typeof conditionSchema>;

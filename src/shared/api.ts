@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { handoverPassSchema } from "./handover.ts";
 import { isLegalDocumentId } from "./legalDocuments.ts";
 import { MY_STORIES_DEFAULT_LIMIT, MY_STORIES_MAX_LIMIT, normaliseStoryId } from "./validation.ts";
 
@@ -204,6 +205,8 @@ export const meResponseSchema = z.object({
    * neither answer is known.
    */
   suggestionConsent: z.boolean().optional(),
+  /** The app has taken this user over from a browser and not undone it. An older Worker omits it. */
+  movedToApp: z.boolean().optional(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
@@ -220,6 +223,75 @@ export const renameResponseSchema = z.object({
   storiesWithNameTaken: z.array(storyWithNameTakenSchema),
 });
 export type RenameResponse = z.infer<typeof renameResponseSchema>;
+
+const unsentPassageFields = {
+  /** The story the browser shows, which the app then opens. */
+  storyId: storyIdSchema.optional(),
+  /** The words in the story's text box. They are checked when they are added, not here. */
+  unsentPassage: z.string().min(1).optional(),
+};
+
+/**
+ * What a browser sends to hand its user to the app. `challenge` is the SHA-256 hash, in hex, of the
+ * secret the app keeps, and comes in the address the app opened. An unsent passage needs its story.
+ */
+export const createHandoverRequestSchema = z
+  .discriminatedUnion("type", [
+    z.strictObject({
+      type: z.literal("app_started"),
+      challenge: handoverPassSchema,
+      ...unsentPassageFields,
+    }),
+    z.strictObject({ type: z.literal("page_started"), ...unsentPassageFields }),
+    z.strictObject({ type: z.literal("typed"), ...unsentPassageFields }),
+  ])
+  .refine(({ storyId, unsentPassage }) => unsentPassage === undefined || storyId !== undefined);
+export type CreateHandoverRequest = z.infer<typeof createHandoverRequestSchema>;
+
+/** `secret` is a pass, or for `typed` a browser-to-app code, which `formatCode` splits for a reader. */
+export const createHandoverResponseSchema = z.object({
+  secret: z.string().min(1),
+  expiresAt: timestampSchema,
+});
+export type CreateHandoverResponse = z.infer<typeof createHandoverResponseSchema>;
+
+/** `appSecret` is for a pass the app itself asked for, and only for that. */
+export const previewHandoverRequestSchema = z.strictObject({
+  secret: z.string(),
+  appSecret: handoverPassSchema.optional(),
+});
+export type PreviewHandoverRequest = z.infer<typeof previewHandoverRequestSchema>;
+
+/**
+ * Whom a handover would make the app. `displayName` is their name in the story, or else their
+ * default name, and null while they have neither. `opening` is empty when it was removed.
+ * `storyCount` says how many stories they are in. With `needsMerge` the app has stories or an account
+ * of its own, so the two would be put together for good.
+ */
+export const previewHandoverResponseSchema = z.object({
+  displayName: z.string().nullable(),
+  storyId: storyIdSchema.nullable(),
+  opening: z.string().nullable(),
+  openingAuthorId: idSchema.nullable(),
+  openingRemoved: z.boolean().optional(),
+  storyCount: z.number().int().nonnegative(),
+  needsMerge: z.boolean(),
+});
+export type PreviewHandoverResponse = z.infer<typeof previewHandoverResponseSchema>;
+
+/** `mergeStories` is the person's yes to putting the two sets of stories together. */
+export const redeemHandoverRequestSchema = previewHandoverRequestSchema.extend({
+  mergeStories: z.boolean().optional(),
+});
+export type RedeemHandoverRequest = z.infer<typeof redeemHandoverRequestSchema>;
+
+/** `canUndo` is false once stories have been put together. */
+export const redeemHandoverResponseSchema = z.object({
+  storyId: storyIdSchema.nullable(),
+  unsentPassage: z.string().optional(),
+  canUndo: z.boolean(),
+});
+export type RedeemHandoverResponse = z.infer<typeof redeemHandoverResponseSchema>;
 
 /** `blockedUserId` is the ID a passage's `authorId` holds, so a client can match authors to blocks. */
 export const blockUserRequestSchema = z.object({ blockedUserId: idSchema });
@@ -436,6 +508,12 @@ export const errorCodeSchema = z.enum([
   "user_suspended",
   // The user has sent as many reports of suggestions from this story as an hour allows.
   "too_many_reports",
+  // The pass or code is wrong, used, expired or was made by someone who can't hand over any more.
+  "handover_invalid",
+  // The app has stories or an account of its own, and the request lacks the yes to merging them.
+  "handover_needs_merge",
+  // The browser's user has an account, so the app is reached by signing in to it.
+  "handover_needs_sign_in",
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   blocksTableSchema,
+  handoversTableSchema,
   legalDocumentAcceptancesTableSchema,
   participantsTableSchema,
   passagesTableSchema,
@@ -108,10 +109,33 @@ export const userRowSchema = usersTableSchema.pick({
   id: true,
   displayName: true,
   displayNameKey: true,
+  clerkUserId: true,
   suspendedAt: true,
   suggestionConsentAt: true,
+  movedToAppAt: true,
 });
 export type UserRow = z.infer<typeof userRowSchema>;
+
+/** A handover that has not expired. */
+export const handoverRowSchema = handoversTableSchema.pick({
+  secretHash: true,
+  type: true,
+  challenge: true,
+  userId: true,
+  storyId: true,
+  browserTokenHash: true,
+  unsentPassage: true,
+  usedByTokenHash: true,
+  mergedStories: true,
+});
+export type HandoverRow = z.infer<typeof handoverRowSchema>;
+
+/** What a person would bring along: how many stories they are in, and their name in one of them. */
+export const handoverPersonRowSchema = z.object({
+  displayName: participantsTableSchema.shape.displayName,
+  storyCount: usersTableSchema.shape.createdAt,
+});
+export type HandoverPersonRow = z.infer<typeof handoverPersonRowSchema>;
 
 /** One block a user holds, as the list of their blocks shows it. */
 export const blockRowSchema = blocksTableSchema.pick({ id: true, blockedUserId: true });

@@ -23,6 +23,7 @@
     "src/worker/push/vapidKeys.ts",
     "src/worker/ids.ts",
     "src/worker/moderation/quoted.ts",
+    "src/shared/handover.ts",
     "src/shared/reports.ts",
     "src/shared/legalDocuments.ts",
     "src/shared/legalPageUrl.ts",

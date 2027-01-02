@@ -18,6 +18,7 @@ import { selectSessionVerifier } from "./http/sessionToken";
 import { blockRoutes } from "./routes/blocks";
 import { storeAppPushTokenRoutes } from "./routes/storeAppPushTokens";
 import { pushSubscriptionRoutes } from "./routes/pushSubscriptions";
+import { handoverRoutes } from "./routes/handovers";
 import { lastReadPassageRoutes } from "./routes/lastReadPassage";
 import { liveRoutes } from "./routes/live";
 import { moderationRoutes } from "./routes/moderation";
@@ -72,6 +73,7 @@ export function createApp(
   app.route("/", suggestionRoutes(deps));
   app.route("/", liveRoutes(deps));
   app.route("/", userRoutes(deps));
+  app.route("/", handoverRoutes(deps));
   app.route("/", moderationRoutes(deps));
 
   return app;

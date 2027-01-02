@@ -21,6 +21,15 @@ export const LEAVE_ATTEMPTS = 3;
 export const MERGE_ATTEMPTS = 2;
 
 /**
+ * Times a handover reads who the app and the browser are and carries it out, when either changes
+ * meanwhile.
+ */
+export const HANDOVER_ATTEMPTS = 3;
+
+/** Codes to try before giving up; few are live at once, so several taken in a row is a bug. */
+export const HANDOVER_SECRET_ATTEMPTS = 5;
+
+/**
  * Stories one request takes users out of, for a suspension or a deletion. At two devices for each
  * next writer, their pushes use 40 of a Free plan request's 50 external calls and leave 10 for Clerk.
  */

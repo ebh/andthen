@@ -68,7 +68,11 @@ export async function requireOrCreateMe(c: AppContext, deps: MeDeps): Promise<Us
   );
 }
 
-async function newAccountUser(
+/**
+ * Makes the user of a signed-in account that has none. Throws `invalid_session_token` for a deleted
+ * account.
+ */
+export async function newAccountUser(
   c: AppContext,
   deps: MeDeps,
   { clerkUserId }: VerifiedSession,
@@ -109,17 +113,34 @@ export async function requireSession(c: AppContext, deps: MeDeps): Promise<Verif
   return session;
 }
 
+/** The hash of this device's token, or null when the request has none. */
+export async function findDeviceTokenHash(c: AppContext): Promise<string | null> {
+  const token = readDeviceToken(c);
+
+  return token === null ? null : hashBrowserToken(token);
+}
+
+/**
+ * The hash of a store app's device token, for what only an app may ask. Throws `bad_request` for a
+ * browser, which sends none in a header.
+ */
+export async function requireStoreAppTokenHash(c: AppContext): Promise<string> {
+  const tokenHash = await findDeviceTokenHash(c);
+  if (tokenHash === null || c.req.header(DEVICE_TOKEN_HEADER) === undefined) {
+    throw new ApiError("bad_request");
+  }
+
+  return tokenHash;
+}
+
 /**
  * The user this device's token names, whether or not the request also carries a session token.
  * Null when it has no token or the token names no user.
  */
 export async function findDeviceUser(c: AppContext): Promise<UserRow | null> {
-  const token = readDeviceToken(c);
-  if (token === null) {
-    return null;
-  }
+  const tokenHash = await findDeviceTokenHash(c);
 
-  return findUserByBrowserTokenHash(c.env.DB, await hashBrowserToken(token));
+  return tokenHash === null ? null : findUserByBrowserTokenHash(c.env.DB, tokenHash);
 }
 
 /**

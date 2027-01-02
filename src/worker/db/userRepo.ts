@@ -1,21 +1,37 @@
 import { z } from "zod";
 
 import { participantStoryIdRowSchema, userRowSchema, type UserRow } from "./rows";
+import { moveDevices, settleDevicesForAccount } from "./deviceTokenRepo";
 import { nameUnnamedParticipants } from "./displayNameRepo";
+import { handoverMoves, mergeIsSafe } from "./handoverRepo";
 import type { Db } from "./storyRepo";
-import type { NewAccountUser, NewAnonymousUser } from "./typeSchemas";
+import type {
+  Attachment,
+  Condition,
+  MergeReason,
+  NewAccountUser,
+  NewAnonymousUser,
+} from "./typeSchemas";
 
 const USER_COLUMNS = `id, display_name AS displayName, display_name_key AS displayNameKey,
-  suspended_at AS suspendedAt, suggestion_consent_at AS suggestionConsentAt`;
+  clerk_user_id AS clerkUserId, suspended_at AS suspendedAt,
+  suggestion_consent_at AS suggestionConsentAt, moved_to_app_at AS movedToAppAt`;
 
-/** The user whose browser has this token hash, or null when it names none. */
+/**
+ * The user a device token names, by its hash, or null when it names none. A deleted user is no
+ * device's, even where an older Worker's deletion left the device's row behind.
+ */
 export async function findUserByBrowserTokenHash(
   db: Db,
   browserTokenHash: string,
 ): Promise<UserRow | null> {
   const result = await db
-    .prepare(`SELECT ${USER_COLUMNS} FROM users WHERE browser_token_hash = ?`)
-    .bind(browserTokenHash)
+    .prepare(
+      `SELECT ${USER_COLUMNS} FROM users WHERE deleted_at IS NULL AND id = COALESCE(
+         (SELECT id FROM users WHERE browser_token_hash = ?),
+         (SELECT user_id FROM device_tokens WHERE token_hash = ?))`,
+    )
+    .bind(browserTokenHash, browserTokenHash)
     .all();
   const [row] = z.array(userRowSchema).parse(result.results);
 
@@ -24,15 +40,18 @@ export async function findUserByBrowserTokenHash(
 
 /**
  * Creates the anonymous user for a browser token hash. When a concurrent request already created
- * one, that user is returned and `input.id` is not stored.
+ * one, or linked the device to one, that user is returned and `input.id` is not stored.
  */
 export async function createAnonymousUser(db: Db, input: NewAnonymousUser): Promise<UserRow> {
   await db
     .prepare(
-      `INSERT INTO users (id, browser_token_hash, created_at) VALUES (?, ?, ?)
+      `INSERT INTO users (id, browser_token_hash, created_at)
+       SELECT ?, ?, ? WHERE NOT EXISTS (
+         SELECT 1 FROM device_tokens d JOIN users u ON u.id = d.user_id
+         WHERE d.token_hash = ? AND u.deleted_at IS NULL)
        ON CONFLICT (browser_token_hash) DO NOTHING`,
     )
-    .bind(input.id, input.browserTokenHash, input.createdAt)
+    .bind(input.id, input.browserTokenHash, input.createdAt, input.browserTokenHash)
     .run();
 
   const user = await findUserByBrowserTokenHash(db, input.browserTokenHash);
@@ -87,28 +106,32 @@ export async function createAccountUser(db: Db, input: NewAccountUser): Promise<
 }
 
 /**
- * Makes `userId`, an anonymous user, the holder of `clerkUserId` and drops its browser token, so
- * the cookie names no user from now on. False when `userId` is not anonymous or is deleted,
+ * Makes `userId`, an anonymous user, the holder of `clerkUserId`. The device that signed in has a
+ * session now, so its token names nobody from here on; `settleDevicesForAccount` says which of the
+ * user's other devices go on without one. False when `userId` is not anonymous or is deleted,
  * somebody else already holds `clerkUserId`, or that Clerk user was deleted; nothing is written
  * then.
  */
-export async function attachAccount(
-  db: Db,
-  userId: string,
-  clerkUserId: string,
-  clerkUserIdHash: string,
-): Promise<boolean> {
-  const result = await db
-    .prepare(
-      `UPDATE users SET clerk_user_id = ?, browser_token_hash = NULL
-       WHERE id = ? AND clerk_user_id IS NULL AND deleted_at IS NULL
-         AND NOT EXISTS (SELECT 1 FROM users WHERE clerk_user_id = ?)
-         AND ${CLERK_USER_NOT_DELETED}`,
-    )
-    .bind(clerkUserId, userId, clerkUserId, clerkUserIdHash)
-    .run();
+export async function attachAccount(db: Db, attachment: Attachment): Promise<boolean> {
+  const { userId, clerkUserId, clerkUserIdHash } = attachment;
+  // No statement before the last changes what this reads, so all of them run or none does.
+  const mayAttach: Condition = {
+    sql: `EXISTS (SELECT 1 FROM users WHERE id = ? AND clerk_user_id IS NULL AND deleted_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM users WHERE clerk_user_id = ?)
+      AND ${CLERK_USER_NOT_DELETED}`,
+    values: [userId, clerkUserId, clerkUserIdHash],
+  };
+  const results = await db.batch([
+    ...settleDevicesForAccount(db, attachment, mayAttach),
+    db
+      .prepare(
+        `UPDATE users SET clerk_user_id = ?, browser_token_hash = NULL
+         WHERE id = ? AND ${mayAttach.sql}`,
+      )
+      .bind(clerkUserId, userId, ...mayAttach.values),
+  ]);
 
-  return result.meta.changes === 1;
+  return results.at(-1)?.meta.changes === 1;
 }
 
 /** The stories in which both users are writers who have not left. */
@@ -181,24 +204,38 @@ const NAME_OF_OTHER_USER = `(display_name, display_name_key) = (
  * by the active participant, so the last contributor moves to that participant too. Otherwise the
  * turn could pass straight back to the person who just wrote.
  *
+ * `reason` says why they merge, and so which devices of either go on as `intoUserId`
+ * (`deviceTokenRepo.ts`). Two accounts never merge. A merge for a handover also marks it used.
+ *
  * `from` is the row as read before the batch: its default name is cleared, which tells the last
  * steps that the others ran, and handed on from the values read. False when `from` no longer has the
- * default name it was read with, when just one of the two users is suspended, when either is deleted, or when `from` is
- * gone; nothing is written then, and the caller reads both again.
+ * default name it was read with, when just one of the two users is suspended, when either is
+ * deleted, when `from` has an account, when the handover no longer holds, or when `from` is gone;
+ * nothing is written then, and the caller reads both again.
  */
-export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): Promise<boolean> {
+export async function mergeUserInto(
+  db: Db,
+  from: UserRow,
+  intoUserId: string,
+  reason: MergeReason,
+): Promise<boolean> {
   // Every step before the name moves runs only while `from` still has the name it was read with,
   // while either both users are suspended or neither is, and while neither is deleted. The first
   // catches `from` being named or renamed after the read. The second catches a suspension that would
   // leave one of them in a story, so the caller takes both out first. The third keeps what belongs
-  // to a deleted user from moving. The steps after the name go only once it is gone.
+  // to a deleted user from moving. `mergeIsSafe` adds what the reason for the merge needs. The steps
+  // after the name go only once it is gone.
+  const isSafe = mergeIsSafe(reason, from.id, intoUserId);
   const bothOrNeitherSuspended = `(SELECT suspended_at IS NULL FROM users WHERE id = ?)
     IS (SELECT suspended_at IS NULL FROM users WHERE id = ?)
-    AND NOT EXISTS (SELECT 1 FROM users WHERE id IN (?, ?) AND deleted_at IS NOT NULL)`;
+    AND NOT EXISTS (SELECT 1 FROM users WHERE id IN (?, ?) AND deleted_at IS NOT NULL)
+    AND ${isSafe.sql}`;
   const asRead = `EXISTS (SELECT 1 FROM users WHERE id = ? AND display_name_key IS ?)
     AND ${bothOrNeitherSuspended}`;
-  const pairValues = [from.id, intoUserId, from.id, intoUserId];
+  const pairValues = [from.id, intoUserId, from.id, intoUserId, ...isSafe.values];
   const readValues = [from.id, from.displayNameKey, ...pairValues];
+  const whenAsRead: Condition = { sql: asRead, values: readValues };
+  const pair = { fromUserId: from.id, intoUserId };
   const nameCleared = `EXISTS (SELECT 1 FROM users WHERE id = ? AND display_name_key IS NULL)
     AND ${bothOrNeitherSuspended}`;
   const clearedValues = [from.id, ...pairValues];
@@ -242,6 +279,8 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(`UPDATE participants SET user_id = ? WHERE user_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),
+    // Before the push addresses: a device that stops takes those with it.
+    ...moveDevices(db, reason, pair, whenAsRead),
     db
       .prepare(`UPDATE push_subscriptions SET user_id = ? WHERE user_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),
@@ -279,6 +318,7 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(`DELETE FROM reports WHERE reporter_id = ? AND ${asRead}`)
       .bind(from.id, ...readValues),
+    ...handoverMoves(db, reason, pair, whenAsRead),
     db
       .prepare(
         `UPDATE users SET display_name = NULL, display_name_key = NULL

@@ -9,18 +9,26 @@ import type { DeletedClerkUser, Erasure } from "./typeSchemas";
 const WRITES_NOWHERE = `NOT EXISTS (
   SELECT 1 FROM participants WHERE user_id = ? AND left_at IS NULL)`;
 
+// Somebody can sign in to an account on another device of the user after they were read. Only a
+// deletion that remembers the account may then empty them.
+const ACCOUNT_IS_REMEMBERED = `NOT EXISTS (
+  SELECT 1 FROM users WHERE id = ? AND clerk_user_id IS NOT NULL AND ? IS NULL)`;
+
 const THEIR_PARTICIPANTS = "SELECT id FROM participants WHERE user_id = ?";
 
 /**
  * Empties a user in one batch: the text of their passages, everything that is theirs, and their
  * names and sign-in. `deletedClerkUser` is kept with it for a user with an account. False when the
- * user is still a writer in a story, or is gone, and nothing is written then. Repeating it keeps
+ * user is still a writer in a story, is gone, or has an account that `deletedClerkUser` leaves out,
+ * and nothing is written then. Repeating it keeps
  * the times of the first.
  */
 export async function eraseUser(db: Db, erasure: Erasure): Promise<boolean> {
   const { userId, now, deletedClerkUser } = erasure;
   const run = (sql: string, ...values: unknown[]): D1PreparedStatement =>
-    db.prepare(`${sql} AND ${WRITES_NOWHERE}`).bind(...values, userId);
+    db
+      .prepare(`${sql} AND ${WRITES_NOWHERE} AND ${ACCOUNT_IS_REMEMBERED}`)
+      .bind(...values, userId, userId, deletedClerkUser?.clerkUserIdHash ?? null);
   const remember = ({ clerkUserIdHash, deletedOn }: DeletedClerkUser): D1PreparedStatement =>
     db
       .prepare(
@@ -44,6 +52,8 @@ export async function eraseUser(db: Db, erasure: Erasure): Promise<boolean> {
     ),
     run("DELETE FROM push_subscriptions WHERE user_id = ?", userId),
     run("DELETE FROM store_app_push_tokens WHERE user_id = ?", userId),
+    run("DELETE FROM device_tokens WHERE user_id = ?", userId),
+    run("DELETE FROM handovers WHERE user_id = ?", userId),
     run("DELETE FROM blocks WHERE (user_id = ? OR blocked_user_id = ?)", userId, userId),
     run("DELETE FROM legal_document_acceptances WHERE user_id = ?", userId),
     run(`DELETE FROM suggestion_requests WHERE participant_id IN (${THEIR_PARTICIPANTS})`, userId),
@@ -56,7 +66,7 @@ export async function eraseUser(db: Db, erasure: Erasure): Promise<boolean> {
     run(
       `UPDATE users SET display_name = NULL, display_name_key = NULL, clerk_user_id = NULL,
          browser_token_hash = NULL, suggestion_consent_at = NULL, suspended_at = NULL,
-         deleted_at = COALESCE(deleted_at, ?)
+         moved_to_app_at = NULL, deleted_at = COALESCE(deleted_at, ?)
        WHERE id = ?`,
       now,
       userId,

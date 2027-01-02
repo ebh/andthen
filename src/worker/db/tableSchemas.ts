@@ -2,6 +2,7 @@
 import { z } from "zod";
 
 import { reportReasonSchema, storyIdSchema } from "../../shared/api";
+import { handoverTypeSchema } from "../../shared/handover";
 
 const countSchema = z.number().int().nonnegative();
 const idSchema = z.string().min(1);
@@ -107,7 +108,8 @@ export const usersTableSchema = z
       description: "Clerk user ID of the user's account; null for an anonymous user.",
     }),
     browserTokenHash: z.string().nullable().meta({
-      description: "Hex SHA-256 hash of the device token; null for an account user.",
+      description:
+        "Hex SHA-256 hash of the user's first device token; null for an account user. The user's other device tokens are in device_tokens.",
     }),
     displayName: z.string().nullable().meta({
       description:
@@ -129,6 +131,10 @@ export const usersTableSchema = z
     deletedAt: countSchema.nullable().meta({
       description:
         "When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story.",
+    }),
+    movedToAppAt: countSchema.nullable().meta({
+      description:
+        "When the app last took the user over from a browser, in epoch ms; null until it does, and again once the app undoes it.",
     }),
   })
   .meta({
@@ -239,6 +245,62 @@ export const deletedClerkUsersTableSchema = z
       "One row per deleted account, so that a session token that still verifies makes no new user. It names no row of users.",
   });
 
+export const deviceTokensTableSchema = z
+  .object({
+    tokenHash: idSchema.meta({ description: "Hex SHA-256 hash of the device token." }),
+    userId: idSchema.meta({ description: "The user the device is." }),
+    linkedBy: handoverTypeSchema.meta({
+      description:
+        "How the device came to be this user. Only app_started proves that the user's devices belong to one person. The others are not trusted with an account or with more stories.",
+    }),
+    createdAt: countSchema.meta({ description: "When the device was linked, in epoch ms." }),
+  })
+  .meta({
+    description:
+      "One row per device of a user beyond the one in users.browser_token_hash. A token is in one of the two places, never in both.",
+  });
+
+export const handoversTableSchema = z
+  .object({
+    secretHash: idSchema.meta({ description: "Hex SHA-256 hash of the pass or the code." }),
+    type: handoverTypeSchema.meta({
+      description:
+        "Who began it and what it carries: the app or the page a pass, and typed a browser-to-app code.",
+    }),
+    challenge: z.string().nullable().meta({
+      description:
+        "Hex SHA-256 hash of the secret the app keeps, for app_started only; null for the others.",
+    }),
+    userId: idSchema.meta({
+      description: "The browser's user, or the app's user once the two are merged.",
+    }),
+    storyId: storyIdSchema.nullable().meta({
+      description: "The story the browser showed, which the app opens; null for none.",
+    }),
+    browserTokenHash: idSchema.meta({
+      description: "Hex SHA-256 hash of the device token of the browser that made it.",
+    }),
+    unsentPassage: z.string().nullable().meta({
+      description: "The words in the browser's text box that were not added; null for none.",
+    }),
+    usedByTokenHash: z.string().nullable().meta({
+      description:
+        "Hex SHA-256 hash of the device token of the app that used it; null until one does.",
+    }),
+    mergedStories: z.union([z.literal(0), z.literal(1)]).meta({
+      description:
+        "1 when using it put the stories of two users together, which can't be undone, else 0.",
+    }),
+    createdAt: countSchema.meta({ description: "When the browser made it, in epoch ms." }),
+    expiresAt: countSchema.meta({
+      description: "From when it no longer works, in epoch ms. A daily job then deletes it.",
+    }),
+  })
+  .meta({
+    description:
+      "One row per browser-to-app handover. It works for the first app that uses it, which gets the same answer again until it expires.",
+  });
+
 /** Every table schema, under its SQL table name. */
 export const TABLE_SCHEMAS = {
   stories: storiesTableSchema,
@@ -252,4 +314,6 @@ export const TABLE_SCHEMAS = {
   blocks: blocksTableSchema,
   reports: reportsTableSchema,
   deleted_clerk_users: deletedClerkUsersTableSchema,
+  device_tokens: deviceTokensTableSchema,
+  handovers: handoversTableSchema,
 };

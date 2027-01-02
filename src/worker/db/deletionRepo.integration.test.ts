@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newStoryState } from "../../shared/turnOrder";
 import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { displayNameInput, insertUser } from "../testing/users";
+import { displayNameInput, insertUser, SIGN_IN } from "../testing/users";
 import { createBlock } from "./blockRepo";
 import { eraseUser, recordDeletedClerkUser } from "./deletionRepo";
 import { saveLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
@@ -33,6 +33,14 @@ import {
 } from "./userRepo";
 
 const NOW = 1_000;
+
+const attachment = (userId: string, clerkUserId: string, clerkUserIdHash: string) => ({
+  userId,
+  clerkUserId,
+  clerkUserIdHash,
+  deviceTokenHash: `hash-of-${userId}`,
+  now: NOW,
+});
 
 describe("deletionRepo", () => {
   let testEnv: TestEnv;
@@ -135,6 +143,7 @@ describe("deletionRepo", () => {
         suspended_at: null,
         suggestion_consent_at: null,
         deleted_at: NOW,
+        moved_to_app_at: null,
       },
     ]);
     const passages = await db
@@ -305,7 +314,7 @@ describe("deletionRepo", () => {
         gone,
       ),
     ).toBe(0);
-    expect(await attachAccount(db, gone, "clerk-late", "hash-late")).toBe(false);
+    expect(await attachAccount(db, attachment(gone, "clerk-late", "hash-late"))).toBe(false);
     expect(await restorePassage(db, theirs)).toBe("author_deleted");
 
     expect(await count("SELECT 1 FROM users WHERE id = ? AND deleted_at = ?", gone, NOW)).toBe(1);
@@ -339,10 +348,13 @@ describe("deletionRepo", () => {
         id: from,
         displayName: null,
         displayNameKey: null,
+        clerkUserId: null,
         suspendedAt: null,
         suggestionConsentAt: null,
+        movedToAppAt: null,
       },
       into,
+      SIGN_IN,
     );
 
     expect(merged).toBe(false);
@@ -362,7 +374,7 @@ describe("deletionRepo", () => {
         createdAt: NOW,
       }),
     ).toBeNull();
-    expect(await attachAccount(db, anonymous, "clerk-old", "hash-old")).toBe(false);
+    expect(await attachAccount(db, attachment(anonymous, "clerk-old", "hash-old"))).toBe(false);
     expect(await count("SELECT 1 FROM users WHERE clerk_user_id = 'clerk-old'")).toBe(0);
     expect(await count("SELECT 1 FROM deleted_clerk_users WHERE deleted_on = 0")).toBeGreaterThan(
       0,

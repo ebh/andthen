@@ -20,6 +20,25 @@ erDiagram
     TEXT clerk_user_id_hash PK
     INTEGER deleted_on
   }
+  device_tokens {
+    TEXT token_hash PK
+    TEXT user_id FK
+    TEXT linked_by
+    INTEGER created_at
+  }
+  handovers {
+    TEXT secret_hash PK
+    TEXT type
+    TEXT challenge
+    TEXT user_id FK
+    TEXT story_id FK
+    TEXT browser_token_hash
+    TEXT unsent_passage
+    TEXT used_by_token_hash
+    INTEGER merged_stories
+    INTEGER created_at
+    INTEGER expires_at
+  }
   legal_document_acceptances {
     TEXT id PK
     TEXT user_id FK
@@ -94,9 +113,13 @@ erDiagram
     INTEGER suspended_at
     INTEGER suggestion_consent_at
     INTEGER deleted_at
+    INTEGER moved_to_app_at
   }
   blocks }o--|| users : "blocked_user_id"
   blocks }o--|| users : "user_id"
+  device_tokens }o--|| users : "user_id"
+  handovers }o--o| stories : "story_id"
+  handovers }o--|| users : "user_id"
   legal_document_acceptances }o--o| stories : "story_id"
   legal_document_acceptances }o--|| users : "user_id"
   participants }o--o| passages : "last_read_passage_id"
@@ -173,6 +196,89 @@ One row per deleted account, so that a session token that still verifies makes n
 CREATE TABLE deleted_clerk_users (
   clerk_user_id_hash TEXT PRIMARY KEY,
   deleted_on INTEGER NOT NULL
+)
+```
+
+</details>
+
+## device_tokens
+
+One row per device of a user beyond the one in users.browser_token_hash. A token is in one of the two places, never in both.
+
+### Columns
+
+| Column       | Type    | Required | Default | Description                                                                                                                                                                 |
+| ------------ | ------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token_hash` | TEXT    | yes      |         | Hex SHA-256 hash of the device token.                                                                                                                                       |
+| `user_id`    | TEXT    | yes      |         | The user the device is.                                                                                                                                                     |
+| `linked_by`  | TEXT    | yes      |         | How the device came to be this user. Only app_started proves that the user's devices belong to one person. The others are not trusted with an account or with more stories. |
+| `created_at` | INTEGER | yes      |         | When the device was linked, in epoch ms.                                                                                                                                    |
+
+### Indexes
+
+| Name                               | Kind        | Columns    | Condition |
+| ---------------------------------- | ----------- | ---------- | --------- |
+| `device_tokens_by_user`            | index       | user_id    |           |
+| `sqlite_autoindex_device_tokens_1` | primary key | token_hash |           |
+
+<details>
+<summary>CREATE TABLE statement</summary>
+
+```sql
+CREATE TABLE device_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  linked_by TEXT NOT NULL CHECK (linked_by IN ('app_started', 'page_started', 'typed')),
+  created_at INTEGER NOT NULL
+)
+```
+
+</details>
+
+## handovers
+
+One row per browser-to-app handover. It works for the first app that uses it, which gets the same answer again until it expires.
+
+### Columns
+
+| Column               | Type    | Required | Default | Description                                                                                    |
+| -------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `secret_hash`        | TEXT    | yes      |         | Hex SHA-256 hash of the pass or the code.                                                      |
+| `type`               | TEXT    | yes      |         | Who began it and what it carries: the app or the page a pass, and typed a browser-to-app code. |
+| `challenge`          | TEXT    | no       |         | Hex SHA-256 hash of the secret the app keeps, for app_started only; null for the others.       |
+| `user_id`            | TEXT    | yes      |         | The browser's user, or the app's user once the two are merged.                                 |
+| `story_id`           | TEXT    | no       |         | The story the browser showed, which the app opens; null for none.                              |
+| `browser_token_hash` | TEXT    | yes      |         | Hex SHA-256 hash of the device token of the browser that made it.                              |
+| `unsent_passage`     | TEXT    | no       |         | The words in the browser's text box that were not added; null for none.                        |
+| `used_by_token_hash` | TEXT    | no       |         | Hex SHA-256 hash of the device token of the app that used it; null until one does.             |
+| `merged_stories`     | INTEGER | yes      | `0`     | 1 when using it put the stories of two users together, which can't be undone, else 0.          |
+| `created_at`         | INTEGER | yes      |         | When the browser made it, in epoch ms.                                                         |
+| `expires_at`         | INTEGER | yes      |         | From when it no longer works, in epoch ms. A daily job then deletes it.                        |
+
+### Indexes
+
+| Name                           | Kind        | Columns     | Condition |
+| ------------------------------ | ----------- | ----------- | --------- |
+| `handovers_by_user`            | index       | user_id     |           |
+| `sqlite_autoindex_handovers_1` | primary key | secret_hash |           |
+
+<details>
+<summary>CREATE TABLE statement</summary>
+
+```sql
+CREATE TABLE handovers (
+  secret_hash TEXT PRIMARY KEY,
+  type TEXT NOT NULL CHECK (type IN ('app_started', 'page_started', 'typed')),
+  challenge TEXT,
+  user_id TEXT NOT NULL REFERENCES users (id),
+  story_id TEXT REFERENCES stories (id),
+  browser_token_hash TEXT NOT NULL,
+  unsent_passage TEXT,
+  used_by_token_hash TEXT,
+  merged_stories INTEGER NOT NULL DEFAULT 0 CHECK (merged_stories IN (0, 1)),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  CHECK ((type = 'app_started') = (challenge IS NOT NULL))
 )
 ```
 
@@ -505,13 +611,14 @@ One row per user, found by the hash of its device token or by its Clerk user ID.
 | ----------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                    | TEXT    | yes      |         | Opaque ID of the user.                                                                                                                                     |
 | `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                                           |
-| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                                            |
+| `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the user's first device token; null for an account user. The user's other device tokens are in device_tokens.                          |
 | `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                                    |
 | `display_name`          | TEXT    | no       |         | The user's default name, filled in when they start or join a story; null until they first do. Users may share one.                                         |
 | `display_name_key`      | TEXT    | no       |         | The default name trimmed, NFKC-normalised and case-folded. Null exactly when the default name is.                                                          |
 | `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                                      |
 | `suggestion_consent_at` | INTEGER | no       |         | When the user agreed to send story text to the AI, in epoch ms; null until they have, and again once they withdraw. A merge keeps only the account user's. |
 | `deleted_at`            | INTEGER | no       |         | When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story.       |
+| `moved_to_app_at`       | INTEGER | no       |         | When the app last took the user over from a browser, in epoch ms; null until it does, and again once the app undoes it.                                    |
 
 ### Indexes
 
@@ -535,7 +642,7 @@ CREATE TABLE users (
     CHECK ((display_name IS NULL) = (display_name_key IS NULL)),
   suspended_at INTEGER,
   suggestion_consent_at INTEGER,
-  deleted_at INTEGER,
+  deleted_at INTEGER, moved_to_app_at INTEGER,
   CHECK (
     clerk_user_id IS NOT NULL OR browser_token_hash IS NOT NULL OR deleted_at IS NOT NULL
   )

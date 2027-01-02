@@ -27,6 +27,10 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/users/me/legal-document-acceptances`          | 201 `{legalDocumentAcceptanceId}`     | Anyone. Creates the user. See "Legal document acceptances".                                                                    |
 | `PUT /api/users/me/suggestion-consent`                   | 204                                   | Any user; 404 when the caller is none. An empty body. Safe to repeat.                                                          |
 | `DELETE /api/users/me/suggestion-consent`                | 204                                   | Any user; 404 when the caller is none. Safe to repeat.                                                                         |
+| `DELETE /api/users/me/device-token`                      | 204                                   | A store app that a handover linked; any other gets 404. Undoes the handover. See "Handovers".                                  |
+| `POST /api/handovers`                                    | 201 `{secret, expiresAt}`             | The device user, while anonymous. See "Handovers".                                                                             |
+| `POST /api/handovers/preview`                            | 200                                   | A store app. Says whom the secret would make it, and uses nothing up.                                                          |
+| `POST /api/handovers/redeem`                             | 200 `{storyId, canUndo}`              | A store app. The same app can repeat it until the secret expires.                                                              |
 | `GET /api/users/me/blocks`                               | 200 `{blocks: [{id, blockedUserId}]}` | Anyone; no user gets an empty list. See "Blocking".                                                                            |
 | `POST /api/users/me/blocks`                              | 201 `{blockId}`, or 200 for a repeat  | Any user. 404 when the caller is no user, or `blockedUserId` is none or a deleted one.                                         |
 | `DELETE /api/users/me/blocks/:blockId`                   | 204                                   | The user who holds the block; anyone else gets 404.                                                                            |
@@ -80,7 +84,7 @@ Two answers tell a stranger something, and both are accepted. An unknown story i
 
 ## Identity
 
-A request is identified in one of three ways, tried in this order. The first that is present decides alone, so a bad credential never falls through to the next. `PUT /api/users/me/account` and `DELETE /api/users/me` read two: the session token for the account, and the device token for the user this device had while signed out (the device user).
+A request is identified in one of three ways, tried in this order. The first that is present decides alone, so a bad credential never falls through to the next. `PUT /api/users/me/account`, `DELETE /api/users/me` and the handover routes read two: the session token for the account, and the device token for the user this device is while signed out (the device user).
 
 1. **A session token,** as `Authorization: Bearer <token>`. A signed-in client sends it on every call. A token that is rejected is 401, never an anonymous request, so a signed-in request can't quietly act as another user.
 2. **A device token in `X-Device-Token`,** from a store app. The phone makes it, so the first request already carries one. The cookie is ignored, because a native HTTP client may keep a cookie store of its own, and no `Set-Cookie` is sent.
@@ -100,11 +104,35 @@ A request is identified in one of three ways, tried in this order. The first tha
 
 `PUT /api/users/me/account` adds the device user to the signed-in account. With no device user there is nothing to do, so it is safe to repeat, and a call that was cut short finishes on the next one. The client makes it after sign-in and on every load while signed in.
 
-- **The account has no user yet:** the device user becomes the account user and loses its device token.
+- **The device user has an account already,** because another of their devices signed in: this device's token then names nobody, and nothing else changes. That holds for the same account and for any other, so two accounts never merge.
+- **The account has no user yet:** the device user becomes the account user.
 - **The account already has a user:** the device user merges into it, in two steps.
   1. In each story where both are writers, the device user's participant leaves, as any leave does, and hands its last read passage on if it is further. This comes first because a user may have only one active participant in a story.
   2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own default name if it has one, each story keeps the name its participant has there, a block that would be a repeat or would point at itself is dropped, and the account user's suggestion consent, given or not, is the one that stays. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key. If either user is suspended, both are first suspended and taken out of every story.
+- **The device that signed in goes by its session,** and its token names nobody from then on. The device user's other devices go on as the account user, unless one of them has an unproven link. Then all of them stop, and so do their push addresses and unused handovers. See "Handovers".
 - **It gives up with 409 `stale_turn`** when other writes keep getting in first. The client tries once more.
+
+## Handovers
+
+A browser makes a secret that says who it is, and the app uses it to become the same user without an account.
+
+- **A link or a code can come from a stranger,** and "Open as Ben?" proves nothing, as anyone can take that name in a story of their own. So only an app-started link is trusted to reach an account or more stories.
+  - Its `challenge` is the hash of a secret that never left the app. A redeem needs that secret, and any other type is refused when one comes with it.
+  - A user with an unproven link keeps every device for as long as they gain nothing. When they sign in or merge, only the device that did it goes on.
+- **A device that stops takes two things with it:** every push address of its user, because nothing ties an address to a device, and the user's unused handovers, which would let it back in. The client saves its own push address again after a sign-in and a handover.
+- **What a redeem does depends on the app.**
+
+  | The app                                                 | App-started                                                 | Page-started or typed                       |
+  | ------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------- |
+  | is nobody, or has a user with no stories and no account | becomes the browser's user; the browser stays               | the same                                    |
+  | has stories or an account                               | the browser's user merges into the app's; the browser stays | the same, but the browser then names nobody |
+  | is the browser's user already                           | nothing changes                                             | nothing changes                             |
+
+- **Merging needs `mergeStories: true`,** or it answers 409 `handover_needs_merge`, because it can't be undone.
+- **Every secret that doesn't work answers 410 `handover_invalid`,** whether it is wrong, used, expired or made by someone suspended, so that a guess learns nothing.
+- **Someone with an account makes no handover:** 409 `handover_needs_sign_in`. They sign in to the app instead.
+- **The secret is in a body, never in a path or a `Location`,** so that no log holds it.
+- **The unsent passage is checked when it is added,** not here.
 
 ## Deleting data
 
@@ -113,6 +141,7 @@ A request is identified in one of three ways, tried in this order. The first tha
 - **Every story is left first,** as a suspension takes someone out, and one batch then empties each user. The batch writes nothing while the user is still a writer somewhere. The user row stays, with no name or sign-in, so that the turn order and the passages' places still hold.
 - **It answers 409 `stale_turn`** when stories are left to leave or one keeps moving. The same call again carries on, and the client repeats it.
 - **It answers 404 `not_found`** when no session token came and the device token names nobody. A merge may have moved what the device held to an account, so the client doesn't say that it is deleted. A lost answer followed by a repeat looks the same.
+- **It answers 401 `invalid_session_token`** when the device user has an account and the request has no session for it. Otherwise the sign-in service would keep the account, or two people would be erased. The client asks the person to sign in.
 - **A signed-in deletion also deletes the Clerk user,** after our data. It is named by the session, never by our row, so a repeat still reaches it. A failure there is 500 `internal_error`, and the call again tries it again. Without `CLERK_SECRET_KEY` the request is refused before anything changes.
 - **A deleted account stays deleted while its token still verifies.** A one-way hash of the Clerk user ID is kept, and `PUT /api/users/me/account` and any route that would make a user for it answer 401 `invalid_session_token`.
 - **A deleted user writes nothing.** The guarded writes test the mark in SQL, so a request that read the user before the deletion saves nothing.

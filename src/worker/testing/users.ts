@@ -1,6 +1,6 @@
 import { displayNameKey } from "../../shared/validation";
 import { hashBrowserToken } from "../http/cookies";
-import type { NewDisplayName } from "../db/typeSchemas";
+import type { MergeReason, NewDisplayName } from "../db/typeSchemas";
 import { findUserByBrowserTokenHash } from "../db/userRepo";
 import type { Browser } from "./browser";
 
@@ -46,3 +46,11 @@ export async function userIdOf(db: Env["DB"], browser: Browser): Promise<string>
 
   return user.id;
 }
+
+/** A merge because this device signed in. */
+export function signInOn(deviceTokenHash: string): MergeReason {
+  return { type: "sign_in", deviceTokenHash, now: 0 };
+}
+
+/** The same, of a device whose token the test gives to nobody. */
+export const SIGN_IN = signInOn("hash-of-the-device-that-signs-in");

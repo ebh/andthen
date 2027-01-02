@@ -53,6 +53,7 @@ export function pushSubscriptionRoutes(deps: PushSubscriptionDeps): Hono<{ Bindi
       auth: body.keys.auth,
       userId: me.id,
       createdAt: deps.now(),
+      allStoryEvents: body.allStoryEvents,
     });
 
     return c.body(null, 204);

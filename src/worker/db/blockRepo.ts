@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { blockRowSchema, type BlockRow } from "./rows";
+import { blockPairRowSchema, blockRowSchema, type BlockPairRow, type BlockRow } from "./rows";
 import type { Db } from "./storyRepo";
 import type { CreatedBlock, NewBlock } from "./typeSchemas";
 
@@ -61,14 +61,20 @@ export async function listBlocks(db: Db, userId: string): Promise<BlockRow[]> {
   return z.array(blockRowSchema).parse(result.results);
 }
 
-/** Whether `userId` blocks `blockedUserId`. */
-export async function blocksUser(db: Db, userId: string, blockedUserId: string): Promise<boolean> {
+/** The blocks that any of `userIds` holds on any of `blockedUserIds`. */
+export async function loadBlocksAmong(
+  db: Db,
+  userIds: readonly string[],
+  blockedUserIds: readonly string[],
+): Promise<BlockPairRow[]> {
   const result = await db
     .prepare(
-      "SELECT id, blocked_user_id AS blockedUserId FROM blocks WHERE user_id = ? AND blocked_user_id = ?",
+      `SELECT user_id AS userId, blocked_user_id AS blockedUserId FROM blocks
+       WHERE user_id IN (SELECT value FROM json_each(?))
+         AND blocked_user_id IN (SELECT value FROM json_each(?))`,
     )
-    .bind(userId, blockedUserId)
+    .bind(JSON.stringify(userIds), JSON.stringify(blockedUserIds))
     .all();
 
-  return z.array(blockRowSchema).parse(result.results).length > 0;
+  return z.array(blockPairRowSchema).parse(result.results);
 }

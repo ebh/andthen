@@ -55,6 +55,7 @@ export const LEGAL_DOCUMENTS = {
       { version: 13, effectiveOn: "2026-12-27" },
       { version: 14, effectiveOn: "2027-01-02" },
       { version: 15, effectiveOn: "2027-01-02" },
+      { version: 16, effectiveOn: "2027-01-02" },
     ],
   },
   "copyright-terms/equal-shares": {

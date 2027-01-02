@@ -233,20 +233,26 @@ const newAnonymousUserSchema = usersTableSchema
   .extend({ browserTokenHash: usersTableSchema.shape.browserTokenHash.unwrap() });
 export type NewAnonymousUser = z.infer<typeof newAnonymousUserSchema>;
 
-const newPushSubscriptionSchema = pushSubscriptionsTableSchema.pick({
-  endpoint: true,
-  p256dh: true,
-  auth: true,
-  userId: true,
-  createdAt: true,
-});
+const newPushSubscriptionSchema = pushSubscriptionsTableSchema
+  .pick({
+    endpoint: true,
+    p256dh: true,
+    auth: true,
+    userId: true,
+    createdAt: true,
+  })
+  /** Left out by a client that only knows turn notifications, and the stored value then stays. */
+  .extend({ allStoryEvents: z.boolean().optional() });
 export type NewPushSubscription = z.infer<typeof newPushSubscriptionSchema>;
 
-const newStoreAppPushTokenSchema = storeAppPushTokensTableSchema.pick({
-  token: true,
-  userId: true,
-  createdAt: true,
-});
+const newStoreAppPushTokenSchema = storeAppPushTokensTableSchema
+  .pick({
+    token: true,
+    userId: true,
+    createdAt: true,
+  })
+  /** Left out by a client that only knows turn notifications, and the stored value then stays. */
+  .extend({ allStoryEvents: z.boolean().optional() });
 export type NewStoreAppPushToken = z.infer<typeof newStoreAppPushTokenSchema>;
 
 const newBlockSchema = blocksTableSchema.pick({

@@ -37,13 +37,15 @@ export function createFakePushSender(): FakePushSender {
 
       return Promise.resolve(fake.outcomes.get(subscription.endpoint) ?? "delivered");
     },
-    sendToStoreApp: (appToken, message) => {
-      fake.sentToStoreApps.push({ appToken, message });
-      if (fake.throwing.has(appToken.token)) {
+    sendToStoreApps: (pushes) => {
+      fake.sentToStoreApps.push(...pushes);
+      if (pushes.some(({ appToken }) => fake.throwing.has(appToken.token))) {
         return Promise.reject(new Error("push exploded"));
       }
 
-      return Promise.resolve(fake.outcomes.get(appToken.token) ?? "delivered");
+      return Promise.resolve(
+        pushes.map(({ appToken }) => fake.outcomes.get(appToken.token) ?? "delivered"),
+      );
     },
   };
 

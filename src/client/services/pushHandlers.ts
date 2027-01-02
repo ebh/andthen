@@ -6,7 +6,7 @@ import { turnPushPayloadSchema } from "../../shared/api";
 export interface NotificationDisplay {
   showNotification(
     title: string,
-    options: { body: string; tag: string; data: { navigate: string } },
+    options: { body: string; tag: string; renotify: true; data: { navigate: string } },
   ): Promise<void>;
 }
 
@@ -22,7 +22,8 @@ const notificationDataSchema = z.object({ navigate: z.url() });
  * Shows the notification that a push message describes. A message that is not the "your turn"
  * payload shows nothing, so a stray or newer-shaped message never raises a blank notification.
  * The tag replaces an earlier notification for the same story, so a browser that also shows the
- * declarative payload itself ends up with one.
+ * declarative payload itself ends up with one. `renotify` makes the replacement alert again, so
+ * "Your turn" never takes the place of an unread notification silently.
  */
 export async function showPushedNotification(
   text: string | undefined,
@@ -34,7 +35,7 @@ export async function showPushedNotification(
   }
 
   const { title, body, tag, navigate } = payload.notification;
-  await display.showNotification(title, { body, tag, data: { navigate } });
+  await display.showNotification(title, { body, tag, renotify: true, data: { navigate } });
 }
 
 /**

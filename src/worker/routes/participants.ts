@@ -36,7 +36,7 @@ import {
   requireStory,
   storiesWithNameTaken,
 } from "../stories/storyRequest";
-import { notifyTurnHolder } from "../push/turnPush";
+import { queueStoryEvent } from "../push/turnPush";
 import { requireNotSuspended } from "../stories/suspension";
 import { turnToJoin } from "../stories/turnToJoin";
 import type { MeDeps } from "../http/me";
@@ -119,11 +119,13 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     }
 
     notifyRoom(c, storyId, joinedState);
-    notifyTurnHolder(c, deps.pushSender, {
+    queueStoryEvent(c, {
       storyId,
       loaded,
       saved: joinedState,
-      requesterUserId: me.id,
+      actorUserId: me.id,
+      arrival: { position: participant.position, userId: me.id, name: displayName.displayName },
+      happened: { kind: "joined" },
       now,
     });
 
@@ -191,11 +193,14 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     }
 
     notifyRoom(c, storyId, next);
-    notifyTurnHolder(c, deps.pushSender, {
+    queueStoryEvent(c, {
       storyId,
       loaded,
       saved: next,
-      requesterUserId: me.userId,
+      actorUserId: me.userId,
+      arrival: { position: loaded.nextPosition, userId: me.userId, name: me.displayName },
+      // No "joined": or leaving and rejoining could be repeated to fill everyone's lock screen.
+      happened: { kind: "turnMoved" },
       now,
     });
 

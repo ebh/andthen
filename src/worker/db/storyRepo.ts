@@ -15,6 +15,7 @@ import {
   myStoryRowSchema,
   nameInStoryRowSchema,
   openingRowSchema,
+  storyOpeningRowSchema,
   lastPassageRowSchema,
   participantRowSchema,
   passageRowSchema,
@@ -548,6 +549,28 @@ export async function loadStoryOutline(db: Db, storyId: string): Promise<StoryOu
   }
 
   return { loaded, opening, lastPassage };
+}
+
+/** The first passage of each of the stories, by story ID. */
+export async function loadOpenings(
+  db: Db,
+  storyIds: readonly string[],
+): Promise<Map<string, OpeningRow>> {
+  const result = await db
+    .prepare(
+      `SELECT story_id AS storyId, author_id AS authorId, ${readerText("passages")} AS text,
+         ${isRemoved("passages")} AS removed
+       FROM passages WHERE seq = 1 AND story_id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify(storyIds))
+    .all();
+
+  return new Map(
+    z
+      .array(storyOpeningRowSchema)
+      .parse(result.results)
+      .map(({ storyId, ...opening }) => [storyId, opening]),
+  );
 }
 
 function selectNewestPassage(db: Db, storyId: string): D1PreparedStatement {

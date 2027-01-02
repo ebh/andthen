@@ -66,9 +66,9 @@ The app sounds like a quiet host: warm, plain and brief. It says what is happeni
 
 ### Notifications
 
-The title names the moment in two or three words. The body quotes the story, so the person knows which one. It is empty only when the person has blocked the author it would quote. Leave out the app's name, which the system already shows, and any call to act.
+The title names the moment in two or three words, or a writer and what they did. The body quotes the story, so the person knows which one, except where it says only that they can start. It quotes nothing when the person has blocked the author it would quote. Leave out the app's name, which the system already shows, and any call to act.
 
-- **Do**, as sent today: title "Your turn", body the start of the story's opening, cut at a word when it runs past 60 characters, such as "The lighthouse keeper had not seen a ship in forty years, so…".
+- **Do**, as sent today: title "Your turn", body the start of the passage just added, or of the opening when nothing was added, cut at a word when it runs past 60 characters, such as "The lighthouse keeper had not seen a ship in forty years, so…".
 - **Don't**: "It’s your turn to write! Tap to add your passage to And then."
 
 ### Store listings

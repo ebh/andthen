@@ -13,6 +13,7 @@ import {
 } from "./http/http";
 import { newStoryId } from "./ids";
 import { selectPushSender } from "./push/push";
+import { sendQueuedPushes } from "./push/turnPush";
 import { selectClerkUserDeleter } from "./http/clerkUsers";
 import { selectSessionVerifier } from "./http/sessionToken";
 import { blockRoutes } from "./routes/blocks";
@@ -52,6 +53,7 @@ export function createApp(
     requireApiLevel(deps.minApiLevel ?? MIN_API_LEVEL),
     guardMutation,
     limitBody,
+    sendQueuedPushes(deps.pushSender),
   );
 
   app.get("/api/health", async (c) => {

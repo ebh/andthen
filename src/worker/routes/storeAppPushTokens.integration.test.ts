@@ -67,7 +67,7 @@ describe("store app push token routes", () => {
   }
 
   describe("PUT /api/store-app-push-tokens/:storeAppPushTokenId", () => {
-    it("saves the token for the caller, keeps the first save time and answers 204", async () => {
+    it("saves the token for the caller, keeps the last save time and answers 204", async () => {
       const { browser, hash } = await browserWithCookie();
 
       const response = await putStoreAppPushToken(browser, { token: TOKEN });
@@ -83,7 +83,7 @@ describe("store app push token routes", () => {
       )
         .bind(TOKEN)
         .all();
-      expect(stored.results).toEqual([{ created_at: T0 }]);
+      expect(stored.results).toEqual([{ created_at: T0 + 5000 }]);
     });
 
     it("moves a token to the user that saves it last", async () => {
@@ -96,6 +96,22 @@ describe("store app push token routes", () => {
 
       expect(await storedFor(firstHash)).toEqual([]);
       expect(await storedFor(secondHash)).toEqual([{ token }]);
+    });
+
+    it("takes all story events, and keeps it through an old app's PUT", async () => {
+      const browser = newBrowser();
+      await createStory(browser, newDisplayName());
+      const token = "ExponentPushToken[allEvents0000000000000]";
+
+      await putStoreAppPushToken(browser, { token, allStoryEvents: true });
+      await putStoreAppPushToken(browser, { token });
+
+      const stored = await testEnv.env.DB.prepare(
+        "SELECT all_story_events FROM store_app_push_tokens WHERE token = ?",
+      )
+        .bind(token)
+        .all();
+      expect(stored.results).toEqual([{ all_story_events: 1 }]);
     });
 
     it("saves for the account user a session token names, with no cookie", async () => {

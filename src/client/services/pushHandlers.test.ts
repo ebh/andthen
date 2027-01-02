@@ -16,7 +16,7 @@ const payload = {
 };
 
 describe("showPushedNotification", () => {
-  it("shows the payload's title, body and tag, and keeps the address for the tap", async () => {
+  it("shows the payload's title, body and tag, alerting again, and keeps the address for the tap", async () => {
     const showNotification = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
 
     await showPushedNotification(JSON.stringify(payload), { showNotification });
@@ -24,12 +24,18 @@ describe("showPushedNotification", () => {
     expect(showNotification).toHaveBeenCalledExactlyOnceWith("Your turn", {
       body: "Once upon a time",
       tag: "turn-abc12",
+      renotify: true,
       data: { navigate: STORY },
     });
   });
 
   it.each([
     ["no data", undefined],
+    // `renotify` throws without a tag, so this one is never shown.
+    [
+      "a payload with an empty tag",
+      JSON.stringify({ ...payload, notification: { ...payload.notification, tag: "" } }),
+    ],
     ["text that is not JSON", "not json"],
     ["JSON of another shape", JSON.stringify({ hello: "world" })],
     [
@@ -80,6 +86,11 @@ describe("openNotifiedStory", () => {
     ["an address on another site", { navigate: "https://evil.example/abc12" }],
     ["no address", {}],
     ["no data", undefined],
+    // `renotify` throws without a tag, so this one is never shown.
+    [
+      "a payload with an empty tag",
+      JSON.stringify({ ...payload, notification: { ...payload.notification, tag: "" } }),
+    ],
   ])("does nothing for %s", async (_name, data) => {
     const onStory = tab(STORY);
     const openTab = vi.fn<(url: string) => Promise<void>>().mockResolvedValue(undefined);

@@ -350,7 +350,6 @@ AI_REMOTE=1 pnpm dev
 - **Someone with a story's link can fill its live sockets for people who are not in it,** from several addresses. Writers are not affected, and the others see changes only when they load the page again. Each upgrade also counts towards the Worker's daily request allowance, as any request does.
 - **The suggestion limit is per participant.** Someone who clears cookies and joins again gets a fresh allowance ([#167](https://github.com/ebh/andthen/issues/167)).
 - **Nothing limits the report emails for passages.** A participant can report every passage of a story once, and each new report is an email.
-- **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.
 - **A report of a suggestion can carry made-up text,** because suggestions aren't stored. `SUGGESTION_REPORT_LIMIT` caps one user in one story, so someone who joins many stories, or clears cookies and joins again, can send more.
 - **A suspended anonymous user can come back** by clearing cookies or reinstalling the app, which makes them a new user.
 - **A suspended user can delete everything and come back,** with or without an account. Deleting clears the suspension with the rest, and nothing ties a later sign-up to it.
@@ -377,6 +376,7 @@ AI_REMOTE=1 pnpm dev
 - **A session lasts at most 7 days,** however active the user is. A longer one needs a paid Clerk plan.
 - **Hiding your email from Apple makes a separate account.** Clerk joins sign-ins by email address, and Apple's "Hide My Email" gives another one.
 - **An Apple Account with no email address probably can't sign in,** because both Clerk instances require one.
+- **In a large story, the writers furthest from their turn can miss a notification** in a browser, because one request posts to `MAX_BROWSER_PUSHES_PER_REQUEST` browsers at most. A suspension or a deletion that leaves many stories can likewise miss a new holder's second or third browser.
 - **A push can be lost without the app knowing.** A push service that fails or refuses a message is logged and not retried.
 - **"Update now" can switch notifications off.** With no waiting build to hand over to, it removes the service worker, and the browser's push subscription goes with it.
 - **After a deploy, a tab with no service worker can go blank,** such as one in a private window, because the old build's files are gone. A reload fixes it.

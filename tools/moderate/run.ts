@@ -23,7 +23,7 @@ interface Target {
 }
 
 // A suspension answers 409 while some of the user's stories are left, and each try leaves more.
-const TRIES_WHILE_UNFINISHED = 10;
+const TRIES_WHILE_UNFINISHED = 17;
 
 /** A failure the person can act on, as the message says. */
 class ModerateError extends Error {}

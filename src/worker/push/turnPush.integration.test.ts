@@ -1,10 +1,16 @@
+import { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { currentVersion } from "../../shared/legalDocuments";
+import { onLeave } from "../../shared/turnOrder";
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import { createApp } from "../app";
+import { SUSPENSION_LEAVES_PER_REQUEST } from "../config";
 import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../db/pushRepo";
+import { loadStory } from "../db/storyRepo";
 import type { PushSender } from "./push";
+import { queueStoryEvent, sendQueuedPushes } from "./turnPush";
 import { selectSessionVerifier } from "../http/sessionToken";
 import { fakeProvider } from "../suggestions/fake";
 import {
@@ -18,10 +24,12 @@ import {
   type Clock,
   nameInTest,
   fakeContentFilter,
+  COPYRIGHT_TERMS_VERSION,
 } from "../testing/browser";
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { putPushSubscription } from "../testing/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
+import { createModerator } from "../testing/moderator";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { userIdOf } from "../testing/users";
 
@@ -30,6 +38,8 @@ const OPENING_EXCERPT = "Once upon a time, in a village by the sea, a lantern we
 const P256DH = "B".repeat(87);
 const AUTH = "a".repeat(22);
 
+// What `contribute` writes.
+const PASSAGE = "And then it lit again.";
 const endpointOf = (name: string) => `https://fcm.googleapis.com/send/${name}`;
 
 describe("pushing the turn", () => {
@@ -133,7 +143,7 @@ describe("pushing the turn", () => {
             web_push: 8030,
             notification: {
               title: "Your turn",
-              body: "Once upon a time, in a village by the sea, a lantern went…",
+              body: PASSAGE,
               navigate: `${origin}/${storyId}`,
               tag: `turn-${storyId}`,
             },
@@ -170,25 +180,22 @@ describe("pushing the turn", () => {
       expect(sentToStoreApps()).toEqual([token]);
     });
 
-    // Pins that only the holder's own block of the opening's author silences the quote: other
-    // blocks leave it in, and a holder who blocks the author gets a push that quotes none of it.
-    // Without it a blocked author's words would reach the holder's lock screen.
-    it("quotes the opening unless the holder blocks its author", async () => {
+    // Pins that only the holder's own block of the passage's author silences the quote. Without it
+    // a blocked author's words would reach the holder's lock screen.
+    it("quotes the passage unless the holder blocks its author", async () => {
       const { ana, ben, cy, storyId } = await threeWriters();
-      // Ben blocks the author, and Cy blocks someone else; neither is the holder with a block.
-      await block(ben, await userIdOf(env.DB, ana));
-      await block(cy, await userIdOf(env.DB, ben));
+      // Cy, who is pushed next, blocks Ana, who hasn't written it.
+      await block(cy, await userIdOf(env.DB, ana));
 
       await contribute(ben, storyId);
       await settle(ben);
-      expect(sender.sent[0]?.message.data.notification.body).toBe(OPENING_EXCERPT);
+      expect(sender.sent[0]?.message.data.notification.body).toBe(PASSAGE);
 
+      await block(ana, await userIdOf(env.DB, cy));
+      sender.sent.length = 0;
       await contribute(cy, storyId);
       await settle(cy);
-      sender.sent.length = 0;
-      await contribute(ana, storyId);
-      await settle(ana);
-      // Ben holds after Ana's turn, and blocks the opening's author.
+      // Ana holds after Cy's turn, and blocks him.
       expect(sender.sent).toHaveLength(1);
       expect(sender.sent[0]?.message.data.notification).toEqual({
         title: "Your turn",
@@ -196,6 +203,164 @@ describe("pushing the turn", () => {
         navigate: `http://localhost/${storyId}`,
         tag: `turn-${storyId}`,
       });
+    });
+
+    it("quotes the opening to a holder the turn reaches with nothing new written", async () => {
+      const { ana, storyId } = await threeWriters();
+
+      await ana.post(`/api/stories/${storyId}/skip`, { turnVersion: await version(ana, storyId) });
+      await settle(ana);
+
+      expect(sender.sent.map(({ message }) => message.data.notification.body)).toEqual([
+        OPENING_EXCERPT,
+      ]);
+    });
+  });
+
+  const shown = () =>
+    sender.sent.map(({ subscription, message }) => [
+      subscription.endpoint,
+      message.data.notification.title,
+      message.data.notification.body,
+    ]);
+
+  describe("for devices that asked for all story events", () => {
+    it("tells each of the others of a passage once, and leaves the holder's as it was", async () => {
+      const { ana, ben, cy, storyId, endpoints } = await threeWriters();
+      await subscribe(ana, "ana", true);
+      await subscribe(ben, "ben", true);
+      await subscribe(cy, "cy", true);
+      // Ana's other browser has only her turn.
+      await subscribe(ana, "ana-turns-only");
+
+      await contribute(ben, storyId);
+      await settle(ben);
+
+      expect(shown()).toEqual([
+        [endpoints.cy, "Your turn", PASSAGE],
+        [
+          endpoints.ana,
+          `${String(ben.displayName)} wrote`,
+          `“${PASSAGE}” It’s ${String(cy.displayName)}’s turn. You’re next, unless someone joins first.`,
+        ],
+      ]);
+    });
+
+    it("tells everyone but the holder and the joiner of a join, and nobody of a rejoin", async () => {
+      const { ana, ben, cy, storyId, endpoints } = await threeWriters();
+      await subscribe(ana, "ana", true);
+      await subscribe(ben, "ben", true);
+      await subscribe(cy, "cy", true);
+      const dee = newBrowser();
+
+      await joinStory(dee, storyId, nameInTest("Dee"));
+      await settle(dee);
+      expect(shown()).toEqual([
+        [endpoints.cy, `${String(dee.displayName)} joined`, OPENING_EXCERPT],
+        [endpoints.ana, `${String(dee.displayName)} joined`, OPENING_EXCERPT],
+      ]);
+
+      await cy.post(`/api/stories/${storyId}/leave`, {});
+      await settle(cy);
+      sender.sent.length = 0;
+      await cy.post(`/api/stories/${storyId}/rejoin`, {});
+      await settle(cy);
+
+      // Or leaving and rejoining could be repeated to fill everyone's lock screen.
+      expect(sentTo()).toEqual([]);
+    });
+
+    it("still tells the writer whom time handed the turn, when a rejoin saves it", async () => {
+      const { ben, storyId, endpoints } = await threeWriters();
+      const dee = newBrowser();
+      await joinStory(dee, storyId, nameInTest("Dee"));
+      await dee.post(`/api/stories/${storyId}/leave`, {});
+      await settle(dee);
+      sender.sent.length = 0;
+
+      // Ben's time is up, so the turn is Cy's.
+      clock.now = T0 + TURN_WINDOW_MS + 1;
+      await dee.post(`/api/stories/${storyId}/rejoin`, {});
+      await settle(ben, dee);
+
+      expect(sentTo()).toEqual([endpoints.cy]);
+    });
+
+    // The same tag would replace a "Your turn" that may not even have been delivered.
+    it("sends the turn holder nothing of a join", async () => {
+      const { ben, cy, storyId, endpoints } = await threeWriters();
+      await subscribe(ben, "ben", true);
+      await registerApp(ben, "ben", true);
+      const dee = newBrowser();
+
+      await joinStory(dee, storyId, nameInTest("Dee"));
+      await settle(dee, cy);
+
+      expect(sentTo()).not.toContain(endpoints.ben);
+      expect(sender.sentToStoreApps).toEqual([]);
+    });
+
+    it("sends one event for a join that came with a passage: the passage", async () => {
+      setUp();
+      const [ana, dee] = [newBrowser(), newBrowser()];
+      const storyId = await createStory(ana, nameInTest("Ana"), OPENING);
+      const endpoint = await subscribe(ana, "ana", true);
+      await dee.steps.acceptTerms();
+
+      const response = await dee.post(`/api/stories/${storyId}/passages`, {
+        text: PASSAGE,
+        turnVersion: 0,
+        startsParagraph: false,
+        requestId: crypto.randomUUID(),
+        lastPassageId: (await readStory(ana, storyId)).passages.at(-1)?.id,
+        join: {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          termsOfServiceVersion: currentVersion("terms-of-service").version,
+          displayName: nameInTest("Dee"),
+        },
+      });
+      await settle(ana, dee);
+
+      expect(response.status).toBe(201);
+      expect(shown()).toEqual([[endpoint, "Your turn", PASSAGE]]);
+    });
+  });
+
+  // A suspension can stop with stale_turn after it has taken someone out of stories.
+  describe("when a request fails after a write", () => {
+    it("still sends what was written, quoting nobody the write says not to", async () => {
+      const { ana, ben, cy, storyId, endpoints } = await threeWriters();
+      const loaded = await loadStory(testEnv.env.DB, storyId);
+      if (loaded === null) {
+        throw new Error("Expected the story");
+      }
+      const anaId = await userIdOf(testEnv.env.DB, ana);
+      const failing = new Hono<{ Bindings: Env }>();
+      failing.onError((_error, c) => c.body(null, 500));
+      failing.use(sendQueuedPushes(() => sender));
+      failing.post("/", (c) => {
+        queueStoryEvent(c, {
+          storyId,
+          loaded,
+          saved: onLeave(loaded.state, 1, T0),
+          actorUserId: null,
+          happened: { kind: "turnMoved" },
+          now: T0,
+          unquotedAuthorIds: [anaId],
+        });
+        throw new Error("after the write");
+      });
+      const background: Promise<unknown>[] = [];
+
+      const response = await failing.request("/", { method: "POST" }, env, {
+        waitUntil: (work) => background.push(work),
+        passThroughOnException: () => undefined,
+        props: {},
+      });
+      await Promise.all([...background, ...ben.backgroundWork, ...cy.backgroundWork]);
+
+      expect(response.status).toBe(500);
+      expect(shown()).toEqual([[endpoints.cy, "Your turn", ""]]);
     });
   });
 
@@ -252,6 +417,31 @@ describe("pushing the turn", () => {
       await settle(ben);
       expect(sentTo()).toEqual([endpoints.cy]);
     });
+  });
+
+  describe("when one request takes a holder out of many stories", () => {
+    // The browsers one request pushes to are fewer than it could leave stories, unless both match.
+    it("reaches every new holder's newest browser", async () => {
+      setUp();
+      const ben = newBrowser();
+      const newest: string[] = [];
+      for (let index = 0; index < SUSPENSION_LEAVES_PER_REQUEST; index += 1) {
+        const [ana, cy] = [newBrowser(), newBrowser()];
+        const storyId = await createStory(ana, nameInTest("Ana"), OPENING);
+        await joinStory(ben, storyId, nameInTest("Ben"));
+        await joinStory(cy, storyId, nameInTest("Cy"));
+        clock.now += 1;
+        await subscribe(cy, `many-old${String(index)}`);
+        clock.now += 1;
+        newest.push(await subscribe(cy, `many-new${String(index)}`));
+      }
+      const owner = createModerator(app, env);
+
+      await owner.post(`/api/users/${await userIdOf(env.DB, ben)}/suspend`, {});
+      await settle(owner);
+
+      expect(sentTo().toSorted()).toEqual(newest.toSorted());
+    }, 30_000);
   });
 
   describe("when the push service or the setup fails", () => {
@@ -324,7 +514,7 @@ describe("pushing the turn", () => {
       expect(response.status).toBe(201);
       expect(sentTo()).toEqual([endpoints.cy]);
       expect(sentToStoreApps().toSorted()).toEqual([throwing, other].toSorted());
-      expect(error).toHaveBeenCalledWith("Push to one installed app failed", expect.any(Error));
+      expect(error).toHaveBeenCalledWith("Push to installed apps failed", expect.any(Error));
     });
 
     it("still answers the request, logs, and sends the rest when one send rejects", async () => {
@@ -422,9 +612,13 @@ async function contribute(browser: Browser, storyId: string): Promise<Response> 
   });
 }
 
-async function registerApp(browser: Browser, name: string): Promise<string> {
+async function registerApp(
+  browser: Browser,
+  name: string,
+  allStoryEvents?: boolean,
+): Promise<string> {
   const token = `ExponentPushToken[${name}]`;
-  const response = await putStoreAppPushToken(browser, { token });
+  const response = await putStoreAppPushToken(browser, { token, allStoryEvents });
   expect(response.status).toBe(204);
 
   return token;
@@ -435,11 +629,16 @@ async function block(browser: Browser, blockedUserId: string): Promise<void> {
   expect(response.status).toBe(201);
 }
 
-async function subscribe(browser: Browser, name: string): Promise<string> {
+async function subscribe(
+  browser: Browser,
+  name: string,
+  allStoryEvents?: boolean,
+): Promise<string> {
   const endpoint = endpointOf(name);
   const response = await putPushSubscription(browser, {
     endpoint,
     keys: { p256dh: P256DH, auth: AUTH },
+    allStoryEvents,
   });
   expect(response.status).toBe(204);
 

@@ -28,8 +28,17 @@ export interface PushMessage {
 export interface PushSender {
   /** Never throws: a failure is logged and answered as `failed`. */
   send: (subscription: PushSubscriptionRow, message: PushMessage) => Promise<PushOutcome>;
-  /** Pushes to an installed app through Expo's push service. Never throws, like `send`. */
-  sendToStoreApp: (token: StoreAppPushTokenRow, message: PushMessage) => Promise<PushOutcome>;
+  /**
+   * Pushes to installed apps through Expo's push service, in as few requests as it takes. The
+   * answers are in the order of `pushes`. Never throws, like `send`.
+   */
+  sendToStoreApps: (pushes: readonly StoreAppPush[]) => Promise<PushOutcome[]>;
+}
+
+/** One message for one installed app. */
+export interface StoreAppPush {
+  appToken: StoreAppPushTokenRow;
+  message: PushMessage;
 }
 
 export interface WebPushSenderOptions {
@@ -42,6 +51,18 @@ export interface AppPushSenderOptions {
 }
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+
+/** The most messages Expo's push service takes in one request. */
+export const EXPO_MESSAGES_PER_REQUEST = 100;
+
+/**
+ * Expo refuses a whole request that holds tokens of more than one Expo project, so a token of
+ * another project, which anyone can register, would silence everyone it is sent with. Such a
+ * request is sent again project by project, the largest first, this many at most. Each is an
+ * external call, of which a Free plan request makes 50, and browsers take
+ * MAX_BROWSER_PUSHES_PER_REQUEST of those.
+ */
+export const EXPO_PROJECTS_PER_REQUEST = 30;
 
 const senders = new WeakMap<object, PushSender>();
 
@@ -76,7 +97,7 @@ export function selectPushSender(env: object): PushSender {
 
       return browserSender.send(subscription, message);
     },
-    sendToStoreApp: app.sendToStoreApp,
+    sendToStoreApps: app.sendToStoreApps,
   };
   senders.set(env, sender);
 
@@ -104,6 +125,8 @@ export function createWebPushSender({
           vapid,
         );
         const response = await post(subscription.endpoint, request);
+        // An unread answer holds one of the few connections a Worker has open at once.
+        await response.body?.cancel();
 
         return outcomeOf(response, subscription.endpoint);
       } catch (error) {
@@ -114,67 +137,133 @@ export function createWebPushSender({
   };
 }
 
-// What Expo answers for one message: accepted, or an error whose `details.error` says why.
+// Expo answers one ticket for each message, in order. Each is read by itself, so that one that
+// can't be read fails only its own message.
+const expoAnswerSchema = z.object({ data: z.array(z.unknown()) });
+
+// A request refused whole. For mixed projects, `details` maps each one to its tokens.
+const expoMixedProjectsSchema = z.object({
+  errors: z.tuple([
+    z.object({
+      code: z.literal("PUSH_TOO_MANY_EXPERIENCE_IDS"),
+      details: z.record(z.string(), z.array(z.string())),
+    }),
+  ]),
+});
+
+// Accepted, or an error whose `details.error` says why.
 const expoTicketSchema = z.object({
-  data: z.object({
-    status: z.enum(["ok", "error"]),
-    details: z.object({ error: z.string().optional() }).optional(),
-  }),
+  status: z.enum(["ok", "error"]),
+  details: z.object({ error: z.string().optional() }).optional(),
 });
 
 /**
- * Posts each message to Expo's push service, which hands it to Apple. `delivered` means Expo
- * accepted it, not that the phone has it: Expo reports Apple's answer later, in a receipt that is
+ * Posts messages to Expo's push service, which hands them to Apple. `delivered` means Expo
+ * accepted one, not that the phone has it: Expo reports Apple's answer later, in a receipt that is
  * not read here. `DeviceNotRegistered` means the app was removed, so the token is `gone`.
  */
 export function createStoreAppPushSender({
   fetch: post,
-}: AppPushSenderOptions): Pick<PushSender, "sendToStoreApp"> {
-  return {
-    sendToStoreApp: async (appToken, message) => {
-      try {
-        const { title, body } = message.data.notification;
-        const response = await post(EXPO_PUSH_URL, {
-          method: "POST",
-          headers: { Accept: "application/json", "Content-Type": "application/json" },
-          body: JSON.stringify({
-            to: appToken.token,
-            title,
-            body,
-            data: { storyId: message.storyId },
-            collapseId: message.topic,
-            ttl: message.ttlSeconds,
-            priority: "high",
-            sound: "default",
-          }),
-        });
-        if (!response.ok) {
-          console.error(`Push to Expo answered ${String(response.status)}`);
-          return "failed";
-        }
-
-        const ticket = expoTicketSchema.safeParse(await response.json());
-        if (!ticket.success) {
-          console.error("Push to Expo answered with an unreadable ticket");
-          return "failed";
-        }
-        if (ticket.data.data.status === "ok") {
-          return "delivered";
-        }
-        if (ticket.data.data.details?.error === "DeviceNotRegistered") {
-          return "gone";
-        }
-
-        console.error(
-          `Push to Expo was refused: ${ticket.data.data.details?.error ?? "no reason"}`,
-        );
-        return "failed";
-      } catch (error) {
-        console.error("Push to Expo threw", error);
-        return "failed";
+}: AppPushSenderOptions): Pick<PushSender, "sendToStoreApps"> {
+  const sendOneRequest = async (
+    pushes: readonly StoreAppPush[],
+    mayBeSplit: boolean,
+  ): Promise<PushOutcome[]> => {
+    const allFailed = () => pushes.map((): PushOutcome => "failed");
+    try {
+      const response = await post(EXPO_PUSH_URL, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(pushes.map(expoMessage)),
+      });
+      if (!response.ok) {
+        console.error(`Push to Expo answered ${String(response.status)}`);
+        const refusal = expoMixedProjectsSchema.safeParse(await response.json());
+        return mayBeSplit && refusal.success
+          ? await sendByProject(pushes, Object.values(refusal.data.errors[0].details))
+          : allFailed();
       }
+
+      const answer = expoAnswerSchema.safeParse(await response.json());
+      // Without one ticket for each message, no ticket can be matched to its app.
+      if (!answer.success || answer.data.data.length !== pushes.length) {
+        console.error("Push to Expo answered with unreadable tickets");
+        return allFailed();
+      }
+
+      return answer.data.data.map(outcomeOfTicket);
+    } catch (error) {
+      console.error("Push to Expo threw", error);
+      return allFailed();
+    }
+  };
+
+  const sendByProject = async (
+    pushes: readonly StoreAppPush[],
+    projects: readonly string[][],
+  ): Promise<PushOutcome[]> => {
+    const answered = await Promise.all(
+      projects
+        .toSorted((a, b) => b.length - a.length)
+        .slice(0, EXPO_PROJECTS_PER_REQUEST)
+        .map(async (tokens) => {
+          const ofProject = pushes.filter(({ appToken }) => tokens.includes(appToken.token));
+          const outcomes = await sendOneRequest(ofProject, false);
+
+          return ofProject.map((push, index) => [push, outcomes[index] ?? "failed"] as const);
+        }),
+    );
+    const outcomeOfPush = new Map(answered.flat());
+
+    return pushes.map((push) => outcomeOfPush.get(push) ?? "failed");
+  };
+
+  return {
+    sendToStoreApps: async (pushes) => {
+      const requests = Math.ceil(pushes.length / EXPO_MESSAGES_PER_REQUEST);
+      const outcomes = await Promise.all(
+        Array.from({ length: requests }, (_, request) => {
+          const start = request * EXPO_MESSAGES_PER_REQUEST;
+
+          return sendOneRequest(pushes.slice(start, start + EXPO_MESSAGES_PER_REQUEST), true);
+        }),
+      );
+
+      return outcomes.flat();
     },
   };
+}
+
+function expoMessage({ appToken, message }: StoreAppPush) {
+  const { title, body } = message.data.notification;
+
+  return {
+    to: appToken.token,
+    title,
+    body,
+    data: { storyId: message.storyId },
+    collapseId: message.topic,
+    ttl: message.ttlSeconds,
+    priority: "high",
+    sound: "default",
+  };
+}
+
+function outcomeOfTicket(value: unknown): PushOutcome {
+  const ticket = expoTicketSchema.safeParse(value);
+  if (!ticket.success) {
+    console.error("Push to Expo answered with an unreadable ticket");
+    return "failed";
+  }
+  if (ticket.data.status === "ok") {
+    return "delivered";
+  }
+  if (ticket.data.details?.error === "DeviceNotRegistered") {
+    return "gone";
+  }
+
+  console.error(`Push to Expo was refused: ${ticket.data.details?.error ?? "no reason"}`);
+  return "failed";
 }
 
 function outcomeOf(response: Response, endpoint: string): PushOutcome {

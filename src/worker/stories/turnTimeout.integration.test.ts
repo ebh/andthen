@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { Db } from "../db/storyRepo";
-import { passTimedOutTurn } from "./turnTimeout";
+import { bringsAlarmForward, passTimedOutTurn } from "./turnTimeout";
 import {
   createBrowser,
   createStory,
@@ -24,6 +24,19 @@ const ORIGIN = "https://app.example.test";
 const P256DH = "B".repeat(87);
 const AUTH = "a".repeat(22);
 const LAPSED = T0 + TURN_WINDOW_MS + 1000;
+
+describe("bringsAlarmForward", () => {
+  it.each([
+    ["no alarm is set", null, 50, true],
+    ["the time is sooner than the alarm", 60, 50, true],
+    ["the time is later than the alarm", 40, 50, false],
+    ["the time is the alarm's", 50, 50, false],
+    ["there is no time and an alarm is set", 40, null, false],
+    ["there is neither", null, null, false],
+  ])("when %s", (_case, alarm, deadline, expected) => {
+    expect(bringsAlarmForward(alarm, deadline)).toBe(expected);
+  });
+});
 
 describe("passTimedOutTurn", () => {
   let testEnv: TestEnv;
@@ -71,8 +84,8 @@ describe("passTimedOutTurn", () => {
 
     const after = await readStory(cy, storyId);
     expect(outcome).toEqual({
-      newTurnVersion: before.version + 1,
-      nextDeadline: T0 + 2 * TURN_WINDOW_MS,
+      saved: true,
+      turn: { version: before.version + 1, deadline: T0 + 2 * TURN_WINDOW_MS },
     });
     expect(after.turn.holderId).toBe(after.me);
     expect(after.turn.version).toBe(before.version + 1);
@@ -103,7 +116,10 @@ describe("passTimedOutTurn", () => {
 
     const outcome = await fire(storyId, sender, LAPSED + 1000);
 
-    expect(outcome).toEqual({ newTurnVersion: null, nextDeadline: T0 + 2 * TURN_WINDOW_MS });
+    expect(outcome).toEqual({
+      saved: false,
+      turn: { version: 3, deadline: T0 + 2 * TURN_WINDOW_MS },
+    });
     expect(sender.sent).toEqual([]);
   });
 
@@ -114,7 +130,10 @@ describe("passTimedOutTurn", () => {
 
     const outcome = await fire(storyId, sender, T0 + TURN_WINDOW_MS - 1);
 
-    expect(outcome).toEqual({ newTurnVersion: null, nextDeadline: T0 + TURN_WINDOW_MS });
+    expect(outcome).toEqual({
+      saved: false,
+      turn: { version: before, deadline: T0 + TURN_WINDOW_MS },
+    });
     expect((await readStory(cy, storyId)).turn.version).toBe(before);
     expect(sender.sent).toEqual([]);
   });
@@ -125,13 +144,10 @@ describe("passTimedOutTurn", () => {
     const sender = createFakePushSender();
 
     expect(await fire(storyId, sender, LAPSED)).toEqual({
-      newTurnVersion: null,
-      nextDeadline: null,
+      saved: false,
+      turn: { version: 0, deadline: null },
     });
-    expect(await fire("nosuchstory", sender, LAPSED)).toEqual({
-      newTurnVersion: null,
-      nextDeadline: null,
-    });
+    expect(await fire("nosuchstory", sender, LAPSED)).toEqual({ saved: false, turn: null });
     expect((await readStory(solo, storyId)).turn.holderId).toBeNull();
     expect(sender.sent).toEqual([]);
   });
@@ -164,7 +180,10 @@ describe("passTimedOutTurn", () => {
     const outcome = await fire(storyId, sender, LAPSED, racing);
 
     // Ben's contribution handed the turn to Cy at T0, a fresh window from then.
-    expect(outcome).toEqual({ newTurnVersion: null, nextDeadline: T0 + TURN_WINDOW_MS });
+    expect(outcome).toEqual({
+      saved: false,
+      turn: { version: 3, deadline: T0 + TURN_WINDOW_MS },
+    });
     expect(sender.sent).toEqual([]);
   });
 
@@ -173,7 +192,7 @@ describe("passTimedOutTurn", () => {
 
     const outcome = await fire(storyId, sender, LAPSED);
 
-    expect(outcome.newTurnVersion).not.toBeNull();
+    expect(outcome.saved).toBe(true);
     expect(sender.sent).toEqual([]);
   });
 
@@ -186,8 +205,8 @@ describe("passTimedOutTurn", () => {
     const outcome = await fire(storyId, sender, T0 + 2 * TURN_WINDOW_MS + 1000);
 
     expect(outcome).toEqual({
-      newTurnVersion: before + 2,
-      nextDeadline: T0 + 3 * TURN_WINDOW_MS,
+      saved: true,
+      turn: { version: before + 2, deadline: T0 + 3 * TURN_WINDOW_MS },
     });
     expect(sender.sent).toEqual([]);
   });

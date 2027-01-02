@@ -330,7 +330,67 @@ describe("StoryRoom in workerd", () => {
       expect(versions).toEqual([turnVersion, turnVersion, turnVersion + 1]);
     }, 15_000);
 
-    it("does not fire after a notification without a deadline", async () => {
+    // Two notifications can carry one turn version, and the sooner time has to win either way round.
+    it.each([
+      ["before", [50, 60_000]],
+      ["after", [60_000, 50]],
+    ])(
+      "keeps the sooner time when it comes %s a later one",
+      async (_order, delays) => {
+        const ana = await createStory("Ana");
+        await join(ana.storyId, "Ben");
+        await join(ana.storyId, "Cy");
+        const env = await server.getWorker<Env>().getEnv();
+        const { turnVersion } = await readTurn(env.DB, ana.storyId);
+        await env.DB.prepare("UPDATE stories SET turn_started_at = ? WHERE id = ?")
+          .bind(Date.now() - TURN_WINDOW_MS - 1000, ana.storyId)
+          .run();
+        const socket = await openSocket(ana.storyId, ana.cookie);
+        const heard = nextMessages(socket, 3);
+        const room = env.STORY_ROOM.getByName(ana.storyId);
+
+        for (const delay of delays) {
+          await room.notify(
+            { version: turnVersion },
+            { storyId: ana.storyId, origin, deadline: Date.now() + delay },
+          );
+        }
+
+        const versions = (await heard).map(
+          (text) => liveMessageSchema.parse(JSON.parse(text)).version,
+        );
+        expect(versions).toEqual([turnVersion, turnVersion, turnVersion + 1]);
+      },
+      15_000,
+    );
+
+    // An alarm that an early time set has to move itself on to the right one.
+    it("sets the alarm again after firing before the turn is due", async () => {
+      const ana = await createStory("Ana");
+      await join(ana.storyId, "Ben");
+      await join(ana.storyId, "Cy");
+      const env = await server.getWorker<Env>().getEnv();
+      const { turnVersion } = await readTurn(env.DB, ana.storyId);
+      await env.DB.prepare("UPDATE stories SET turn_started_at = ? WHERE id = ?")
+        .bind(Date.now() - TURN_WINDOW_MS + 1500, ana.storyId)
+        .run();
+      const socket = await openSocket(ana.storyId, ana.cookie);
+      const heard = nextMessages(socket, 2);
+
+      await env.STORY_ROOM.getByName(ana.storyId).notify(
+        { version: turnVersion },
+        { storyId: ana.storyId, origin, deadline: Date.now() + 50 },
+      );
+
+      const versions = (await heard).map(
+        (text) => liveMessageSchema.parse(JSON.parse(text)).version,
+      );
+      expect(versions).toEqual([turnVersion, turnVersion + 1]);
+    }, 15_000);
+
+    // A write's notification is worked out from the story as that write loaded it, which can be
+    // behind, so one with no deadline says nothing about the alarm.
+    it("keeps its alarm through a later notification without a deadline", async () => {
       const ana = await createStory("Ana");
       await join(ana.storyId, "Ben");
       await join(ana.storyId, "Cy");
@@ -339,17 +399,23 @@ describe("StoryRoom in workerd", () => {
       await env.DB.prepare("UPDATE stories SET turn_started_at = ? WHERE id = ?")
         .bind(Date.now() - TURN_WINDOW_MS - 1000, ana.storyId)
         .run();
+      const socket = await openSocket(ana.storyId, ana.cookie);
+      const heard = nextMessages(socket, 3);
       const room = env.STORY_ROOM.getByName(ana.storyId);
-      // The first deadline must stay well above the gap between the two notify calls, or the alarm fires before the second call clears it.
       await room.notify(
         { version: turnVersion },
-        { storyId: ana.storyId, origin, deadline: Date.now() + 1000 },
+        { storyId: ana.storyId, origin, deadline: Date.now() + 500 },
       );
 
-      await room.notify({ version: turnVersion }, { storyId: ana.storyId, origin, deadline: null });
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await room.notify(
+        { version: turnVersion + 1 },
+        { storyId: ana.storyId, origin, deadline: null },
+      );
 
-      expect((await readTurn(env.DB, ana.storyId)).turnVersion).toBe(turnVersion);
+      const versions = (await heard).map(
+        (text) => liveMessageSchema.parse(JSON.parse(text)).version,
+      );
+      expect(versions).toEqual([turnVersion, turnVersion + 1, turnVersion + 1]);
     }, 15_000);
   });
 

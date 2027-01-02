@@ -233,7 +233,7 @@ The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket 
 - **A write never waits for the room.** The route tells the room after the D1 write, under `waitUntil`, and a failure is only logged.
 - **The session token rides in the subprotocols,** because a browser can't set a header on a WebSocket (`src/shared/liveSubprotocol.ts`). A store app offers its session token the same way, and also sends `X-Device-Token` as a header. React Native adds an `Origin` to the upgrade, the Worker's own, so it passes the guard.
 - **Identity is read at the upgrade only.** A writer who leaves, or whose session ends, keeps receiving version numbers until the socket closes. Nothing else is sent, and their next refetch is refused.
-- **The room's alarm times the turn out.** It reads the story again and decides from the clock, so firing twice, early or late does no harm (`src/worker/stories/turnTimeout.ts`).
+- **The room's alarm times the turn out.** A notification only brings it earlier, because notifications can arrive in another order than their writes, and two can carry one version. One with no such moment leaves it, because an alarm that finds nothing to do changes nothing. It reads the story again and decides from the clock, so firing twice, early or late does no harm (`src/worker/stories/turnTimeout.ts`).
 
 ## Push
 

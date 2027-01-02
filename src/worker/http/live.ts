@@ -13,7 +13,7 @@ export interface RoomTimer {
 
 /**
  * Tells the story's StoryRoom that the story changed: it pushes the saved turn's version to every
- * open socket and resets its timeout alarm to the saved turn's deadline. Returns at once: the
+ * open socket and tells it the saved turn's deadline, for its timeout alarm. Returns at once: the
  * call runs under `waitUntil`, so a slow or hung room can't delay a write that is already
  * committed. A failure is logged and swallowed, since clients still catch up on their next
  * refetch or reconnect.

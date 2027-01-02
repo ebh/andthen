@@ -77,8 +77,23 @@ jobs:
           pnpm dev > "$RUNNER_TEMP/dev.log" 2>&1 &
           curl --silent --show-error --fail --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8787/api/health
 
+      # A new simulator downloads Apple's certificate rules and its list of revoked certificates some
+      # minutes after it starts. While it stores them it checks no certificate, for up to three minutes,
+      # so every request the app makes waits and the flows fail (#612). The flows need neither.
+      - name: Keep the simulator from updating its certificate rules
+        run: |
+          echo "127.0.0.1 updates.cdn-apple.com valid.apple.com" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sudo killall -HUP mDNSResponder
+
       - name: Build the release app and install it on a simulator
         run: pnpm dev:ios --release
+
+      # On a runner the simulator's push service never stays connected to Apple. It connects again at
+      # once, 5 to 13 times a second, and that takes processor time from the app (#612). No flow needs
+      # a push.
+      - name: Stop the simulator's push service
+        run: xcrun simctl spawn booted launchctl bootout user/foreground/com.apple.apsd
 
       # Saved before the flows run, so a failed flow doesn't cost the next run a native build.
       - name: Save the native build

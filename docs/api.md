@@ -104,7 +104,7 @@ A request is identified in one of three ways, tried in this order. The first tha
 
 - **The account has no user yet:** the device user becomes the account user and loses its device token.
 - **The account already has a user:** the device user merges into it, in two steps.
-  1. In each story where both are writers, the device user's participant leaves, as any leave does, and hands its last read passage on if it is further. This comes first because a user may have only one active participant in a story.
+  1. In each story where both are writers, the device user's participant leaves, as any leave does, and hands its last read passage on if it is further. This comes first because a user may have only one active participant in a story. A turn that one of the two has reserved is given up where the other writes or wrote last.
   2. One batch moves the rest to the account user and deletes the device user. The account user keeps its own default name if it has one, each story keeps the name its participant has there, a block that would be a repeat or would point at itself is dropped, and the account user's suggestion consent, given or not, is the one that stays. A new table with a user ID needs a line in `mergeUserInto` (`src/worker/db/userRepo.ts`), or the delete fails on its foreign key. If either user is suspended, both are first suspended and taken out of every story.
 - **It gives up with 409 `stale_turn`** when other writes keep getting in first. The client tries once more.
 
@@ -112,7 +112,7 @@ A request is identified in one of three ways, tried in this order. The first tha
 
 `DELETE /api/users/me` erases what we hold of whoever asks: the session token's user and, beside a session token, the device user too. It needs no body.
 
-- **Every story is left first,** as a suspension takes someone out, and one batch then empties each user. The batch writes nothing while the user is still a writer somewhere. The user row stays, with no name or sign-in, so that the turn order and the passages' places still hold.
+- **Every story is left first,** as a suspension takes someone out, and one batch then empties each user. The batch writes nothing while the user is still a writer somewhere or has a turn reserved. The user row stays, with no name or sign-in, so that the turn order and the passages' places still hold.
 - **It answers 409 `stale_turn`** when stories are left to leave or one keeps moving. The same call again carries on, and the client repeats it.
 - **It answers 404 `not_found`** when no session token came and the device token names nobody. A merge may have moved what the device held to an account, so the client doesn't say that it is deleted. A lost answer followed by a repeat looks the same.
 - **A signed-in deletion also deletes the Clerk user,** after our data. It is named by the session, never by our row, so a repeat still reaches it. A failure there is 500 `internal_error`, and the call again tries it again. Without `CLERK_SECRET_KEY` the request is refused before anything changes.
@@ -176,7 +176,7 @@ The owner can suspend a user who breaks the terms of service. A suspended user c
 
 - **Starting a story, joining, rejoining, adding a passage and asking for suggestions answer 403 `user_suspended`,** before the check that the caller is a participant, so that someone taken out of a story hears why. A report is never refused for it.
 - **`left_story` adds `suspended: true`,** and the page then offers no way back.
-- **Suspending marks the user first,** so that the guarded writes, which test the mark in SQL, refuse a request that read the user before it. Then it takes them out of their stories as a leave does, `SUSPENSION_LEAVES_PER_REQUEST` at most, and answers 409 `stale_turn` when some are left or a story keeps moving. The same call again carries on.
+- **Suspending marks the user first,** so that the guarded writes, which test the mark in SQL, refuse a request that read the user before it. Then it takes them out of their stories as a leave does, and gives up the turns they have reserved, `SUSPENSION_LEAVES_PER_REQUEST` at most, and answers 409 `stale_turn` when some are left or a story keeps moving. The same call again carries on.
 - **A merge of a suspended user with another suspends both,** takes both out of every story, and leaves the account user suspended.
 - **Unsuspending clears the mark only.** It puts them back in no story.
 
@@ -265,5 +265,5 @@ A write or a timeout that hands someone the turn sends "Your turn" to every brow
 - **A write that touches the turn is atomic and takes effect only while the story is still at the `turn_version` the route loaded.** One that lost a race changes nothing and answers 409 `stale_turn`, or `story_full` or `name_taken` when that is why. A join with no `displayName` is the exception (see "Display names").
 - **Insert the new row before updating the story,** so both statements test the same unchanged version.
 - **Any change to participants or passages that the turn depends on must bump the version.** Membership and free places are checked against the loaded story. A rename doesn't bump it, because no turn depends on a name. So each write that gives a name tests in its own SQL that nobody else in the story has it.
-- **Three writes sit outside this guard.** Saving the last read passage only moves it forward, and the turn doesn't depend on it. Saving that the turn holder is writing, or that the reserver's box is empty once somebody holds the turn, tests the version and doesn't raise it, because the holder's own passage names the version they saw. A merge (`mergeUserInto`) tests the device user's name instead, although it can change the last contributor, so a write that loaded the story before the merge can undo that ([#547](https://github.com/ebh/andthen/issues/547)). A write by the device user that a merge has just deleted saves nothing and answers 500 ([#175](https://github.com/ebh/andthen/issues/175)).
+- **Three writes sit outside this guard.** Saving the last read passage only moves it forward, and the turn doesn't depend on it. Saving that the turn holder is writing, or that the reserver's box is empty once somebody holds the turn, tests the version and doesn't raise it, because the holder's own passage names the version they saw. A merge (`mergeUserInto`) tests the device user's name instead, and raises the version where it changes who wrote last or who reserved the turn, so a write that loaded the story before it is refused. A write by the device user that a merge has just deleted saves nothing and answers 500 ([#175](https://github.com/ebh/andthen/issues/175)).
 - **To learn why a batch failed, ask the database again.** The wording of a constraint error differs between Miniflare and D1.

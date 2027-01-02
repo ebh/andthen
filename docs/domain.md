@@ -54,7 +54,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Waiting:** a story with no turn holder. It happens when its only participant wrote last, or when nobody is left in it. It waits until someone joins, or until someone who hasn't joined reserves its turn.
 - **Reserved turn:** the turn of a waiting story, kept for someone who has started writing and has not joined. Nobody else can write or skip it. Once a writer has waited behind it for a while, that writer becomes the turn holder, and the first of the two to add a passage has the turn. It is given up when the text box stays empty. In code, `reservation`.
 - **Turn window:** how long a holder has before the turn moves on.
-- **Turn version:** a counter that goes up by one for each contribution, skip, expired window, join, rejoin, leave and change to a reserved turn (but not for the reserver's text box once somebody holds the turn), so a request made against an old turn can be refused.
+- **Turn version:** a counter that goes up by one for each contribution, skip, expired window, join, rejoin, leave and change to a reserved turn (but not for the reserver's text box once somebody holds the turn), and when a merge changes who wrote last, so a request made against an old turn can be refused.
 - **Skip:** any participant but the holder passes the turn to the next one.
 
 ## Live and background

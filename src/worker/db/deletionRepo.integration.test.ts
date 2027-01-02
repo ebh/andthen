@@ -349,7 +349,7 @@ describe("deletionRepo", () => {
       into,
     );
 
-    expect(merged).toBe(false);
+    expect(merged).toBeNull();
     expect(await count("SELECT 1 FROM users WHERE id IN (?, ?)", from, into)).toBe(2);
   });
 

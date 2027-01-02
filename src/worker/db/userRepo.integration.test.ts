@@ -146,7 +146,7 @@ describe("userRepo", () => {
       await join("mn-account", "mnh02", 3, "Ada L");
       await join("mn-device", "mnh02", null, "Ben K");
 
-      expect(await mergeUserInto(db, device, "mn-account")).toBe(true);
+      expect(await mergeUserInto(db, device, "mn-account")).not.toBeNull();
 
       const names = await db
         .prepare(
@@ -181,7 +181,7 @@ describe("userRepo", () => {
       await give("m5-device", "m5-device-terms", null);
       await give("m5-device", "m5-device-story", "m5d01");
 
-      expect(await mergeUserInto(db, device, "m5-account")).toBe(true);
+      expect(await mergeUserInto(db, device, "m5-account")).not.toBeNull();
 
       expect(await loadPerUserLegalDocumentAcceptances(db, "m5-account")).toHaveLength(2);
       expect(await loadStoryLegalDocumentAcceptances(db, "m5-account", "m5a01")).toHaveLength(1);
@@ -215,7 +215,7 @@ describe("userRepo", () => {
           await saveSuggestionConsent(db, into, account);
         }
 
-        expect(await mergeUserInto(db, read, into)).toBe(true);
+        expect(await mergeUserInto(db, read, into)).not.toBeNull();
 
         expect((await findUserById(db, into))?.suggestionConsentAt).toBe(kept);
       },
@@ -229,9 +229,9 @@ describe("userRepo", () => {
     it("changes nothing when repeated", async () => {
       await userWhoStarted(db, "m3-account", "m3a01", "Oli");
       const device = await userWhoStarted(db, "m3-device", "m3d01", "Pat");
-      expect(await mergeUserInto(db, device, "m3-account")).toBe(true);
+      expect(await mergeUserInto(db, device, "m3-account")).not.toBeNull();
 
-      expect(await mergeUserInto(db, device, "m3-account")).toBe(false);
+      expect(await mergeUserInto(db, device, "m3-account")).toBeNull();
 
       expect(await authorsOf(db, "m3d01")).toEqual(["m3-account"]);
       expect((await findUserById(db, "m3-account"))?.displayName).toBe("Oli");
@@ -255,13 +255,13 @@ describe("userRepo", () => {
         .bind("m4-device")
         .run();
 
-      expect(await mergeUserInto(db, stale, "m4-account")).toBe(false);
+      expect(await mergeUserInto(db, stale, "m4-account")).toBeNull();
       expect(await authorsOf(db, "m4d01")).toEqual(["m4-device"]);
       expect(await loadPerUserLegalDocumentAcceptances(db, "m4-device")).toHaveLength(1);
       expect((await findUserById(db, "m4-device"))?.displayName).toBe("Quin");
 
       const fresh = await userOf(db, "m4-device");
-      expect(await mergeUserInto(db, fresh, "m4-account")).toBe(true);
+      expect(await mergeUserInto(db, fresh, "m4-account")).not.toBeNull();
       expect(await authorsOf(db, "m4d01")).toEqual(["m4-account"]);
       expect(await loadPerUserLegalDocumentAcceptances(db, "m4-device")).toEqual([]);
       expect(await loadPerUserLegalDocumentAcceptances(db, "m4-account")).toEqual([
@@ -280,7 +280,7 @@ describe("userRepo", () => {
       await insertReport("mr-dropped", "mr-device", "o-mr-author");
       await insertReport("mr-kept", "mr-account", "o-mr-author");
 
-      expect(await mergeUserInto(db, device, "mr-account")).toBe(true);
+      expect(await mergeUserInto(db, device, "mr-account")).not.toBeNull();
 
       const reports = await db
         .prepare(
@@ -382,7 +382,7 @@ describe("userRepo", () => {
           createdAt: 0,
         });
 
-        expect(await mergeUserInto(db, device, "mb-account")).toBe(true);
+        expect(await mergeUserInto(db, device, "mb-account")).not.toBeNull();
 
         expect(await blocksOf(db, "mb-moved-made")).toEqual([
           { userId: "mb-account", blockedUserId: "mb-made" },
@@ -424,7 +424,7 @@ describe("userRepo", () => {
           .bind("mb5-device")
           .run();
 
-        expect(await mergeUserInto(db, stale, "mb5-account")).toBe(false);
+        expect(await mergeUserInto(db, stale, "mb5-account")).toBeNull();
 
         expect(await blocksOf(db, "mb5-block")).toEqual([
           { userId: "mb5-device", blockedUserId: "mb5-other" },

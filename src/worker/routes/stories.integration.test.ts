@@ -128,7 +128,12 @@ describe("story journeys", () => {
       nameInTest("Ana"),
       nameInTest("Ben"),
     ]);
-    expect(joined.turn).toEqual({ holderId: benId, endsAt: T0 + TURN_WINDOW_MS, version: 1 });
+    expect(joined.turn).toEqual({
+      holderId: benId,
+      holderIsWriting: false,
+      endsAt: T0 + TURN_WINDOW_MS,
+      version: 1,
+    });
 
     clock.now = T0 + 1000;
     const written = await ben.post(`/api/stories/${storyId}/passages`, {
@@ -150,6 +155,7 @@ describe("story journeys", () => {
     expect(after.passages.at(-1)?.id).toBe(passageId);
     expect(after.turn).toEqual({
       holderId: after.participants[0]?.id,
+      holderIsWriting: false,
       endsAt: T0 + 1000 + TURN_WINDOW_MS,
       version: 2,
     });
@@ -180,6 +186,7 @@ describe("story journeys", () => {
     clock.now = T0 + TURN_WINDOW_MS;
     expect((await readStory(ana, storyId)).turn).toEqual({
       holderId: catId,
+      holderIsWriting: false,
       endsAt: T0 + 2 * TURN_WINDOW_MS,
       version: 3,
     });

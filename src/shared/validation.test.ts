@@ -236,16 +236,16 @@ describe("normaliseStoryId", () => {
 });
 
 describe("joinRefusalBeforeWrite", () => {
-  const FREE = { alreadyJoined: false, nameTaken: false, activeWriterCount: 0 };
+  const FREE = { alreadyJoined: false, nameTaken: false, placesTaken: 0 };
   const ROOM_LEFT = MAX_PARTICIPANTS - 1;
 
   it.each([
     ["nothing wrong", FREE, null],
-    ["one place left", { ...FREE, activeWriterCount: ROOM_LEFT }, null],
+    ["one place left", { ...FREE, placesTaken: ROOM_LEFT }, null],
     ["already joined", { ...FREE, alreadyJoined: true }, "already_joined"],
     ["name taken", { ...FREE, nameTaken: true }, "name_taken"],
-    ["story full", { ...FREE, activeWriterCount: MAX_PARTICIPANTS }, "story_full"],
-    ["over the cap", { ...FREE, activeWriterCount: MAX_PARTICIPANTS + 1 }, "story_full"],
+    ["story full", { ...FREE, placesTaken: MAX_PARTICIPANTS }, "story_full"],
+    ["over the cap", { ...FREE, placesTaken: MAX_PARTICIPANTS + 1 }, "story_full"],
     [
       "already joined and name taken",
       { ...FREE, alreadyJoined: true, nameTaken: true },
@@ -253,17 +253,17 @@ describe("joinRefusalBeforeWrite", () => {
     ],
     [
       "already joined and story full",
-      { ...FREE, alreadyJoined: true, activeWriterCount: MAX_PARTICIPANTS },
+      { ...FREE, alreadyJoined: true, placesTaken: MAX_PARTICIPANTS },
       "already_joined",
     ],
     [
       "name taken and story full",
-      { ...FREE, nameTaken: true, activeWriterCount: MAX_PARTICIPANTS },
+      { ...FREE, nameTaken: true, placesTaken: MAX_PARTICIPANTS },
       "name_taken",
     ],
     [
       "all three",
-      { alreadyJoined: true, nameTaken: true, activeWriterCount: MAX_PARTICIPANTS },
+      { alreadyJoined: true, nameTaken: true, placesTaken: MAX_PARTICIPANTS },
       "already_joined",
     ],
   ])("with %s answers %s", (_case, facts, expected) => {

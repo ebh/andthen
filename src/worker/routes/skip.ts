@@ -27,7 +27,11 @@ export function skipRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       throw new ApiError(result.reason);
     }
 
-    const saved = await saveTurn(c.env.DB, storyId, loaded.state.turnVersion, result.state);
+    const saved = await saveTurn(c.env.DB, {
+      storyId,
+      loadedVersion: loaded.state.turnVersion,
+      next: result.state,
+    });
     if (!saved) {
       throw new ApiError("stale_turn");
     }

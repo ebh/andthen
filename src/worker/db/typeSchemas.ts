@@ -39,7 +39,10 @@ const loadedStorySchema = z.object({
   participants: z.array(participantRowSchema),
   /** The participants who have not left, in turn order. They hold the turn and fill the cap. */
   activeParticipants: z.array(participantRowSchema),
-  /** One past the highest position anyone has held, a leaver's included, so a new one never collides. */
+  /**
+   * One past the highest position anyone has held, a leaver's and a reserved one included, so a new
+   * one never collides.
+   */
   nextPosition: z.number(),
   /** The stored turn state; `resolveTurn(state, now)` applies any expiry. */
   state: turnStateSchema,
@@ -116,6 +119,35 @@ const appendPassageInputSchema = z.object({
 });
 export type AppendPassageInput = z.infer<typeof appendPassageInputSchema>;
 
+const saveTurnInputSchema = z.object({
+  storyId: storiesTableSchema.shape.id,
+  loadedVersion: z.number(),
+  next: turnStateSchema,
+  /** Who reserves the turn with this write, when it makes a reservation. */
+  reserverUserId: storiesTableSchema.shape.reservedUserId.unwrap().optional(),
+  /** The holder of the turn that starts with this write has started writing in it. */
+  holderIsWriting: z.boolean().optional(),
+  /** When given, the save also fails if the reserver's box has changed since this was loaded. */
+  loadedEmptiedAt: storiesTableSchema.shape.reservedEmptiedAt.optional(),
+});
+export type SaveTurnInput = z.infer<typeof saveTurnInputSchema>;
+
+const reservationBoxInputSchema = z.object({
+  storyId: storiesTableSchema.shape.id,
+  loadedVersion: z.number(),
+  userId: storiesTableSchema.shape.reservedUserId.unwrap(),
+  loadedEmptiedAt: storiesTableSchema.shape.reservedEmptiedAt,
+  emptiedAt: storiesTableSchema.shape.reservedEmptiedAt,
+});
+export type ReservationBoxInput = z.infer<typeof reservationBoxInputSchema>;
+
+/** What a turn is saved for must have been written: a participant in the story, or a passage. */
+const turnUpdateSchema = saveTurnInputSchema.extend({
+  requiredParticipantId: participantsTableSchema.shape.id.optional(),
+  requiredPassageId: passagesTableSchema.shape.id.optional(),
+});
+export type TurnUpdate = z.infer<typeof turnUpdateSchema>;
+
 const leaveStoryInputSchema = z.object({
   storyId: storiesTableSchema.shape.id,
   loadedVersion: z.number(),
@@ -131,6 +163,8 @@ const rejoinStoryInputSchema = z.object({
   storyId: storiesTableSchema.shape.id,
   loadedVersion: z.number(),
   next: turnStateSchema,
+  /** As in `addParticipant`. */
+  placeLimit: z.number(),
   participantId: participantsTableSchema.shape.id,
   /** The place at the end of the turn order: `LoadedStory.nextPosition`. */
   position: participantsTableSchema.shape.position,
@@ -143,6 +177,8 @@ const addParticipantInputSchema = z.object({
   storyId: storiesTableSchema.shape.id,
   loadedVersion: z.number(),
   next: turnStateSchema,
+  /** MAX_PARTICIPANTS, less the place that somebody else has reserved. */
+  placeLimit: z.number(),
   participant: newParticipantSchema,
   displayName: newDisplayNameSchema,
   joinedAt: participantsTableSchema.shape.joinedAt,

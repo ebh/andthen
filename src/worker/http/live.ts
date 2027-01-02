@@ -1,19 +1,19 @@
 import { LIVE_SUBPROTOCOL, readOfferedSubprotocols } from "../../shared/liveSubprotocol";
-import { turnEndsAt, type TurnState } from "../../shared/turnOrder";
+import { nextTurnChangeAt, type TurnState } from "../../shared/turnOrder";
 import type { AppContext } from "./http";
 
-/** What a StoryRoom needs to time the story's turn out by itself. */
+/** What a StoryRoom needs to change the story's turn by itself when its time comes. */
 export interface RoomTimer {
   storyId: string;
   /** The app's origin, so a timeout push opens the story on the host that served it. */
   origin: string;
-  /** When the saved turn expires, in epoch milliseconds, or null while the story waits. */
+  /** When the saved turn next changes by itself, in epoch milliseconds, or null if it never does. */
   deadline: number | null;
 }
 
 /**
  * Tells the story's StoryRoom that the story changed: it pushes the saved turn's version to every
- * open socket and resets its timeout alarm to the saved turn's deadline. Returns at once: the
+ * open socket and tells it the saved turn's deadline, for its alarm. Returns at once: the
  * call runs under `waitUntil`, so a slow or hung room can't delay a write that is already
  * committed. A failure is logged and swallowed, since clients still catch up on their next
  * refetch or reconnect.
@@ -22,7 +22,7 @@ export function notifyRoom(c: AppContext, storyId: string, saved: TurnState): vo
   const timer: RoomTimer = {
     storyId,
     origin: new URL(c.req.url).origin,
-    deadline: turnEndsAt(saved),
+    deadline: nextTurnChangeAt(saved),
   };
   c.executionCtx.waitUntil(sendNotification(c.env.STORY_ROOM, saved.turnVersion, timer));
 }

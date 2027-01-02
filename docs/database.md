@@ -78,6 +78,11 @@ erDiagram
     INTEGER turn_started_at
     INTEGER turn_version
     INTEGER last_contributor_position
+    TEXT reserved_user_id FK
+    INTEGER reserved_position
+    INTEGER reserved_until
+    INTEGER reserved_emptied_at
+    INTEGER writing_turn_started_at
   }
   suggestion_requests {
     TEXT id PK
@@ -109,6 +114,7 @@ erDiagram
   reports }o--|| users : "reporter_id"
   reports }o--|| stories : "story_id"
   store_app_push_tokens }o--|| users : "user_id"
+  stories }o--o| users : "reserved_user_id"
   suggestion_requests }o--|| participants : "participant_id"
 ```
 
@@ -222,17 +228,17 @@ One row per user who joins a story. A leaver's row stays, so the story keeps its
 
 ### Columns
 
-| Column                 | Type    | Required | Default | Description                                                                                                                                                                                     |
-| ---------------------- | ------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                                                                                                   |
-| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                                                                                                               |
-| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.                                                                                          |
-| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                                                                                                           |
-| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                                                                                                              |
-| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                                                                                                    |
-| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.                                                                                   |
-| `display_name`         | TEXT    | no       |         | Name shown beside the participant's passages in this story. Null once the user deletes their data, and for a row written before names belonged to stories, which shows the user's default name. |
-| `display_name_key`     | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; no other user in the story has the same. Null when the display name is.                                                              |
+| Column                 | Type    | Required | Default | Description                                                                                                                        |
+| ---------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                                      |
+| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                                                  |
+| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.                             |
+| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                                              |
+| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                                                 |
+| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                                       |
+| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.                      |
+| `display_name`         | TEXT    | no       |         | Name shown beside the participant's passages in this story. Null once the user deletes their data.                                 |
+| `display_name_key`     | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; no other user in the story has the same. Null when the display name is. |
 
 ### Indexes
 
@@ -427,24 +433,30 @@ CREATE TABLE store_app_push_tokens (
 
 ## stories
 
-One row per story. The turn fields hold the turn as last saved: an expired window moves the turn only on the next write, so read them through resolveTurn. A waiting story has no turn holder, so its current position and turn start are null.
+One row per story. The turn fields hold the turn as last saved: an expired window moves the turn only on the next write, so read them through resolveTurn. The same goes for the reserved turn, which also counts as gone once a turn has started at another time than it ran out, or a participant has its place. A waiting story has no turn holder, so its current position and turn start are null.
 
 ### Columns
 
-| Column                      | Type    | Required | Default | Description                                                                                                      |
-| --------------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
-| `id`                        | TEXT    | yes      |         | Five-character story ID of lowercase letters and digits, also its URL path (/<id>).                              |
-| `created_at`                | INTEGER | yes      |         | When the story was created, in epoch ms.                                                                         |
-| `current_position`          | INTEGER | no       |         | Position of the turn holder; null while the story is waiting.                                                    |
-| `turn_started_at`           | INTEGER | no       |         | When the current turn began, in epoch ms; null while the story is waiting.                                       |
-| `turn_version`              | INTEGER | yes      | `0`     | Starts at 0 and goes up by one on each contribution, skip, expired window, join, rejoin and leave.               |
-| `last_contributor_position` | INTEGER | no       |         | Position of the last contributor, whom the turn passes over. Set from the opening on, so never null in practice. |
+| Column                      | Type    | Required | Default | Description                                                                                                                                                 |
+| --------------------------- | ------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | TEXT    | yes      |         | Five-character story ID of lowercase letters and digits, also its URL path (/<id>).                                                                         |
+| `created_at`                | INTEGER | yes      |         | When the story was created, in epoch ms.                                                                                                                    |
+| `current_position`          | INTEGER | no       |         | Position of the turn holder; null while the story is waiting.                                                                                               |
+| `turn_started_at`           | INTEGER | no       |         | When the current turn began, in epoch ms; null while the story is waiting.                                                                                  |
+| `turn_version`              | INTEGER | yes      | `0`     | Starts at 0 and goes up by one on each contribution, skip, expired window, join, rejoin and leave, and on each change to a reserved turn.                   |
+| `last_contributor_position` | INTEGER | no       |         | Position of the last contributor, whom the turn passes over. Set from the opening on, so never null in practice.                                            |
+| `reserved_user_id`          | TEXT    | no       |         | The user who reserved the turn, who has not joined; null when nobody has. Kept after the reservation has ended, until the next write that touches the turn. |
+| `reserved_position`         | INTEGER | no       |         | The place the reserved turn holds in the turn order; null without one.                                                                                      |
+| `reserved_until`            | INTEGER | no       |         | When the next writer's turn starts although the turn is reserved, in epoch ms; null until a writer waits for it.                                            |
+| `reserved_emptied_at`       | INTEGER | no       |         | When the text box of whoever reserved the turn became empty, in epoch ms; null while it holds words.                                                        |
+| `writing_turn_started_at`   | INTEGER | no       |         | The turn start of the last turn whose holder started writing, in epoch ms. The holder is writing while it equals the current turn's start.                  |
 
 ### Indexes
 
-| Name                         | Kind        | Columns | Condition |
-| ---------------------------- | ----------- | ------- | --------- |
-| `sqlite_autoindex_stories_1` | primary key | id      |           |
+| Name                         | Kind        | Columns          | Condition                      |
+| ---------------------------- | ----------- | ---------------- | ------------------------------ |
+| `sqlite_autoindex_stories_1` | primary key | id               |                                |
+| `stories_by_reserved_user`   | index       | reserved_user_id | `reserved_user_id IS NOT NULL` |
 
 <details>
 <summary>CREATE TABLE statement</summary>
@@ -458,7 +470,7 @@ CREATE TABLE stories (
   turn_started_at INTEGER,
   turn_version INTEGER NOT NULL DEFAULT 0,
   last_contributor_position INTEGER
-)
+, reserved_user_id TEXT REFERENCES users (id), reserved_position INTEGER, reserved_until INTEGER, reserved_emptied_at INTEGER, writing_turn_started_at INTEGER)
 ```
 
 </details>

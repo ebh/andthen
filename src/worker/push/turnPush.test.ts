@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_RESERVATION } from "../testing/reservations";
 import {
   afterContribution,
   newStoryState,
@@ -46,7 +47,7 @@ function participant(position: number, leftAt: number | null = null): Participan
 // The story as a request loads it. `rows` are everyone who ever joined, a leaver included.
 function loadedAs(state: TurnState, rows: readonly ParticipantRow[]): LoadedStory {
   return {
-    story: { id: "abc12", createdAt: T0, ...state },
+    story: { id: "abc12", createdAt: T0, ...NO_RESERVATION, ...state },
     participants: [...rows],
     activeParticipants: rows.filter((row) => row.leftAt === null),
     nextPosition: Math.max(...rows.map((row) => row.position)) + 1,
@@ -116,15 +117,23 @@ describe("turnPassedToSomeoneOtherThanRequester", () => {
     expect(turnPassedToSomeoneOtherThanRequester(stored, saved, ANA, T0)).toBe(requester);
   });
 
-  // Without expiry first, the stored holder (Ben) differs from the saved one (Cy), so the join
-  // would look like a hand-over to Cy.
-  it("applies expiry to the stored turn first, so a lapsed holder's successor is not pushed for an unrelated change", () => {
+  it("returns the holder whose time ran out, when a skip gives the turn straight back", () => {
     const stored = benHolds();
     const now = T0 + TURN_WINDOW_MS + 1000;
-    const saved = onJoin(stored, DAN, now);
+    const saved = unwrap(
+      skip(stored, now, { skipperPosition: ANA, turnVersion: stored.turnVersion + 1 }),
+    );
 
-    expect(saved.currentPosition).toBe(CY);
-    expect(turnPassedToSomeoneOtherThanRequester(stored, saved, DAN, now)).toBeNull();
+    expect(saved.currentPosition).toBe(BEN);
+    expect(turnPassedToSomeoneOtherThanRequester(stored, saved, ANA, now)).toBe(BEN);
+  });
+
+  // The join saves the turn that time started, so the alarm has nothing left to tell Cy.
+  it("returns the writer whose turn time started, when an unrelated write saves it first", () => {
+    const stored = benHolds();
+    const saved = onJoin(stored, DAN, T0 + TURN_WINDOW_MS + 1000);
+
+    expect(turnPassedToSomeoneOtherThanRequester(stored, saved, DAN, T0)).toBe(CY);
   });
 });
 
@@ -182,11 +191,17 @@ describe("requesterPositionInSavedOrder", () => {
     expect(requesterPositionInSavedOrder(loaded, saved, requester)).toBe(expected);
   });
 
-  it("throws for a user who is neither new to the turn order nor already in the story", () => {
+  // A merge can leave a user with two rows in a story, and the older is the one they left.
+  it("returns the position of the row the requester is active in, not one they left", () => {
+    const merged = [participant(ANA), { ...participant(BEN, T0), userId: "u2" }, participant(CY)];
+    const loaded = loadedAs(afterBenLeft, merged);
+
+    expect(requesterPositionInSavedOrder(loaded, afterBenLeft, "u2")).toBe(CY);
+  });
+
+  it("has none for someone who gives up a turn they had reserved", () => {
     const stored = benHolds();
 
-    expect(() =>
-      requesterPositionInSavedOrder(loadedAs(stored, rows), stored, "u-stranger"),
-    ).toThrow("not a participant");
+    expect(requesterPositionInSavedOrder(loadedAs(stored, rows), stored, "u-stranger")).toBeNull();
   });
 });

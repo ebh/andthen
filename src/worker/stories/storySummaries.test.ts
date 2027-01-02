@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_RESERVATION } from "../testing/reservations";
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { MyStoryRow, StoryPassageRow, StoryWriterRow } from "../db/rows";
 import type { MyStoryRows } from "../db/typeSchemas";
@@ -15,6 +16,7 @@ function running(id: string, currentPosition: number, myPosition = 0): MyStoryRo
     createdAt: T0,
     turnVersion: 2,
     lastContributorPosition: 0,
+    ...NO_RESERVATION,
     currentPosition,
     turnStartedAt: T0,
     myPosition,
@@ -27,6 +29,7 @@ function waitingStory(id: string): MyStoryRow {
     createdAt: T0,
     turnVersion: 0,
     lastContributorPosition: 0,
+    ...NO_RESERVATION,
     currentPosition: null,
     turnStartedAt: null,
     myPosition: 0,

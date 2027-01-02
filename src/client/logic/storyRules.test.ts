@@ -77,6 +77,17 @@ describe("canSkipTurn", () => {
 
     expect(canSkipTurn(view)).toBe(false);
   });
+
+  // Somebody who has not joined has reserved the turn, which the view names no holder for.
+  it("is false while others wait behind a reserved turn", () => {
+    const view = storyView({
+      participants: [ME, OTHER, THIRD],
+      holderId: null,
+      lastWriterId: ME,
+    });
+
+    expect(canSkipTurn(view)).toBe(false);
+  });
 });
 
 describe("headline", () => {

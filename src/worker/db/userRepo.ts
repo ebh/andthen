@@ -1,8 +1,15 @@
 import { z } from "zod";
 
-import { participantStoryIdRowSchema, userRowSchema, type UserRow } from "./rows";
-import { nameUnnamedParticipants } from "./displayNameRepo";
-import type { Db } from "./storyRepo";
+import {
+  changedStoryRowSchema,
+  participantStoryIdRowSchema,
+  reservationRowSchema,
+  userRowSchema,
+  type ChangedStoryRow,
+  type ReservationRow,
+  type UserRow,
+} from "./rows";
+import { rowsAt, type Db } from "./storyRepo";
 import type { NewAccountUser, NewAnonymousUser } from "./typeSchemas";
 
 const USER_COLUMNS = `id, display_name AS displayName, display_name_key AS displayNameKey,
@@ -134,6 +141,30 @@ export async function storiesWithBothActive(
     .map(({ storyId }) => storyId);
 }
 
+// A reserved turn that the merged user could not have: one of the two reserved it, and one of the
+// two is a writer there or wrote last. It names the pair on both sides, so that it reads the same
+// before and after a merge moves rows from one to the other. Binds the pair, then the pair again.
+const RESERVED_WHERE_ONE_WRITES = `FROM stories s WHERE s.reserved_user_id IN (?, ?) AND EXISTS (
+  SELECT 1 FROM participants p WHERE p.story_id = s.id AND p.user_id IN (?, ?)
+    AND (p.left_at IS NULL OR p.position = s.last_contributor_position))`;
+
+/** The reserved turns to give up before the two users merge, and which of them holds each. */
+export async function reservationsToReleaseBeforeMerge(
+  db: Db,
+  userId: string,
+  otherUserId: string,
+): Promise<ReservationRow[]> {
+  const result = await db
+    .prepare(
+      `SELECT s.id AS storyId, s.reserved_user_id AS userId ${RESERVED_WHERE_ONE_WRITES}
+       ORDER BY s.id`,
+    )
+    .bind(userId, otherUserId, userId, otherUserId)
+    .all();
+
+  return z.array(reservationRowSchema).parse(result.results);
+}
+
 /**
  * Keeps the time the user agreed to send story text to the AI, unless a yes is already stored.
  * False when there is no such user, or they are deleted.
@@ -177,30 +208,41 @@ const NAME_OF_OTHER_USER = `(display_name, display_name_key) = (
  * consent is not handed on: the answer of `intoUserId` stands. Repeating it after it succeeded
  * changes nothing.
  *
- * In a story where `from` has left and `intoUserId` is active, a passage by `from` becomes a passage
- * by the active participant, so the last contributor moves to that participant too. Otherwise the
- * turn could pass straight back to the person who just wrote.
+ * In a story where `from` has left and `intoUserId` is active, a passage by `from` becomes a
+ * passage by the active participant, so the last contributor moves to that participant too.
+ * Otherwise the turn could pass straight back to the person who just wrote. A turn that `from`
+ * reserved becomes the other's. Both raise the turn version, so that a write which loaded the story
+ * before the merge can't save what it changed back. Returns the stories it did that to.
  *
  * `from` is the row as read before the batch: its default name is cleared, which tells the last
- * steps that the others ran, and handed on from the values read. False when `from` no longer has
- * the default name it was read with, when just one of the two users is suspended, when either is
- * deleted, or when `from` is gone; nothing is written then, and the caller reads both again.
+ * steps that the others ran, and handed on from the values read. Null when `from` no longer has the
+ * default name it was read with, when just one of the two users is suspended, when either is
+ * deleted, when one has reserved the turn of a story that the other is in, or when `from` is gone;
+ * nothing is written then, and the caller reads both again.
  */
-export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): Promise<boolean> {
+export async function mergeUserInto(
+  db: Db,
+  from: UserRow,
+  intoUserId: string,
+): Promise<ChangedStoryRow[] | null> {
   // Every step before the name moves runs only while `from` still has the name it was read with,
-  // while either both users are suspended or neither is, and while neither is deleted. The first
-  // catches `from` being named or renamed after the read. The second catches a suspension that would
-  // leave one of them in a story, so the caller takes both out first. The third keeps what belongs
-  // to a deleted user from moving. The steps after the name go only once it is gone.
-  const bothOrNeitherSuspended = `(SELECT suspended_at IS NULL FROM users WHERE id = ?)
+  // while either both users are suspended or neither is, while neither is deleted, and while no
+  // reserved turn stands in the way. The first catches `from` being named or renamed after the
+  // read. The second catches a suspension that would leave one of them in a story, so the caller
+  // takes both out first. The third keeps what belongs to a deleted user from moving. The fourth
+  // would leave a writer holding a turn reserved for someone who has not joined. The steps after
+  // the name go only once it is gone.
+  const mayMerge = `(SELECT suspended_at IS NULL FROM users WHERE id = ?)
     IS (SELECT suspended_at IS NULL FROM users WHERE id = ?)
-    AND NOT EXISTS (SELECT 1 FROM users WHERE id IN (?, ?) AND deleted_at IS NOT NULL)`;
+    AND NOT EXISTS (SELECT 1 FROM users WHERE id IN (?, ?) AND deleted_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 ${RESERVED_WHERE_ONE_WRITES})`;
   const asRead = `EXISTS (SELECT 1 FROM users WHERE id = ? AND display_name_key IS ?)
-    AND ${bothOrNeitherSuspended}`;
-  const pairValues = [from.id, intoUserId, from.id, intoUserId];
+    AND ${mayMerge}`;
+  const pair = [from.id, intoUserId];
+  const pairValues = [...pair, ...pair, ...pair, ...pair];
   const readValues = [from.id, from.displayNameKey, ...pairValues];
   const nameCleared = `EXISTS (SELECT 1 FROM users WHERE id = ? AND display_name_key IS NULL)
-    AND ${bothOrNeitherSuspended}`;
+    AND ${mayMerge}`;
   const clearedValues = [from.id, ...pairValues];
 
   const results = await db.batch([
@@ -208,7 +250,8 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
       .prepare(
         `UPDATE stories SET last_contributor_position = (
            SELECT position FROM participants
-           WHERE story_id = stories.id AND user_id = ? AND left_at IS NULL)
+           WHERE story_id = stories.id AND user_id = ? AND left_at IS NULL),
+           turn_version = turn_version + 1
          WHERE EXISTS (
              SELECT 1 FROM participants
              WHERE story_id = stories.id AND user_id = ? AND left_at IS NULL)
@@ -216,14 +259,20 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
              SELECT 1 FROM participants
              WHERE story_id = stories.id AND user_id = ? AND left_at IS NOT NULL
                AND position = stories.last_contributor_position)
-           AND ${asRead}`,
+           AND ${asRead}
+         RETURNING id, turn_version AS turnVersion`,
       )
       .bind(intoUserId, intoUserId, from.id, ...readValues),
     db
+      .prepare(
+        `UPDATE stories SET reserved_user_id = ?, turn_version = turn_version + 1
+         WHERE reserved_user_id = ? AND ${asRead}
+         RETURNING id, turn_version AS turnVersion`,
+      )
+      .bind(intoUserId, from.id, ...readValues),
+    db
       .prepare(`UPDATE passages SET author_id = ? WHERE author_id = ? AND ${asRead}`)
       .bind(intoUserId, from.id, ...readValues),
-    nameUnnamedParticipants(db, from.id, asRead, ...readValues),
-    nameUnnamedParticipants(db, intoUserId, asRead, ...readValues),
     // One user has one name in one story, however many participants of theirs it holds.
     db
       .prepare(
@@ -282,7 +331,7 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     db
       .prepare(
         `UPDATE users SET display_name = NULL, display_name_key = NULL
-         WHERE id = ? AND display_name_key IS ? AND ${bothOrNeitherSuspended}`,
+         WHERE id = ? AND display_name_key IS ? AND ${mayMerge}`,
       )
       .bind(from.id, from.displayNameKey, ...pairValues),
     db
@@ -299,7 +348,9 @@ export async function mergeUserInto(db: Db, from: UserRow, intoUserId: string): 
     throw new Error("D1 batch returned no result for the delete");
   }
 
-  return deleted.meta.changes === 1;
+  return deleted.meta.changes === 1
+    ? [0, 1].flatMap((index) => rowsAt(results, index, z.array(changedStoryRowSchema)))
+    : null;
 }
 
 /**
@@ -328,18 +379,15 @@ export async function unsuspendUser(db: Db, userId: string): Promise<boolean> {
   return result.meta.changes === 1;
 }
 
-/** The first `limit` stories the user is a writer in. */
-export async function storiesOfActiveWriter(
-  db: Db,
-  userId: string,
-  limit: number,
-): Promise<string[]> {
+/** The first `limit` stories the user is a writer in, or has reserved the turn of. */
+export async function storiesToLeave(db: Db, userId: string, limit: number): Promise<string[]> {
   const result = await db
     .prepare(
-      `SELECT story_id AS storyId FROM participants
-       WHERE user_id = ? AND left_at IS NULL ORDER BY story_id LIMIT ?`,
+      `SELECT story_id AS storyId FROM participants WHERE user_id = ? AND left_at IS NULL
+       UNION SELECT id FROM stories WHERE reserved_user_id = ?
+       ORDER BY storyId LIMIT ?`,
     )
-    .bind(userId, limit)
+    .bind(userId, userId, limit)
     .all();
 
   return z

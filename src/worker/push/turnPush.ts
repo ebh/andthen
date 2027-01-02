@@ -6,7 +6,7 @@ import {
 } from "../db/storeAppPushTokenRepo";
 import { deletePushSubscriptionByEndpoint, loadPushSubscriptions } from "../db/pushRepo";
 import type { StoreAppPushTokenRow, ParticipantRow, PushSubscriptionRow } from "../db/rows";
-import { loadOpening, type Db } from "../db/storyRepo";
+import { loadOpening, participantOfUser, type Db } from "../db/storyRepo";
 import type { LoadedStory } from "../db/typeSchemas";
 import type { AppContext } from "../http/http";
 import type { PushMessage, PushSender } from "./push";
@@ -81,12 +81,13 @@ export function notifyTurnHolder(
  * The requester's position in `saved`'s turn order. A join or rejoin takes a new place at the end,
  * which the story as loaded did not have. Positions are never reused, so a position that appears
  * only in `saved` is the requester's. Any other write leaves the requester where they were loaded.
+ * Null for someone with no place, who gave up a turn they had reserved.
  */
 export function requesterPositionInSavedOrder(
   loaded: LoadedStory,
   saved: TurnState,
   requesterUserId: string,
-): number {
+): number | null {
   const added = saved.participantPositions.find(
     (position) => !loaded.state.participantPositions.includes(position),
   );
@@ -94,29 +95,26 @@ export function requesterPositionInSavedOrder(
     return added;
   }
 
-  const requester = loaded.participants.find((p) => p.userId === requesterUserId);
-  if (requester === undefined) {
-    throw new Error(`User ${requesterUserId} is not a participant of story ${loaded.story.id}`);
-  }
-
-  return requester.position;
+  return participantOfUser(loaded.participants, requesterUserId)?.position ?? null;
 }
 
 /**
  * The position of the writer a write handed the turn to, or null when no one should be pushed: the
  * turn did not move, the story went to waiting, or the new holder is the requester.
  *
- * The turn before the write is the stored one with expiry applied, so a holder whose window had
- * already lapsed does not count as having just received the turn from an unrelated change.
+ * `stored` is the turn as it was saved, without expiry applied. A write can save what time has
+ * changed before the story's alarm does, and the alarm then finds nothing to do, so the write tells
+ * the writer whose turn time started. The turn version lets only one of the two save it, so nobody
+ * is told twice. A turn that time took from its holder and the write gave back also passed to them.
  */
 export function turnPassedToSomeoneOtherThanRequester(
   stored: TurnState,
   saved: TurnState,
-  requesterPosition: number,
+  requesterPosition: number | null,
   now: number,
 ): number | null {
-  const before = resolveTurn(stored, now).state;
-  const holderPosition = turnPassedTo(before, saved);
+  const holderPosition =
+    turnPassedTo(stored, saved) ?? turnPassedTo(resolveTurn(stored, now).state, saved);
 
   return holderPosition === requesterPosition ? null : holderPosition;
 }

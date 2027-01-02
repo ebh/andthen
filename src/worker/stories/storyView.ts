@@ -1,5 +1,11 @@
-import type { NotParticipantErrorBody, StoryView, TurnView } from "../../shared/api";
-import { resolveTurn, turnEndsAt } from "../../shared/turnOrder";
+import type {
+  NotParticipantErrorBody,
+  ReservedTurnView,
+  StoryView,
+  TurnView,
+} from "../../shared/api";
+import { nextWriter, resolveTurn, type Reservation, type TurnState } from "../../shared/turnOrder";
+import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { LoadedStory, LoadedStoryWithPassages, NamedPassage } from "../db/typeSchemas";
 import type { ParticipantRow } from "../db/rows";
 
@@ -20,7 +26,7 @@ export function buildStoryView(
       userId,
       displayName,
     })),
-    turn: buildTurnView(loaded, now),
+    turn: buildTurnView(loaded, me.userId, now),
     me: me.id,
     lastReadPassageId: me.lastReadPassageId,
   };
@@ -43,22 +49,59 @@ export function openingAndWriters({
   };
 }
 
-function buildTurnView(loaded: LoadedStory, now: number): TurnView {
-  const { state } = resolveTurn(loaded.state, now);
-  const endsAt = turnEndsAt(state);
+function buildTurnView(loaded: LoadedStory, userId: string, now: number): TurnView {
+  const { story, state: stored } = loaded;
+  const { state } = resolveTurn(stored, now);
+  const turn = {
+    version: state.turnVersion,
+    ...(state.reservation !== null && {
+      reservedTurn: reservedTurnView(loaded, state, state.reservation, userId),
+    }),
+  };
 
-  if (endsAt === null) {
-    return { holderId: null, endsAt: null, version: state.turnVersion };
+  return state.currentPosition === null
+    ? { ...turn, holderId: null, endsAt: null }
+    : {
+        ...turn,
+        holderId: participantAt(loaded, state.currentPosition).id,
+        endsAt: state.turnStartedAt + TURN_WINDOW_MS,
+        holderIsWriting: story.writingTurnStartedAt === state.turnStartedAt,
+      };
+}
+
+// A clock with nobody left to run for, which a merge can leave, shows no end.
+function reservedTurnView(
+  loaded: LoadedStory,
+  state: TurnState,
+  reservation: Reservation,
+  userId: string,
+): ReservedTurnView {
+  const nextId = nextHolderId(loaded, state, reservation);
+
+  return {
+    isMine: loaded.story.reservedUserId === userId,
+    isWriting: reservation.emptiedAt === null,
+    nextHolderId: nextId,
+    endsAt: nextId === null ? null : reservation.until,
+  };
+}
+
+// Who writes after the reserver: the writer whose turn has started, or the one who would be next.
+function nextHolderId(
+  loaded: LoadedStory,
+  state: TurnState,
+  reservation: Reservation,
+): string | null {
+  const position = state.currentPosition ?? nextWriter(state, reservation.position);
+
+  return position === null ? null : participantAt(loaded, position).id;
+}
+
+function participantAt(loaded: LoadedStory, position: number): ParticipantRow {
+  const participant = loaded.activeParticipants.find((p) => p.position === position);
+  if (participant === undefined) {
+    throw new Error(`Story ${loaded.story.id} has no participant at position ${String(position)}`);
   }
 
-  const holder = loaded.activeParticipants.find(
-    ({ position }) => position === state.currentPosition,
-  );
-  if (holder === undefined) {
-    throw new Error(
-      `Story ${loaded.story.id} has no participant at position ${String(state.currentPosition)}`,
-    );
-  }
-
-  return { holderId: holder.id, endsAt, version: state.turnVersion };
+  return participant;
 }

@@ -121,10 +121,36 @@ export type SaveLastReadPassageRequest = z.infer<typeof saveLastReadPassageReque
 export const skipRequestSchema = z.object({ turnVersion: turnVersionSchema });
 export type SkipRequest = z.infer<typeof skipRequestSchema>;
 
+/** `PUT /api/stories/:storyId/writing`: whether the caller's text box has words in it now. */
+export const writingRequestSchema = z.object({ isWriting: z.boolean() });
+export type WritingRequest = z.infer<typeof writingRequestSchema>;
+
+/**
+ * A turn held for someone who has not joined, and is never named. `isWriting` is false while their
+ * text box is empty. `nextHolderId` is who writes after them, and `endsAt` when that writer's turn
+ * starts; both are null until a writer waits.
+ */
+export const reservedTurnViewSchema = z.object({
+  isMine: z.boolean(),
+  isWriting: z.boolean(),
+  nextHolderId: idSchema.nullable(),
+  endsAt: timestampSchema.nullable(),
+});
+export type ReservedTurnView = z.infer<typeof reservedTurnViewSchema>;
+
+// `reservedTurn` is there exactly while the turn is reserved. Once its time is up, the next writer
+// is the holder too, and whichever of the two adds a passage first has the turn.
+const turnExtrasSchema = z.object({
+  version: turnVersionSchema,
+  /** The holder has started writing. An older Worker omits it, and then it is not known. */
+  holderIsWriting: z.boolean().optional(),
+  reservedTurn: reservedTurnViewSchema.optional(),
+});
+
 /** A holder always has an end time; a waiting story has neither. */
 export const turnViewSchema = z.union([
-  z.object({ holderId: idSchema, endsAt: timestampSchema, version: turnVersionSchema }),
-  z.object({ holderId: z.null(), endsAt: z.null(), version: turnVersionSchema }),
+  turnExtrasSchema.extend({ holderId: idSchema, endsAt: timestampSchema }),
+  turnExtrasSchema.extend({ holderId: z.null(), endsAt: z.null() }),
 ]);
 export type TurnView = z.infer<typeof turnViewSchema>;
 
@@ -238,7 +264,8 @@ export type BlocksResponse = z.infer<typeof blocksResponseSchema>;
  * A story the caller is in, as the list of their stories shows it. `opening` is the first passage
  * in full, and `openingAuthorId` its author's user ID; the page decides how much of it to show. An
  * older Worker omits `openingAuthorId`, and the page then hides the opening. It omits
- * `openingIsMine` too, which then counts as false. A waiting story has no holder and no end time.
+ * `openingIsMine` too, which then counts as false. A waiting story has no holder and no end time,
+ * and `reservedTurn` while someone who has not joined holds its turn.
  */
 export const storySummarySchema = z.object({
   id: storyIdSchema,
@@ -249,6 +276,7 @@ export const storySummarySchema = z.object({
   holderName: z.string().nullable(),
   isMyTurn: z.boolean(),
   endsAt: timestampSchema.nullable(),
+  reservedTurn: reservedTurnViewSchema.pick({ isMine: true }).optional(),
   writerCount: z.number().int().positive(),
 });
 export type StorySummary = z.infer<typeof storySummarySchema>;

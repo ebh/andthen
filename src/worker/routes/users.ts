@@ -25,10 +25,11 @@ import type { UserRow } from "../db/rows";
 import type { ClerkUserDeleter } from "../http/clerkUsers";
 import { expireBrowserToken, hashClerkUserId } from "../http/cookies";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
+import { refreshRoom } from "../http/live";
 import { newId } from "../ids";
 import { requireAllowedText } from "../stories/allowedText";
 import { eraseRequester } from "../stories/eraseRequester";
-import { leaveStoryAsUser, type LeaveDeps } from "../stories/leave";
+import { leaveStoryAsUser, releaseReservationAsUser, type LeaveDeps } from "../stories/leave";
 import { requireDisplayName, settleNamesInStories } from "../stories/storyRequest";
 import { leaveEveryStory } from "../stories/suspend";
 import { requireNotSuspended } from "../stories/suspension";
@@ -68,6 +69,15 @@ export function userRoutes(deps: UserDeps): Hono<{ Bindings: Env }> {
     };
 
     return c.json(response);
+  });
+
+  // Makes the user and its cookie when there is none, so that a later request whose answer is lost
+  // can be sent again by the same person.
+  routes.put("/api/users/me", async (c) => {
+    await parseJsonBody(c, emptyRequestSchema);
+    await requireOrCreateMe(c, deps);
+
+    return c.body(null, 204);
   });
 
   routes.patch("/api/users/me", async (c) => {
@@ -267,7 +277,8 @@ async function suspendBoth(
 // A story can't hold both users as writers, so the device user leaves the shared ones. A leave
 // clears the last read passage, so each one hands it to the account user's participant. The device
 // user's rows then move to the account user: the left row in a shared story ties it to the account
-// user, which a full merge of the two participants can later find.
+// user, which a full merge of the two participants can later find. A turn that one of them reserved
+// in a story where the other writes is given up, because nobody can be both.
 async function mergeDeviceUserInto(
   c: AppContext,
   deps: UserDeps,
@@ -285,5 +296,19 @@ async function mergeDeviceUserInto(
     ),
   );
 
-  return userRepo.mergeUserInto(c.env.DB, deviceUser, accountUser.id);
+  const reservations = await userRepo.reservationsToReleaseBeforeMerge(
+    c.env.DB,
+    deviceUser.id,
+    accountUser.id,
+  );
+  await Promise.all(
+    reservations.map((reservation) => releaseReservationAsUser(c, deps, reservation)),
+  );
+
+  const changedStories = await userRepo.mergeUserInto(c.env.DB, deviceUser, accountUser.id);
+  for (const { id, turnVersion } of changedStories ?? []) {
+    refreshRoom(c, id, turnVersion);
+  }
+
+  return changedStories !== null;
 }

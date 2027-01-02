@@ -21,6 +21,11 @@ export const storyRowSchema = z.intersection(
     createdAt: true,
     turnVersion: true,
     lastContributorPosition: true,
+    reservedUserId: true,
+    reservedPosition: true,
+    reservedUntil: true,
+    reservedEmptiedAt: true,
+    writingTurnStartedAt: true,
   }),
   z.union([
     z.object({ currentPosition: z.null(), turnStartedAt: z.null() }),
@@ -103,6 +108,13 @@ export const nameInStoryRowSchema = participantsTableSchema
 export type NameInStoryRow = z.infer<typeof nameInStoryRowSchema>;
 
 export const participantStoryIdRowSchema = participantsTableSchema.pick({ storyId: true });
+
+/** A story whose turn a user has reserved. */
+export const reservationRowSchema = z.object({
+  storyId: storiesTableSchema.shape.id,
+  userId: storiesTableSchema.shape.reservedUserId.unwrap(),
+});
+export type ReservationRow = z.infer<typeof reservationRowSchema>;
 
 export const userRowSchema = usersTableSchema.pick({
   id: true,

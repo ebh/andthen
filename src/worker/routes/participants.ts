@@ -37,6 +37,7 @@ import {
 } from "../stories/storyRequest";
 import { notifyTurnHolder } from "../push/turnPush";
 import { requireNotSuspended } from "../stories/suspension";
+import { turnToJoin } from "../stories/turnToJoin";
 import type { MeDeps } from "../http/me";
 import type { StoryDeps } from "./stories";
 
@@ -64,21 +65,23 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
         sendsNoName && !isFree(wanted.displayNameKey)
           ? { ...wanted, ...numberedDisplayName(wanted.displayName, isFree) }
           : wanted;
+      const { state, placesTaken, placeLimit } = turnToJoin(loaded, me.id, now);
       const refusal = joinRefusalBeforeWrite({
         alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
         nameTaken: !isFree(displayName.displayNameKey),
-        activeWriterCount: loaded.activeParticipants.length,
+        placesTaken,
       });
       if (refusal !== null) {
         throw new ApiError(refusal);
       }
 
-      const joinedState = onJoin(loaded.state, loaded.nextPosition, now);
+      const joinedState = onJoin(state, loaded.nextPosition, now);
       const participant = { id: newId(), position: loaded.nextPosition, userId: me.id };
       const saved = await addParticipant(c.env.DB, {
         storyId,
         loadedVersion: loaded.state.turnVersion,
         next: joinedState,
+        placeLimit,
         participant,
         displayName,
         joinedAt: now,
@@ -100,6 +103,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
         c,
         deps,
         storyId,
+        me.id,
         sendsNoName
           ? undefined
           : (current) => isNameFree(current, me.id, displayName.displayNameKey),
@@ -143,10 +147,10 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const body = await parseJsonBody(c, rejoinRequestSchema);
     const loaded = await requireStory(c, storyId);
     await requireNotSuspended(c, deps);
-    const check = rejoinRefusalBeforeWrite({
-      participant: await findParticipant(c, deps, loaded),
-      activeWriterCount: loaded.activeParticipants.length,
-    });
+    const now = deps.now();
+    const participant = await findParticipant(c, deps, loaded);
+    const { state, placesTaken, placeLimit } = turnToJoin(loaded, participant?.userId, now);
+    const check = rejoinRefusalBeforeWrite({ participant, placesTaken });
     if (check.refusal !== null) {
       throw new ApiError(check.refusal);
     }
@@ -157,9 +161,8 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       requireCurrentCopyrightTerms(body.copyrightTermsVersion);
     }
 
-    const now = deps.now();
     const next = onRejoin(
-      loaded.state,
+      state,
       { previousPosition: me.position, position: loaded.nextPosition },
       now,
     );
@@ -167,6 +170,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       storyId,
       loadedVersion: loaded.state.turnVersion,
       next,
+      placeLimit,
       participantId: me.id,
       position: loaded.nextPosition,
       legalDocumentAcceptance:
@@ -175,7 +179,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
           : copyrightTermsLegalDocumentAcceptance(me.userId, storyId, now),
     });
     if (!saved) {
-      throw await joinRefusal(c, deps, storyId);
+      throw await joinRefusal(c, deps, storyId, me.userId);
     }
 
     notifyRoom(c, storyId, next);
@@ -204,6 +208,7 @@ async function joinRefusal(
   c: AppContext,
   deps: MeDeps,
   storyId: string,
+  userId: string,
   nameIsFree: (current: LoadedStory) => boolean = () => true,
 ): Promise<ApiError> {
   await requireNotSuspended(c, deps);
@@ -212,7 +217,7 @@ async function joinRefusal(
     return new ApiError("name_taken");
   }
 
-  return new ApiError(
-    current.activeParticipants.length >= MAX_PARTICIPANTS ? "story_full" : "stale_turn",
-  );
+  const { placesTaken } = turnToJoin(current, userId, deps.now());
+
+  return new ApiError(placesTaken >= MAX_PARTICIPANTS ? "story_full" : "stale_turn");
 }

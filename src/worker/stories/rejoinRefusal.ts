@@ -6,7 +6,7 @@ export type RejoinRefusal = "not_participant" | "already_joined" | "story_full";
 export interface RejoinFacts<Participant> {
   /** The requesting user's row in the story, or undefined when they were never in it. */
   participant: Participant | undefined;
-  activeWriterCount: number;
+  placesTaken: number;
 }
 
 /**
@@ -15,7 +15,7 @@ export interface RejoinFacts<Participant> {
  */
 export function rejoinRefusalBeforeWrite<Participant extends Pick<ParticipantRow, "leftAt">>({
   participant,
-  activeWriterCount,
+  placesTaken,
 }: RejoinFacts<Participant>):
   | { refusal: RejoinRefusal }
   | { refusal: null; participant: Participant } {
@@ -25,7 +25,7 @@ export function rejoinRefusalBeforeWrite<Participant extends Pick<ParticipantRow
   if (participant.leftAt === null) {
     return { refusal: "already_joined" };
   }
-  if (activeWriterCount >= MAX_PARTICIPANTS) {
+  if (placesTaken >= MAX_PARTICIPANTS) {
     return { refusal: "story_full" };
   }
 

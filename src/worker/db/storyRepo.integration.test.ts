@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { newStoryState } from "../../shared/turnOrder";
+import { MAX_PARTICIPANTS } from "../../shared/validation";
 import {
   addParticipant,
   appendPassage,
@@ -73,8 +74,8 @@ describe("storyRepo", () => {
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance("u0", "lv001", 1),
     });
     await testEnv.env.DB.prepare(
-      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
-       VALUES ('p1', 'lv001', 1, 'u1', 2, 3)`,
+      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at,
+         display_name, display_name_key) VALUES ('p1', 'lv001', 1, 'u1', 2, 3, 'Ben', 'ben')`,
     ).run();
 
     const loaded = await loadStory(testEnv.env.DB, "lv001");
@@ -130,32 +131,6 @@ describe("storyRepo", () => {
       expect((await namesIn(db, "nm001")).writers).toEqual(["Ana", "Ben"]);
       expect((await loadStory(db, "nm001"))?.state.turnVersion).toBe(1);
       expect((await findUserById(db, "nm-late"))?.displayName).toBe("BEN");
-    });
-
-    // The previous Worker adds participants with no name of their own while a deploy goes out.
-    it("shows and holds the default name of a row with none, and keeps it there after a change of default", async () => {
-      const db = testEnv.env.DB;
-      await storyBy(db, "nm003");
-      await insertUser(db, "nm-old", "Old");
-      await insertUser(db, "nm-other");
-      await db
-        .prepare(
-          `INSERT INTO participants (id, story_id, position, user_id, joined_at)
-           VALUES ('nm003-p1', 'nm003', 1, 'nm-old', 2)`,
-        )
-        .run();
-      expect((await namesIn(db, "nm003")).writers).toEqual(["Ana", "Old"]);
-      expect(await add(db, "nm003", "nm-other", displayNameInput("old"))).toBe(false);
-
-      const renamed = await renameUser(
-        db,
-        "nm-old",
-        displayNameInput("New", "this_and_future_stories"),
-      );
-
-      expect(renamed).toBe(true);
-      expect((await namesIn(db, "nm003")).writers).toEqual(["Ana", "Old"]);
-      expect((await findUserById(db, "nm-old"))?.displayName).toBe("New");
     });
 
     it("renames a user in each story where the name is free, beside what they wrote", async () => {
@@ -257,6 +232,7 @@ async function add(
     storyId,
     loadedVersion: state.turnVersion,
     next: { ...state, turnVersion: state.turnVersion + 1 },
+    placeLimit: MAX_PARTICIPANTS,
     participant: { id: `${storyId}-p${String(nextPosition)}`, position: nextPosition, userId },
     displayName,
     joinedAt: 1 + nextPosition,
@@ -288,8 +264,8 @@ async function twoParticipants(db: D1Database, storyId: string, leftAt: number |
   });
   await db
     .prepare(
-      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
-       VALUES (?, ?, 1, ?, 2, ?)`,
+      `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at,
+         display_name, display_name_key) VALUES (?, ?, 1, ?, 2, ?, 'Ben', 'ben')`,
     )
     .bind(`${storyId}-p1`, storyId, `${storyId}-ben`, leftAt)
     .run();

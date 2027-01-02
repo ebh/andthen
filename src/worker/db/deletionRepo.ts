@@ -7,15 +7,17 @@ import type { DeletedClerkUser, Erasure } from "./typeSchemas";
 // Every statement of the erasure tests this, so that the batch writes all of it or none of it. No
 // statement in the batch changes what it reads.
 const WRITES_NOWHERE = `NOT EXISTS (
-  SELECT 1 FROM participants WHERE user_id = ? AND left_at IS NULL)`;
+  SELECT 1 FROM users writer WHERE writer.id = ? AND (
+    EXISTS (SELECT 1 FROM participants WHERE user_id = writer.id AND left_at IS NULL)
+    OR EXISTS (SELECT 1 FROM stories WHERE reserved_user_id = writer.id)))`;
 
 const THEIR_PARTICIPANTS = "SELECT id FROM participants WHERE user_id = ?";
 
 /**
  * Empties a user in one batch: the text of their passages, everything that is theirs, and their
  * names and sign-in. `deletedClerkUser` is kept with it for a user with an account. False when the
- * user is still a writer in a story, or is gone, and nothing is written then. Repeating it keeps
- * the times of the first.
+ * user is still a writer in a story, has reserved a turn, or is gone, and nothing is written then.
+ * Repeating it keeps the times of the first.
  */
 export async function eraseUser(db: Db, erasure: Erasure): Promise<boolean> {
   const { userId, now, deletedClerkUser } = erasure;

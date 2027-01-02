@@ -9,7 +9,7 @@ export type JoinRefusal = "already_joined" | "name_taken" | "story_full";
 export interface JoinFacts {
   alreadyJoined: boolean;
   nameTaken: boolean;
-  activeWriterCount: number;
+  placesTaken: number;
 }
 
 export const MAX_PASSAGE_LENGTH = 280;
@@ -21,6 +21,13 @@ export const MY_STORIES_DEFAULT_LIMIT = 20;
 /** The most stories one page may ask for. */
 export const MY_STORIES_MAX_LIMIT = 50;
 export const TURN_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** How long a turn stays reserved once a writer waits for it. */
+export const RESERVED_TURN_MS = 10 * 60 * 1000;
+/**
+ * How long a turn stays reserved with no words in the text box. People clear a box to start again,
+ * and losing the turn for that would be unkind.
+ */
+export const EMPTY_RESERVATION_MS = 20 * 1000;
 
 // Checked before lowercasing: toLowerCase maps some non-ASCII letters (e.g. U+212A KELVIN SIGN)
 // onto ASCII, which would let two different URLs alias one story.
@@ -125,7 +132,7 @@ export function normaliseStoryId(raw: string): string | null {
 export function joinRefusalBeforeWrite({
   alreadyJoined,
   nameTaken,
-  activeWriterCount,
+  placesTaken,
 }: JoinFacts): JoinRefusal | null {
   if (alreadyJoined) {
     return "already_joined";
@@ -133,7 +140,7 @@ export function joinRefusalBeforeWrite({
   if (nameTaken) {
     return "name_taken";
   }
-  if (activeWriterCount >= MAX_PARTICIPANTS) {
+  if (placesTaken >= MAX_PARTICIPANTS) {
     return "story_full";
   }
 

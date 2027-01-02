@@ -134,6 +134,7 @@ export function turnOrderState(view: StoryView, currentPosition: number): TurnSt
     turnVersion: view.turn.version,
     lastContributorPosition: lastWriterIndex === -1 ? null : lastWriterIndex,
     participantPositions: view.participants.map((_, index) => index),
+    reservation: null,
     currentPosition,
     turnStartedAt: 0,
   };

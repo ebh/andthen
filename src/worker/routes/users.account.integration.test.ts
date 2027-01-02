@@ -872,7 +872,7 @@ describe("PUT /api/users/me/account", () => {
       await suspendStored(testEnv.env.DB, accountId);
 
       expect(device).not.toBeNull();
-      expect(device && (await mergeUserInto(testEnv.env.DB, device, accountId))).toBe(false);
+      expect(device && (await mergeUserInto(testEnv.env.DB, device, accountId))).toBeNull();
       expect((await standingOf(testEnv.env.DB, deviceId)).users).toHaveLength(1);
     });
   });

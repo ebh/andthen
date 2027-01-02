@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 
-import type { TurnState } from "../../shared/turnOrder";
+import type { Reservation, TurnState } from "../../shared/turnOrder";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import {
   myStoryRowSchema,
@@ -38,14 +38,11 @@ import type {
   NewParticipant,
   RejoinStoryInput,
   NamedPassage,
+  SaveTurnInput,
+  TurnUpdate,
+  ReservationBoxInput,
 } from "./typeSchemas";
-import {
-  carryNameFromStory,
-  changeDefaultName,
-  heldNameKey,
-  nameIsFree,
-  shownName,
-} from "./displayNameRepo";
+import { carryNameFromStory, changeDefaultName, nameIsFree, shownName } from "./displayNameRepo";
 import { insertStoryLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
 
 /** The two D1 methods the repo uses, so a test can hand it a stand-in. */
@@ -57,12 +54,21 @@ export type Db = Pick<D1Database, "prepare" | "batch">;
  */
 export type CreateStoryResult = "created" | "id_taken" | "refused";
 
+// A Worker from before reserved turns gives a joiner the reserved place, which ends the reservation.
+const FREE_RESERVED_POSITION = `CASE WHEN NOT EXISTS (
+    SELECT 1 FROM participants seated
+    WHERE seated.story_id = stories.id AND seated.position = stories.reserved_position)
+  THEN reserved_position END`;
+
 const STORY_COLUMNS = `id, created_at AS createdAt, current_position AS currentPosition,
   turn_started_at AS turnStartedAt, turn_version AS turnVersion,
-  last_contributor_position AS lastContributorPosition`;
+  last_contributor_position AS lastContributorPosition,
+  reserved_user_id AS reservedUserId, ${FREE_RESERVED_POSITION} AS reservedPosition,
+  reserved_until AS reservedUntil, reserved_emptied_at AS reservedEmptiedAt,
+  writing_turn_started_at AS writingTurnStartedAt`;
 
 const PARTICIPANT_COLUMNS = `p.id, ${shownName("p", "u")} AS displayName,
-  ${heldNameKey("p", "u")} AS displayNameKey, p.position,
+  p.display_name_key AS displayNameKey, p.position,
   p.user_id AS userId, p.left_at AS leftAt, p.last_read_passage_id AS lastReadPassageId`;
 
 /** The story and its participants from one snapshot, or null for an unknown ID. */
@@ -277,20 +283,56 @@ export async function appendPassage(db: Db, input: AppendPassageInput): Promise<
         passage.authorId,
       ),
     // The insert can refuse alone (a suspended author), and the turn must not move without it.
-    updateTurn(db, storyId, loadedVersion, next, "", passage.id),
+    updateTurn(db, { storyId, loadedVersion, next, requiredPassageId: passage.id }),
   ]);
 
   return changesAt(results, 1) === 1;
 }
 
-/** Saves a new turn state, for a skip. False when the story moved on. */
-export async function saveTurn(
+/**
+ * Saves a new turn state that comes with no other change. False when the story moved on, or when
+ * who would reserve the turn has been suspended or deleted.
+ */
+export async function saveTurn(db: Db, input: SaveTurnInput): Promise<boolean> {
+  const result = await updateTurn(db, input).run();
+
+  return result.meta.changes === 1;
+}
+
+/**
+ * Notes whether the reserver's box has words, once somebody holds the turn. It moves no turn, so
+ * the version stays. False when the story moved on, the box changed since it was loaded, or the
+ * user may no longer write.
+ */
+export async function saveReservationBox(db: Db, input: ReservationBoxInput): Promise<boolean> {
+  const { storyId, loadedVersion, userId, loadedEmptiedAt, emptiedAt } = input;
+  const result = await db
+    .prepare(
+      `UPDATE stories SET reserved_emptied_at = ?
+       WHERE id = ? AND turn_version = ? AND reserved_user_id = ? AND reserved_emptied_at IS ?
+         AND ${USER_MAY_WRITE}`,
+    )
+    .bind(emptiedAt, storyId, loadedVersion, userId, loadedEmptiedAt, userId)
+    .run();
+
+  return result.meta.changes === 1;
+}
+
+/**
+ * Notes whether the holder of the turn that started at `turnStartedAt` is writing. It is not turn
+ * state, so the version stays, and so a write that loaded the story before it still succeeds.
+ * False when the story moved on.
+ */
+export async function saveHolderIsWriting(
   db: Db,
   storyId: string,
   loadedVersion: number,
-  next: TurnState,
+  turnStartedAt: number | null,
 ): Promise<boolean> {
-  const result = await updateTurn(db, storyId, loadedVersion, next).run();
+  const result = await db
+    .prepare("UPDATE stories SET writing_turn_started_at = ? WHERE id = ? AND turn_version = ?")
+    .bind(turnStartedAt, storyId, loadedVersion)
+    .run();
 
   return result.meta.changes === 1;
 }
@@ -298,19 +340,19 @@ export async function saveTurn(
 /**
  * Adds a participant, under the name they have in the story, with their legal document acceptance,
  * and saves the turn state their join produced. False when the story moved on, already has
- * MAX_PARTICIPANTS or has somebody else with the name; nothing is written then, so the route tells
- * them apart.
+ * `placeLimit` writers or has somebody else with the name; nothing is written then, so the route
+ * tells them apart.
  */
 export async function addParticipant(db: Db, input: AddParticipantInput): Promise<boolean> {
-  const { storyId, loadedVersion, next, participant, displayName, joinedAt } = input;
+  const { storyId, loadedVersion, next, placeLimit, participant, displayName, joinedAt } = input;
   const { legalDocumentAcceptance } = input;
 
   const results = await db.batch([
-    insertParticipant(db, storyId, loadedVersion, participant, displayName, joinedAt),
+    insertParticipant(db, storyId, loadedVersion, participant, displayName, joinedAt, placeLimit),
     ...carryNameFromStory(db, participant, displayName),
     insertStoryLegalDocumentAcceptance(db, legalDocumentAcceptance, participant.id, loadedVersion),
     // The insert can refuse alone (a full story), and the turn must not move without a joiner.
-    updateTurn(db, storyId, loadedVersion, next, participant.id),
+    updateTurn(db, { storyId, loadedVersion, next, requiredParticipantId: participant.id }),
   ]);
 
   return changesAt(results, results.length - 1) === 1;
@@ -338,7 +380,7 @@ export async function loadNamesInStories(db: Db, userId: string): Promise<NameIn
   const result = await db
     .prepare(
       `SELECT p.story_id AS storyId, s.turn_version AS turnVersion,
-         ${shownName("p", "u")} AS displayName, ${heldNameKey("p", "u")} AS displayNameKey,
+         ${shownName("p", "u")} AS displayName, p.display_name_key AS displayNameKey,
          o.author_id AS openingAuthorId, ${readerText("o")} AS opening,
          ${isRemoved("o")} AS openingRemoved
        FROM participants p JOIN users u ON u.id = p.user_id
@@ -372,7 +414,7 @@ export async function leaveStory(db: Db, input: LeaveStoryInput): Promise<boolea
            AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)`,
       )
       .bind(leftAt, participantId, storyId, loadedVersion),
-    updateTurn(db, storyId, loadedVersion, next),
+    updateTurn(db, { storyId, loadedVersion, next }),
   ]);
 
   return changesAt(results, 2) === 1;
@@ -381,11 +423,11 @@ export async function leaveStory(db: Db, input: LeaveStoryInput): Promise<boolea
 /**
  * Brings a participant who left back into the story, at the end of the turn order, and saves the
  * turn that follows, with their legal document acceptance when there is one to write. False when
- * the story moved on or already has MAX_PARTICIPANTS; nothing is written then, so the route tells
- * the two apart.
+ * the story moved on or already has `placeLimit` writers; nothing is written then, so the route
+ * tells the two apart.
  */
 export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<boolean> {
-  const { storyId, loadedVersion, next, participantId, position } = input;
+  const { storyId, loadedVersion, next, placeLimit, participantId, position } = input;
   const { legalDocumentAcceptance } = input;
 
   const results = await db.batch([
@@ -399,7 +441,7 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
              WHERE users.id = participants.user_id AND users.suspended_at IS NULL
                AND users.deleted_at IS NULL)`,
       )
-      .bind(position, participantId, storyId, loadedVersion, storyId, MAX_PARTICIPANTS),
+      .bind(position, participantId, storyId, loadedVersion, storyId, placeLimit),
     ...(legalDocumentAcceptance === null
       ? []
       : [
@@ -411,7 +453,7 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
           ),
         ]),
     // The update can refuse alone (a full story), and the turn must not move without the rejoiner.
-    updateTurn(db, storyId, loadedVersion, next, participantId),
+    updateTurn(db, { storyId, loadedVersion, next, requiredParticipantId: participantId }),
   ]);
 
   return changesAt(results, results.length - 1) === 1;
@@ -475,7 +517,11 @@ function toLoadedStory(stories: StoryRow[], participants: ParticipantRow[]): Loa
     story,
     activeParticipants.map((participant) => participant.position),
   );
-  const nextPosition = Math.max(...participants.map((participant) => participant.position)) + 1;
+  const nextPosition =
+    Math.max(
+      ...participants.map((participant) => participant.position),
+      story.reservedPosition ?? 0,
+    ) + 1;
 
   return { story, participants, activeParticipants, nextPosition, state };
 }
@@ -486,11 +532,24 @@ export function toTurnState(story: StoryRow, activePositions: readonly number[])
     turnVersion: story.turnVersion,
     lastContributorPosition: story.lastContributorPosition,
     participantPositions: activePositions,
+    reservation: toReservation(story),
   };
 
   return story.currentPosition === null
     ? { ...base, currentPosition: null, turnStartedAt: null }
     : { ...base, currentPosition: story.currentPosition, turnStartedAt: story.turnStartedAt };
+}
+
+// A reservation goes with a story that has no turn holder, or with the turn that started when its
+// time ran out. Any other turn was started by a Worker from before reserved turns, and ended it.
+function toReservation(story: StoryRow): Reservation | null {
+  const { reservedUserId, reservedPosition, reservedUntil, reservedEmptiedAt } = story;
+  const endedByOlderWorker = story.turnStartedAt !== null && story.turnStartedAt !== reservedUntil;
+  if (reservedUserId === null || reservedPosition === null || endedByOlderWorker) {
+    return null;
+  }
+
+  return { position: reservedPosition, until: reservedUntil, emptiedAt: reservedEmptiedAt };
 }
 
 async function storyExists(db: Db, storyId: string): Promise<boolean> {
@@ -522,6 +581,7 @@ function insertParticipant(
   participant: NewParticipant,
   { displayName, displayNameKey }: NewDisplayName,
   joinedAt: number,
+  placeLimit = MAX_PARTICIPANTS,
 ): D1PreparedStatement {
   return db
     .prepare(
@@ -543,7 +603,7 @@ function insertParticipant(
       storyId,
       loadedVersion,
       storyId,
-      MAX_PARTICIPANTS,
+      placeLimit,
       storyId,
       participant.userId,
       displayNameKey,
@@ -573,34 +633,50 @@ function carryLastReadPassage(
     .bind(fromId, toId, storyId, loadedVersion, fromId);
 }
 
-// What a turn is saved for must have been written: a participant still in the story, or a passage.
-function updateTurn(
-  db: Db,
-  storyId: string,
-  loadedVersion: number,
-  next: TurnState,
-  requiredParticipantId = "",
-  requiredPassageId = "",
-): D1PreparedStatement {
+function updateTurn(db: Db, update: TurnUpdate): D1PreparedStatement {
+  const { storyId, loadedVersion, next, reserverUserId = null, holderIsWriting = false } = update;
+  const { requiredParticipantId = "", requiredPassageId = "", loadedEmptiedAt } = update;
+  const { reservation } = next;
+
   return db
     .prepare(
       `UPDATE stories SET current_position = ?, turn_started_at = ?, turn_version = ?,
-         last_contributor_position = ?
+         last_contributor_position = ?,
+         reserved_user_id = CASE WHEN ? THEN COALESCE(?, reserved_user_id) END,
+         reserved_position = ?, reserved_until = ?,
+         reserved_emptied_at = CASE WHEN ? THEN ? WHEN ? THEN reserved_emptied_at END,
+         writing_turn_started_at = COALESCE(?, writing_turn_started_at)
        WHERE id = ? AND turn_version = ?
          AND (? = '' OR EXISTS (SELECT 1 FROM participants WHERE id = ? AND left_at IS NULL))
-         AND (? = '' OR EXISTS (SELECT 1 FROM passages WHERE id = ?))`,
+         AND (? = '' OR EXISTS (SELECT 1 FROM passages WHERE id = ?))
+         AND (? IS NULL OR ${USER_MAY_WRITE})
+         AND (? = 0 OR reserved_emptied_at IS ?)`,
     )
     .bind(
       next.currentPosition,
       next.turnStartedAt,
       next.turnVersion,
       next.lastContributorPosition,
+      reservation === null ? 0 : 1,
+      reserverUserId,
+      reservation?.position ?? null,
+      reservation?.until ?? null,
+      // Only the reserver's own write sets the box. Any other keeps what is stored, which can
+      // have changed since the story was loaded, without a new version.
+      reservation !== null && reserverUserId !== null ? 1 : 0,
+      reservation?.emptiedAt ?? null,
+      reservation === null ? 0 : 1,
+      holderIsWriting ? next.turnStartedAt : null,
       storyId,
       loadedVersion,
       requiredParticipantId,
       requiredParticipantId,
       requiredPassageId,
       requiredPassageId,
+      reserverUserId,
+      reserverUserId,
+      loadedEmptiedAt === undefined ? 0 : 1,
+      loadedEmptiedAt ?? null,
     );
 }
 

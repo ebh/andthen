@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { newStoryState } from "../../shared/turnOrder";
+import { MAX_PARTICIPANTS } from "../../shared/validation";
 import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 import { displayNameInput, insertUser } from "../testing/users";
@@ -64,8 +65,9 @@ describe("deletionRepo", () => {
     });
     await db.batch(
       [
-        `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at)
-           VALUES ('p-gone-${suffix}', '${storyId}', 1, '${gone}', 2, 3)`,
+        `INSERT INTO participants (id, story_id, position, user_id, joined_at, left_at,
+             display_name, display_name_key)
+           VALUES ('p-gone-${suffix}', '${storyId}', 1, '${gone}', 2, 3, 'Gone', 'gone')`,
         `INSERT INTO passages (id, story_id, author_id, seq, text, created_at)
            VALUES ('theirs-${suffix}', '${storyId}', '${gone}', 2, 'Theirs.', 2)`,
       ].map((sql) => db.prepare(sql)),
@@ -221,6 +223,7 @@ describe("deletionRepo", () => {
         storyId,
         loadedVersion: version,
         next,
+        placeLimit: MAX_PARTICIPANTS,
         participant: joiner,
         displayName: displayNameInput("Late"),
         joinedAt: NOW,
@@ -246,6 +249,7 @@ describe("deletionRepo", () => {
         storyId,
         loadedVersion: version,
         next,
+        placeLimit: MAX_PARTICIPANTS,
         participantId: "p-gone-ref",
         position: 9,
         legalDocumentAcceptance: acceptance,
@@ -345,7 +349,7 @@ describe("deletionRepo", () => {
       into,
     );
 
-    expect(merged).toBe(false);
+    expect(merged).toBeNull();
     expect(await count("SELECT 1 FROM users WHERE id IN (?, ?)", from, into)).toBe(2);
   });
 

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { TURN_WINDOW_MS } from "../../shared/validation";
+import { EMPTY_RESERVATION_MS, RESERVED_TURN_MS, TURN_WINDOW_MS } from "../../shared/validation";
 import type { Db } from "../db/storyRepo";
-import { passTimedOutTurn } from "./turnTimeout";
+import { bringsAlarmForward, passTimedOutTurn } from "./turnTimeout";
 import {
   createBrowser,
   createStory,
@@ -17,6 +17,7 @@ import {
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { putPushSubscription } from "../testing/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
+import { reserveTurn, sendWriting } from "../testing/reservations";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
 
 const OPENING = "Once upon a time, in a village by the sea, a lantern went out.";
@@ -24,6 +25,19 @@ const ORIGIN = "https://app.example.test";
 const P256DH = "B".repeat(87);
 const AUTH = "a".repeat(22);
 const LAPSED = T0 + TURN_WINDOW_MS + 1000;
+
+describe("bringsAlarmForward", () => {
+  it.each([
+    ["no alarm is set", null, 50, true],
+    ["the time is sooner than the alarm", 60, 50, true],
+    ["the time is later than the alarm", 40, 50, false],
+    ["the time is the alarm's", 50, 50, false],
+    ["there is no time and an alarm is set", 40, null, false],
+    ["there is neither", null, null, false],
+  ])("when %s", (_case, alarm, deadline, expected) => {
+    expect(bringsAlarmForward(alarm, deadline)).toBe(expected);
+  });
+});
 
 describe("passTimedOutTurn", () => {
   let testEnv: TestEnv;
@@ -58,6 +72,23 @@ describe("passTimedOutTurn", () => {
     return { ben, cy, storyId, sender: createFakePushSender() };
   }
 
+  // Ana wrote the opening, Dan reserved the turn at T0 and Ben waits behind him.
+  async function reservedStory() {
+    const app = newApp();
+    const env = quietRoom(testEnv.env);
+    const [ana, ben, dan] = [
+      createBrowser(app, env),
+      createBrowser(app, env),
+      createBrowser(app, env),
+    ];
+    const storyId = await createStory(ana, nameInTest("Ana"), OPENING);
+    await reserveTurn(dan, storyId);
+    await joinStory(ben, storyId, nameInTest("Ben"));
+    const endpoint = await subscribe(ben, `ben-${storyId}`);
+
+    return { ben, dan, endpoint, storyId, sender: createFakePushSender() };
+  }
+
   function fire(storyId: string, sender: FakePushSender, now: number, db: Db = testEnv.env.DB) {
     return passTimedOutTurn(db, () => sender, { storyId, origin: ORIGIN, now });
   }
@@ -71,8 +102,8 @@ describe("passTimedOutTurn", () => {
 
     const after = await readStory(cy, storyId);
     expect(outcome).toEqual({
-      newTurnVersion: before.version + 1,
-      nextDeadline: T0 + 2 * TURN_WINDOW_MS,
+      saved: true,
+      turn: { version: before.version + 1, deadline: T0 + 2 * TURN_WINDOW_MS },
     });
     expect(after.turn.holderId).toBe(after.me);
     expect(after.turn.version).toBe(before.version + 1);
@@ -103,7 +134,10 @@ describe("passTimedOutTurn", () => {
 
     const outcome = await fire(storyId, sender, LAPSED + 1000);
 
-    expect(outcome).toEqual({ newTurnVersion: null, nextDeadline: T0 + 2 * TURN_WINDOW_MS });
+    expect(outcome).toEqual({
+      saved: false,
+      turn: { version: 3, deadline: T0 + 2 * TURN_WINDOW_MS },
+    });
     expect(sender.sent).toEqual([]);
   });
 
@@ -114,7 +148,10 @@ describe("passTimedOutTurn", () => {
 
     const outcome = await fire(storyId, sender, T0 + TURN_WINDOW_MS - 1);
 
-    expect(outcome).toEqual({ newTurnVersion: null, nextDeadline: T0 + TURN_WINDOW_MS });
+    expect(outcome).toEqual({
+      saved: false,
+      turn: { version: before, deadline: T0 + TURN_WINDOW_MS },
+    });
     expect((await readStory(cy, storyId)).turn.version).toBe(before);
     expect(sender.sent).toEqual([]);
   });
@@ -125,13 +162,10 @@ describe("passTimedOutTurn", () => {
     const sender = createFakePushSender();
 
     expect(await fire(storyId, sender, LAPSED)).toEqual({
-      newTurnVersion: null,
-      nextDeadline: null,
+      saved: false,
+      turn: { version: 0, deadline: null },
     });
-    expect(await fire("nosuchstory", sender, LAPSED)).toEqual({
-      newTurnVersion: null,
-      nextDeadline: null,
-    });
+    expect(await fire("nosuchstory", sender, LAPSED)).toEqual({ saved: false, turn: null });
     expect((await readStory(solo, storyId)).turn.holderId).toBeNull();
     expect(sender.sent).toEqual([]);
   });
@@ -164,7 +198,10 @@ describe("passTimedOutTurn", () => {
     const outcome = await fire(storyId, sender, LAPSED, racing);
 
     // Ben's contribution handed the turn to Cy at T0, a fresh window from then.
-    expect(outcome).toEqual({ newTurnVersion: null, nextDeadline: T0 + TURN_WINDOW_MS });
+    expect(outcome).toEqual({
+      saved: false,
+      turn: { version: 3, deadline: T0 + TURN_WINDOW_MS },
+    });
     expect(sender.sent).toEqual([]);
   });
 
@@ -173,7 +210,7 @@ describe("passTimedOutTurn", () => {
 
     const outcome = await fire(storyId, sender, LAPSED);
 
-    expect(outcome.newTurnVersion).not.toBeNull();
+    expect(outcome.saved).toBe(true);
     expect(sender.sent).toEqual([]);
   });
 
@@ -186,8 +223,8 @@ describe("passTimedOutTurn", () => {
     const outcome = await fire(storyId, sender, T0 + 2 * TURN_WINDOW_MS + 1000);
 
     expect(outcome).toEqual({
-      newTurnVersion: before + 2,
-      nextDeadline: T0 + 3 * TURN_WINDOW_MS,
+      saved: true,
+      turn: { version: before + 2, deadline: T0 + 3 * TURN_WINDOW_MS },
     });
     expect(sender.sent).toEqual([]);
   });
@@ -201,6 +238,48 @@ describe("passTimedOutTurn", () => {
     await fire(storyId, sender, T0 + 2 * TURN_WINDOW_MS + 1000);
 
     expect(sender.sentToStoreApps).toEqual([]);
+  });
+
+  describe("with a reserved turn", () => {
+    it("starts the next writer's turn when the ten minutes end, once", async () => {
+      const { endpoint, storyId, sender } = await reservedStory();
+      const until = T0 + RESERVED_TURN_MS;
+      const turn = { version: 3, deadline: until + TURN_WINDOW_MS };
+
+      expect(await fire(storyId, sender, until - 1)).toEqual({
+        saved: false,
+        turn: { version: 2, deadline: until },
+      });
+      expect(await fire(storyId, sender, until)).toEqual({ saved: true, turn });
+      expect(await fire(storyId, sender, until)).toEqual({ saved: false, turn });
+      expect(sender.sent.map(({ subscription }) => subscription.endpoint)).toEqual([endpoint]);
+    });
+
+    it("starts it sooner when the text box stays empty, once", async () => {
+      const { dan, endpoint, storyId, sender } = await reservedStory();
+      await sendWriting(dan, storyId, false);
+      const emptied = T0 + EMPTY_RESERVATION_MS;
+      const turn = { version: 4, deadline: emptied + TURN_WINDOW_MS };
+
+      expect(await fire(storyId, sender, emptied - 1)).toEqual({
+        saved: false,
+        turn: { version: 3, deadline: emptied },
+      });
+      expect(await fire(storyId, sender, emptied)).toEqual({ saved: true, turn });
+      expect(await fire(storyId, sender, emptied)).toEqual({ saved: false, turn });
+      expect(sender.sent.map(({ subscription }) => subscription.endpoint)).toEqual([endpoint]);
+    });
+
+    it("ends the reservation with the next writer's turn, when neither of them writes", async () => {
+      const { ben, dan, storyId, sender } = await reservedStory();
+      await fire(storyId, sender, T0 + RESERVED_TURN_MS);
+
+      const end = T0 + RESERVED_TURN_MS + TURN_WINDOW_MS;
+      expect((await fire(storyId, sender, end)).saved).toBe(true);
+
+      expect((await readStory(ben, storyId)).turn.reservedTurn).toBeUndefined();
+      expect((await sendWriting(dan, storyId)).status).not.toBe(204);
+    });
   });
 });
 

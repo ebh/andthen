@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { NO_RESERVATION } from "../testing/reservations";
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { ParticipantRow } from "../db/rows";
 import type { LoadedStory } from "../db/typeSchemas";
@@ -31,6 +32,7 @@ const waiting: LoadedStory = {
     createdAt: 0,
     turnVersion: 0,
     lastContributorPosition: 0,
+    ...NO_RESERVATION,
     currentPosition: null,
     turnStartedAt: null,
   },
@@ -41,6 +43,7 @@ const waiting: LoadedStory = {
     turnVersion: 0,
     lastContributorPosition: 0,
     participantPositions: [0],
+    reservation: null,
     currentPosition: null,
     turnStartedAt: null,
   },
@@ -55,6 +58,19 @@ describe("buildStoryView", () => {
     });
   });
 
+  // After a merge, the only writer waiting can turn out to be the one who wrote last.
+  it("gives a reserved turn no end when nobody is next", () => {
+    const reserved: LoadedStory = {
+      ...waiting,
+      story: { ...waiting.story, reservedUserId: "u9" },
+      state: { ...waiting.state, reservation: { position: 1, until: 1000, emptiedAt: null } },
+    };
+
+    expect(buildStoryView(reserved, [], ana, 5).turn).toMatchObject({
+      reservedTurn: { nextHolderId: null, endsAt: null },
+    });
+  });
+
   it("names the holder and the end of the turn", () => {
     const running: LoadedStory = {
       ...waiting,
@@ -66,7 +82,12 @@ describe("buildStoryView", () => {
     expect(view).toEqual({
       passages: [],
       participants: [{ id: "p0", userId: "u0", displayName: "Ana" }],
-      turn: { holderId: "p0", endsAt: 100 + TURN_WINDOW_MS, version: 1 },
+      turn: {
+        holderId: "p0",
+        holderIsWriting: false,
+        endsAt: 100 + TURN_WINDOW_MS,
+        version: 1,
+      },
       me: "p0",
       lastReadPassageId: null,
     });

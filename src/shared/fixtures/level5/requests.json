@@ -36,5 +36,8 @@
   },
   "saveLastReadPassage": {
     "passageId": "c1"
+  },
+  "writing": {
+    "isWriting": true
   }
 }

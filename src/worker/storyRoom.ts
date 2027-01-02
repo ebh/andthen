@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { z } from "zod";
 
 import type { LiveMessage } from "../shared/api";
+import { selectErrorReporter } from "./http/errorReporter";
 import { upgradeResponseHeaders, type RoomTimer } from "./http/live";
 import { selectPushSender } from "./push/push";
 import { passTimedOutTurn } from "./stories/turnTimeout";
@@ -48,6 +49,15 @@ export class StoryRoom extends DurableObject<Env> {
 
   // A throw here makes the runtime retry the alarm. passTimedOutTurn is safe to repeat.
   override async alarm(): Promise<void> {
+    try {
+      await this.passLapsedTurn();
+    } catch (error) {
+      await selectErrorReporter(this.env)?.(error);
+      throw error;
+    }
+  }
+
+  private async passLapsedTurn(): Promise<void> {
     const { storyId, origin } = storedTimerSchema.parse(await this.ctx.storage.get(TIMER_KEY));
 
     const outcome = await passTimedOutTurn(this.env.DB, () => selectPushSender(this.env), {

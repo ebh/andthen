@@ -15,7 +15,7 @@ The app is one Cloudflare Worker with static assets, a D1 database, a `StoryRoom
 | Clerk instance   | development                           | development                                       | production                             |
 | Deployed by      | nobody                                | `deploy.yml` on a pull request                    | `deploy.yml` after CI passes on `main` |
 
-- **The build is the same for every environment, except the Clerk key.** The environment is chosen when you deploy, with `--env`. Migrations take `--env` too. [Deploying](#deploying) has the commands.
+- **The build is the same for every environment, except the Clerk key and the PostHog token.** The environment is chosen when you deploy, with `--env`. Migrations take `--env` too. [Deploying](#deploying) has the commands.
 - **Preview is one shared Worker.** Every same-repo pull request deploys over the last one, and they all share the preview database. Treat it as a scratch space.
 - **`pnpm dev` serves the styles of the last `pnpm build`,** because only `tamagui build` writes the CSS. Run `pnpm build` once on a fresh checkout.
 - **Each worktree gets its own ports and database.** `pnpm dev` takes the next free port when the usual one is taken, and writes its choice to `.local/ports.json`.
@@ -220,6 +220,7 @@ Environment variables are set on EAS (`pnpm eas env:set`), one value per environ
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EXPO_PUBLIC_API_ORIGIN`            | The Worker's origin, such as `https://app.andthen.page`, with no path. Every profile but `development` needs `https`. A phone can't reach the `localhost` value in `.env`. |
 | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | The Clerk key for that environment. Only `production` needs one: the rest use the key in `.env`.                                                                           |
+| `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` | The PostHog project that gets error reports, the same as `POSTHOG_PROJECT_TOKEN` in `wrangler.jsonc`. Only `production` has one: a build without it reports nothing.       |
 
 ### Updates
 
@@ -254,6 +255,15 @@ The Apple credentials are on EAS, so nothing asks for an Apple login.
 3. A tester must be a user of the App Store Connect team, be on the "Internal testers" list, and use that Apple Account in the TestFlight app. Otherwise they see no build.
 
 To build by hand, run `EXPO_NO_CAPABILITY_SYNC=1 pnpm eas build -p ios --profile production`, then `pnpm eas submit -p ios --latest`. Without the variable, EAS turns Associated Domains off on the App ID and signing fails.
+
+## Error reports
+
+Unexpected errors in the Worker, the web app and the iOS app go to one [PostHog](https://eu.posthog.com) project on the free plan, hosted in the EU. Only production reports.
+
+- **Turn on "Enable exception autocapture"** in the project's error tracking settings. While it is off, the iOS app reports nothing. The Worker and the web app report either way.
+- **Keep "Discard client IP data" on.**
+- **Opt out of AI training** in the organisation's settings, and complete the [data processing agreement](https://posthog.com/dpa). The privacy policy and the terms of service rest on both, because an error can hold words that someone wrote.
+- **Everything but a native crash passes `cleanErrorProperties`** (`src/shared/errorReport.ts`), which keeps a short list of fields and takes quoted text, addresses and IDs out of the message. So never put what a person wrote in an error's message without double quotes.
 
 ## The domain
 

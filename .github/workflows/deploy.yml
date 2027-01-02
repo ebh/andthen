@@ -117,6 +117,8 @@ jobs:
           pnpm build
         env:
           EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+          # Public, and the same as `POSTHOG_PROJECT_TOKEN` in wrangler.jsonc.
+          EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_uy2D8eD8iL2ZguybaR5H45wWPcqqHPAEnaHSBF9utNBG
 
       - name: Deploy (production)
         if: steps.latest.outputs.current == 'true'
@@ -188,6 +190,7 @@ jobs:
           pnpm eas env:exec production '
             case "$EXPO_PUBLIC_API_ORIGIN" in https://*) ;; *) echo "EXPO_PUBLIC_API_ORIGIN is not an https origin"; exit 1 ;; esac
             case "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY" in pk_live_*) ;; *) echo "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is not a production key"; exit 1 ;; esac
+            case "$EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN" in phc_*) ;; *) echo "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN is not set"; exit 1 ;; esac
           ' --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

@@ -490,6 +490,7 @@ describe("POST /api/stories/:storyId/suggestions", () => {
       sessionVerifier: selectSessionVerifier,
       reportMailer: () => null,
       clerkUserDeleter: () => null,
+      errorReporter: () => null,
     });
 
     async function holder(vars: object): Promise<{ ben: Browser; storyId: string; env: Env }> {

@@ -355,6 +355,7 @@ describe("pushing the turn", () => {
         sessionVerifier: selectSessionVerifier,
         reportMailer: () => null,
         clerkUserDeleter: () => null,
+        errorReporter: () => null,
       });
       const { ana, ben, cy, storyId } = await unsubscribedWriters(broken);
       const error = vi.spyOn(console, "error").mockImplementation(() => undefined);

@@ -71,6 +71,8 @@
     "production": {
       "name": "andthen",
       "workers_dev": false,
+      // Names the deployed version in an error report.
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "routes": [{ "pattern": "app.andthen.page", "custom_domain": true }],
       "d1_databases": [
         {
@@ -88,6 +90,9 @@
       // `vars` aren't inherited from the top level.
       "vars": {
         "ENVIRONMENT": "production",
+        // Where unexpected errors are reported. Public: the web app carries it too. Production alone
+        // has one, so local and preview report nothing.
+        "POSTHOG_PROJECT_TOKEN": "phc_uy2D8eD8iL2ZguybaR5H45wWPcqqHPAEnaHSBF9utNBG",
         "AI_PROVIDER": "workers-ai",
         "CLERK_JWT_KEY": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqxL0K4sJTKAef3sxCu4j\nSodNmN/dKnuAxEaIDJnsB6VMBrrOeZwaua84mzAs9zKJmE7mIE3Dem2/BnDpNYE4\nyUOXQ02gGMTpMN38w8kBdGf+Nb8IiF8pAuDH9CyFwCJjEJXSHpkpJ5AO+vsCU1PA\nu4hq75H0G2VBZe3V3z/1QtxZ0pECOnz9ancNQ1k/naTZLckbYVlIRlU8E5EqruLx\nLw099rcC5Jsq18m5+fbHQtiw40LwhirsM3hNw96K4USCygSQ8jZ2bVYC+3S3q1dk\nkz6X9KCsUm5yIa2wNeCnpcnKZd1QscqWrz1o8XkwvdSeSJPjnd89vS9NxEc7pjF+\nWQIDAQAB\n-----END PUBLIC KEY-----",
         "VAPID_PUBLIC_KEY": "BNqSWSuX5Uv2Zq162Ea7DLp0MANwRW-XMzmbqsZI3ngfEBmeVKgWXnbYxFokQBJzDHXDeTaY8zDCn7hgJTto3o0",

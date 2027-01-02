@@ -11,6 +11,7 @@ import {
   noStore,
   requireApiLevel,
 } from "./http/http";
+import { selectErrorReporter, type ErrorReporter } from "./http/errorReporter";
 import { newStoryId } from "./ids";
 import { selectPushSender } from "./push/push";
 import { selectClerkUserDeleter } from "./http/clerkUsers";
@@ -37,11 +38,13 @@ export function createApp(
     UserDeps & {
       /** The oldest client API level to serve; tests raise it to exercise `client_outdated`. */
       minApiLevel?: number | undefined;
+      /** Reports an error nobody handled. Null reports nothing. */
+      errorReporter: (env: Env) => ErrorReporter | null;
     },
 ): Hono<{ Bindings: Env }> {
   const app = new Hono<{ Bindings: Env }>();
 
-  app.onError(handleError);
+  app.onError((error, c) => handleError(error, c, deps.errorReporter(c.env)));
   app.notFound(handleNotFound);
   // The level check runs before the origin, content-type and body checks, so a stale client
   // always gets `client_outdated`, whatever else is wrong with its request.
@@ -86,4 +89,5 @@ export const app = createApp({
   sessionVerifier: selectSessionVerifier,
   reportMailer: selectReportMailer,
   clerkUserDeleter: selectClerkUserDeleter,
+  errorReporter: selectErrorReporter,
 });

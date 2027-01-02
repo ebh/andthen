@@ -346,7 +346,9 @@
           "@testing-library/jest-dom/vitest",
           "@formatjs/intl-segmenter/polyfill.js",
           "expo-router/entry",
-          "@tamagui/native/setup-expo-ui-menu"
+          "@tamagui/native/setup-expo-ui-menu",
+          "posthog-js/dist/exception-autocapture",
+          "./client/services/errorReportingAtStart"
         ]
       }
     ]

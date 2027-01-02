@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { outgoingErrorReport, startErrorReporting } from "./errorReporting";
+import {
+  outgoingErrorReport,
+  startErrorReporting,
+  type RunningErrorReports,
+} from "./errorReporting";
 
 describe("outgoingErrorReport", () => {
   it("cleans an error report and says where it came from", () => {
@@ -29,11 +33,14 @@ describe("outgoingErrorReport", () => {
   });
 });
 
+const running: RunningErrorReports = { stop: () => undefined, resume: () => undefined };
+const starter = () => vi.fn<(projectToken: string) => RunningErrorReports>(() => running);
+
 describe("startErrorReporting", () => {
   it("starts with the build's project token", () => {
-    const start = vi.fn<(projectToken: string) => void>();
-    startErrorReporting("phc_test", start);
+    const start = starter();
 
+    expect(startErrorReporting("phc_test", start)).toBe(running);
     expect(start).toHaveBeenCalledExactlyOnceWith("phc_test");
   });
 
@@ -41,18 +48,18 @@ describe("startErrorReporting", () => {
     const logged = vi.spyOn(console, "error").mockReturnValue();
     const failure = new Error("no storage");
 
-    expect(() => {
+    expect(
       startErrorReporting("phc_test", () => {
         throw failure;
-      });
-    }).not.toThrow();
+      }),
+    ).toBeNull();
     expect(logged).toHaveBeenCalledExactlyOnceWith("Error reports not started", failure);
   });
 
   it.each([undefined, ""])("does not start when the token is %o", (projectToken) => {
-    const start = vi.fn<(projectToken: string) => void>();
-    startErrorReporting(projectToken, start);
+    const start = starter();
 
+    expect(startErrorReporting(projectToken, start)).toBeNull();
     expect(start).not.toHaveBeenCalled();
   });
 });

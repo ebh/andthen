@@ -10,6 +10,7 @@ import {
   DeleteDataQuestions,
   useDeleteData,
 } from "../domain-components/DeleteData";
+import { ErrorReportsSetting } from "../domain-components/ErrorReportsSetting";
 import { SuggestionsSetting } from "../domain-components/SuggestionsSetting";
 import {
   SettingsGroup,
@@ -47,7 +48,7 @@ function notePage(marker: unknown): void {
   }
 }
 
-/** The account, what the user has agreed to, how to reach us, the policies, and deleting it all. */
+/** The account, what the user has agreed to, what the device sends, how to reach us, the policies, and deleting it all. */
 function SettingsGroups() {
   const deleteData = useDeleteData();
 
@@ -56,6 +57,7 @@ function SettingsGroups() {
       <SettingsPage>
         <AccountSetting />
         <SuggestionsSetting />
+        <ErrorReportsSetting />
         <SettingsGroup title="Help">
           <SettingsMailLink label="Questions or feedback?" address={CONTACT_EMAIL} />
         </SettingsGroup>

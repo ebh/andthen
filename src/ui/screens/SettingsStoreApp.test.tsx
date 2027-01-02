@@ -70,6 +70,24 @@ vi.mock("@expo/ui/swift-ui", () => ({
   Text: ({ children, modifiers }: ViewProps & { children: string }) => (
     <span hidden={isHidden(modifiers)}>{children}</span>
   ),
+  Toggle: ({
+    label,
+    isOn,
+    onIsOnChange,
+  }: {
+    label: string;
+    isOn: boolean;
+    onIsOnChange: (isOn: boolean) => void;
+  }) => (
+    <button
+      role="switch"
+      aria-label={label}
+      aria-checked={isOn}
+      onClick={() => {
+        onIsOnChange(!isOn);
+      }}
+    />
+  ),
   Section: ({
     header,
     footer,
@@ -113,6 +131,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => ({
   onGeometryChange: (tellHeight: Modifier["tellHeight"]) => ({ tellHeight }),
   scrollContentBackground: nothing,
   shapes: { rectangle: nothing },
+  tint: nothing,
 }));
 /** The page asks it whether there is anything to delete, with a request like the suggestions' own. */
 vi.mock("../../client/services/heldData", async () => {
@@ -342,6 +361,19 @@ describe("Settings in a store app", () => {
       expect(push).toHaveBeenLastCalledWith("/sign-in");
     });
     open.mockRestore();
+  });
+
+  it("turns error reports off and on with the system's switch", async () => {
+    fetchMock.mockResolvedValueOnce(says(false));
+    renderPage(<Settings />);
+    const user = userEvent.setup();
+    const toggle = screen.getByRole("switch", { name: "Send error reports" });
+    expect(toggle).toBeChecked();
+
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
   });
 
   it("opens the policies in the app", async () => {

@@ -6,9 +6,9 @@ describe("legalPages", () => {
   const pages = legalPages();
   const files = pages.map((page) => page.file);
 
-  // Pins one file per version plus one current page per document: 20 versions and 3 current pages.
+  // Pins one file per version plus one current page per document: 21 versions and 3 current pages.
   it("lists every version and one current page per document", () => {
-    expect(files).toHaveLength(23);
+    expect(files).toHaveLength(24);
     expect(files).toEqual(
       expect.arrayContaining([
         "legal/terms-of-service/v1.html",
@@ -31,6 +31,7 @@ describe("legalPages", () => {
         "legal/privacy-policy/v12.html",
         "legal/privacy-policy/v13.html",
         "legal/privacy-policy/v14.html",
+        "legal/privacy-policy/v15.html",
         "legal/privacy-policy.html",
         "legal/copyright-terms/equal-shares/v1.html",
         "legal/copyright-terms/equal-shares.html",
@@ -45,7 +46,7 @@ describe("legalPages", () => {
   it("builds the current page from the newest version", () => {
     expect(pages.find((page) => page.file === "legal/privacy-policy.html")).toEqual({
       id: "privacy-policy",
-      version: 14,
+      version: 15,
       file: "legal/privacy-policy.html",
     });
   });
@@ -74,16 +75,17 @@ describe("legalVersionList", () => {
       { label: "Version 11, effective 2026-12-25", href: "/legal/privacy-policy/v11" },
       { label: "Version 12, effective 2026-12-26", href: "/legal/privacy-policy/v12" },
       { label: "Version 13, effective 2026-12-27", href: "/legal/privacy-policy/v13" },
+      { label: "Version 14, effective 2027-01-01", href: "/legal/privacy-policy/v14" },
       {
-        label: "Version 14 (current), effective 2027-01-01",
-        href: "/legal/privacy-policy/v14",
+        label: "Version 15 (current), effective 2027-01-02",
+        href: "/legal/privacy-policy/v15",
       },
     ]);
   });
 
   it("marks the current version when it is the page shown", () => {
-    expect(legalVersionList("privacy-policy", 14).at(-1)).toEqual({
-      label: "Version 14 (current), effective 2027-01-01 (this page)",
+    expect(legalVersionList("privacy-policy", 15).at(-1)).toEqual({
+      label: "Version 15 (current), effective 2027-01-02 (this page)",
       href: null,
     });
   });

@@ -37,22 +37,31 @@ function parseProjectToken(value: unknown): string | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** Error reports that have started, which someone can turn off and on again while the app runs. */
+export interface RunningErrorReports {
+  /** Sends nothing more, not even a report made before this that is still waiting. */
+  stop: () => void;
+  resume: () => void;
+}
+
 /**
  * Starts error reports in a build that names a PostHog project. Production builds alone do. Never
  * throws, because the app loads after it.
  */
 export function startErrorReporting(
   projectToken: unknown,
-  start: (projectToken: string) => void,
-): void {
+  start: (projectToken: string) => RunningErrorReports,
+): RunningErrorReports | null {
   const token = parseProjectToken(projectToken);
   if (token === null) {
-    return;
+    return null;
   }
 
   try {
-    start(token);
+    return start(token);
   } catch (failure) {
     console.error("Error reports not started", failure);
+
+    return null;
   }
 }

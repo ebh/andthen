@@ -49,6 +49,8 @@ const SEEN = { ignore: "[aria-hidden] *" };
 
 const suggestions = () => within(screen.getByRole("group", { name: "AI suggestions" }));
 
+const errorReports = () => within(screen.getByRole("group", { name: "Error reports" }));
+
 describe("Settings", () => {
   // Pins the one job of the page: a consent can be taken back, through each way that can fail, and a
   // reader who can't see it change is told, by focus or by a role that is read out.
@@ -176,6 +178,35 @@ describe("Settings", () => {
       expect(screen.getByRole("link", { name: "Your stories" })).toHaveAttribute("href", "/");
     },
   );
+
+  // Pins that the switch is there for anyone, whatever the server says, and is as they last left it.
+  it("turns error reports off, until someone turns them on again", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(fails()));
+    const first = renderPage(<Settings />);
+    const user = userEvent.setup();
+    const toggle = () => errorReports().getByRole("switch", { name: "Send error reports" });
+    expect(toggle()).toBeChecked();
+    expect(errorReports().getByText(/^An error report says what went wrong/)).toBeInTheDocument();
+
+    await user.click(toggle());
+    expect(toggle()).not.toBeChecked();
+    first.unmount();
+
+    renderPage(<Settings />);
+    expect(toggle()).not.toBeChecked();
+    await user.click(toggle());
+    expect(toggle()).toBeChecked();
+    expect(errorReports().queryByRole("alert")).not.toBeInTheDocument();
+
+    const refused = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    await user.click(toggle());
+    expect(toggle()).not.toBeChecked();
+    expect(errorReports().getByRole("alert")).toHaveTextContent("Couldn’t save your choice.");
+    refused.mockRestore();
+    await user.click(toggle());
+  });
 
   // Pins the place of someone who uses a keyboard: the policy is another page, so leaving for it
   // takes this one away.

@@ -163,7 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@posthog/react-native-plugin@3.2.0': 4cce0b949f18cb32e2b4953b574becea9e84969c1c574d7756cbc4ac7a447b2d
+  '@posthog/react-native-plugin@3.2.0': 93a524a687532604b8973ad3dce9940bc3c4cd0d2833d55e2539cc56fe947086
 
 importers:
 
@@ -195,7 +195,7 @@ importers:
         version: 12.3.5
       '@posthog/react-native-plugin':
         specifier: 3.2.0
-        version: 3.2.0(patch_hash=4cce0b949f18cb32e2b4953b574becea9e84969c1c574d7756cbc4ac7a447b2d)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.2.0(patch_hash=93a524a687532604b8973ad3dce9940bc3c4cd0d2833d55e2539cc56fe947086)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@serwist/window':
         specifier: 9.5.13
         version: 9.5.13(browserslist@4.29.5)(typescript@6.0.3)
@@ -264,7 +264,7 @@ importers:
         version: 6.14.1(rxjs@7.8.2)
       posthog-react-native:
         specifier: 5.6.5
-        version: 5.6.5(02a48cda7cfb9b552e1b4b0ac1bef7f9)
+        version: 5.6.5(d6304072ec7bb2c8d704ca78f74bc8cb)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -11408,7 +11408,7 @@ snapshots:
   '@posthog/hog-windows-x64@1.3.4':
     optional: true
 
-  '@posthog/react-native-plugin@3.2.0(patch_hash=4cce0b949f18cb32e2b4953b574becea9e84969c1c574d7756cbc4ac7a447b2d)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@posthog/react-native-plugin@3.2.0(patch_hash=93a524a687532604b8973ad3dce9940bc3c4cd0d2833d55e2539cc56fe947086)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
@@ -17859,7 +17859,7 @@ snapshots:
     optionalDependencies:
       rxjs: 7.8.2
 
-  posthog-react-native@5.6.5(02a48cda7cfb9b552e1b4b0ac1bef7f9):
+  posthog-react-native@5.6.5(d6304072ec7bb2c8d704ca78f74bc8cb):
     dependencies:
       '@babel/runtime': 7.29.10
       '@posthog/core': 1.75.0
@@ -17867,7 +17867,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
     optionalDependencies:
-      '@posthog/react-native-plugin': 3.2.0(patch_hash=4cce0b949f18cb32e2b4953b574becea9e84969c1c574d7756cbc4ac7a447b2d)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@posthog/react-native-plugin': 3.2.0(patch_hash=93a524a687532604b8973ad3dce9940bc3c4cd0d2833d55e2539cc56fe947086)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo-application: 58.1.2(expo@58.0.22)
       expo-file-system: 58.0.13(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))
       expo-updates: 58.0.23(expo-dev-client@58.0.18(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)))(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)

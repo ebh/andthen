@@ -18,6 +18,13 @@ export const storyIdSchema = z.string().refine((id) => normaliseStoryId(id) === 
 
 const copyrightTermsVersionSchema = z.number().int().positive();
 
+// The version of the terms of service the user accepts by sending the request, for someone who
+// has not accepted the current one. It is recorded only if the request does what it asks.
+const termsOfServiceVersionSchema = z.number().int().positive();
+
+// A name the page gives one send, and sends again with a repeat, so that it happens once.
+const requestIdSchema = z.uuid();
+
 /** Where a name given in one story is used from now on. Passages already written show it too. */
 export const useDisplayNameInSchema = z.enum([
   "this_story",
@@ -31,13 +38,15 @@ export type UseDisplayNameIn = z.infer<typeof useDisplayNameInSchema>;
  * (see `GET /api/users/me`), and then becomes their default name. Left out, the default name is
  * used. `useDisplayNameIn` is for someone who has one, and `this_story` when left out.
  * `copyrightTermsVersion` is the version of the copyright terms the user accepts for this story by
- * sending the request.
+ * sending the request. A repeat with the same `requestId` answers with the story the first made.
  */
 export const createStoryRequestSchema = z.object({
   copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
   useDisplayNameIn: useDisplayNameInSchema.optional(),
   opening: z.string(),
+  requestId: requestIdSchema.optional(),
+  termsOfServiceVersion: termsOfServiceVersionSchema.optional(),
 });
 export type CreateStoryRequest = z.infer<typeof createStoryRequestSchema>;
 

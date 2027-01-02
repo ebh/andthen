@@ -114,8 +114,11 @@ const createStoryInputSchema = z.object({
   creator: newParticipantSchema,
   displayName: newDisplayNameSchema,
   opening: passagesTableSchema.pick({ id: true, text: true }),
+  requestId: passagesTableSchema.shape.requestId.optional(),
   /** The creator's yes to the copyright terms, for this story. */
   legalDocumentAcceptance: newLegalDocumentAcceptanceSchema,
+  /** Their yes to the terms of service, when it is sent with the start. */
+  termsAcceptances: z.array(newLegalDocumentAcceptanceSchema).optional(),
 });
 export type CreateStoryInput = z.infer<typeof createStoryInputSchema>;
 

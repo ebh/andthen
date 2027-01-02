@@ -39,10 +39,29 @@ export async function requireTermsOfServiceLegalDocumentAcceptanceOf(
   db: Db,
   userId: string,
 ): Promise<void> {
+  await requireTermsOfServiceHeldOrSent(db, userId, undefined, 0);
+}
+
+/**
+ * What the request has to record of the terms of service: nothing when the user holds the current
+ * one, and their yes to `sentVersion` when that is it. Throws
+ * `legal_document_acceptance_missing` otherwise. A version sent accepts no other document.
+ */
+export async function requireTermsOfServiceHeldOrSent(
+  db: Db,
+  userId: string,
+  sentVersion: number | undefined,
+  now: number,
+): Promise<NewLegalDocumentAcceptance[]> {
   const held = await loadPerUserLegalDocumentAcceptances(db, userId);
-  if (missingLegalDocumentAcceptances(held).length > 0) {
-    throw missing();
-  }
+
+  return missingLegalDocumentAcceptances(held).map(({ legalDocumentId, version }) => {
+    if (legalDocumentId !== "terms-of-service" || version !== sentVersion) {
+      throw missing();
+    }
+
+    return { id: newId(), userId, legalDocumentId, version, storyId: null, acceptedAt: now };
+  });
 }
 
 /** Refuses a request that does not accept the current copyright terms. */

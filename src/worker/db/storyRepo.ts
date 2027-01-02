@@ -18,6 +18,7 @@ import {
   lastPassageRowSchema,
   participantRowSchema,
   passageRowSchema,
+  sentRequestRowSchema,
   storyPassageRowSchema,
   storyRowSchema,
   storyWriterRowSchema,
@@ -26,6 +27,7 @@ import {
   type ParticipantRow,
   type StoryRow,
   type PassageRow,
+  type SentRequestRow,
 } from "./rows";
 import type {
   AddParticipantInput,
@@ -45,7 +47,7 @@ import type {
   StoryOutline,
 } from "./typeSchemas";
 import { carryNameFromStory, changeDefaultName, nameIsFree, shownName } from "./displayNameRepo";
-import { insertStoryLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
+import { insertParticipantLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
 
 /** The two D1 methods the repo uses, so a test can hand it a stand-in. */
 export type Db = Pick<D1Database, "prepare" | "batch">;
@@ -211,7 +213,8 @@ export async function loadMyStories(db: Db, userId: string): Promise<MyStoryRows
  * and the opening passage. Nothing is written for `id_taken`, so the caller retries with a new ID.
  */
 export async function createStory(db: Db, input: CreateStoryInput): Promise<CreateStoryResult> {
-  const { storyId, now, state, creator, displayName, opening, legalDocumentAcceptance } = input;
+  const { storyId, now, state, creator, displayName, opening, requestId = null } = input;
+  const { legalDocumentAcceptance, termsAcceptances = [] } = input;
 
   let written = 0;
   try {
@@ -232,18 +235,16 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
         ),
       insertParticipant(db, storyId, state.turnVersion, creator, displayName, now),
       ...carryNameFromStory(db, creator, displayName),
-      insertStoryLegalDocumentAcceptance(
-        db,
-        legalDocumentAcceptance,
-        creator.id,
-        state.turnVersion,
+      ...[legalDocumentAcceptance, ...termsAcceptances].map((acceptance) =>
+        insertParticipantLegalDocumentAcceptance(db, acceptance, creator.id, state.turnVersion),
       ),
       db
         .prepare(
-          `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
-           SELECT ?, ?, ?, 1, ?, 1, ? WHERE ${USER_MAY_WRITE}`,
+          `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at,
+             request_id)
+           SELECT ?, ?, ?, 1, ?, 1, ?, ? WHERE ${USER_MAY_WRITE}`,
         )
-        .bind(opening.id, storyId, creator.userId, opening.text, now, creator.userId),
+        .bind(opening.id, storyId, creator.userId, opening.text, now, requestId, creator.userId),
     ]);
     written = changesAt(results, 0);
   } catch (error) {
@@ -257,6 +258,27 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
   }
 
   return written === 1 ? "created" : "refused";
+}
+
+/** What the user's send with this request ID added, or null when none has landed. */
+export async function findSentRequest(
+  db: Db,
+  authorId: string,
+  requestId: string,
+): Promise<SentRequestRow | null> {
+  const result = await db
+    .prepare(
+      `SELECT p.id AS passageId, p.story_id AS storyId, p.seq, pt.id AS participantId,
+         pt.display_name_key AS displayNameKey, pt.joined_at = p.created_at AS joinedWithIt
+       FROM passages p
+         JOIN participants pt ON pt.story_id = p.story_id AND pt.user_id = p.author_id
+       WHERE p.author_id = ? AND p.request_id = ?
+       ORDER BY pt.left_at IS NOT NULL, pt.position DESC LIMIT 1`,
+    )
+    .bind(authorId, requestId)
+    .all();
+
+  return z.array(sentRequestRowSchema).parse(result.results)[0] ?? null;
 }
 
 /** Appends a passage and saves the turn that follows it. False when the story moved on. */
@@ -333,7 +355,7 @@ export async function addParticipant(db: Db, input: AddParticipantInput): Promis
   const results = await db.batch([
     insertParticipant(db, storyId, loadedVersion, participant, displayName, joinedAt, placeLimit),
     ...carryNameFromStory(db, participant, displayName),
-    insertStoryLegalDocumentAcceptance(db, legalDocumentAcceptance, participant.id, loadedVersion),
+    insertParticipantLegalDocumentAcceptance(db, legalDocumentAcceptance, participant.id, loadedVersion),
     // The insert can refuse alone (a full story), and the turn must not move without a joiner.
     updateTurn(db, { storyId, loadedVersion, next, requiredParticipantId: participant.id }),
   ]);
@@ -418,7 +440,7 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
     ...(legalDocumentAcceptance === null
       ? []
       : [
-          insertStoryLegalDocumentAcceptance(
+          insertParticipantLegalDocumentAcceptance(
             db,
             legalDocumentAcceptance,
             participantId,

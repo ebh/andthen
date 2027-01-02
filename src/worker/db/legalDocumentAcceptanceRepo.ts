@@ -36,11 +36,12 @@ export async function saveLegalDocumentAcceptance(
 }
 
 /**
- * The insert of a story's legal document acceptance, for the batch that writes the participant. It
+ * The insert of a legal document acceptance given with a join, for the batch that writes the
+ * participant: the story's copyright terms, and the terms of service when they are sent too. It
  * writes a row only while that participant is in the story and the story is still at
  * `loadedVersion`, so it goes after the participant's write and before the turn's.
  */
-export function insertStoryLegalDocumentAcceptance(
+export function insertParticipantLegalDocumentAcceptance(
   db: Db,
   acceptance: NewLegalDocumentAcceptance,
   participantId: string,

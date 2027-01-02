@@ -32,6 +32,16 @@ import { app as defaultApp } from "../app";
 import { hashBrowserToken } from "../http/cookies";
 import { userIdOf } from "../testing/users";
 
+// A start with everything the last screen sends: the terms, and an ID to send it again with.
+const startBody = (overrides: object = {}) => ({
+  copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+  termsOfServiceVersion: currentVersion("terms-of-service").version,
+  requestId: crypto.randomUUID(),
+  displayName: nameInTest("Ana"),
+  opening: "Once upon a time.",
+  ...overrides,
+});
+
 describe("story journeys", () => {
   let testEnv: TestEnv;
   const clock: Clock = { now: T0 };
@@ -65,6 +75,90 @@ describe("story journeys", () => {
     expect(await name.json()).toEqual({ error: "text_not_allowed", field: "displayName" });
     expect(await (await ana.get("/api/stories")).json()).toEqual({ stories: [], nextCursor: null });
     expect(await (await ana.get("/api/users/me")).json()).toMatchObject({ displayName: null });
+  });
+
+  async function newUser(): Promise<Browser> {
+    const browser = newBrowser();
+    await browser.put("/api/users/me", {});
+
+    return browser;
+  }
+
+  // Everything a start writes, for one browser's user.
+  const startedBy = async (browser: Browser) => {
+    const userId = await userIdOf(testEnv.env.DB, browser);
+    const count = async (sql: string) =>
+      (await testEnv.env.DB.prepare(sql).bind(userId).all()).results.length;
+
+    return [
+      await count("SELECT 1 FROM participants WHERE user_id = ?"),
+      await count("SELECT 1 FROM passages WHERE author_id = ?"),
+      await count("SELECT 1 FROM legal_document_acceptances WHERE user_id = ?"),
+    ];
+  };
+
+  it("answers a start sent again with the story it made, and makes no other", async () => {
+    const ana = await newUser();
+    const body = startBody({ useDisplayNameIn: "all_stories" });
+
+    const first = await ana.post("/api/stories", body);
+    const repeat = await ana.post("/api/stories", body);
+
+    expect([first.status, repeat.status]).toEqual([201, 201]);
+    expect(await repeat.json()).toEqual(await first.json());
+    expect(repeat.headers.get("Location")).toBe(first.headers.get("Location"));
+    // One participant, one passage, and a yes to each of the terms of service and copyright terms.
+    expect(await startedBy(ana)).toEqual([1, 1, 2]);
+  });
+
+  // The two are told apart only by the unique index: a start has no turn version to lose.
+  it("answers both of two copies of a start with one story", async () => {
+    const ana = await newUser();
+    const body = startBody();
+    let twin: Response | undefined;
+    const db = beforeWrite(
+      testEnv.env.DB,
+      async () => {
+        twin = await ana.post("/api/stories", body);
+      },
+      { loads: 0 },
+    );
+
+    const response = await ana.post("/api/stories", body, { env: { ...testEnv.env, DB: db } });
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual(await twin?.json());
+    expect(await startedBy(ana)).toEqual([1, 1, 2]);
+  });
+
+  it("records no acceptance of the terms of service for a refused start", async () => {
+    const ana = await newUser();
+    const old = currentVersion("terms-of-service").version - 1;
+
+    const refused = await ana.post("/api/stories", startBody({ opening: `A ${REFUSED_WORD}.` }));
+    const stale = await ana.post("/api/stories", startBody({ termsOfServiceVersion: old }));
+
+    expect(await readError(refused)).toBe("text_not_allowed");
+    expect(await readError(stale)).toBe("legal_document_acceptance_missing");
+    expect(await startedBy(ana)).toEqual([0, 0, 0]);
+  });
+
+  it("records the terms of service once, however often they are sent", async () => {
+    const ana = await accepting(newBrowser());
+
+    const response = await ana.post("/api/stories", startBody());
+
+    expect(response.status).toBe(201);
+    expect(await startedBy(ana)).toEqual([1, 1, 2]);
+  });
+
+  it("refuses the terms sent by a request with no user, and creates none", async () => {
+    const browser = newBrowser();
+
+    const response = await browser.post("/api/stories", startBody());
+
+    expect(await readError(response)).toBe("legal_document_acceptance_missing");
+    expect(browser.cookies.size).toBe(0);
   });
 
   it("creates a story that waits for a joiner", async () => {

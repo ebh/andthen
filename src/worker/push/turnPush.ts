@@ -156,7 +156,7 @@ export async function pushToHolder(
     });
     await Promise.all([
       ...subscriptions.map((subscription) => sendAndForgetGone(db, sender, subscription, message)),
-      ...appTokens.map((appToken) => sendToStoreAppAndForgetGone(db, sender, appToken, message)),
+      sendToStoreAppsAndForgetGone(db, sender, appTokens, message),
     ]);
   } catch (error) {
     console.error("Turn push failed", error);
@@ -198,17 +198,22 @@ async function sendAndForgetGone(
   }
 }
 
-async function sendToStoreAppAndForgetGone(
+async function sendToStoreAppsAndForgetGone(
   db: Db,
   sender: PushSender,
-  appToken: StoreAppPushTokenRow,
+  appTokens: readonly StoreAppPushTokenRow[],
   message: PushMessage,
 ): Promise<void> {
   try {
-    if ((await sender.sendToStoreApp(appToken, message)) === "gone") {
-      await deleteStoreAppPushTokenByToken(db, appToken.token);
+    const outcomes = await sender.sendToStoreApps(
+      appTokens.map((appToken) => ({ appToken, message })),
+    );
+    for (const [index, { token }] of appTokens.entries()) {
+      if (outcomes[index] === "gone") {
+        await deleteStoreAppPushTokenByToken(db, token);
+      }
     }
   } catch (error) {
-    console.error("Push to one installed app failed", error);
+    console.error("Push to installed apps failed", error);
   }
 }

@@ -324,7 +324,7 @@ describe("pushing the turn", () => {
       expect(response.status).toBe(201);
       expect(sentTo()).toEqual([endpoints.cy]);
       expect(sentToStoreApps().toSorted()).toEqual([throwing, other].toSorted());
-      expect(error).toHaveBeenCalledWith("Push to one installed app failed", expect.any(Error));
+      expect(error).toHaveBeenCalledWith("Push to installed apps failed", expect.any(Error));
     });
 
     it("still answers the request, logs, and sends the rest when one send rejects", async () => {

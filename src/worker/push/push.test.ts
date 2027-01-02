@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import type { PushSubscriptionRow } from "../db/rows";
 import {
@@ -186,11 +187,13 @@ describe("selectPushSender", () => {
   it("still reaches an installed app when the VAPID keys are missing", async () => {
     const globalFetch = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(Response.json({ data: { status: "ok", id: "ticket" } }));
+      .mockResolvedValue(Response.json({ data: [{ status: "ok", id: "ticket" }] }));
 
-    const outcome = await selectPushSender({}).sendToStoreApp({ token: APP_TOKEN }, MESSAGE);
+    const outcome = await selectPushSender({}).sendToStoreApps([
+      { appToken: { token: APP_TOKEN }, message: MESSAGE },
+    ]);
 
-    expect(outcome).toBe("delivered");
+    expect(outcome).toEqual(["delivered"]);
     expect(globalFetch).toHaveBeenCalledWith(EXPO_URL, expect.objectContaining({ method: "POST" }));
   });
 
@@ -220,57 +223,103 @@ function appSenderAnswering(answer: Response | Error) {
 
 describe("createStoreAppPushSender", () => {
   it("posts the title, body, story and lifetime to Expo's push service", async () => {
-    const { post, sender } = appSenderAnswering(Response.json({ data: { status: "ok" } }));
+    const { post, sender } = appSenderAnswering(Response.json({ data: [{ status: "ok" }] }));
 
-    const outcome = await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE);
+    const outcome = await sender.sendToStoreApps([
+      { appToken: { token: APP_TOKEN }, message: MESSAGE },
+    ]);
 
-    expect(outcome).toBe("delivered");
+    expect(outcome).toEqual(["delivered"]);
     const [url, init] = post.mock.calls[0] ?? [];
     expect(url).toBe(EXPO_URL);
     expect(init?.method).toBe("POST");
-    expect(typeof init?.body === "string" ? JSON.parse(init.body) : undefined).toEqual({
-      to: APP_TOKEN,
-      title: "Your turn",
-      body: "Once upon a time…",
-      data: { storyId: "abc12" },
-      collapseId: "turn-abc12",
-      ttl: 3600,
-      priority: "high",
-      sound: "default",
-    });
+    expect(typeof init?.body === "string" ? JSON.parse(init.body) : undefined).toEqual([
+      {
+        to: APP_TOKEN,
+        title: "Your turn",
+        body: "Once upon a time…",
+        data: { storyId: "abc12" },
+        collapseId: "turn-abc12",
+        ttl: 3600,
+        priority: "high",
+        sound: "default",
+      },
+    ]);
   });
 
   it("answers gone when Expo says the app is no longer registered", async () => {
     const { sender } = appSenderAnswering(
-      Response.json({ data: { status: "error", details: { error: "DeviceNotRegistered" } } }),
+      Response.json({ data: [{ status: "error", details: { error: "DeviceNotRegistered" } }] }),
     );
 
-    expect(await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE)).toBe("gone");
+    expect(
+      await sender.sendToStoreApps([{ appToken: { token: APP_TOKEN }, message: MESSAGE }]),
+    ).toEqual(["gone"]);
   });
 
   it.each([
-    ["another error ticket", Response.json({ data: { status: "error", message: "no" } })],
+    ["another error ticket", Response.json({ data: [{ status: "error", message: "no" }] })],
     [
       "an error ticket with another reason",
-      Response.json({ data: { status: "error", details: { error: "MessageRateExceeded" } } }),
+      Response.json({ data: [{ status: "error", details: { error: "MessageRateExceeded" } }] }),
     ],
     ["a server error", new Response(null, { status: 503 })],
-    ["an unreadable ticket", Response.json({ unexpected: true })],
+    ["an unreadable answer", Response.json({ unexpected: true })],
+    ["an unreadable ticket", Response.json({ data: [{ unexpected: true }] })],
+    ["no ticket for the message", Response.json({ data: [] })],
     ["a body that is not JSON", new Response("<html>", { status: 200 })],
     ["a network error", new Error("offline")],
   ])("answers failed, and logs, on %s", async (_name, answer) => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const { sender } = appSenderAnswering(answer);
 
-    expect(await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE)).toBe("failed");
+    expect(
+      await sender.sendToStoreApps([{ appToken: { token: APP_TOKEN }, message: MESSAGE }]),
+    ).toEqual(["failed"]);
     expect(logged).toHaveBeenCalled();
+  });
+
+  it("fails only the message whose ticket is bad, and answers in the order sent", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sender } = appSenderAnswering(
+      Response.json({
+        data: [
+          { status: "ok" },
+          { nonsense: true },
+          { status: "error", details: { error: "DeviceNotRegistered" } },
+        ],
+      }),
+    );
+    const push = { appToken: { token: APP_TOKEN }, message: MESSAGE };
+
+    expect(await sender.sendToStoreApps([push, push, push])).toEqual([
+      "delivered",
+      "failed",
+      "gone",
+    ]);
+  });
+
+  it("splits more messages than one request takes", async () => {
+    const post = vi.fn<typeof fetch>((_url, init) => {
+      const body = typeof init?.body === "string" ? init.body : "[]";
+      const messages = z.array(z.unknown()).parse(JSON.parse(body));
+
+      return Promise.resolve(Response.json({ data: messages.map(() => ({ status: "ok" })) }));
+    });
+    const sender = createStoreAppPushSender({ fetch: post });
+    const push = { appToken: { token: APP_TOKEN }, message: MESSAGE };
+
+    const outcomes = await sender.sendToStoreApps(Array.from({ length: 101 }, () => push));
+
+    expect(outcomes).toEqual(Array.from({ length: 101 }, () => "delivered"));
+    expect(post).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the token out of its log lines", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const { sender } = appSenderAnswering(new Response(null, { status: 500 }));
 
-    await sender.sendToStoreApp({ token: APP_TOKEN }, MESSAGE);
+    await sender.sendToStoreApps([{ appToken: { token: APP_TOKEN }, message: MESSAGE }]);
 
     expect(JSON.stringify(logged.mock.calls)).not.toContain(APP_TOKEN);
   });

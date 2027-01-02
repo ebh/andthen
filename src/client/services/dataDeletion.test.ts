@@ -450,6 +450,18 @@ describe("a deletion with no account", () => {
     expect(test.authorizations).toEqual([null]);
   });
 
+  // The device's stories are in an account that another device signed in to. Only its session may
+  // delete them, so "Try again" would fail for ever.
+  it("asks someone to sign in when the server refuses the device alone", async () => {
+    const test = againstServer(refused);
+    test.session(null);
+
+    await test.service.run({ ...test.deleter, account: false, userId: null });
+
+    expect(test.service.getSnapshot()).toEqual(DEVICE_UNCONFIRMED);
+    expect(test.authorizations).toEqual([null]);
+  });
+
   // What the device held is an account's now, so a repeat would only find nobody again.
   it("is not repeated once a merge has taken what it was deleting", async () => {
     const test = againstServer(merged);

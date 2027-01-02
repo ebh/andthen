@@ -47,6 +47,30 @@ describe("drafts", () => {
     expect(kept.read("ccccc")).toEqual(EMPTY_DRAFT);
   });
 
+  // Words written in the browser come with the story's ID, and the app may have words there already.
+  it("gives words kept for a story to its writer, once that loses none of their own", () => {
+    const kept = createDrafts(memoryStorage());
+    kept.keepForStory("abc12", "From the browser.");
+    kept.save(ME, draft);
+
+    kept.takeForStory("abc12", ME);
+    expect(kept.read(ME)).toEqual(draft);
+
+    kept.save(ME, { ...EMPTY_DRAFT, replacedDraft: "Mine, before a suggestion." });
+    kept.takeForStory("abc12", ME);
+    expect(kept.read(ME).text).toBe("");
+
+    kept.clear(ME);
+    kept.takeForStory("xyz89", ME);
+    expect(kept.read(ME)).toEqual(EMPTY_DRAFT);
+    kept.takeForStory("abc12", ME);
+    expect(kept.read(ME)).toEqual({ ...EMPTY_DRAFT, text: "From the browser." });
+
+    kept.clear(ME);
+    kept.takeForStory("abc12", ME);
+    expect(kept.read(ME)).toEqual(EMPTY_DRAFT);
+  });
+
   // A reply can be lost after the Worker has stored the passage. The draft would then invite its
   // writer to add the same words twice.
   describe("clearIfAdded", () => {

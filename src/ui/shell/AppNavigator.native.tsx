@@ -78,6 +78,8 @@ export function AppNavigator() {
         name="new-story"
         options={{ title: "New story", headerBackTitle: "Your stories" }}
       />
+      <Stack.Screen name="continue" options={{ title: "", headerBackTitle: "Your stories" }} />
+      <Stack.Screen name="open" options={{ title: "", headerBackTitle: "Your stories" }} />
       <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
       <Stack.Screen name="+not-found" options={{ title: "", headerBackTitle: "Your stories" }} />
     </Stack>

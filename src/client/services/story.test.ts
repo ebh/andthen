@@ -11,6 +11,7 @@ import { STORY_WAIT_LIMIT_MS } from "./requestLimit";
 import { setSessionSource, type SessionSource } from "./sessionToken";
 import { otherAuthorsIn, createStory, nextLoad, type StoryLoad } from "./story";
 import { startStoryLive } from "./storyLive";
+import { tellUserChanged } from "./userChanged";
 
 const live = vi.hoisted(() => ({
   setTurnEnd: vi.fn<(endsAt: number | null) => void>(),
@@ -86,6 +87,27 @@ describe("createStory", () => {
     await vi.waitFor(() => {
       expect(story.getSnapshot()).toEqual({ type: "loaded", view, refreshFailed: false });
     });
+  });
+
+  // A handover makes the app somebody else while the story can be open under it.
+  it("loads the story again for who this device has become, with the words that came along", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse(200, view)));
+    const { story, close } = openPage();
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+
+    const takeForStory = vi.spyOn(drafts, "takeForStory").mockClear();
+    tellUserChanged();
+
+    expect(story.getSnapshot()).toEqual({ type: "loading" });
+    await vi.waitFor(() => {
+      expect(story.getSnapshot().type).toBe("loaded");
+    });
+    expect(takeForStory).toHaveBeenCalledExactlyOnceWith("abc12", view.me);
+    close();
+    tellUserChanged();
+    expect(story.getSnapshot().type).toBe("loaded");
   });
 
   describe("with the home page's list kept", () => {

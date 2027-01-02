@@ -31,6 +31,10 @@ export interface Drafts {
   clearIfStill: (participantId: string, text: string) => void;
   /** `before` is the story as last shown here, or null when this is the first time. */
   clearIfAdded: (view: StoryView, before?: StoryView | null) => void;
+  /** Keeps words for a story before the writer's participant in it is known. */
+  keepForStory: (storyId: string, text: string) => void;
+  /** Makes those words the writer's draft, once they have none of their own to lose. */
+  takeForStory: (storyId: string, participantId: string) => void;
   clearAll: () => void;
   /** Goes up when another tab or `clearAll` changes the drafts, so an open page must read its own again. */
   changesElsewhere: Store<number>;
@@ -102,6 +106,18 @@ export function createDrafts(storage: DeviceStorage): Drafts {
         clear(view.me);
       }
     },
+    keepForStory(storyId, text) {
+      writeAll(readAll().set(storyKey(storyId), { ...EMPTY_DRAFT, text }));
+    },
+    takeForStory(storyId, participantId) {
+      const kept = read(storyKey(storyId));
+      const own = read(participantId);
+      if (!isBlank(kept.text) && isBlank(own.text) && isBlank(own.replacedDraft)) {
+        const all = readAll().set(participantId, kept);
+        all.delete(storyKey(storyId));
+        writeAll(all);
+      }
+    },
     clearAll() {
       storage.write(KEY, "{}");
       noteChange();
@@ -132,6 +148,11 @@ export function wasAdded(
 
     return passage.authorId === me && holdsDraft;
   });
+}
+
+// A participant ID has no colon.
+function storyKey(storyId: string): string {
+  return `story:${storyId}`;
 }
 
 function parseJson(text: string): unknown {

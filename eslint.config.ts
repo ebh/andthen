@@ -68,6 +68,7 @@ const SERIF_FILES = [
   "src/ui/shell/AppNavigator.native.tsx",
   "src/ui/shell/textStyles.ts",
   "src/ui/shell/Wordmark.tsx",
+  "src/ui/screens/ArrivedFromBrowser.tsx",
   "src/ui/screens/Home.tsx",
   // The home page's opening line, again beside the sign-in form.
   "src/ui/screens/SignIn.tsx",

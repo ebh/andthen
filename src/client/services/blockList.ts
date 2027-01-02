@@ -20,6 +20,7 @@ import { onDataDeleted } from "./dataDeleted";
 import { resultWithin } from "./requestLimit";
 import { onSessionChange, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
+import { onUserChanged } from "./userChanged";
 
 export interface BlockListState {
   load: BlocksLoad;
@@ -77,6 +78,10 @@ export function createBlockList(): BlockList {
           startReload();
         }),
         onDataDeleted(() => {
+          dropList();
+          startReload();
+        }),
+        onUserChanged(() => {
           dropList();
           startReload();
         }),

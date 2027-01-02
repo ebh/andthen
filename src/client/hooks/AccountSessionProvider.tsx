@@ -3,7 +3,7 @@ import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { onSignOutInTab, tellOtherTabs } from "../platform/platformOtherTabs";
 import { isOffline } from "../platform/platformRetryChance";
-import { addDeviceUserToAccount } from "../services/account";
+import { addDeviceUserToAccount, onDeviceUserAdded } from "../services/account";
 import { createAccountSession } from "../services/accountSession";
 import { endSession } from "../services/endSession";
 import { startTurnAlerts } from "../services/turnAlerts";
@@ -18,6 +18,7 @@ export function AccountSessionProvider({ children }: { children: ReactNode }) {
   const [session] = useState(() =>
     createAccountSession(clerk, {
       addDeviceUser: addDeviceUserToAccount,
+      onDeviceUserAdded,
       refreshTurnAlerts: startTurnAlerts,
       onSignOutInTab,
     }),

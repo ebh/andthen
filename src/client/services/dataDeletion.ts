@@ -127,8 +127,9 @@ export function createDataDeletion(environment: DataDeletionEnvironment): DataDe
     }
     const { failure } = result;
     const code = failure.type === "rejected" ? failure.code : null;
-    // A device that names nobody may have had what it held moved to an account.
-    if (!asAgreed() || code === "not_found" || (account && isRefusedSession(failure))) {
+    // A device that names nobody may have had what it held moved to an account. One whose stories are
+    // in an account already is refused without its session.
+    if (!asAgreed() || code === "not_found" || isRefusedSession(failure)) {
       return "notAsAgreed";
     }
 

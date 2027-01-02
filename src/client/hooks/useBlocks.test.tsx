@@ -12,6 +12,7 @@ import { jsonResponse, noContentResponse } from "../testing/testFixtures";
 import { setSessionSource } from "../services/sessionToken";
 import { BLOCKS_WAIT_LIMIT_MS } from "../services/blockList";
 import { tellDataDeleted } from "../services/dataDeleted";
+import { tellUserChanged } from "../services/userChanged";
 import { BlocksProvider, useBlocks } from "./useBlocks";
 
 afterEach(() => {
@@ -81,6 +82,7 @@ function openWithClerk(...replies: Response[]) {
     },
     {
       addDeviceUser: addDeviceUserToAccount,
+      onDeviceUserAdded: () => () => undefined,
       refreshTurnAlerts: () => Promise.resolve(),
       onSignOutInTab: () => () => undefined,
     },
@@ -99,15 +101,18 @@ function openWithClerk(...replies: Response[]) {
 }
 
 describe("useBlocks", () => {
-  // Pins that someone with no account does not go on seeing the blocks of the data they deleted.
-  it("drops the list and loads it again once the user's data is deleted", async () => {
+  // Pins that nobody goes on seeing the blocks of who this device was before.
+  it.each([
+    ["the user's data is deleted", tellDataDeleted],
+    ["a handover has made this device somebody else", tellUserChanged],
+  ])("drops the list and loads it again once %s", async (_name, tell) => {
     const { result, fetchMock } = openSignedOut(listOf(ben), listOf());
     await waitFor(() => {
       expect(result.current.blockIdFor(ben)).toBe("b1");
     });
 
     act(() => {
-      tellDataDeleted();
+      tell();
     });
 
     expect(result.current.status).toBe("loading");

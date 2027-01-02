@@ -16,6 +16,8 @@ import {
   type RenameResponse,
   myStoriesResponseSchema,
   vapidPublicKeyResponseSchema,
+  previewHandoverResponseSchema,
+  redeemHandoverResponseSchema,
   storyViewSchema,
   suggestionsResponseSchema,
   type BlocksResponse,
@@ -32,6 +34,10 @@ import {
   type MeResponse,
   type MyStoriesResponse,
   type PlainErrorCode,
+  type PreviewHandoverRequest,
+  type PreviewHandoverResponse,
+  type RedeemHandoverRequest,
+  type RedeemHandoverResponse,
   type VapidPublicKeyResponse,
   type StoreAppPushTokenRequest,
   type PushSubscriptionRequest,
@@ -273,6 +279,25 @@ export function unblockUser(blockId: string): Promise<ApiResult<null>> {
 /** Brings this device's stories into the signed-in account. Needs a session token; safe to repeat. */
 export function requestAddDeviceUserToAccount(): Promise<ApiResult<null>> {
   return call("/api/users/me/account", jsonRequest("PUT", {}), noBodySchema);
+}
+
+/** Whom a handover would make this app. Uses nothing up. */
+export function previewHandover(
+  request: PreviewHandoverRequest,
+): Promise<ApiResult<PreviewHandoverResponse>> {
+  return call("/api/handovers/preview", postJson(request), previewHandoverResponseSchema);
+}
+
+/** Makes this app the person a handover names. Safe to repeat until it expires. */
+export function redeemHandover(
+  request: RedeemHandoverRequest,
+): Promise<ApiResult<RedeemHandoverResponse>> {
+  return call("/api/handovers/redeem", postJson(request), redeemHandoverResponseSchema);
+}
+
+/** Makes this app nobody again, after a handover that put no stories together. */
+export function undoHandover(): Promise<ApiResult<null>> {
+  return call("/api/users/me/device-token", { method: "DELETE" }, noBodySchema);
 }
 
 // Mutating routes answer 204, so reading the body fails and yields null.

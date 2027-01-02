@@ -14,6 +14,7 @@ import { STORY_WAIT_LIMIT_MS, resultWithin } from "./requestLimit";
 import { currentSession, onSessionChange, onSessionEnd, sessionIsLoaded } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { storyAfterSignIn } from "./storyAfterSignIn";
+import { onUserChanged } from "./userChanged";
 import { startStoryLive, type StoryLive } from "./storyLive";
 
 export type StoryLoad =
@@ -126,6 +127,10 @@ export function createStory(
         reopen();
       }
     });
+    const stopUserChange = onUserChanged(() => {
+      ended = null;
+      reopen();
+    });
 
     // The words the reader sent stay on the page even when the load that follows fails.
     const stopAdded = onPassageAdded((added) => {
@@ -140,6 +145,7 @@ export function createStory(
       stopAdded();
       stopSessionEnd();
       stopSessionStart();
+      stopUserChange();
       latest.cancel();
       retry.cancel();
       stopLive();
@@ -230,6 +236,7 @@ export function createStory(
     if (load.type === "loaded") {
       const previous = story.getSnapshot();
       drafts.clearIfAdded(load.view, previous.type === "loaded" ? previous.view : null);
+      drafts.takeForStory(storyId, load.view.me);
     }
     // A suspension is not the writer's doing, so it keeps what they had written.
     if (load.type === "left" && load.participantId !== undefined && load.suspended !== true) {

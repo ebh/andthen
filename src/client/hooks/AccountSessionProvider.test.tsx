@@ -10,6 +10,7 @@ import { useAccountSession } from "./useAccountSession";
 
 vi.mock("@clerk/expo", async () => (await import("../../ui/testing/clerkStub")).clerkModule);
 vi.mock("../services/account", () => ({
+  onDeviceUserAdded: () => () => undefined,
   addDeviceUserToAccount: vi.fn<() => Promise<void>>(() => Promise.resolve()),
 }));
 vi.mock("../services/turnAlerts", () => ({

@@ -49,8 +49,15 @@ function setUp() {
       return removeListener;
     },
   };
+  let tellOfAdded: (() => void) | undefined;
+  const stopHearingAdded = vi.fn<() => void>();
   const environment = {
     addDeviceUser: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+    onDeviceUserAdded: (listener: () => void) => {
+      tellOfAdded = listener;
+
+      return stopHearingAdded;
+    },
     refreshTurnAlerts: vi.fn<() => Promise<void>>(() => Promise.resolve()),
     onSignOutInTab: (listener: () => void) => {
       tellOfSignOut = listener;
@@ -65,6 +72,8 @@ function setUp() {
     environment,
     removeListener,
     stopHearingTabs,
+    stopHearingAdded,
+    deviceUserAdded: () => tellOfAdded?.(),
     reload,
     signOutInTab: () => tellOfSignOut?.(),
     setActive,
@@ -103,6 +112,19 @@ describe("createAccountSession", () => {
     accountSession.subscribe(() => undefined);
 
     expect(accountSession.getSnapshot()).toEqual(LOADING);
+  });
+
+  // The Worker can forget this device's push address as it adds the stories, and nothing would say so.
+  it("saves the push registration again each time the device's stories are added", () => {
+    const { accountSession, environment, deviceUserAdded, stopHearingAdded } = setUp();
+    const stop = accountSession.subscribe(() => undefined);
+    expect(environment.refreshTurnAlerts).toHaveBeenCalledOnce();
+
+    deviceUserAdded();
+
+    expect(environment.refreshTurnAlerts).toHaveBeenCalledTimes(2);
+    stop();
+    expect(stopHearingAdded).toHaveBeenCalledOnce();
   });
 
   it("follows Clerk and tells its subscribers", () => {

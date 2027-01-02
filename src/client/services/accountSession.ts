@@ -33,6 +33,8 @@ export interface ClerkClient {
 export interface AccountSessionEnvironment {
   /** Brings this device's stories into the account. */
   addDeviceUser: () => Promise<void>;
+  /** Calls the listener each time that has succeeded. Returns a function that stops it. */
+  onDeviceUserAdded: (listener: () => void) => () => void;
   /** Sends the push registration this device holds to the Worker again. */
   refreshTurnAlerts: () => Promise<void>;
   /** Calls the listener when a tab of the app has signed out. Returns a function that stops it. */
@@ -71,11 +73,14 @@ export function createAccountSession(
         void askAgain(clerk);
       }
     });
+    // The Worker forgets every push address of a user who may have a stranger's device, this one's too.
+    const stopAdded = environment.onDeviceUserAdded(() => void environment.refreshTurnAlerts());
     void environment.refreshTurnAlerts();
 
     return () => {
       stop();
       stopHearingTabs();
+      stopAdded();
     };
   });
 

@@ -5,6 +5,7 @@ import { tellDataDeleted } from "./dataDeleted";
 import { createHeldData } from "./heldData";
 import { dropKeptValues } from "./keptValue";
 import { setSessionSource } from "./sessionToken";
+import { tellUserChanged } from "./userChanged";
 
 const api = vi.hoisted(() => ({ fetchMe: vi.fn<typeof fetchMe>() }));
 vi.mock("../api/api", async (importOriginal) => ({ ...(await importOriginal()), ...api }));
@@ -98,6 +99,22 @@ describe("createHeldData", () => {
     stop();
     comeBack();
     expect(api.fetchMe).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again when a handover has made this device somebody else", async () => {
+    answer(false);
+    const { held, stop } = open();
+    await vi.waitFor(() => {
+      expect(api.fetchMe).toHaveBeenCalledOnce();
+    });
+    answer(true);
+
+    tellUserChanged();
+
+    await vi.waitFor(() => {
+      expect(held.getSnapshot()).toBe(true);
+    });
+    stop();
   });
 
   it("holds nothing at once when the data has been deleted", async () => {

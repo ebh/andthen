@@ -6,6 +6,7 @@ import { onSessionChange } from "./sessionToken";
 import { createStore, type Store } from "./store";
 import { onStoryStarted } from "./storyStart";
 import { fetchMeForSetting } from "./suggestionsSetting";
+import { onUserChanged } from "./userChanged";
 
 const kept = createKeptValue<boolean>();
 
@@ -22,6 +23,7 @@ export function createHeldData(onReturn: (listener: () => void) => () => void): 
       onReturn(ask),
       onStoryStarted(ask),
       onDeviceUserAdded(ask),
+      onUserChanged(ask),
       onSessionChange(() => {
         // The answer was about whoever was here before.
         held.update(() => false);

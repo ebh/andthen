@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createPassageResponseSchema, type CreatePassageRequest } from "../../shared/api";
-import { release1StoryViewSchema } from "../../shared/fixtures/level5/release1Schemas";
+import {
+  release1StoryViewSchema,
+  release1TextRefusalSchema,
+} from "../../shared/fixtures/level5/release1Schemas";
 import { currentVersion } from "../../shared/legalDocuments";
 import { MAX_PARTICIPANTS, TURN_WINDOW_MS } from "../../shared/validation";
 import { findNewestPassageId, loadStory } from "../db/storyRepo";
@@ -613,6 +616,20 @@ describe("a passage sent with a request ID", () => {
     expect(
       await rows("SELECT 1 FROM participants WHERE story_id = ? AND left_at IS NULL", storyId),
     ).toHaveLength(MAX_PARTICIPANTS);
+  });
+
+  it("refuses a passage in a way release 1.0.0 reads as the code alone", async () => {
+    const { ben, storyId } = await twoPersonStory();
+
+    const response = await send(ben, storyId, {
+      text: `A ${REFUSED_WORD}.`,
+      turnVersion: 1,
+      startsParagraph: false,
+    });
+
+    expect(release1TextRefusalSchema.parse(await response.json())).toEqual({
+      error: "text_not_allowed",
+    });
   });
 
   // The iPhone app of release 1.0.0 sends none of the new fields.

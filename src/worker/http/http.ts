@@ -79,11 +79,11 @@ export class NotParticipantError extends Error {
   }
 }
 
-/** Thrown for a text the content filter refused. `field` names it when the request has more than one. */
+/** Thrown for a text the content filter refused. `field` names which of the request's texts. */
 export class TextNotAllowedError extends Error {
-  readonly field: TextNotAllowedErrorBody["field"] | undefined;
+  readonly field: TextNotAllowedErrorBody["field"];
 
-  constructor(field: TextNotAllowedErrorBody["field"] | undefined) {
+  constructor(field: TextNotAllowedErrorBody["field"]) {
     super("text_not_allowed");
     this.field = field;
   }
@@ -261,10 +261,7 @@ export function handleError(error: Error, c: AppContext): Response {
   }
 
   if (error instanceof TextNotAllowedError) {
-    const body: ErrorBody =
-      error.field === undefined
-        ? errorBody("text_not_allowed")
-        : { error: "text_not_allowed", field: error.field };
+    const body: ErrorBody = { error: "text_not_allowed", field: error.field };
     return c.json(body, ERROR_STATUS.text_not_allowed);
   }
 

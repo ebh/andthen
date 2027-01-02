@@ -7,7 +7,7 @@ export type TypedTextType = Exclude<FilteredTextType, "suggestion">;
 const REQUEST_FIELDS = {
   opening: "opening",
   display_name: "displayName",
-  passage: undefined,
+  passage: "passage",
 } as const;
 
 /** Throws `text_not_allowed` when the content filter refuses `text`. */

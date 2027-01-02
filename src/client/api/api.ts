@@ -58,7 +58,7 @@ export type ApiFailure =
   // A success status whose body isn't the documented shape, or an error status whose body isn't
   // an error code (a proxy's HTML page, say).
   | { type: "unreadable"; status: number }
-  // `field` comes with a create or join's `text_not_allowed`: which of its texts was refused.
+  // `field` comes with `text_not_allowed`: which of the request's texts was refused.
   | { type: "rejected"; status: number; code: PlainErrorCode; field?: TextNotAllowedField }
   // 403 `not_participant` from the story's page: this person has never joined it.
   | {

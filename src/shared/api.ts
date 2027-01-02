@@ -562,12 +562,12 @@ export const notParticipantErrorBodySchema = z.object({
 export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;
 
 /**
- * Sent with 400 `text_not_allowed` by a create or a join: which of the request's texts was refused.
- * A passage's refusal is the code alone.
+ * Sent with 400 `text_not_allowed`: which of the request's texts was refused. An older Worker sends
+ * the code alone for a passage.
  */
 export const textNotAllowedErrorBodySchema = z.object({
   error: z.literal("text_not_allowed"),
-  field: z.enum(["opening", "displayName"]),
+  field: z.enum(["opening", "displayName", "passage"]),
 });
 export type TextNotAllowedErrorBody = z.infer<typeof textNotAllowedErrorBodySchema>;
 

@@ -73,3 +73,12 @@ export const release1NotParticipantErrorBodySchema = z.object({
   openingRemoved: z.boolean().optional(),
   writerNames: z.array(z.string()),
 });
+
+/** Of its error bodies, the two a refused text can match, in the order that app tries them. */
+export const release1TextRefusalSchema = z.union([
+  z.object({
+    error: z.literal("text_not_allowed"),
+    field: z.enum(["opening", "displayName"]),
+  }),
+  z.object({ error: z.literal("text_not_allowed") }),
+]);

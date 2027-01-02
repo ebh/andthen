@@ -25,12 +25,28 @@ describe("claimE2ePort", () => {
 describe("freePort", () => {
   it("passes over an offered port that something already holds", async () => {
     const offers = [50001, 50002, 50003];
-    const offerPort = (): Promise<number> => Promise.resolve(offers.shift() ?? 0);
+    const offerPort = (): number => offers.shift() ?? 0;
 
     expect(await freePort(offerPort, (port) => Promise.resolve(port === 50003))).toBe(50003);
   });
 
-  it("gives a port from the system that nothing listens on", async () => {
+  // Pins that the system can't give the port to another program between the choice and the server's
+  // start. The migration step's own server could get it, and Playwright would take its 403 as ready.
+  it("offers only ports that the system never gives out", async () => {
+    const offered: number[] = [];
+    const isFree = (port: number): Promise<boolean> => {
+      offered.push(port);
+
+      return Promise.resolve(offered.length === 1000);
+    };
+
+    await freePort(undefined, isFree);
+
+    expect(Math.min(...offered)).toBeGreaterThanOrEqual(20_000);
+    expect(Math.max(...offered)).toBeLessThan(32_768);
+  });
+
+  it("gives a port that nothing listens on", async () => {
     expect(await isPortFree(await freePort())).toBe(true);
   });
 });

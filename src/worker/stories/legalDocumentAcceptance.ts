@@ -25,11 +25,22 @@ export async function requireTermsOfServiceLegalDocumentAcceptance(
   c: AppContext,
   deps: MeDeps,
 ): Promise<UserRow> {
+  const me = await requireUserToAccept(c, deps);
+  await requireTermsOfServiceLegalDocumentAcceptanceOf(c.env.DB, me.id);
+
+  return me;
+}
+
+/**
+ * The requesting user, for a request that may send their yes to the terms of service with it.
+ * Refuses a request with no user as not having accepted them, so it never creates one: a user made
+ * by a request whose answer is lost would be lost with it.
+ */
+export async function requireUserToAccept(c: AppContext, deps: MeDeps): Promise<UserRow> {
   const me = await resolveMe(c, deps);
   if (me === null) {
     throw missing();
   }
-  await requireTermsOfServiceLegalDocumentAcceptanceOf(c.env.DB, me.id);
 
   return me;
 }

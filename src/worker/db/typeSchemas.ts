@@ -197,6 +197,8 @@ const addParticipantInputSchema = z.object({
   joinedAt: participantsTableSchema.shape.joinedAt,
   /** The joiner's yes to the copyright terms, for this story. */
   legalDocumentAcceptance: newLegalDocumentAcceptanceSchema,
+  /** Their yes to the terms of service, when it is sent with the join. */
+  termsAcceptances: z.array(newLegalDocumentAcceptanceSchema).optional(),
 });
 export type AddParticipantInput = z.infer<typeof addParticipantInputSchema>;
 

@@ -31,6 +31,7 @@ import {
   copyrightTermsLegalDocumentAcceptance,
   requireCurrentCopyrightTerms,
   requireTermsOfServiceHeldOrSent,
+  requireUserToAccept,
 } from "../stories/legalDocumentAcceptance";
 import { buildStoryView } from "../stories/storyView";
 import { requireNotSuspended } from "../stories/suspension";
@@ -61,11 +62,7 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
   routes.post("/api/stories", async (c) => {
     const body = await parseJsonBody(c, createStoryRequestSchema);
     await requireNotSuspended(c, deps);
-    // Never creates a user: one made by a request whose answer is lost would be lost with it.
-    const user = await resolveMe(c, deps);
-    if (user === null) {
-      throw new ApiError("legal_document_acceptance_missing");
-    }
+    const user = await requireUserToAccept(c, deps);
     const repeated = await answerRepeatedStart(c, user, body);
     if (repeated !== null) {
       return repeated;

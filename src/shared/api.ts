@@ -80,6 +80,7 @@ export const joinRequestSchema = z.object({
   copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
   useDisplayNameIn: useDisplayNameInSchema.optional(),
+  termsOfServiceVersion: termsOfServiceVersionSchema.optional(),
 });
 export type JoinRequest = z.infer<typeof joinRequestSchema>;
 

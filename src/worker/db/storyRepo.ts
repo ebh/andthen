@@ -350,13 +350,15 @@ export async function saveHolderIsWriting(
  */
 export async function addParticipant(db: Db, input: AddParticipantInput): Promise<boolean> {
   const { storyId, loadedVersion, next, placeLimit, participant, displayName, joinedAt } = input;
-  const { legalDocumentAcceptance } = input;
+  const { legalDocumentAcceptance, termsAcceptances = [] } = input;
 
   const results = await db.batch([
     insertParticipant(db, storyId, loadedVersion, participant, displayName, joinedAt, placeLimit),
     ...carryNameFromStory(db, participant, displayName),
-    insertParticipantLegalDocumentAcceptance(db, legalDocumentAcceptance, participant.id, loadedVersion),
-    // The insert can refuse alone (a full story), and the turn must not move without a joiner.
+    ...[legalDocumentAcceptance, ...termsAcceptances].map((acceptance) =>
+      insertParticipantLegalDocumentAcceptance(db, acceptance, participant.id, loadedVersion),
+    ),
+// The insert can refuse alone (a full story), and the turn must not move without a joiner.
     updateTurn(db, { storyId, loadedVersion, next, requiredParticipantId: participant.id }),
   ]);
 

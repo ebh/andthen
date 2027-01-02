@@ -170,8 +170,11 @@ export const pushSubscriptionsTableSchema = z
       description: "Authentication secret used to encrypt each message, base64url.",
     }),
     createdAt: countSchema.meta({
-      description: "When the subscription was first stored, in epoch ms.",
+      description: "When the subscription was last saved, in epoch ms.",
     }),
+    allStoryEvents: z
+      .union([z.literal(0), z.literal(1)])
+      .meta({ description: "1 if it is also told of new passages and new writers, else 0." }),
   })
   .meta({
     description:
@@ -182,7 +185,10 @@ export const storeAppPushTokensTableSchema = z
   .object({
     token: z.string().meta({ description: "Expo push token of the installed app." }),
     userId: idSchema.meta({ description: "The user the token belongs to." }),
-    createdAt: countSchema.meta({ description: "When the token was first stored, in epoch ms." }),
+    createdAt: countSchema.meta({ description: "When the token was last saved, in epoch ms." }),
+    allStoryEvents: z
+      .union([z.literal(0), z.literal(1)])
+      .meta({ description: "1 if it is also told of new passages and new writers, else 0." }),
   })
   .meta({
     description:

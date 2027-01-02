@@ -34,6 +34,12 @@ export const WRITING_ATTEMPTS = 3;
 export const MERGE_ATTEMPTS = 2;
 
 /**
+ * Browsers, and installed apps, that one user is pushed to: the last saved of each. Saving one more
+ * drops the one saved longest ago, which keeps a story's pushes inside a Free plan request.
+ */
+export const PUSH_DEVICES_PER_USER = 3;
+
+/**
  * Stories one request takes users out of, for a suspension or a deletion. At two devices for each
  * next writer, their pushes use 40 of a Free plan request's 50 external calls and leave 10 for Clerk.
  */

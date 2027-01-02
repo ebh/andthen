@@ -40,6 +40,7 @@ export function storeAppPushTokenRoutes(deps: StoreAppPushTokenDeps): Hono<{ Bin
       token: body.token,
       userId: me.id,
       createdAt: deps.now(),
+      allStoryEvents: body.allStoryEvents,
     });
 
     return c.body(null, 204);

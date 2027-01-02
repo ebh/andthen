@@ -268,6 +268,8 @@ The story's `StoryRoom` sends `{"version": <turnVersion>}` to every open socket 
 A write or a timeout that hands someone the turn sends "Your turn" to every browser and store app of that user. Nobody is pushed when the turn stays put, when the story starts waiting, or when the new holder made the request (a merge can push the person whose devices are being joined). `src/worker/push/turnPush.ts` decides.
 
 - **A subscription belongs to a user, not a story,** and to whoever sent it last: holding the endpoint or token proves the request comes from that device.
+- **A user keeps the `PUSH_DEVICES_PER_USER` browsers saved last, and as many store apps.** A `PUT` of one more drops the one saved longest ago. Each `PUT` counts as a save, so a device in use outlasts one that isn't.
+- **`allStoryEvents` in a `PUT` asks for new passages and new writers too.** A new device that leaves it out is told only of its user's turn, and a stored one keeps what it had, unless another user takes it over.
 - **A `PUT` from a request that names no user deletes the row.** A session that ended on another device then stops pushing to this one on its next load. This is why a client must know who is signed in before it sends one.
 - **The Worker posts only to known push services.** A browser's endpoint must be on a host listed in `src/shared/api.ts`; a new push service is added there.
 - **Store apps go through Expo's push service, not straight to Apple.** Expo holds the APNs key, so the Worker needs no new secret.

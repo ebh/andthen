@@ -23,9 +23,20 @@ describe("storeAppPushTokenRepo", () => {
     testEnv = await createTestEnv();
     db = testEnv.env.DB;
     await Promise.all(
-      ["load", "someone-else", "first", "second", "owner", "intruder", "any"].map((id) =>
-        insertUser(db, id),
-      ),
+      [
+        "load",
+        "someone-else",
+        "first",
+        "second",
+        "owner",
+        "intruder",
+        "any",
+        "cap",
+        "cap-other",
+        "renewed",
+        "hands-on",
+        "handed-to",
+      ].map((id) => insertUser(db, id)),
     );
   });
 
@@ -45,7 +56,7 @@ describe("storeAppPushTokenRepo", () => {
     expect(await loadStoreAppPushTokens(db, "nobody")).toEqual([]);
   });
 
-  it("replaces the owner of a stored token but keeps its first created_at", async () => {
+  it("replaces the owner of a stored token and renews its created_at", async () => {
     await saveStoreAppPushToken(db, appToken("ExponentPushToken[same]", "first", 1));
     await saveStoreAppPushToken(db, appToken("ExponentPushToken[same]", "second", 99));
 
@@ -57,7 +68,7 @@ describe("storeAppPushTokenRepo", () => {
       .prepare("SELECT created_at FROM store_app_push_tokens WHERE token = ?")
       .bind("ExponentPushToken[same]")
       .all();
-    expect(stored.results).toEqual([{ created_at: 1 }]);
+    expect(stored.results).toEqual([{ created_at: 99 }]);
   });
 
   it("deletes a token only for the user that owns it", async () => {
@@ -76,5 +87,57 @@ describe("storeAppPushTokenRepo", () => {
     await deleteStoreAppPushTokenByToken(db, "ExponentPushToken[gone]");
 
     expect(await loadStoreAppPushTokens(db, "any")).toEqual([]);
+  });
+
+  it("keeps the saved token and the user's newest others", async () => {
+    await saveStoreAppPushToken(db, appToken("ExponentPushToken[taken]", "cap-other", 1));
+    for (const at of [2, 3, 4]) {
+      await saveStoreAppPushToken(db, appToken(`ExponentPushToken[cap${String(at)}]`, "cap", at));
+    }
+
+    await saveStoreAppPushToken(db, appToken("ExponentPushToken[taken]", "cap", 9));
+
+    expect((await loadStoreAppPushTokens(db, "cap")).map(({ token }) => token)).toEqual([
+      "ExponentPushToken[cap3]",
+      "ExponentPushToken[cap4]",
+      "ExponentPushToken[taken]",
+    ]);
+  });
+
+  // A phone saves its token again at each start, so one in use must outlast one that isn't.
+  it("drops the token saved longest ago, not the one stored first", async () => {
+    for (const [name, at] of [
+      ["daily", 1],
+      ["two", 2],
+      ["three", 3],
+      ["daily", 4],
+      ["four", 5],
+    ] as const) {
+      await saveStoreAppPushToken(db, appToken(`ExponentPushToken[${name}]`, "renewed", at));
+    }
+
+    expect((await loadStoreAppPushTokens(db, "renewed")).map(({ token }) => token)).toEqual([
+      "ExponentPushToken[three]",
+      "ExponentPushToken[daily]",
+      "ExponentPushToken[four]",
+    ]);
+  });
+
+  it("keeps all story events through a save that doesn't say, until another user takes over", async () => {
+    const token = "ExponentPushToken[events]";
+    const storedFlag = async () =>
+      (
+        await db
+          .prepare("SELECT all_story_events FROM store_app_push_tokens WHERE token = ?")
+          .bind(token)
+          .all()
+      ).results;
+
+    await saveStoreAppPushToken(db, { ...appToken(token, "hands-on", 1), allStoryEvents: true });
+    await saveStoreAppPushToken(db, appToken(token, "hands-on", 2));
+    expect(await storedFlag()).toEqual([{ all_story_events: 1 }]);
+
+    await saveStoreAppPushToken(db, appToken(token, "handed-to", 3));
+    expect(await storedFlag()).toEqual([{ all_story_events: 0 }]);
   });
 });

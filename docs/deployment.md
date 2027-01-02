@@ -350,7 +350,6 @@ AI_REMOTE=1 pnpm dev
 - **Someone with a story's link can fill its live sockets for people who are not in it,** from several addresses. Writers are not affected, and the others see changes only when they load the page again. Each upgrade also counts towards the Worker's daily request allowance, as any request does.
 - **The suggestion limit is per participant.** Someone who clears cookies and joins again gets a fresh allowance ([#167](https://github.com/ebh/andthen/issues/167)).
 - **Nothing limits the report emails for passages.** A participant can report every passage of a story once, and each new report is an email.
-- **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.
 - **A report of a suggestion can carry made-up text,** because suggestions aren't stored. `SUGGESTION_REPORT_LIMIT` caps one user in one story, so someone who joins many stories, or clears cookies and joins again, can send more.
 - **A suspended anonymous user can come back** by clearing cookies or reinstalling the app, which makes them a new user.
 - **A suspended user can delete everything and come back,** with or without an account. Deleting clears the suspension with the rest, and nothing ties a later sign-up to it.

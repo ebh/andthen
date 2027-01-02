@@ -380,10 +380,17 @@ export function isPushServiceEndpoint(endpoint: string): boolean {
   );
 }
 
+/**
+ * Whether a device is also told of new passages and new writers, not only of its user's turn. A
+ * client from before these leaves it out, and what is stored stays: off for a new device.
+ */
+const allStoryEventsSchema = z.boolean().optional();
+
 /** A browser's Web Push subscription, as `PushSubscription.toJSON()` gives it. */
 export const pushSubscriptionSchema = z.object({
   endpoint: pushEndpointSchema.refine(isPushServiceEndpoint, "not a known push service"),
   keys: z.object({ p256dh: subscriptionKeySchema(87), auth: subscriptionKeySchema(22) }),
+  allStoryEvents: allStoryEventsSchema,
 });
 export type PushSubscriptionRequest = z.infer<typeof pushSubscriptionSchema>;
 
@@ -397,7 +404,10 @@ export const storeAppPushTokenSchema = z
   .regex(/^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/);
 
 /** The body of `PUT /api/store-app-push-tokens/:storeAppPushTokenId`. */
-export const storeAppPushTokenRequestSchema = z.object({ token: storeAppPushTokenSchema });
+export const storeAppPushTokenRequestSchema = z.object({
+  token: storeAppPushTokenSchema,
+  allStoryEvents: allStoryEventsSchema,
+});
 export type StoreAppPushTokenRequest = z.infer<typeof storeAppPushTokenRequestSchema>;
 
 /** The shape of `pushSubscriptionIdOf`: a SHA-256 as 64 lowercase hex characters. */

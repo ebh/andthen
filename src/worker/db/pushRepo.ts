@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { PUSH_DEVICES_PER_USER } from "../config";
 import { pushSubscriptionRowSchema, type PushSubscriptionRow } from "./rows";
 import type { Db } from "./storyRepo";
 import type { NewPushSubscription } from "./typeSchemas";
@@ -7,21 +8,46 @@ import type { NewPushSubscription } from "./typeSchemas";
 /**
  * Stores a subscription for a user. A stored endpoint is taken over: its keys and owner are
  * replaced, because a push service hands the same endpoint to a browser that subscribes again.
- * `created_at` keeps its first value. Nothing is written for a deleted user.
+ * `created_at` is renewed, so it says when the subscription was last saved. The user keeps this one
+ * and their last saved others, up to PUSH_DEVICES_PER_USER. Nothing is written for a deleted user.
  */
 export async function savePushSubscription(db: Db, input: NewPushSubscription): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at)
-       SELECT ?, ?, ?, ?, ?
-       WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)
-       ON CONFLICT (endpoint) DO UPDATE SET
+  const allStoryEvents = input.allStoryEvents === undefined ? null : Number(input.allStoryEvents);
+  await db.batch([
+    db
+      .prepare(
+        // An unqualified column on the right of SET is the stored row's value before the update.
+        `INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth, created_at, all_story_events)
+         SELECT ?, ?, ?, ?, ?, COALESCE(?, 0)
+         WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL)
+         ON CONFLICT (endpoint) DO UPDATE SET
          user_id = excluded.user_id,
+         created_at = excluded.created_at,
          p256dh = excluded.p256dh,
-         auth = excluded.auth`,
-    )
-    .bind(input.endpoint, input.userId, input.p256dh, input.auth, input.createdAt, input.userId)
-    .run();
+         auth = excluded.auth,
+         all_story_events = COALESCE(
+           ?, CASE WHEN user_id = excluded.user_id THEN all_story_events ELSE 0 END)`,
+      )
+      .bind(
+        input.endpoint,
+        input.userId,
+        input.p256dh,
+        input.auth,
+        input.createdAt,
+        allStoryEvents,
+        input.userId,
+        allStoryEvents,
+      ),
+    // The one just saved is never dropped, even when others were saved in the same millisecond.
+    db
+      .prepare(
+        `DELETE FROM push_subscriptions
+         WHERE user_id = ? AND endpoint <> ? AND endpoint NOT IN (
+           SELECT endpoint FROM push_subscriptions WHERE user_id = ? AND endpoint <> ?
+           ORDER BY created_at DESC, endpoint LIMIT ?)`,
+      )
+      .bind(input.userId, input.endpoint, input.userId, input.endpoint, PUSH_DEVICES_PER_USER - 1),
+  ]);
 }
 
 /** Every subscription of one user, oldest first. */

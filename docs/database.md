@@ -56,6 +56,7 @@ erDiagram
     TEXT p256dh
     TEXT auth
     INTEGER created_at
+    INTEGER all_story_events
   }
   reports {
     TEXT id PK
@@ -71,6 +72,7 @@ erDiagram
     TEXT token PK
     TEXT user_id FK
     INTEGER created_at
+    INTEGER all_story_events
   }
   stories {
     TEXT id PK
@@ -318,13 +320,14 @@ A browser's Web Push subscription, one per push service endpoint. It belongs to 
 
 ### Columns
 
-| Column       | Type    | Required | Default | Description                                                        |
-| ------------ | ------- | -------- | ------- | ------------------------------------------------------------------ |
-| `endpoint`   | TEXT    | yes      |         | Web Push endpoint of the subscription.                             |
-| `user_id`    | TEXT    | yes      |         | The user the subscription belongs to.                              |
-| `p256dh`     | TEXT    | yes      |         | The browser's public key, used to encrypt each message, base64url. |
-| `auth`       | TEXT    | yes      |         | Authentication secret used to encrypt each message, base64url.     |
-| `created_at` | INTEGER | yes      |         | When the subscription was first stored, in epoch ms.               |
+| Column             | Type    | Required | Default | Description                                                        |
+| ------------------ | ------- | -------- | ------- | ------------------------------------------------------------------ |
+| `endpoint`         | TEXT    | yes      |         | Web Push endpoint of the subscription.                             |
+| `user_id`          | TEXT    | yes      |         | The user the subscription belongs to.                              |
+| `p256dh`           | TEXT    | yes      |         | The browser's public key, used to encrypt each message, base64url. |
+| `auth`             | TEXT    | yes      |         | Authentication secret used to encrypt each message, base64url.     |
+| `created_at`       | INTEGER | yes      |         | When the subscription was last saved, in epoch ms.                 |
+| `all_story_events` | INTEGER | yes      | `0`     | 1 if it is also told of new passages and new writers, else 0.      |
 
 ### Indexes
 
@@ -344,7 +347,7 @@ CREATE TABLE "push_subscriptions" (
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
   created_at INTEGER NOT NULL
-)
+, all_story_events INTEGER NOT NULL DEFAULT 0)
 ```
 
 </details>
@@ -408,11 +411,12 @@ An installed app's push token, one per app install. It belongs to a user, not a 
 
 ### Columns
 
-| Column       | Type    | Required | Default | Description                                   |
-| ------------ | ------- | -------- | ------- | --------------------------------------------- |
-| `token`      | TEXT    | yes      |         | Expo push token of the installed app.         |
-| `user_id`    | TEXT    | yes      |         | The user the token belongs to.                |
-| `created_at` | INTEGER | yes      |         | When the token was first stored, in epoch ms. |
+| Column             | Type    | Required | Default | Description                                                   |
+| ------------------ | ------- | -------- | ------- | ------------------------------------------------------------- |
+| `token`            | TEXT    | yes      |         | Expo push token of the installed app.                         |
+| `user_id`          | TEXT    | yes      |         | The user the token belongs to.                                |
+| `created_at`       | INTEGER | yes      |         | When the token was last saved, in epoch ms.                   |
+| `all_story_events` | INTEGER | yes      | `0`     | 1 if it is also told of new passages and new writers, else 0. |
 
 ### Indexes
 
@@ -429,7 +433,7 @@ CREATE TABLE store_app_push_tokens (
   token TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users (id),
   created_at INTEGER NOT NULL
-)
+, all_story_events INTEGER NOT NULL DEFAULT 0)
 ```
 
 </details>

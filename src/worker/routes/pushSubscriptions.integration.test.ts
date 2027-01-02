@@ -80,7 +80,7 @@ describe("push subscription routes", () => {
       expect(await storedFor(hash)).toEqual([{ endpoint: ENDPOINT, p256dh: P256DH, auth: AUTH }]);
     });
 
-    it("records the time of the first save and ignores a browser's extra fields", async () => {
+    it("records the time of the last save and ignores a browser's extra fields", async () => {
       const { browser } = await browserWithCookie();
       const endpoint = "https://fcm.googleapis.com/send/timed";
 
@@ -93,7 +93,7 @@ describe("push subscription routes", () => {
       )
         .bind(endpoint)
         .all();
-      expect(stored.results).toEqual([{ created_at: T0 }]);
+      expect(stored.results).toEqual([{ created_at: T0 + 5000 }]);
       clock.now = T0;
     });
 
@@ -110,6 +110,21 @@ describe("push subscription routes", () => {
 
       expect(response.status).toBe(204);
       expect(await storedFor(hash)).toEqual([{ endpoint, p256dh: P256DH, auth: newAuth }]);
+    });
+
+    it("takes all story events, and keeps it through an old client's PUT", async () => {
+      const { browser } = await browserWithCookie();
+      const endpoint = "https://fcm.googleapis.com/send/all-events";
+
+      await putPushSubscription(browser, { ...SUBSCRIPTION, endpoint, allStoryEvents: true });
+      await putPushSubscription(browser, { ...SUBSCRIPTION, endpoint });
+
+      const stored = await testEnv.env.DB.prepare(
+        "SELECT all_story_events FROM push_subscriptions WHERE endpoint = ?",
+      )
+        .bind(endpoint)
+        .all();
+      expect(stored.results).toEqual([{ all_story_events: 1 }]);
     });
 
     it("keeps one browser's several endpoints", async () => {

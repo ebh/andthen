@@ -119,7 +119,7 @@ This covers child abuse material, a threat to someone's life, terrorism and anyt
 2. **Find the passage and its author,** also when a report email names them, because the email has no display name or account. `<story>` is the last part of the story's link. A writer with no passage is listed too. `WRANGLER_WRITE_LOGS=false` keeps the text out of wrangler's log files.
 
    ```sh
-   WRANGLER_WRITE_LOGS=false pnpm wrangler d1 execute DB --env production --remote --json --command "SELECT p.id, u.id AS author_id, strftime('%Y-%m-%dT%H:%M:%SZ', p.created_at / 1000, 'unixepoch') AS written_at, p.text, u.display_name, u.clerk_user_id FROM users u LEFT JOIN passages p ON p.author_id = u.id AND p.story_id = '<story>' WHERE u.id IN (SELECT user_id FROM participants WHERE story_id = '<story>') ORDER BY p.seq"
+   WRANGLER_WRITE_LOGS=false pnpm wrangler d1 execute DB --env production --remote --json --command "SELECT p.id, u.id AS author_id, strftime('%Y-%m-%dT%H:%M:%SZ', p.created_at / 1000, 'unixepoch') AS written_at, p.text, (SELECT COALESCE(m.display_name, u.display_name) FROM participants m WHERE m.user_id = u.id AND m.story_id = '<story>') AS display_name, u.clerk_user_id FROM users u LEFT JOIN passages p ON p.author_id = u.id AND p.story_id = '<story>' WHERE u.id IN (SELECT user_id FROM participants WHERE story_id = '<story>') ORDER BY p.seq"
    ```
 
    If the author has a `clerk_user_id`, note the account's email address from Clerk before you remove anything, because deleting their data deletes the account.

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { newStoryState } from "../../shared/turnOrder";
 import { copyrightTermsLegalDocumentAcceptance } from "../stories/legalDocumentAcceptance";
 import { createTestEnv, type TestEnv } from "../testing/testEnv";
-import { insertUser } from "../testing/users";
+import { displayNameInput, insertUser } from "../testing/users";
 import { createBlock } from "./blockRepo";
 import { eraseUser, recordDeletedClerkUser } from "./deletionRepo";
 import { saveLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
@@ -58,7 +58,7 @@ describe("deletionRepo", () => {
       now: 1,
       state: newStoryState(),
       creator: { id: `p-kept-${suffix}`, position: 0, userId: kept },
-      displayName: null,
+      displayName: displayNameInput(`Kept ${suffix}`),
       opening: { id: opening, text: "Once." },
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(kept, storyId, 1),
     });
@@ -211,7 +211,7 @@ describe("deletionRepo", () => {
         now: NOW,
         state: newStoryState(),
         creator: joiner,
-        displayName: { displayName: "Late", displayNameKey: "late" },
+        displayName: displayNameInput("Late"),
         opening: { id: "late-opening", text: "Late." },
         legalDocumentAcceptance: acceptance,
       }),
@@ -222,11 +222,11 @@ describe("deletionRepo", () => {
         loadedVersion: version,
         next,
         participant: joiner,
-        displayName: { displayName: "Late", displayNameKey: "late" },
+        displayName: displayNameInput("Late"),
         joinedAt: NOW,
         legalDocumentAcceptance: acceptance,
       }),
-    ).toBe("refused");
+    ).toBe(false);
     expect(
       await appendPassage(db, {
         storyId,

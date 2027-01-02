@@ -1,14 +1,13 @@
-import { useContext, useId, useRef } from "react";
-import { Button, Form, Input, Label, Paragraph, YStack, isWeb } from "tamagui";
+import { Button, Paragraph, YStack, isWeb } from "tamagui";
 
 import { useHasWaited } from "../../client/hooks/useHasWaited";
 import type { NameEntry } from "../../client/hooks/useNameEntry";
-import { nameHint } from "../../client/logic/userName";
-import { primaryButton, secondaryButton } from "../shell/buttonStyles";
-import { PageFieldsContext } from "../shell/PageFieldsContext";
+import { USE_NAME_IN } from "../../client/logic/userName";
+import { secondaryButton } from "../shell/buttonStyles";
+import { ChoiceList } from "../shell/ChoiceList";
 import { RouteLink } from "../shell/RouteLink";
-import { bodyTextStyle, linkStyle, noteStyle } from "../shell/textStyles";
-import { TextWithLinks } from "../shell/TextWithLinks";
+import { linkStyle, noteStyle } from "../shell/textStyles";
+import { NameInput } from "./NameInput";
 
 interface NameFieldProps {
   entry: NameEntry;
@@ -21,15 +20,10 @@ interface NameFieldProps {
 }
 
 /**
- * The name field, shown only while the user has no name. It waits for the answer rather than
- * showing the field and taking it away, and a user who has a name sees nothing here.
+ * The name field, shown while the user has no name or can't use theirs here. It waits for the answer
+ * rather than showing the field and taking it away, and a user whose name stands sees nothing.
  */
 export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }: NameFieldProps) {
-  const nameId = useId();
-  const hintId = useId();
-  const page = useContext(PageFieldsContext);
-  const block = useRef<unknown>(null);
-
   if (entry.step === "loading") {
     return <LoadingName />;
   }
@@ -43,84 +37,39 @@ export function NameField({ entry, onSubmit, submitting, signInHref, onSignIn }:
       </YStack>
     );
   }
-  if (entry.step === "known") {
+  if (entry.step === "known" && !entry.isChanging) {
     return null;
   }
 
-  const { attachField, typed, type, problem, focusChanged } = entry;
-  const hint = nameHint(typed);
-
   return (
-    // A browser submits a form on Enter, but not on the Enter that ends a word in an input method,
-    // which Tamagui's `onSubmitEditing` can't tell apart.
-    <Form
-      w="100%"
-      onSubmit={() => {
-        onSubmit();
-      }}
-    >
-      <YStack
-        ref={(node: unknown) => {
-          block.current = node;
-        }}
-        gap="2"
-        w="100%"
-        maxW="narrow"
-        // A longer line under the field may have gone behind the keyboard.
-        onLayout={page.changed}
-      >
-        <Label {...bodyTextStyle} htmlFor={nameId} fontWeight="600">
-          Your name
-        </Label>
-        <Input
-          ref={attachField}
-          id={nameId}
-          size="xl"
-          px="3"
-          minH={primaryButton.minH}
-          borderColor={problem !== null || hint.isOver ? "error" : "border-color"}
-          aria-label="Your name"
-          aria-describedby={hintId}
-          aria-invalid={problem !== null || hint.isOver}
-          autoComplete="nickname"
-          value={typed}
-          // On iOS a field that turns read-only closes the keyboard and can't take the cursor back in
-          // time to show a refusal, so there it stays open and drops what is typed.
-          readOnly={isWeb && submitting}
-          onChangeText={(text) => {
-            if (!submitting) {
-              type(text);
-            }
-          }}
-          {...(!isWeb && { onSubmitEditing: onSubmit })}
-          submitBehavior="submit"
-          onFocus={() => {
-            focusChanged(true);
-            page.focused(() => ({ field: block.current }));
-          }}
-          onBlur={() => {
-            focusChanged(false);
-            page.blurred();
-          }}
-        />
-        {problem === null ? (
-          <Paragraph key="hint" id={hintId} {...noteStyle} color={hint.isOver ? "error" : "muted"}>
-            {hint.text}
-          </Paragraph>
-        ) : (
-          <Paragraph key="problem" id={hintId} role="alert" {...noteStyle} color="error">
-            <TextWithLinks>{problem.message}</TextWithLinks>
-          </Paragraph>
-        )}
-        {problem?.offersSignIn === true && (
-          <YStack items="flex-start">
-            <RouteLink href={signInHref} {...(onSignIn && { onPress: onSignIn })} {...linkStyle}>
-              Sign in
-            </RouteLink>
-          </YStack>
-        )}
-      </YStack>
-    </Form>
+    <NameInput
+      entry={entry}
+      onSubmit={onSubmit}
+      submitting={submitting}
+      // A new name may be for this story only, which Settings can't change.
+      offersSettings={!entry.isChanging}
+      below={
+        <>
+          {entry.problem?.offersSignIn === true && (
+            <YStack items="flex-start">
+              <RouteLink href={signInHref} {...(onSignIn && { onPress: onSignIn })} {...linkStyle}>
+                Sign in
+              </RouteLink>
+            </YStack>
+          )}
+          {entry.isChanging && (
+            <YStack pt="2">
+              <ChoiceList
+                label={USE_NAME_IN}
+                choices={entry.choices}
+                chosen={entry.useDisplayNameIn}
+                onChoose={entry.chooseUse}
+              />
+            </YStack>
+          )}
+        </>
+      }
+    />
   );
 }
 

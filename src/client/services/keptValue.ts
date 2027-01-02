@@ -14,6 +14,8 @@ const drops = new Set<() => void>();
 
 const dropListeners = new Set<() => void>();
 
+let timesDropped = 0;
+
 // What is kept was one user's to see.
 onSessionChange(dropAll);
 
@@ -40,7 +42,15 @@ export function onKeptValuesDropped(listener: () => void): () => void {
   };
 }
 
+/** Returns a check that stays true until all that is kept is next dropped. */
+export function watchForDrop(): () => boolean {
+  const before = timesDropped;
+
+  return () => timesDropped === before;
+}
+
 function dropAll(): void {
+  timesDropped += 1;
   for (const drop of drops) {
     drop();
   }

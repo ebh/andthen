@@ -7,13 +7,14 @@ import {
   createLegalDocumentAcceptanceResponseSchema,
   meResponseSchema,
   myStoriesResponseSchema,
+  renameResponseSchema,
 } from "../../shared/api";
 import { loadStoreAppPushTokens } from "../db/storeAppPushTokenRepo";
 import { loadPushSubscriptions } from "../db/pushRepo";
 import { saveLastReadPassage } from "../db/storyRepo";
 import {
   findUserByClerkUserId,
-  findUserByDisplayNameKey,
+  findUserById,
   mergeUserInto,
   createAccountUser,
 } from "../db/userRepo";
@@ -29,7 +30,9 @@ import {
   type Clock,
   nameInTest,
   giveSuggestionConsent,
+  REFUSED_WORD,
 } from "../testing/browser";
+import { beforeWrite } from "../testing/gatedDb";
 import { putStoreAppPushToken } from "../testing/storeAppPushTokens";
 import { deletePushSubscription, putPushSubscription } from "../testing/pushSubscriptions";
 import { createFakePushSender, type FakePushSender } from "../testing/fakePushSender";
@@ -218,6 +221,119 @@ describe("PUT /api/users/me/account", () => {
     });
   });
 
+  describe("PATCH /api/users/me", () => {
+    it("renames the user for next time only, or in every story where the name is free", async () => {
+      setUp();
+      const ana = anonymous();
+      const own = await createStory(ana, nameInTest("Ana"), "Ana's opening.");
+      const ben = anonymous();
+      const shared = await createStory(ben, nameInTest("Ben"), "Ben's opening.");
+      await joinStory(ana, shared);
+      const nameIn = async (storyId: string) =>
+        (await readStory(ana, storyId)).participants.find(({ userId }) => userId === anaId)
+          ?.displayName;
+      const anaId = await userIdOf(testEnv.env.DB, ana);
+
+      const future = await rename(ana, nameInTest("Ben"), "future_stories");
+
+      expect(future.status).toBe(200);
+      expect(await future.json()).toEqual({ renamedStoryCount: 0, storiesWithNameTaken: [] });
+      expect([await nameIn(own), await nameIn(shared)]).toEqual([
+        nameInTest("Ana"),
+        nameInTest("Ana"),
+      ]);
+
+      const refreshed: string[] = [];
+      const noting = withRoom(testEnv.env, (storyId) => ({
+        refresh: () => {
+          refreshed.push(storyId);
+
+          return Promise.resolve();
+        },
+      }));
+      const everywhere = await rename(ana, nameInTest("Ben"), "all_stories", noting);
+      await Promise.all(ana.backgroundWork);
+
+      expect(everywhere.status).toBe(200);
+      expect(renameResponseSchema.parse(await everywhere.json())).toEqual({
+        renamedStoryCount: 1,
+        storiesWithNameTaken: [
+          {
+            storyId: shared,
+            displayName: nameInTest("Ana"),
+            opening: "Ben's opening.",
+            openingAuthorId: await userIdOf(testEnv.env.DB, ben),
+            openingIsMine: false,
+          },
+        ],
+      });
+      expect(refreshed).toEqual([own]);
+      expect([await nameIn(own), await nameIn(shared)]).toEqual([
+        nameInTest("Ben"),
+        nameInTest("Ana"),
+      ]);
+      const me = meResponseSchema.parse(await (await ana.get("/api/users/me")).json());
+      expect(me.displayName).toBe(nameInTest("Ben"));
+    });
+
+    it("quotes nothing of a removed opening in the list of stories", async () => {
+      setUp();
+      const ben = anonymous();
+      const shared = await createStory(ben, nameInTest("Ben"), "Removed words.");
+      const ana = anonymous();
+      await joinStory(ana, shared, nameInTest("Ana"));
+      await testEnv.env.DB.prepare("UPDATE passages SET removed_at = 1 WHERE story_id = ?")
+        .bind(shared)
+        .run();
+
+      const response = await rename(ana, nameInTest("Ben"), "all_stories");
+
+      expect(renameResponseSchema.parse(await response.json()).storiesWithNameTaken).toEqual([
+        expect.objectContaining({ storyId: shared, opening: "", openingRemoved: true }),
+      ]);
+    });
+
+    it("refuses a bad name, a filtered name, a user it doesn't know and one it suspended", async () => {
+      setUp();
+      const ana = anonymous();
+      await createStory(ana, nameInTest("Ana"));
+
+      expect(await answer(await rename(ana, " ", "all_stories"))).toEqual([
+        400,
+        { error: "invalid_display_name" },
+      ]);
+      expect(await answer(await rename(ana, REFUSED_WORD, "all_stories"))).toEqual([
+        400,
+        { error: "text_not_allowed", field: "displayName" },
+      ]);
+      expect((await rename(ana, "Ann", "this_story")).status).toBe(400);
+      expect(await answer(await rename(anonymous(), "Ann", "all_stories"))).toEqual([
+        404,
+        { error: "not_found" },
+      ]);
+
+      // Suspended and then gone after the route has read them, so only the write can refuse.
+      const anaId = await userIdOf(testEnv.env.DB, ana);
+      const late = (sql: string): Env =>
+        Object.assign(withQuietRoom(testEnv.env), {
+          DB: beforeWrite(testEnv.env.DB, () => testEnv.env.DB.prepare(sql).bind(anaId).run(), {
+            loads: 0,
+          }),
+        });
+      const suspended = late("UPDATE users SET suspended_at = 1 WHERE id = ?");
+      expect(await answer(await rename(ana, "Ann", "all_stories", suspended))).toEqual([
+        403,
+        { error: "user_suspended" },
+      ]);
+      expect((await rename(ana, "Ann", "all_stories")).status).toBe(403);
+      await testEnv.env.DB.prepare("UPDATE users SET suspended_at = NULL WHERE id = ?")
+        .bind(anaId)
+        .run();
+      const gone = late("UPDATE users SET deleted_at = 1 WHERE id = ?");
+      expect((await rename(ana, "Ann", "all_stories", gone)).status).toBe(404);
+    });
+  });
+
   describe("POST /api/users/me/legal-document-acceptances", () => {
     it("records the legal document acceptance for a new browser and stops listing it as missing", async () => {
       setUp();
@@ -381,13 +497,14 @@ describe("PUT /api/users/me/account", () => {
         .bind(deviceUserId)
         .first();
       expect(stillThere).toBeNull();
-      // The passages move with the user, and the account user's name wins over the device's.
+      // The passages move with the user, and the story keeps the name they used in it.
       const phoneView = await readStory(laptop, phoneStory);
       expect(phoneView.passages.map(({ authorId, authorName }) => [authorId, authorName])).toEqual([
-        [accountUser?.id, nameInTest("Ana")],
+        [accountUser?.id, nameInTest("Ana on phone")],
       ]);
       expect(phoneView.participants.map(({ userId }) => userId)).toEqual([accountUser?.id]);
-      await createStory(anonymous(), nameInTest("Ana on phone"));
+      const me = meResponseSchema.parse(await (await phone.get("/api/users/me")).json());
+      expect(me.displayName).toBe(nameInTest("Ana"));
     });
 
     it("carries the device user's legal document acceptances to the account user, so the account is not asked again", async () => {
@@ -751,10 +868,7 @@ describe("PUT /api/users/me/account", () => {
 
     it("is refused the merge when just one of the two was suspended after the read", async () => {
       const { accountId, deviceId } = await twoUsers("suspended_late");
-      const device = await findUserByDisplayNameKey(
-        testEnv.env.DB,
-        nameInTest("Ana on phone").toLowerCase(),
-      );
+      const device = await findUserById(testEnv.env.DB, deviceId);
       await suspendStored(testEnv.env.DB, accountId);
 
       expect(device).not.toBeNull();
@@ -982,16 +1096,35 @@ function beforeFirstLeave(base: Env, write: () => Promise<void>): Env {
 // The test bed's STORY_ROOM can't reach the Durable Object, so every write would log a failed
 // room notification. This room accepts and ignores them.
 function withQuietRoom(base: Env): Env {
-  const quietRoom = { getByName: () => ({ notify: () => Promise.resolve() }) };
+  return withRoom(base, () => ({ notify: () => Promise.resolve() }));
+}
 
+function withRoom(base: Env, getByName: (storyId: string) => object): Env {
   // oxlint-disable-next-line typescript/no-unsafe-return -- a partial Env is the point
-  return Object.assign(Object.create(null), base, { STORY_ROOM: quietRoom });
+  return Object.assign(Object.create(null), base, { STORY_ROOM: { getByName } });
 }
 
 async function signIn(browser: Browser, clerkUserId: string): Promise<Response> {
   browser.sessionToken = await signSessionToken(clerkUserId, ORIGIN);
 
   return browser.put(PATH, {});
+}
+
+async function answer(response: Response): Promise<[number, unknown]> {
+  return [response.status, await response.json()];
+}
+
+async function rename(
+  browser: Browser,
+  displayName: string,
+  useDisplayNameIn: string,
+  env?: Env,
+): Promise<Response> {
+  return browser.patch(
+    "/api/users/me",
+    { displayName, useDisplayNameIn },
+    env === undefined ? {} : { env },
+  );
 }
 
 async function passageIds(browser: Browser, storyId: string): Promise<string[]> {

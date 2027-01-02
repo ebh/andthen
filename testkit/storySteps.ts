@@ -33,7 +33,7 @@ export interface StorySteps {
   acceptTerms: () => Promise<void>;
   /**
    * Starts a story and returns its ID, accepting the terms of service and the copyright terms first.
-   * `displayName` is sent only by a user who has none.
+   * `displayName` is the name in this story. A user with a default name may leave it out.
    */
   start: (opening: string, displayName?: string) => Promise<string>;
   /** As `start`, for joining a story: returns the new participant's ID. */

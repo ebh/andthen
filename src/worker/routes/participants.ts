@@ -7,8 +7,13 @@ import {
   type JoinResponse,
 } from "../../shared/api";
 import { onJoin, onRejoin } from "../../shared/turnOrder";
-import { joinRefusalBeforeWrite, MAX_PARTICIPANTS } from "../../shared/validation";
-import { addParticipant, isHeldByAnotherUser, rejoinStory } from "../db/storyRepo";
+import {
+  joinRefusalBeforeWrite,
+  MAX_PARTICIPANTS,
+  numberedDisplayName,
+} from "../../shared/validation";
+import { addParticipant, rejoinStory } from "../db/storyRepo";
+import type { LoadedStory } from "../db/typeSchemas";
 import { ApiError, parseJsonBody, type AppContext } from "../http/http";
 import { newId } from "../ids";
 import { requireAllowedText } from "../stories/allowedText";
@@ -23,11 +28,12 @@ import {
   requireTermsOfServiceLegalDocumentAcceptanceOf,
 } from "../stories/legalDocumentAcceptance";
 import {
-  chooseDisplayNameFor,
   findParticipant,
   parseStoryId,
+  requireDisplayName,
   requireParticipant,
   requireStory,
+  storiesWithNameTaken,
 } from "../stories/storyRequest";
 import { notifyTurnHolder } from "../push/turnPush";
 import { requireNotSuspended } from "../stories/suspension";
@@ -40,42 +46,64 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
   routes.post("/api/stories/:storyId/participants", async (c) => {
     const storyId = parseStoryId(c.req.param("storyId"));
     const body = await parseJsonBody(c, joinRequestSchema);
-    const loaded = await requireStory(c, storyId);
+    const firstLoaded = await requireStory(c, storyId);
     await requireNotSuspended(c, deps);
     const me = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
-    const displayName = chooseDisplayNameFor(me, body.displayName);
-    if (displayName !== null) {
+    const wanted = requireDisplayName(me, body);
+    if (body.displayName !== undefined) {
       const filter = deps.contentFilter(c.env);
-      await requireAllowedText(filter, "display_name", displayName.displayName);
+      await requireAllowedText(filter, "display_name", wanted.displayName);
     }
-
     const now = deps.now();
-    const refusal = joinRefusalBeforeWrite({
-      alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
-      nameHeld: await isHeldByAnotherUser(c.env.DB, displayName, me.id),
-      activeWriterCount: loaded.activeParticipants.length,
-    });
-    if (refusal !== null) {
-      throw new ApiError(refusal);
-    }
+    // A client from before names belonged to stories sends no name, and can't ask for another.
+    const sendsNoName = body.displayName === undefined;
+    const attemptJoin = async (loaded: LoadedStory) => {
+      const isFree = (key: string): boolean => isNameFree(loaded, me.id, key);
+      const displayName =
+        sendsNoName && !isFree(wanted.displayNameKey)
+          ? { ...wanted, ...numberedDisplayName(wanted.displayName, isFree) }
+          : wanted;
+      const refusal = joinRefusalBeforeWrite({
+        alreadyJoined: loaded.participants.some((p) => p.userId === me.id),
+        nameTaken: !isFree(displayName.displayNameKey),
+        activeWriterCount: loaded.activeParticipants.length,
+      });
+      if (refusal !== null) {
+        throw new ApiError(refusal);
+      }
 
-    const joinedState = onJoin(loaded.state, loaded.nextPosition, now);
-    const participant = { id: newId(), position: loaded.nextPosition, userId: me.id };
-    const saved = await addParticipant(c.env.DB, {
-      storyId,
-      loadedVersion: loaded.state.turnVersion,
-      next: joinedState,
-      participant,
-      displayName,
-      joinedAt: now,
-      legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(me.id, storyId, now),
-    });
-    if (saved === "name_taken") {
-      throw new ApiError("name_taken");
+      const joinedState = onJoin(loaded.state, loaded.nextPosition, now);
+      const participant = { id: newId(), position: loaded.nextPosition, userId: me.id };
+      const saved = await addParticipant(c.env.DB, {
+        storyId,
+        loadedVersion: loaded.state.turnVersion,
+        next: joinedState,
+        participant,
+        displayName,
+        joinedAt: now,
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(me.id, storyId, now),
+      });
+
+      return { saved, loaded, displayName, joinedState, participant };
+    };
+
+    let attempt = await attemptJoin(firstLoaded);
+    // Another join can take the number first. One more try gives a client that sends no name the next.
+    if (!attempt.saved && sendsNoName) {
+      await requireNotSuspended(c, deps);
+      attempt = await attemptJoin(await requireStory(c, storyId));
     }
-    if (saved === "refused") {
-      throw await joinRefusal(c, deps, storyId);
+    const { saved, loaded, displayName, joinedState, participant } = attempt;
+    if (!saved) {
+      throw await joinRefusal(
+        c,
+        deps,
+        storyId,
+        sendsNoName
+          ? undefined
+          : (current) => isNameFree(current, me.id, displayName.displayNameKey),
+      );
     }
 
     notifyRoom(c, storyId, joinedState);
@@ -87,7 +115,10 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       now,
     });
 
-    const response: JoinResponse = { participantId: participant.id };
+    const response: JoinResponse = {
+      participantId: participant.id,
+      ...(await storiesWithNameTaken(c, me.id, displayName)),
+    };
 
     c.header("Location", `/api/stories/${storyId}/participants/${participant.id}`);
 
@@ -162,11 +193,24 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
   return routes;
 }
 
+/** Whether nobody else in the story, a leaver included, has the name. */
+function isNameFree({ participants }: LoadedStory, userId: string, key: string): boolean {
+  return !participants.some((p) => p.userId !== userId && p.displayNameKey === key);
+}
+
 // The write can't say why it was refused. The user may have been suspended since they were read,
-// or a join that won the race may have taken the last place.
-async function joinRefusal(c: AppContext, deps: MeDeps, storyId: string): Promise<ApiError> {
+// or a write that won the race may have taken the name or the last place.
+async function joinRefusal(
+  c: AppContext,
+  deps: MeDeps,
+  storyId: string,
+  nameIsFree: (current: LoadedStory) => boolean = () => true,
+): Promise<ApiError> {
   await requireNotSuspended(c, deps);
   const current = await requireStory(c, storyId);
+  if (!nameIsFree(current)) {
+    return new ApiError("name_taken");
+  }
 
   return new ApiError(
     current.activeParticipants.length >= MAX_PARTICIPANTS ? "story_full" : "stale_turn",

@@ -192,8 +192,10 @@ const ONE_OF_MANY = { w: "100%", shrink: 0, mr: "-100%" } as const;
 
 function Content({ content, firstLine, actionRef, onAct }: ContentProps) {
   const { lead, notes, action, problem } = content;
-  const [firstNote, ...otherNotes] = notes;
-  const first = [lead?.text, firstNote].filter((said) => said !== undefined).join(" ");
+  // A note carries on the sentence before it, but not a fact such as a name, which stands alone.
+  const joined = lead?.is === "fact" ? [lead.text] : [lead?.text, notes[0]];
+  const first = joined.filter((said) => said !== undefined).join(" ");
+  const otherNotes = lead?.is === "fact" ? notes : notes.slice(1);
   const actionGap = first === "" ? 0 : 12;
 
   return (

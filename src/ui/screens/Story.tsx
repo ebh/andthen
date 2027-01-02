@@ -46,6 +46,9 @@ export function Story() {
         onAnsweredLate={(notice) => {
           toast.show({ text: notice });
         }}
+        onNameKept={(notice) => {
+          toast.show({ text: notice, stays: true });
+        }}
       />
       <YStack position="absolute" b={0} l={0} r={0} z={30} pointerEvents="box-none">
         <Toast message={toast.message} onUndo={toast.close} onClose={toast.close} />
@@ -57,9 +60,11 @@ export function Story() {
 interface LoadedStoryProps {
   storyId: string;
   onAnsweredLate: (notice: string) => void;
+  /** Some of the joiner's other stories could not take their new name. */
+  onNameKept: (notice: string) => void;
 }
 
-function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
+function LoadedStory({ storyId, onAnsweredLate, onNameKept }: LoadedStoryProps) {
   const { load, refetch, tryAgain } = useStory(storyId);
   const [wasOpen, setWasOpen] = useState(false);
   // Each page asks for itself: an answer stays, and a story has more authors than its opening.
@@ -76,7 +81,18 @@ function LoadedStory({ storyId, onAnsweredLate }: LoadedStoryProps) {
     return <NotFound missing="story" />;
   }
   if (load.type === "not_joined" && (load.story === null || openingBlockKnown)) {
-    return <JoinStory storyId={storyId} story={load.story} onJoined={refetch} />;
+    return (
+      <JoinStory
+        storyId={storyId}
+        story={load.story}
+        onJoined={(notice) => {
+          if (notice !== null) {
+            onNameKept(notice);
+          }
+          refetch();
+        }}
+      />
+    );
   }
   if (load.type === "signed_out") {
     return <SignedOutStory storyId={storyId} participantId={load.participantId} />;

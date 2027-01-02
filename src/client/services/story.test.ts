@@ -123,15 +123,13 @@ describe("createStory", () => {
       ]);
     });
 
-    it("keeps the name its writer has just given, so the home page does not ask for it again", async () => {
-      keptName.keep({ type: "loaded", displayName: null });
+    // Pins that a name used in one story is not taken for the default, which the next start or join sends.
+    it("leaves the default name alone, whatever the writer is called in this story", async () => {
+      keptName.keep({ type: "loaded", displayName: "Default" });
 
       await listAfter(jsonResponse(200, view), "loaded");
 
-      expect(keptName.get()).toEqual({
-        type: "loaded",
-        displayName: view.participants.find(({ id }) => id === view.me)?.displayName,
-      });
+      expect(keptName.get()).toEqual({ type: "loaded", displayName: "Default" });
     });
 
     it("takes a story that has gone off the list", async () => {

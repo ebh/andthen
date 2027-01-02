@@ -353,7 +353,7 @@ describe("StoryRoom in workerd", () => {
     }, 15_000);
   });
 
-  // A display name is unique across users, and every request here is from a new user.
+  // Every request here is from a new user, and a story takes a display name once.
   let namesMade = 0;
   function uniqueName(displayName: string): string {
     namesMade += 1;

@@ -36,6 +36,8 @@ erDiagram
     INTEGER joined_at
     INTEGER left_at
     TEXT last_read_passage_id FK
+    TEXT display_name
+    TEXT display_name_key
   }
   passages {
     TEXT id PK
@@ -88,7 +90,7 @@ erDiagram
     TEXT browser_token_hash UK
     INTEGER created_at
     TEXT display_name
-    TEXT display_name_key UK
+    TEXT display_name_key
     INTEGER suspended_at
     INTEGER suggestion_consent_at
     INTEGER deleted_at
@@ -216,19 +218,21 @@ CREATE TABLE legal_document_acceptances (
 
 ## participants
 
-One row per user who joins a story. A leaver's row stays, so the story keeps its turn order and the user keeps their place if they rejoin. After a merge, a user can also hold a left row in a story they are in.
+One row per user who joins a story. A leaver's row stays, so the story keeps its turn order and the user keeps their place if they rejoin. After a merge, a user can also hold a left row in a story they are in; both rows then have one name.
 
 ### Columns
 
-| Column                 | Type    | Required | Default | Description                                                                                                   |
-| ---------------------- | ------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                 |
-| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                             |
-| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.        |
-| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                         |
-| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                            |
-| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                  |
-| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves. |
+| Column                 | Type    | Required | Default | Description                                                                                                                                                                                     |
+| ---------------------- | ------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | TEXT    | yes      |         | Opaque ID of the participant.                                                                                                                                                                   |
+| `story_id`             | TEXT    | yes      |         | The story the participant joined.                                                                                                                                                               |
+| `position`             | INTEGER | yes      |         | Place in the turn order, unique in the story; a leaver keeps theirs, and a rejoin gets a new last one.                                                                                          |
+| `user_id`              | TEXT    | yes      |         | The user this participant belongs to.                                                                                                                                                           |
+| `joined_at`            | INTEGER | yes      |         | When the participant first joined, in epoch ms; a rejoin keeps it.                                                                                                                              |
+| `left_at`              | INTEGER | no       |         | When the participant left the story, in epoch ms; null while they are in it.                                                                                                                    |
+| `last_read_passage_id` | TEXT    | no       |         | The last read passage, seen by no one else; null until one is saved, and cleared when the participant leaves.                                                                                   |
+| `display_name`         | TEXT    | no       |         | Name shown beside the participant's passages in this story. Null once the user deletes their data, and for a row written before names belonged to stories, which shows the user's default name. |
+| `display_name_key`     | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; no other user in the story has the same. Null when the display name is.                                                              |
 
 ### Indexes
 
@@ -249,7 +253,7 @@ CREATE TABLE participants (
   position INTEGER NOT NULL,
   user_id TEXT NOT NULL REFERENCES users (id),
   joined_at INTEGER NOT NULL,
-  left_at INTEGER, last_read_passage_id TEXT REFERENCES passages (id),
+  left_at INTEGER, last_read_passage_id TEXT REFERENCES passages (id), display_name TEXT, display_name_key TEXT,
   UNIQUE (story_id, position)
 )
 ```
@@ -493,7 +497,7 @@ CREATE TABLE suggestion_requests (
 
 ## users
 
-One row per user, found by the hash of its device token or by its Clerk user ID. Passages, participants and push subscriptions belong to a user, and so does the display name.
+One row per user, found by the hash of its device token or by its Clerk user ID. Passages, participants and push subscriptions belong to a user, and so does the default name.
 
 ### Columns
 
@@ -503,20 +507,19 @@ One row per user, found by the hash of its device token or by its Clerk user ID.
 | `clerk_user_id`         | TEXT    | no       |         | Clerk user ID of the user's account; null for an anonymous user.                                                                                           |
 | `browser_token_hash`    | TEXT    | no       |         | Hex SHA-256 hash of the device token; null for an account user.                                                                                            |
 | `created_at`            | INTEGER | yes      |         | When the user was created, in epoch ms.                                                                                                                    |
-| `display_name`          | TEXT    | no       |         | Name shown beside the user's passages in every story; null until the user starts or joins a story.                                                         |
-| `display_name_key`      | TEXT    | no       |         | The display name trimmed, NFKC-normalised and case-folded; unique across users. Null exactly when the display name is.                                     |
+| `display_name`          | TEXT    | no       |         | The user's default name, filled in when they start or join a story; null until they first do. Users may share one.                                         |
+| `display_name_key`      | TEXT    | no       |         | The default name trimmed, NFKC-normalised and case-folded. Null exactly when the default name is.                                                          |
 | `suspended_at`          | INTEGER | no       |         | When the user was suspended, in epoch ms; null while they can write. A suspended user is in no story.                                                      |
 | `suggestion_consent_at` | INTEGER | no       |         | When the user agreed to send story text to the AI, in epoch ms; null until they have, and again once they withdraw. A merge keeps only the account user's. |
 | `deleted_at`            | INTEGER | no       |         | When the user deleted their data, in epoch ms; null for a user who has not. A deleted user has no name, sign-in or device token, and is in no story.       |
 
 ### Indexes
 
-| Name                        | Kind              | Columns            | Condition |
-| --------------------------- | ----------------- | ------------------ | --------- |
-| `sqlite_autoindex_users_1`  | primary key       | id                 |           |
-| `sqlite_autoindex_users_2`  | unique constraint | clerk_user_id      |           |
-| `sqlite_autoindex_users_3`  | unique constraint | browser_token_hash |           |
-| `users_by_display_name_key` | unique index      | display_name_key   |           |
+| Name                       | Kind              | Columns            | Condition |
+| -------------------------- | ----------------- | ------------------ | --------- |
+| `sqlite_autoindex_users_1` | primary key       | id                 |           |
+| `sqlite_autoindex_users_2` | unique constraint | clerk_user_id      |           |
+| `sqlite_autoindex_users_3` | unique constraint | browser_token_hash |           |
 
 <details>
 <summary>CREATE TABLE statement</summary>

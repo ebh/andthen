@@ -122,6 +122,8 @@ describe("deletionRepo", () => {
       .bind(gone)
       .run();
 
+    await db.prepare("UPDATE passages SET request_id = id WHERE author_id = ?").bind(gone).run();
+
     expect(await erase(gone)).toBe(true);
     expect(await erase(gone, NOW + 1)).toBe(true);
 
@@ -141,13 +143,14 @@ describe("deletionRepo", () => {
     ]);
     const passages = await db
       .prepare(
-        `SELECT id, text, removed_at AS removedAt FROM passages WHERE author_id = ? ORDER BY seq`,
+        `SELECT id, text, removed_at AS removedAt, request_id AS requestId FROM passages
+         WHERE author_id = ? ORDER BY seq`,
       )
       .bind(gone)
       .all();
     expect(passages.results).toEqual([
-      { id: theirs, text: "", removedAt: NOW },
-      { id: "earlier", text: "", removedAt: 7 },
+      { id: theirs, text: "", removedAt: NOW, requestId: null },
+      { id: "earlier", text: "", removedAt: 7, requestId: null },
     ]);
   });
 

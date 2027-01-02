@@ -1,3 +1,4 @@
+import { currentVersion } from "../../shared/legalDocuments";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createBrowser,
@@ -601,6 +602,34 @@ describe("joining a story", () => {
       .first();
 
   describe("joining", () => {
+    // The last screen sends the agreement with the join, so it is recorded only if the join is.
+    it("records the terms of service sent with a join, and none when the join is refused", async () => {
+      const { ana, storyId } = await twoPersonStory();
+      const cat = newBrowser();
+      await cat.put("/api/users/me", {});
+      const join = (displayName: string | null) =>
+        cat.post(`/api/stories/${storyId}/participants`, {
+          copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,
+          termsOfServiceVersion: currentVersion("terms-of-service").version,
+          displayName,
+        });
+      const acceptances = async () => {
+        const userId = await userIdOf(testEnv.env.DB, cat);
+        const rows = await testEnv.env.DB.prepare(
+          "SELECT 1 FROM legal_document_acceptances WHERE user_id = ?",
+        )
+          .bind(userId)
+          .all();
+
+        return rows.results.length;
+      };
+
+      expect(await readError(await join(ana.displayName))).toBe("name_taken");
+      expect(await acceptances()).toBe(0);
+      expect((await join(nameInTest("Cat"))).status).toBe(201);
+      expect(await acceptances()).toBe(2);
+    });
+
     it("answers 404 for an unknown story", async () => {
       const response = await newBrowser().post("/api/stories/zzzzz/participants", {
         copyrightTermsVersion: COPYRIGHT_TERMS_VERSION,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeFailure } from "./messages";
+import { describeFailure, refusedTextField } from "./messages";
 
 const GENERIC = "That didn’t work. Try again.";
 
@@ -32,5 +32,18 @@ describe("describeFailure", () => {
     expect(describeFailure({ type: "client_outdated" })).toBe(
       "This version of the app is out of date. Reload the page to update.",
     );
+  });
+});
+
+describe("refusedTextField", () => {
+  // A create and a join show it at the field. A passage's refusal goes by the code.
+  it.each([
+    ["opening", "opening"],
+    ["displayName", "displayName"],
+    ["passage", undefined],
+  ] as const)("gives a refused %s as %s", (field, expected) => {
+    expect(
+      refusedTextField({ type: "rejected", status: 400, code: "text_not_allowed", field }),
+    ).toBe(expected);
   });
 });

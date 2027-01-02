@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import {
   createStoryRequestSchema,
   myStoriesQuerySchema,
+  type CreateStoryRequest,
   type CreateStoryResponse,
   type MyStoriesResponse,
 } from "../../shared/api";
@@ -12,13 +13,15 @@ import { STORY_ID_ATTEMPTS } from "../config";
 import type { ContentFilter } from "../contentFilter/contentFilter";
 import {
   createStory,
+  findSentRequest,
   loadMyStories,
   loadStoryOutline,
   loadStoryWithPassages,
   type Db,
 } from "../db/storyRepo";
+import type { UserRow } from "../db/rows";
 import type { CreateStoryInput } from "../db/typeSchemas";
-import { ApiError, parseJsonBody, parseQuery } from "../http/http";
+import { ApiError, parseJsonBody, parseQuery, type AppContext } from "../http/http";
 import { newId } from "../ids";
 import { requireAllowedText } from "../stories/allowedText";
 import { decodeStoryCursor } from "../stories/storyCursor";
@@ -27,7 +30,8 @@ import type { PushSender } from "../push/push";
 import {
   copyrightTermsLegalDocumentAcceptance,
   requireCurrentCopyrightTerms,
-  requireTermsOfServiceLegalDocumentAcceptance,
+  requireTermsOfServiceHeldOrSent,
+  requireUserToAccept,
 } from "../stories/legalDocumentAcceptance";
 import { buildStoryView } from "../stories/storyView";
 import { requireNotSuspended } from "../stories/suspension";
@@ -37,6 +41,7 @@ import {
   requireDisplayName,
   requireUserInStory,
   storiesWithNameTaken,
+  storiesWithNameTakenOnRepeat,
 } from "../stories/storyRequest";
 import type { SuggestionProvider } from "../suggestions/provider";
 
@@ -57,7 +62,18 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
   routes.post("/api/stories", async (c) => {
     const body = await parseJsonBody(c, createStoryRequestSchema);
     await requireNotSuspended(c, deps);
-    const user = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
+    const user = await requireUserToAccept(c, deps);
+    const repeated = await answerRepeatedStart(c, user, body);
+    if (repeated !== null) {
+      return repeated;
+    }
+    const now = deps.now();
+    const terms = await requireTermsOfServiceHeldOrSent(
+      c.env.DB,
+      user.id,
+      body.termsOfServiceVersion,
+      now,
+    );
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
     const displayName = requireDisplayName(user, body);
     const opening = validatePassage(body.opening);
@@ -70,7 +86,6 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       await requireAllowedText(filter, "display_name", displayName.displayName);
     }
 
-    const now = deps.now();
     const creator = { id: newId(), position: 0, userId: user.id };
 
     const newStory = (id: string): CreateStoryInput => ({
@@ -80,23 +95,29 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
       creator,
       displayName,
       opening: { id: newId(), text: opening.value },
+      requestId: body.requestId ?? null,
       legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(user.id, id, now),
+      termsAcceptances: terms,
     });
-    const storyId = await createUnderFreeId(c.env.DB, deps.newStoryId, STORY_ID_ATTEMPTS, newStory);
+    let storyId: string | null;
+    try {
+      storyId = await createUnderFreeId(c.env.DB, deps.newStoryId, STORY_ID_ATTEMPTS, newStory);
+    } catch (error) {
+      // The same send can have landed since it was looked for, and then its ID is taken.
+      const twin = await answerRepeatedStart(c, user, body);
+      if (twin === null) {
+        throw error;
+      }
+
+      return twin;
+    }
     if (storyId === null) {
       // The creator was suspended, or deleted their data, since they were read. A deleted user has
       // no legal document acceptance left.
       await requireNotSuspended(c, deps);
       throw new ApiError("legal_document_acceptance_missing");
     }
-    const response: CreateStoryResponse = {
-      storyId,
-      ...(await storiesWithNameTaken(c, user.id, displayName)),
-    };
-
-    c.header("Location", `/api/stories/${storyId}`);
-
-    return c.json(response, 201);
+    return answerStarted(c, storyId, await storiesWithNameTaken(c, user.id, displayName));
   });
 
   // Only reads: no cookie is issued or user created, and a browser without a user has no stories.
@@ -139,6 +160,40 @@ export function storyRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
   });
 
   return routes;
+}
+
+function answerStarted(
+  c: AppContext,
+  storyId: string,
+  names: Pick<CreateStoryResponse, "storiesWithNameTaken"> | null,
+): Response {
+  const response: CreateStoryResponse = { storyId, ...names };
+
+  c.header("Location", `/api/stories/${storyId}`);
+
+  return c.json(response, 201);
+}
+
+// The answer to a start that has landed already, or null when it hasn't. Asked before anything
+// else is checked, so that what has changed since can't refuse what is done.
+async function answerRepeatedStart(
+  c: AppContext,
+  user: UserRow,
+  body: CreateStoryRequest,
+): Promise<Response | null> {
+  if (body.requestId === undefined) {
+    return null;
+  }
+  const sent = await findSentRequest(c.env.DB, user.id, body.requestId);
+  if (sent === null) {
+    return null;
+  }
+  // The ID was given to a passage added to a story.
+  if (sent.seq !== 1) {
+    throw new ApiError("bad_request");
+  }
+
+  return answerStarted(c, sent.storyId, await storiesWithNameTakenOnRepeat(c, user.id, body, sent));
 }
 
 // Retries with a new ID on a collision, one attempt at a time.

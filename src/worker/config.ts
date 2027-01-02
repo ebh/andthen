@@ -21,6 +21,9 @@ export const STORY_ID_ATTEMPTS = 5;
  */
 export const LEAVE_ATTEMPTS = 3;
 
+/** Times a passage's send that can be repeated reads the story and tries to save. */
+export const SEND_ATTEMPTS = 3;
+
 /** Times a request about someone starting or stopping to write reads the story and tries to save. */
 export const WRITING_ATTEMPTS = 3;
 

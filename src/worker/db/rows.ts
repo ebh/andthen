@@ -95,6 +95,16 @@ export const openingRowSchema = passagesTableSchema
   .extend({ removed: flagSchema });
 export type OpeningRow = z.infer<typeof openingRowSchema>;
 
+/** The passage a user's send added, with their participant in its story. */
+export const sentRequestRowSchema = passagesTableSchema.pick({ storyId: true, seq: true }).extend({
+  passageId: passagesTableSchema.shape.id,
+  participantId: participantsTableSchema.shape.id,
+  displayNameKey: participantsTableSchema.shape.displayNameKey.unwrap(),
+  /** 1 when that send was also their first join. */
+  joinedWithIt: z.union([z.literal(0), z.literal(1)]),
+});
+export type SentRequestRow = z.infer<typeof sentRequestRowSchema>;
+
 /** A story's newest passage, without its words. */
 export const lastPassageRowSchema = passagesTableSchema.pick({ id: true, seq: true });
 export type LastPassageRow = z.infer<typeof lastPassageRowSchema>;

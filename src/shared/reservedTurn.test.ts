@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  onNewcomerContribution,
   onReservationRelease,
   onReserverContribution,
   onWriting,
@@ -489,6 +490,59 @@ describe("onReserverContribution", () => {
 
   it("is refused once the reservation has ended", () => {
     expect(onReserverContribution(open(), UNTIL + WINDOW)).toEqual({
+      ok: false,
+      reason: "not_your_turn",
+    });
+  });
+});
+
+// Someone who has not joined adds a passage: the send that also joins them.
+describe("onNewcomerContribution", () => {
+  const newcomer = { isReserver: false, positions: [], nextPosition: BEN };
+
+  it("takes the reserver's place, not a new one", () => {
+    const state = withClock();
+
+    expect(
+      onNewcomerContribution(state, T0, { isReserver: true, positions: [], nextPosition: DEE }),
+    ).toEqual({ ...onReserverContribution(state, T0), position: BEN });
+  });
+
+  // The first letter was typed without signal, so the server never held the turn for them.
+  it("joins and writes in a waiting story nobody has reserved, at one new version", () => {
+    expect(onNewcomerContribution(waiting(), T0, newcomer)).toEqual({
+      ok: true,
+      changed: true,
+      position: BEN,
+      state: {
+        turnVersion: 6,
+        lastContributorPosition: BEN,
+        participantPositions: [ADA, BEN],
+        reservation: null,
+        currentPosition: ADA,
+        turnStartedAt: T0,
+      },
+    });
+  });
+
+  it("treats a reserver whose empty box ran out as anyone else", () => {
+    const state = reserved({ emptiedAt: T0 });
+
+    expect(
+      onNewcomerContribution(state, T0 + EMPTY, {
+        isReserver: true,
+        positions: [],
+        nextPosition: CAL,
+      }),
+    ).toMatchObject({ ok: true, position: CAL });
+  });
+
+  it.each([
+    ["wrote last, even after leaving", waiting(), { ...newcomer, positions: [ADA] }],
+    ["finds the turn reserved by somebody else", reserved(), newcomer],
+    ["finds that somebody holds the turn", ordinary(waiting(), CAL, T0, [ADA, CAL]), newcomer],
+  ])("refuses someone who %s", (_why, state, action) => {
+    expect(onNewcomerContribution(state, T0, action)).toEqual({
       ok: false,
       reason: "not_your_turn",
     });

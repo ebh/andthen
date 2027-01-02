@@ -24,8 +24,9 @@ import {
   copyrightTermsLegalDocumentAcceptance,
   missingStoryLegalDocumentAcceptances,
   requireCurrentCopyrightTerms,
-  requireTermsOfServiceLegalDocumentAcceptance,
+  requireTermsOfServiceHeldOrSent,
   requireTermsOfServiceLegalDocumentAcceptanceOf,
+  requireUserToAccept,
 } from "../stories/legalDocumentAcceptance";
 import {
   findParticipant,
@@ -49,14 +50,20 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
     const body = await parseJsonBody(c, joinRequestSchema);
     const firstLoaded = await requireStory(c, storyId);
     await requireNotSuspended(c, deps);
-    const me = await requireTermsOfServiceLegalDocumentAcceptance(c, deps);
+    const me = await requireUserToAccept(c, deps);
+    const now = deps.now();
+    const terms = await requireTermsOfServiceHeldOrSent(
+      c.env.DB,
+      me.id,
+      body.termsOfServiceVersion,
+      now,
+    );
     requireCurrentCopyrightTerms(body.copyrightTermsVersion);
     const wanted = requireDisplayName(me, body);
     if (body.displayName !== undefined) {
       const filter = deps.contentFilter(c.env);
       await requireAllowedText(filter, "display_name", wanted.displayName);
     }
-    const now = deps.now();
     // A client from before names belonged to stories sends no name, and can't ask for another.
     const sendsNoName = body.displayName === undefined;
     const attemptJoin = async (loaded: LoadedStory) => {
@@ -86,6 +93,7 @@ export function participantRoutes(deps: StoryDeps): Hono<{ Bindings: Env }> {
         displayName,
         joinedAt: now,
         legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(me.id, storyId, now),
+        termsAcceptances: terms,
       });
 
       return { saved, loaded, displayName, joinedState, participant };

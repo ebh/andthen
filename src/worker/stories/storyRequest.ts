@@ -1,6 +1,6 @@
 import type { JoinRequest, RenameResponse, StoryWithNameTaken } from "../../shared/api";
 import { chooseDisplayName, normaliseStoryId } from "../../shared/validation";
-import type { NameInStoryRow, ParticipantRow, UserRow } from "../db/rows";
+import type { NameInStoryRow, ParticipantRow, SentRequestRow, UserRow } from "../db/rows";
 import { loadNamesInStories, loadOpening, loadStory, participantOfUser } from "../db/storyRepo";
 import type { LoadedStory, NewDisplayName, StoryOutline } from "../db/typeSchemas";
 import { ApiError, LeftStoryError, NotParticipantError, type AppContext } from "../http/http";
@@ -31,7 +31,7 @@ export function requireDisplayName(
 export async function settleNamesInStories(
   c: AppContext,
   userId: string,
-  { displayNameKey }: NewDisplayName,
+  { displayNameKey }: Pick<NewDisplayName, "displayNameKey">,
 ): Promise<RenameResponse> {
   const stories = await loadNamesInStories(c.env.DB, userId);
   const renamed = stories.filter((story) => story.displayNameKey === displayNameKey);
@@ -65,7 +65,7 @@ function toStoryWithNameTaken(
 export async function storiesWithNameTaken(
   c: AppContext,
   userId: string,
-  displayName: NewDisplayName,
+  displayName: Pick<NewDisplayName, "displayNameKey" | "useDisplayNameIn">,
 ): Promise<Pick<RenameResponse, "storiesWithNameTaken"> | null> {
   if (displayName.useDisplayNameIn !== "all_stories") {
     return null;
@@ -73,6 +73,21 @@ export async function storiesWithNameTaken(
   const settled = await settleNamesInStories(c, userId, displayName);
 
   return { storiesWithNameTaken: settled.storiesWithNameTaken };
+}
+
+/**
+ * `storiesWithNameTaken` for a send that is repeated, worked out again. Nothing unless the send was
+ * the user's first join of the story, as only that takes the name it names.
+ */
+export async function storiesWithNameTakenOnRepeat(
+  c: AppContext,
+  userId: string,
+  { useDisplayNameIn = "this_story" }: NameRequest,
+  { joinedWithIt, displayNameKey }: SentRequestRow,
+): Promise<Pick<RenameResponse, "storiesWithNameTaken"> | null> {
+  return joinedWithIt === 1
+    ? storiesWithNameTaken(c, userId, { displayNameKey, useDisplayNameIn })
+    : null;
 }
 
 // An ID that can't be a story ID is an unknown story.

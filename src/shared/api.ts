@@ -18,6 +18,13 @@ export const storyIdSchema = z.string().refine((id) => normaliseStoryId(id) === 
 
 const copyrightTermsVersionSchema = z.number().int().positive();
 
+// The version of the terms of service the user accepts by sending the request, for someone who
+// has not accepted the current one. It is recorded only if the request does what it asks.
+const termsOfServiceVersionSchema = z.number().int().positive();
+
+// A name the page gives one send, and sends again with a repeat, so that it happens once.
+const requestIdSchema = z.uuid();
+
 /** Where a name given in one story is used from now on. Passages already written show it too. */
 export const useDisplayNameInSchema = z.enum([
   "this_story",
@@ -31,13 +38,15 @@ export type UseDisplayNameIn = z.infer<typeof useDisplayNameInSchema>;
  * (see `GET /api/users/me`), and then becomes their default name. Left out, the default name is
  * used. `useDisplayNameIn` is for someone who has one, and `this_story` when left out.
  * `copyrightTermsVersion` is the version of the copyright terms the user accepts for this story by
- * sending the request.
+ * sending the request. A repeat with the same `requestId` answers with the story the first made.
  */
 export const createStoryRequestSchema = z.object({
   copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
   useDisplayNameIn: useDisplayNameInSchema.optional(),
   opening: z.string(),
+  requestId: requestIdSchema.optional(),
+  termsOfServiceVersion: termsOfServiceVersionSchema.optional(),
 });
 export type CreateStoryRequest = z.infer<typeof createStoryRequestSchema>;
 
@@ -71,6 +80,7 @@ export const joinRequestSchema = z.object({
   copyrightTermsVersion: copyrightTermsVersionSchema,
   displayName: z.string().optional(),
   useDisplayNameIn: useDisplayNameInSchema.optional(),
+  termsOfServiceVersion: termsOfServiceVersionSchema.optional(),
 });
 export type JoinRequest = z.infer<typeof joinRequestSchema>;
 
@@ -87,16 +97,33 @@ export type JoinResponse = z.infer<typeof joinResponseSchema>;
 /**
  * `turnVersion` is the version the page showed; a stale one gets 409 `stale_turn`.
  * `startsParagraph` is true when the passage opens a new paragraph rather than continuing one.
+ *
+ * A repeat with the same `requestId` answers as the first did, whatever the turn is by then.
+ * `join` is for someone who may not be a writer of the story: they join it, or come back to it,
+ * only if the passage is added, and follow the rules of `joinRequestSchema`, except that a name
+ * somebody else has is `name_taken` when none is sent too. `lastPassageId` is the newest passage
+ * the page knew of, required from someone who is not a writer; a newer one is `stale_turn`.
+ * `turnVersion` is ignored for them.
  */
 export const createPassageRequestSchema = z.object({
   text: z.string(),
   turnVersion: turnVersionSchema,
   startsParagraph: z.boolean(),
+  requestId: requestIdSchema.optional(),
+  lastPassageId: idSchema.optional(),
+  join: joinRequestSchema.optional(),
 });
 export type CreatePassageRequest = z.infer<typeof createPassageRequestSchema>;
 
-/** The new passage's ID. */
-export const createPassageResponseSchema = z.object({ passageId: idSchema });
+/**
+ * The new passage's ID. With `join`, also the author's participant ID, and
+ * `storiesWithNameTaken` as a join answers it.
+ */
+export const createPassageResponseSchema = z.object({
+  passageId: idSchema,
+  participantId: idSchema.optional(),
+  storiesWithNameTaken: z.array(storyWithNameTakenSchema).optional(),
+});
 export type CreatePassageResponse = z.infer<typeof createPassageResponseSchema>;
 
 /**
@@ -535,12 +562,14 @@ export const notParticipantErrorBodySchema = z.object({
 export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;
 
 /**
- * Sent with 400 `text_not_allowed` by a create or a join: which of the request's texts was refused.
- * A passage's refusal is the code alone.
+ * Sent with 400 `text_not_allowed`: which of the request's texts was refused, and in `words` the
+ * part of a passage or an opening that the filter refused, when it can be told. An older Worker
+ * sends the code alone for a passage, and no `words`.
  */
 export const textNotAllowedErrorBodySchema = z.object({
   error: z.literal("text_not_allowed"),
-  field: z.enum(["opening", "displayName"]),
+  field: z.enum(["opening", "displayName", "passage"]),
+  words: z.string().optional(),
 });
 export type TextNotAllowedErrorBody = z.infer<typeof textNotAllowedErrorBodySchema>;
 

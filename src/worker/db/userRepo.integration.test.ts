@@ -106,6 +106,30 @@ describe("userRepo", () => {
       expect((await findUserById(db, "m1-account"))?.displayName).toBe("Mia");
     });
 
+    // The same send can have landed as both users: signed out with its answer lost, then again
+    // signed in. Without this the merge would break the unique index on every try.
+    it("drops the device user's request ID where the account user has it too", async () => {
+      await userWhoStarted(db, "mq-account", "mqa01", "Pip");
+      const device = await userWhoStarted(db, "mq-device", "mqd01", "Rae");
+      await db
+        .prepare("UPDATE passages SET request_id = 'twice' WHERE author_id IN (?, ?)")
+        .bind("mq-account", "mq-device")
+        .run();
+
+      expect(await mergeUserInto(db, device, "mq-account")).not.toBeNull();
+
+      const requests = await db
+        .prepare(
+          `SELECT story_id AS storyId, request_id AS requestId FROM passages
+           WHERE author_id = 'mq-account' ORDER BY story_id`,
+        )
+        .all();
+      expect(requests.results).toEqual([
+        { storyId: "mqa01", requestId: "twice" },
+        { storyId: "mqd01", requestId: null },
+      ]);
+    });
+
     it("gives the account user the device user's name when it has none", async () => {
       await insertUser(db, "m2-account");
       const device = await userWhoStarted(db, "m2-device", "m2d01", "Nia");

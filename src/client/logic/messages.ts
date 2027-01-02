@@ -10,7 +10,10 @@ export type MessagesByCode = { [code in PlainErrorCode]?: string };
 export function refusedTextField(
   failure: ApiFailure | null,
 ): "opening" | "displayName" | undefined {
-  return failure?.type === "rejected" ? failure.field : undefined;
+  const field = failure?.type === "rejected" ? failure.field : undefined;
+
+  // A passage is refused where it is written, which goes by the code.
+  return field === "passage" ? undefined : field;
 }
 
 /** Whether a write was refused because the user is suspended, which no retry gets past. */

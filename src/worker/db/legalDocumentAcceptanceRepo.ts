@@ -51,8 +51,10 @@ export function insertParticipantLegalDocumentAcceptance(
     .prepare(
       `${INSERT_COLUMNS}
        SELECT ?, ?, ?, ?, ?, ?
-       WHERE EXISTS (SELECT 1 FROM participants p JOIN stories s ON s.id = p.story_id
-         WHERE p.id = ? AND p.left_at IS NULL AND s.turn_version = ?)`,
+       WHERE EXISTS (SELECT 1 FROM participants p
+           JOIN stories s ON s.id = p.story_id JOIN users u ON u.id = p.user_id
+         WHERE p.id = ? AND p.left_at IS NULL AND s.turn_version = ?
+           AND u.suspended_at IS NULL AND u.deleted_at IS NULL)`,
     )
     .bind(
       acceptance.id,

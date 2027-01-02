@@ -32,6 +32,7 @@ import {
 import type {
   AddParticipantInput,
   AppendPassageInput,
+  Arrival,
   CreateStoryInput,
   LeaveStoryInput,
   LoadedStory,
@@ -260,6 +261,13 @@ export async function createStory(db: Db, input: CreateStoryInput): Promise<Crea
   return written === 1 ? "created" : "refused";
 }
 
+/** The ID of the story's newest passage, or null for an unknown story. */
+export async function findNewestPassageId(db: Db, storyId: string): Promise<string | null> {
+  const result = await selectNewestPassage(db, storyId).all();
+
+  return z.array(lastPassageRowSchema).parse(result.results)[0]?.id ?? null;
+}
+
 /** What the user's send with this request ID added, or null when none has landed. */
 export async function findSentRequest(
   db: Db,
@@ -281,17 +289,35 @@ export async function findSentRequest(
   return z.array(sentRequestRowSchema).parse(result.results)[0] ?? null;
 }
 
-/** Appends a passage and saves the turn that follows it. False when the story moved on. */
+/**
+ * Appends a passage and saves the turn that follows it, with the author's join or rejoin and what
+ * they agreed to, when the send brings them. False when the story moved on or somebody else has
+ * the name; nothing is written then.
+ */
 export async function appendPassage(db: Db, input: AppendPassageInput): Promise<boolean> {
-  const { storyId, loadedVersion, next, passage } = input;
+  const { storyId, loadedVersion, next, passage, arrival } = input;
+  const { participantId = "", legalDocumentAcceptances = [] } = input;
 
-  const results = await db.batch([
-    insertPassage(db, storyId, loadedVersion, passage),
+  // Each statement tests the version or the row before it, as one that changes nothing doesn't
+  // undo the ones before.
+  const statements = [
+    ...(arrival === undefined ? [] : arrive(db, storyId, loadedVersion, arrival)),
+    ...legalDocumentAcceptances.map((acceptance) =>
+      insertParticipantLegalDocumentAcceptance(db, acceptance, participantId, loadedVersion),
+    ),
+    insertPassage(db, storyId, loadedVersion, participantId, passage),
     // The insert can refuse alone (a suspended author), and the turn must not move without it.
-    updateTurn(db, { storyId, loadedVersion, next, requiredPassageId: passage.id }),
-  ]);
+    updateTurn(db, {
+      storyId,
+      loadedVersion,
+      next,
+      requiredParticipantId: participantId,
+      requiredPassageId: passage.id,
+    }),
+  ];
+  const results = await db.batch(statements);
 
-  return changesAt(results, 1) === 1;
+  return changesAt(results, statements.length - 1) === 1;
 }
 
 /**
@@ -358,7 +384,7 @@ export async function addParticipant(db: Db, input: AddParticipantInput): Promis
     ...[legalDocumentAcceptance, ...termsAcceptances].map((acceptance) =>
       insertParticipantLegalDocumentAcceptance(db, acceptance, participant.id, loadedVersion),
     ),
-// The insert can refuse alone (a full story), and the turn must not move without a joiner.
+    // The insert can refuse alone (a full story), and the turn must not move without a joiner.
     updateTurn(db, { storyId, loadedVersion, next, requiredParticipantId: participant.id }),
   ]);
 
@@ -505,9 +531,7 @@ export async function loadStoryOutline(db: Db, storyId: string): Promise<StoryOu
     selectStory(db, storyId),
     selectParticipants(db, storyId),
     selectOpening(db, storyId),
-    db
-      .prepare("SELECT id, seq FROM passages WHERE story_id = ? ORDER BY seq DESC LIMIT 1")
-      .bind(storyId),
+    selectNewestPassage(db, storyId),
   ]);
 
   const loaded = toLoadedStory(
@@ -524,6 +548,12 @@ export async function loadStoryOutline(db: Db, storyId: string): Promise<StoryOu
   }
 
   return { loaded, opening, lastPassage };
+}
+
+function selectNewestPassage(db: Db, storyId: string): D1PreparedStatement {
+  return db
+    .prepare("SELECT id, seq FROM passages WHERE story_id = ? ORDER BY seq DESC LIMIT 1")
+    .bind(storyId);
 }
 
 function selectOpening(db: Db, storyId: string): D1PreparedStatement {
@@ -663,19 +693,43 @@ function bringBack(
     .bind(position, participantId, storyId, loadedVersion, storyId, placeLimit);
 }
 
-// Adds the passage after the story's last, only while the story is still at `loadedVersion`.
+function arrive(
+  db: Db,
+  storyId: string,
+  loadedVersion: number,
+  arrival: Arrival,
+): D1PreparedStatement[] {
+  if (arrival.kind === "rejoin") {
+    const { participantId, position, placeLimit } = arrival;
+
+    return [bringBack(db, storyId, loadedVersion, participantId, position, placeLimit)];
+  }
+
+  const { participant, displayName, joinedAt, placeLimit } = arrival;
+
+  return [
+    insertParticipant(db, storyId, loadedVersion, participant, displayName, joinedAt, placeLimit),
+    ...carryNameFromStory(db, participant, displayName),
+  ];
+}
+
+// Adds the passage after the story's last, only while the story is still at `loadedVersion` and,
+// when a participant is named, while they are in it.
 function insertPassage(
   db: Db,
   storyId: string,
   loadedVersion: number,
+  participantId: string,
   passage: AppendPassageInput["passage"],
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
+      `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at,
+         request_id)
        SELECT ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM passages WHERE story_id = ?),
-         ?, ?, ?
+         ?, ?, ?, ?
        WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
+         AND (? = '' OR EXISTS (SELECT 1 FROM participants WHERE id = ? AND left_at IS NULL))
          AND ${USER_MAY_WRITE}`,
     )
     .bind(
@@ -686,8 +740,11 @@ function insertPassage(
       passage.text,
       passage.startsParagraph ? 1 : 0,
       passage.createdAt,
+      passage.requestId ?? null,
       storyId,
       loadedVersion,
+      participantId,
+      participantId,
       passage.authorId,
     );
 }

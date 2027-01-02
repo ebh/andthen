@@ -53,3 +53,26 @@ export function beforeWrite(
     },
   };
 }
+
+/**
+ * Runs a request's write and then throws, once, as D1 can when a batch commits and its answer is
+ * lost. The first batch is the load and the next the write. Pass the result as `env` in
+ * `{ DB: losingWriteAnswer(...) }`.
+ */
+export function losingWriteAnswer(db: D1Database): Pick<D1Database, "prepare" | "batch"> {
+  let calls = 0;
+
+  return {
+    prepare: (query) => db.prepare(query),
+    batch: async <T>(statements: D1PreparedStatement[]) => {
+      calls += 1;
+      const isWrite = calls === 2;
+      const results = await db.batch<T>(statements);
+      if (isWrite) {
+        throw new Error("D1_ERROR: the answer to the batch was lost");
+      }
+
+      return results;
+    },
+  };
+}

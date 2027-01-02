@@ -97,16 +97,33 @@ export type JoinResponse = z.infer<typeof joinResponseSchema>;
 /**
  * `turnVersion` is the version the page showed; a stale one gets 409 `stale_turn`.
  * `startsParagraph` is true when the passage opens a new paragraph rather than continuing one.
+ *
+ * A repeat with the same `requestId` answers as the first did, whatever the turn is by then.
+ * `join` is for someone who may not be a writer of the story: they join it, or come back to it,
+ * only if the passage is added, and follow the rules of `joinRequestSchema`, except that a name
+ * somebody else has is `name_taken` when none is sent too. `lastPassageId` is the newest passage
+ * the page knew of, required from someone who is not a writer; a newer one is `stale_turn`.
+ * `turnVersion` is ignored for them.
  */
 export const createPassageRequestSchema = z.object({
   text: z.string(),
   turnVersion: turnVersionSchema,
   startsParagraph: z.boolean(),
+  requestId: requestIdSchema.optional(),
+  lastPassageId: idSchema.optional(),
+  join: joinRequestSchema.optional(),
 });
 export type CreatePassageRequest = z.infer<typeof createPassageRequestSchema>;
 
-/** The new passage's ID. */
-export const createPassageResponseSchema = z.object({ passageId: idSchema });
+/**
+ * The new passage's ID. With `join`, also the author's participant ID, and
+ * `storiesWithNameTaken` as a join answers it.
+ */
+export const createPassageResponseSchema = z.object({
+  passageId: idSchema,
+  participantId: idSchema.optional(),
+  storiesWithNameTaken: z.array(storyWithNameTakenSchema).optional(),
+});
 export type CreatePassageResponse = z.infer<typeof createPassageResponseSchema>;
 
 /**

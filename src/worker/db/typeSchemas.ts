@@ -122,16 +122,6 @@ const createStoryInputSchema = z.object({
 });
 export type CreateStoryInput = z.infer<typeof createStoryInputSchema>;
 
-const appendPassageInputSchema = z.object({
-  storyId: storiesTableSchema.shape.id,
-  loadedVersion: z.number(),
-  next: turnStateSchema,
-  passage: passagesTableSchema
-    .pick({ id: true, authorId: true, text: true, createdAt: true })
-    .extend({ startsParagraph: z.boolean() }),
-});
-export type AppendPassageInput = z.infer<typeof appendPassageInputSchema>;
-
 const saveTurnInputSchema = z.object({
   storyId: storiesTableSchema.shape.id,
   loadedVersion: z.number(),
@@ -201,6 +191,36 @@ const addParticipantInputSchema = z.object({
   termsAcceptances: z.array(newLegalDocumentAcceptanceSchema).optional(),
 });
 export type AddParticipantInput = z.infer<typeof addParticipantInputSchema>;
+
+/** How someone who is not a writer of the story comes to be one with the passage they send. */
+const arrivalSchema = z.union([
+  addParticipantInputSchema
+    .pick({ participant: true, displayName: true, joinedAt: true, placeLimit: true })
+    .extend({ kind: z.literal("join") }),
+  rejoinStoryInputSchema
+    .pick({ participantId: true, position: true, placeLimit: true })
+    .extend({ kind: z.literal("rejoin") }),
+]);
+export type Arrival = z.infer<typeof arrivalSchema>;
+
+const appendPassageInputSchema = z.object({
+  storyId: storiesTableSchema.shape.id,
+  loadedVersion: z.number(),
+  next: turnStateSchema,
+  passage: passagesTableSchema
+    .pick({ id: true, authorId: true, text: true, createdAt: true })
+    .extend({
+      startsParagraph: z.boolean(),
+      requestId: passagesTableSchema.shape.requestId.optional(),
+    }),
+  /** The author's participant, which must be in the story for anything to be written. */
+  participantId: participantsTableSchema.shape.id.optional(),
+  /** The author's join or rejoin, written ahead of the passage. */
+  arrival: arrivalSchema.optional(),
+  /** What the author agreed to with this send. */
+  legalDocumentAcceptances: z.array(newLegalDocumentAcceptanceSchema).optional(),
+});
+export type AppendPassageInput = z.infer<typeof appendPassageInputSchema>;
 
 const newAccountUserSchema = usersTableSchema.pick({ id: true, createdAt: true }).extend({
   clerkUserId: usersTableSchema.shape.clerkUserId.unwrap(),

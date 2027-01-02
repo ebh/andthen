@@ -106,8 +106,10 @@ export function requesterPositionInSavedOrder(
  * The position of the writer a write handed the turn to, or null when no one should be pushed: the
  * turn did not move, the story went to waiting, or the new holder is the requester.
  *
- * The turn before the write is the stored one with expiry applied, so a holder whose window had
- * already lapsed does not count as having just received the turn from an unrelated change.
+ * `stored` is the turn as it was saved, without expiry applied. A write can save what time has
+ * changed before the story's alarm does, and the alarm then finds nothing to do, so the write tells
+ * the writer whose turn time started. The turn version lets only one of the two save it, so nobody
+ * is told twice. A turn that time took from its holder and the write gave back also passed to them.
  */
 export function turnPassedToSomeoneOtherThanRequester(
   stored: TurnState,
@@ -115,8 +117,8 @@ export function turnPassedToSomeoneOtherThanRequester(
   requesterPosition: number,
   now: number,
 ): number | null {
-  const before = resolveTurn(stored, now).state;
-  const holderPosition = turnPassedTo(before, saved);
+  const holderPosition =
+    turnPassedTo(stored, saved) ?? turnPassedTo(resolveTurn(stored, now).state, saved);
 
   return holderPosition === requesterPosition ? null : holderPosition;
 }

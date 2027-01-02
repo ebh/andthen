@@ -298,9 +298,8 @@ export function onLeave(state: TurnState, leaverPosition: number, now: number): 
 
 /**
  * The position that holds the turn after a change that did not hold it before, or null when the
- * turn did not change hands: the same person keeps it, or the story waits. `before` should be the
- * turn as it stood at the request's time, with any expiry applied (`resolveTurn`), so a lapsed
- * turn that nobody acted on is not counted as passed by an unrelated change.
+ * turn did not change hands: the same person keeps it, or the story waits. `before` is the
+ * turn as it was saved, so a change that saves an expired turn counts as passing it on.
  */
 export function turnPassedTo(before: TurnState, after: TurnState): number | null {
   if (after.currentPosition === null || after.currentPosition === before.currentPosition) {

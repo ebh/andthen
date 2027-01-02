@@ -116,15 +116,23 @@ describe("turnPassedToSomeoneOtherThanRequester", () => {
     expect(turnPassedToSomeoneOtherThanRequester(stored, saved, ANA, T0)).toBe(requester);
   });
 
-  // Without expiry first, the stored holder (Ben) differs from the saved one (Cy), so the join
-  // would look like a hand-over to Cy.
-  it("applies expiry to the stored turn first, so a lapsed holder's successor is not pushed for an unrelated change", () => {
+  it("returns the holder whose time ran out, when a skip gives the turn straight back", () => {
     const stored = benHolds();
     const now = T0 + TURN_WINDOW_MS + 1000;
-    const saved = onJoin(stored, DAN, now);
+    const saved = unwrap(
+      skip(stored, now, { skipperPosition: ANA, turnVersion: stored.turnVersion + 1 }),
+    );
 
-    expect(saved.currentPosition).toBe(CY);
-    expect(turnPassedToSomeoneOtherThanRequester(stored, saved, DAN, now)).toBeNull();
+    expect(saved.currentPosition).toBe(BEN);
+    expect(turnPassedToSomeoneOtherThanRequester(stored, saved, ANA, now)).toBe(BEN);
+  });
+
+  // The join saves the turn that time started, so the alarm has nothing left to tell Cy.
+  it("returns the writer whose turn time started, when an unrelated write saves it first", () => {
+    const stored = benHolds();
+    const saved = onJoin(stored, DAN, T0 + TURN_WINDOW_MS + 1000);
+
+    expect(turnPassedToSomeoneOtherThanRequester(stored, saved, DAN, T0)).toBe(CY);
   });
 });
 

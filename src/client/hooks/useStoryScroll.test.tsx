@@ -7,6 +7,11 @@ import { storyLayout } from "../logic/storyLayout";
 import { createTextPlaces } from "../platform/platformTextPlaces";
 import { useStoryScroll, type StoryScroll, type StoryScrollFacts } from "./useStoryScroll";
 
+// The real store starts off and may turn on a moment later, so a test would depend on when it ran.
+vi.mock("../services/reduceMotion", () => ({
+  reduceMotion: { getSnapshot: () => false, subscribe: () => () => undefined },
+}));
+
 const VIEWPORT = 600;
 const CONTENT = 2000;
 const END = CONTENT - VIEWPORT;
@@ -374,6 +379,8 @@ describe("going somewhere", () => {
     act(() => {
       page.hook().goToSuggestions();
     });
+    // The page gets there before the reader moves it.
+    page.report({ y: 1100 + TOP_ROOM + 200 + 16 - VIEWPORT });
     page.userScrolls(reader.scrolledTo);
     const before = page.scrolls().length;
 

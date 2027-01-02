@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 import type { LiveMessage } from "../shared/api";
-import { upgradeResponseHeaders, type RoomTimer } from "./http/live";
+import { hasRoomFor, socketTags, upgradeResponseHeaders, type RoomTimer } from "./http/live";
 import { selectPushSender } from "./push/push";
 import { bringsAlarmForward, passTimedOutTurn, storedTimerSchema } from "./stories/turnTimeout";
 
@@ -63,8 +63,12 @@ export class StoryRoom extends DurableObject<Env> {
   }
 
   override fetch(request: Request): Response {
+    const tags = socketTags(request);
+    if (!hasRoomFor(tags, (tag) => this.ctx.getWebSockets(tag))) {
+      return new Response("Too many live connections", { status: 429 });
+    }
     const pair = new WebSocketPair();
-    this.ctx.acceptWebSocket(pair[1]);
+    this.ctx.acceptWebSocket(pair[1], tags);
 
     return new Response(null, {
       status: 101,

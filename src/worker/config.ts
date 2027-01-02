@@ -5,6 +5,13 @@ export const MAX_BODY_BYTES = 8 * 1024;
 
 export const BROWSER_TOKEN_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
+/**
+ * Live sockets one story holds for people who are not in it: in all, and from one network address.
+ * A socket past either is refused, and the sockets of its writers are never counted.
+ */
+export const NON_PARTICIPANT_SOCKETS_PER_STORY = 200;
+export const NON_PARTICIPANT_SOCKETS_PER_ADDRESS = 50;
+
 /** Fresh story IDs to try before giving up; a collision is rare, so several in a row is a bug. */
 export const STORY_ID_ATTEMPTS = 5;
 

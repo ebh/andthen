@@ -10,6 +10,7 @@ import {
   leaveStory,
   loadNamesInStories,
   loadStory,
+  loadStoryOutline,
   loadStoryWithPassages,
   renameUser,
   saveLastReadPassage,
@@ -84,6 +85,46 @@ describe("storyRepo", () => {
     expect(loaded?.activeParticipants.map(({ id }) => id)).toEqual(["p0"]);
     expect(loaded?.state.participantPositions).toEqual([0]);
     expect(loaded?.nextPosition).toBe(2);
+  });
+
+  // Pins that a story's outline costs the same however long the story grows.
+  it("reads no more rows for the outline of a story once it is long", async () => {
+    const db = testEnv.env.DB;
+    const rowsRead = async (): Promise<number> => {
+      let rows = 0;
+      await loadStoryOutline(
+        {
+          prepare: (query) => db.prepare(query),
+          batch: async <T>(statements: D1PreparedStatement[]) => {
+            const results = await db.batch<T>(statements);
+            rows = results.reduce((sum, result) => sum + result.meta.rows_read, 0);
+            return results;
+          },
+        },
+        "ol001",
+      );
+
+      return rows;
+    };
+    await storyBy(db, "ol001");
+    const short = await rowsRead();
+    await db.batch(
+      Array.from({ length: 40 }, (_, index) =>
+        db
+          .prepare(
+            `INSERT INTO passages (id, story_id, author_id, seq, text, created_at)
+             SELECT ?, story_id, author_id, ?, 'More.', 1 FROM passages
+             WHERE story_id = ? AND seq = 1`,
+          )
+          .bind(`ol001-more${String(index)}`, index + 2, "ol001"),
+      ),
+    );
+
+    const outline = await loadStoryOutline(db, "ol001");
+
+    expect(outline?.lastPassage).toEqual({ id: "ol001-more39", seq: 41 });
+    expect(await rowsRead()).toBe(short);
+    expect(await loadStoryOutline(db, "zzzzz")).toBeNull();
   });
 
   describe("the last read passage", () => {

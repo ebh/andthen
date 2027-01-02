@@ -1,5 +1,6 @@
 import { LIVE_SUBPROTOCOL, readOfferedSubprotocols } from "../../shared/liveSubprotocol";
 import { nextTurnChangeAt, type TurnState } from "../../shared/turnOrder";
+import { NON_PARTICIPANT_SOCKETS_PER_ADDRESS, NON_PARTICIPANT_SOCKETS_PER_STORY } from "../config";
 import type { AppContext } from "./http";
 
 /** What a StoryRoom needs to change the story's turn by itself when its time comes. */
@@ -37,12 +38,24 @@ export function refreshRoom(c: AppContext, storyId: string, turnVersion: number)
 
 const SUBPROTOCOL_HEADER = "Sec-WebSocket-Protocol";
 
+// Tells the room that a socket is for someone who is not in the story, and where from.
+const NON_PARTICIPANT_HEADER = "X-Non-Participant-Address";
+const NON_PARTICIPANT_TAG = "non-participant";
+
 /**
  * The upgrade request as the story's room should see it. The room never needs the session token
- * that rode in the offered subprotocols, so it is cut from what the room is sent.
+ * that rode in the offered subprotocols, so it is cut from what the room is sent. Only this sets
+ * the header that marks someone who is not in the story: a caller's own is dropped.
  */
-export function upgradeRequestForRoom(request: Request): Request {
+export function upgradeRequestForRoom(
+  request: Request,
+  { isParticipant }: { isParticipant: boolean },
+): Request {
   const headers = new Headers(request.headers);
+  headers.delete(NON_PARTICIPANT_HEADER);
+  if (!isParticipant) {
+    headers.set(NON_PARTICIPANT_HEADER, addressGroup(request.headers.get("CF-Connecting-IP")));
+  }
   if (readOfferedSubprotocols(headers.get(SUBPROTOCOL_HEADER)).offersLive) {
     headers.set(SUBPROTOCOL_HEADER, LIVE_SUBPROTOCOL);
   } else {
@@ -50,6 +63,62 @@ export function upgradeRequestForRoom(request: Request): Request {
   }
 
   return new Request(request, { headers });
+}
+
+/**
+ * What a limit on one caller counts by. An IPv6 address counts by its first four groups, because
+ * one connection usually holds all the addresses under them.
+ */
+export function addressGroup(address: string | null): string {
+  if (address === null) {
+    return "unknown";
+  }
+  // An IPv4 address, on its own or written inside an IPv6 one.
+  if (address.includes(".")) {
+    return address;
+  }
+  const [head = "", tail] = address.split("::");
+  const groups = head.split(":").filter((group) => group !== "");
+  if (tail !== undefined) {
+    const last = tail.split(":").filter((group) => group !== "");
+    groups.push(...Array<string>(8 - groups.length - last.length).fill("0"), ...last);
+  }
+
+  return groups
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group, 16).toString(16))
+    .join(":");
+}
+
+/**
+ * The tags the room gives the socket an upgrade asks for: none for a participant, else one for
+ * everyone who is not in the story and one for the caller's address.
+ */
+export function socketTags(forRoom: Request): string[] {
+  const address = forRoom.headers.get(NON_PARTICIPANT_HEADER);
+
+  return address === null ? [] : [NON_PARTICIPANT_TAG, `from:${address}`];
+}
+
+// `WebSocket.OPEN`. A socket that is closing can still be listed.
+const OPEN = 1;
+
+/**
+ * Whether the room may take a socket with these tags: it counts the open sockets that already
+ * have each one.
+ */
+export function hasRoomFor(
+  tags: readonly string[],
+  socketsTagged: (tag: string) => readonly { readyState: number }[],
+): boolean {
+  return tags.every((tag) => {
+    const limit =
+      tag === NON_PARTICIPANT_TAG
+        ? NON_PARTICIPANT_SOCKETS_PER_STORY
+        : NON_PARTICIPANT_SOCKETS_PER_ADDRESS;
+
+    return socketsTagged(tag).filter((socket) => socket.readyState === OPEN).length < limit;
+  });
 }
 
 /**

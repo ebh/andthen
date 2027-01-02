@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import {
+  release1LeftStoryErrorBodySchema,
   release1MyStoriesResponseSchema,
+  release1NotParticipantErrorBodySchema,
   release1StoryViewSchema,
 } from "../../shared/fixtures/level5/release1Schemas";
-import { myStoriesResponseSchema } from "../../shared/api";
+import { createPassageResponseSchema, myStoriesResponseSchema } from "../../shared/api";
 import {
   EMPTY_RESERVATION_MS,
   MAX_PARTICIPANTS,
@@ -42,6 +45,28 @@ const NOT_YOUR_TURN = [403, "not_your_turn"];
 function passage(turnVersion: number) {
   return { text: "Then the tide came in.", turnVersion, startsParagraph: false };
 }
+
+const ordinary = (holder: string, endsAt: number, holderIsWriting = false) => ({
+  holderName: nameInTest(holder),
+  holderIsWriting,
+  endsAt,
+});
+const noHolder = { holderName: null, holderIsWriting: false, endsAt: null };
+const held = (next: string | null, endsAt: number | null, isWriting = true) => ({
+  ...noHolder,
+  reservedTurn: {
+    isMine: false,
+    isWriting,
+    nextHolderName: next === null ? null : nameInTest(next),
+    endsAt,
+  },
+});
+
+// The turn once the reserved time has passed: `next` holds it, and the reserver may still finish.
+const open = (next: string, since: number) => ({
+  ...ordinary(next, since + TURN_WINDOW_MS),
+  reservedTurn: { isMine: false, isWriting: true, nextHolderName: nameInTest(next), endsAt: since },
+});
 
 describe("a reserved turn", () => {
   let testEnv: TestEnv;
@@ -193,6 +218,226 @@ describe("a reserved turn", () => {
       db.prepare("UPDATE stories SET reserved_until = ? WHERE id = ?").bind(UNTIL, storyId),
     ]);
   }
+
+  // Messages sent to the story's open pages since this was last asked.
+  async function liveMessages(...browsers: Browser[]): Promise<number> {
+    await Promise.all(browsers.flatMap((browser) => browser.backgroundWork));
+    const count = room.notify.mock.calls.length + room.refresh.mock.calls.length;
+    room.notify.mockClear();
+    room.refresh.mockClear();
+
+    return count;
+  }
+
+  // Ana starts a story and Eve only holds its link. Dan, who has a default name from a story of his
+  // own, reserves its turn. Every check is on the whole body Eve gets, so nothing else can ride along.
+  async function linkedStory() {
+    clock.now = T0;
+    const ana = newBrowser();
+    const dan = newBrowser();
+    const eve = newBrowser();
+    await createStory(dan, nameInTest("Dan"));
+    const storyId = await createStory(ana, nameInTest("Ana"), "The lamp went out.");
+    const [opening] = (await readStory(ana, storyId)).passages;
+    const danUserId = await userIdOf(testEnv.env.DB, dan);
+    const secrets = [danUserId, nameInTest("Dan")];
+    // Writers who have left, who are refused with more than someone who never joined.
+    const leavers: Browser[] = [];
+    let passageCount = 1;
+    let lastPassageId = opening?.id;
+
+    async function shows(turn: object, writers: string[]) {
+      const { status, text, body } = await readFromOutside(eve, storyId);
+      expect(status).toBe(403);
+      expect(body).toEqual({
+        error: "not_participant",
+        opening: "The lamp went out.",
+        openingAuthorId: opening?.authorId,
+        writerNames: writers.map(nameInTest),
+        passageCount,
+        lastPassageId,
+        turn,
+      });
+      for (const secret of secrets) {
+        expect(text).not.toContain(secret);
+      }
+      expect(release1NotParticipantErrorBodySchema.safeParse(body).success).toBe(true);
+      for (const leaver of leavers) {
+        const left = await readFromOutside(leaver, storyId);
+        expect(left.body).toMatchObject({ error: "left_story", passageCount, turn });
+        for (const secret of secrets) {
+          expect(left.text).not.toContain(secret);
+        }
+      }
+    }
+
+    // As `shows`, for a change a request made, which the open pages are told of.
+    async function sees(turn: object, writers: string[], ...actors: Browser[]) {
+      expect(await liveMessages(ana, dan, ...actors)).toBeGreaterThan(0);
+      await shows(turn, writers);
+    }
+
+    async function addPassage(writer: Browser, text: string) {
+      const { version } = await turnOf(writer, storyId);
+      const response = await writer.post(`/api/stories/${storyId}/passages`, {
+        text,
+        turnVersion: version,
+        startsParagraph: false,
+      });
+      expect(response.status).toBe(201);
+      secrets.push(text);
+      passageCount += 1;
+      lastPassageId = createPassageResponseSchema.parse(await response.json()).passageId;
+    }
+
+    return { ana, dan, storyId, leavers, shows, sees, addPassage };
+  }
+
+  describe("what someone with the link sees", () => {
+    // One story through the reserved turn's events, each checked with its live message.
+    it("changes with each event, and never holds a later passage or the reserver", async () => {
+      const { ana, dan, storyId, leavers, shows, sees, addPassage } = await linkedStory();
+      const ben = newBrowser();
+      const cal = newBrowser();
+
+      await reserveTurn(dan, storyId);
+      await sees(held(null, null), ["Ana"]);
+      await sendWriting(dan, storyId, false);
+      await sees(held(null, null, false), ["Ana"]);
+      await sendWriting(dan, storyId);
+      await sees(held(null, null), ["Ana"]);
+
+      await joinStory(ben, storyId, nameInTest("Ben"));
+      await sees(held("Ben", UNTIL), ["Ana", "Ben"], ben);
+      expect((await ben.post(`/api/stories/${storyId}/leave`, {})).status).toBe(204);
+      leavers.push(ben);
+      await sees(held(null, null), ["Ana"], ben);
+      await joinStory(cal, storyId, nameInTest("Cal"));
+      await sees(held("Cal", UNTIL), ["Ana", "Cal"], cal);
+
+      // The alarm saved the move, which is when the room sends its message.
+      clock.now = UNTIL + 1000;
+      expect((await fireAlarm(storyId)).saved).toBe(true);
+      await shows(open("Cal", UNTIL), ["Ana", "Cal"]);
+
+      const typed = clock.now;
+      await sendWriting(cal, storyId);
+      await sees(ordinary("Cal", typed + TURN_WINDOW_MS, true), ["Ana", "Cal"], cal);
+      await sendWriting(cal, storyId, false);
+      await sees(ordinary("Cal", typed + TURN_WINDOW_MS), ["Ana", "Cal"], cal);
+
+      await addPassage(cal, "Somebody struck a match.");
+      await sees(ordinary("Ana", clock.now + TURN_WINDOW_MS), ["Ana", "Cal"], cal);
+
+      const fay = newBrowser();
+      await joinStory(fay, storyId, nameInTest("Fay"));
+      await sees(ordinary("Ana", clock.now + TURN_WINDOW_MS), ["Ana", "Cal", "Fay"], fay);
+      const { version } = await turnOf(cal, storyId);
+      const skipped = await cal.post(`/api/stories/${storyId}/skip`, { turnVersion: version });
+      expect(skipped.status).toBe(204);
+      await sees(ordinary("Fay", clock.now + TURN_WINDOW_MS), ["Ana", "Cal", "Fay"], cal);
+
+      clock.now += TURN_WINDOW_MS;
+      expect((await fireAlarm(storyId)).saved).toBe(true);
+      // The alarm is not a request, so the message it would have the room send is counted as saved.
+      await liveMessages(ana, cal, fay);
+      await shows(ordinary("Ana", clock.now + TURN_WINDOW_MS), ["Ana", "Cal", "Fay"]);
+      await addPassage(ana, "The room was empty.");
+      await sees(ordinary("Cal", clock.now + TURN_WINDOW_MS), ["Ana", "Cal", "Fay"], ana);
+    });
+
+    // Dan may still finish first, while the turn of the writer after him runs.
+    it("changes with each event once the reserved time has passed", async () => {
+      const { ana, dan, storyId, leavers, shows, sees, addPassage } = await linkedStory();
+      const ben = newBrowser();
+      const cal = newBrowser();
+      await reserveTurn(dan, storyId);
+      await joinStory(ben, storyId, nameInTest("Ben"));
+      await joinStory(cal, storyId, nameInTest("Cal"));
+      clock.now = UNTIL + 1000;
+      await fireAlarm(storyId);
+      await liveMessages(ana, dan, ben, cal);
+      await shows(open("Ben", UNTIL), ["Ana", "Ben", "Cal"]);
+
+      const { version } = await turnOf(cal, storyId);
+      const skipped = await cal.post(`/api/stories/${storyId}/skip`, { turnVersion: version });
+      expect(skipped.status).toBe(204);
+      await sees(open("Cal", clock.now), ["Ana", "Ben", "Cal"], cal);
+
+      clock.now += 1000;
+      expect((await cal.post(`/api/stories/${storyId}/leave`, {})).status).toBe(204);
+      leavers.push(cal);
+      await sees(open("Ben", clock.now), ["Ana", "Ben"], cal);
+
+      await addPassage(ben, "A door slammed.");
+      await sees(ordinary("Ana", clock.now + TURN_WINDOW_MS), ["Ana", "Ben"], ben);
+    });
+
+    it("changes when the turn of the writer after a reserver runs out", async () => {
+      const { ana, dan, storyId, shows } = await linkedStory();
+      const ben = newBrowser();
+      const cal = newBrowser();
+      await reserveTurn(dan, storyId);
+      await joinStory(ben, storyId, nameInTest("Ben"));
+      await joinStory(cal, storyId, nameInTest("Cal"));
+      clock.now = UNTIL;
+      await fireAlarm(storyId);
+      await liveMessages(ana, dan, ben, cal);
+
+      clock.now = UNTIL + TURN_WINDOW_MS;
+      expect((await fireAlarm(storyId)).saved).toBe(true);
+
+      await shows(ordinary("Cal", clock.now + TURN_WINDOW_MS), ["Ana", "Ben", "Cal"]);
+    });
+
+    it("changes when an emptied box or joining without a passage ends a reservation", async () => {
+      const { ana, dan, storyId, sees } = await linkedStory();
+      await reserveTurn(dan, storyId);
+      await sendWriting(dan, storyId, false);
+      await liveMessages(ana, dan);
+
+      clock.now = T0 + EMPTY_RESERVATION_MS;
+      expect((await fireAlarm(storyId)).saved).toBe(true);
+      const released = await readFromOutside(newBrowser(), storyId);
+      expect(released.body).toMatchObject({ turn: noHolder });
+
+      await sendWriting(dan, storyId);
+      await sees(held(null, null), ["Ana"]);
+      await joinStory(dan, storyId, nameInTest("Dan"));
+      const joined = await readFromOutside(newBrowser(), storyId);
+      expect(await liveMessages(dan)).toBeGreaterThan(0);
+      expect(joined.body).toMatchObject({ turn: ordinary("Dan", clock.now + TURN_WINDOW_MS) });
+    });
+
+    // A reserver is outside the story, whether they never joined it or left it.
+    it("tells a reserver that the turn is theirs, in both refusals", async () => {
+      const { ana, dan, storyId } = await reservedStory();
+
+      const stranger = await readFromOutside(dan, storyId);
+      expect(stranger.body).toMatchObject({
+        error: "not_participant",
+        turn: { reservedTurn: { isMine: true } },
+      });
+
+      const ben = newBrowser();
+      await joinStory(ben, storyId, nameInTest("Ben"));
+      await ben.post(`/api/stories/${storyId}/leave`, {});
+      clock.now = T0 + EMPTY_RESERVATION_MS;
+      await sendWriting(dan, storyId, false);
+      clock.now += EMPTY_RESERVATION_MS;
+      await fireAlarm(storyId);
+      await sendWriting(ben, storyId);
+
+      const left = await readFromOutside(ben, storyId);
+      expect(left.body).toMatchObject({
+        error: "left_story",
+        passageCount: 1,
+        turn: { reservedTurn: { isMine: true } },
+      });
+      expect(left.text).not.toContain((await readStory(ana, storyId)).participants[0]?.id);
+      expect(release1LeftStoryErrorBodySchema.safeParse(left.body).success).toBe(true);
+    });
+  });
 
   describe("PUT /api/users/me", () => {
     it("makes one user and its cookie, however often it is sent", async () => {
@@ -745,6 +990,15 @@ describe("a reserved turn", () => {
     });
   });
 });
+
+// Reads the story as someone outside it. The text is kept, so that a test sees every field sent:
+// parsing with a schema would drop the ones it doesn't know.
+async function readFromOutside(browser: Browser, storyId: string) {
+  const response = await browser.get(`/api/stories/${storyId}`);
+  const text = await response.text();
+
+  return { status: response.status, text, body: z.unknown().parse(JSON.parse(text)) };
+}
 
 async function refusal(response: Response): Promise<[number, string]> {
   return [response.status, await readError(response)];

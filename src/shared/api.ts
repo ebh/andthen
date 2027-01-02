@@ -472,6 +472,31 @@ export const plainErrorCodeSchema = errorCodeSchema.exclude(["left_story"]);
 export type PlainErrorCode = z.infer<typeof plainErrorCodeSchema>;
 
 /**
+ * The turn as someone who is not in the story sees it: writers' display names and no IDs. With no
+ * holder the story waits, or its turn is reserved, which `reservedTurn` says. `reservedTurn` is as
+ * in the story view, with the name of who writes after the reserver.
+ */
+export const nonParticipantTurnViewSchema = z.object({
+  holderName: z.string().nullable(),
+  holderIsWriting: z.boolean(),
+  endsAt: timestampSchema.nullable(),
+  reservedTurn: reservedTurnViewSchema
+    .omit({ nextHolderId: true })
+    .extend({ nextHolderName: z.string().nullable() })
+    .optional(),
+});
+export type NonParticipantTurnView = z.infer<typeof nonParticipantTurnViewSchema>;
+
+// What `GET /api/stories/:storyId` adds to its two refusals of someone who is not in the story: how
+// long the story is and whose turn it is, but no passage after the opening. An older Worker omits
+// all three. `lastPassageId` names the newest passage without its words.
+const storyProgressFields = {
+  passageCount: z.number().int().positive().optional(),
+  lastPassageId: idSchema.optional(),
+  turn: nonParticipantTurnViewSchema.optional(),
+};
+
+/**
  * Sent with 403 `left_story` to a browser that left the story: the name it had there and the
  * story's opening passage and its author's user ID (omitted by an older Worker), so the page can
  * offer to rejoin without a second request. `participantId` is the caller's own (omitted by an older
@@ -490,6 +515,7 @@ export const leftStoryErrorBodySchema = z.object({
   /** The caller is suspended, so there is no way back into the story. */
   suspended: z.boolean().optional(),
   missingLegalDocumentAcceptances: z.array(legalDocumentVersionSchema).optional(),
+  ...storyProgressFields,
 });
 export type LeftStoryErrorBody = z.infer<typeof leftStoryErrorBodySchema>;
 
@@ -504,6 +530,7 @@ export const notParticipantErrorBodySchema = z.object({
   openingAuthorId: idSchema,
   openingRemoved: z.boolean().optional(),
   writerNames: z.array(z.string()),
+  ...storyProgressFields,
 });
 export type NotParticipantErrorBody = z.infer<typeof notParticipantErrorBodySchema>;
 

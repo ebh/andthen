@@ -344,9 +344,10 @@ AI_REMOTE=1 pnpm dev
 
 ### Access and abuse
 
-- **Story IDs are guessable.** 5 characters from `[a-z0-9]` is about 60 million values, and the link is the only secret. Anyone who guesses an ID sees the story's opening passage and its writers' display names, and can join to read the rest. A 403 or a 404 tells them whether a story exists.
+- **Story IDs are guessable.** 5 characters from `[a-z0-9]` is about 60 million values, and the link is the only secret. Anyone who guesses an ID sees the story's opening passage, its writers' display names, whose turn it is and how many passages there are, and can join to read the rest. A 403 or a 404 tells them whether a story exists.
 - **Nothing limits how fast stories are created or joined.** A Cloudflare rate-limiting rule on `POST /api/stories*` is the fix when it matters. A story holds at most 50 writers, so a leaked link can fill it but not grow it without bound.
 - **Anyone with a story's link can hold its turn while it waits,** by starting to write and never finishing. It costs a friend who joins ten minutes, and then the turn is theirs.
+- **Someone with a story's link can fill its live sockets for people who are not in it,** from several addresses. Writers are not affected, and the others see changes only when they load the page again. Each upgrade also counts towards the Worker's daily request allowance, as any request does.
 - **The suggestion limit is per participant.** Someone who clears cookies and joins again gets a fresh allowance ([#167](https://github.com/ebh/andthen/issues/167)).
 - **Nothing limits the report emails for passages.** A participant can report every passage of a story once, and each new report is an email.
 - **Nothing limits how many push endpoints one user registers,** and each is posted to when that user gets the turn. Only the known push services' hosts are accepted.

@@ -4,7 +4,7 @@ import { NO_RESERVATION } from "../testing/reservations";
 import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { ParticipantRow } from "../db/rows";
 import type { LoadedStory } from "../db/typeSchemas";
-import { buildStoryView, openingAndWriters } from "./storyView";
+import { buildStoryView, openingAndWriters, storyProgress } from "./storyView";
 
 const ana: ParticipantRow = {
   id: "p0",
@@ -133,16 +133,8 @@ describe("buildStoryView", () => {
 });
 
 describe("openingAndWriters", () => {
-  const passage = {
-    id: "g0",
-    authorId: "u0",
-    authorName: "Ana",
-    text: "Once upon a time.",
-    startsParagraph: true,
-    createdAt: 0,
-    removed: undefined,
-    authorDeleted: undefined,
-  };
+  const opening = { authorId: "u0", text: "Once upon a time.", removed: false };
+  const lastPassage = { id: "g1", seq: 2 };
 
   // Pins what a stranger may see: nothing past the opening, and nobody who has left.
   it("gives the first passage and the writers who have not left", () => {
@@ -151,30 +143,92 @@ describe("openingAndWriters", () => {
       participants: [{ ...ana, leftAt: 5 }, ben],
       activeParticipants: [ben],
     };
-    const later = { ...passage, id: "g1", authorId: "u1", text: "The end." };
 
-    expect(openingAndWriters({ loaded, passages: [passage, later] })).toEqual({
+    expect(openingAndWriters({ loaded, opening, lastPassage })).toEqual({
       opening: "Once upon a time.",
       openingAuthorId: "u0",
       writerNames: ["Ben"],
     });
   });
 
-  it("throws for a story with no passages, which the database never holds", () => {
-    expect(() => openingAndWriters({ loaded: waiting, passages: [] })).toThrow(
-      "Story abc12 has no passages",
-    );
-  });
-
   it("marks an opening that was removed", () => {
     const loaded = { ...waiting, activeParticipants: [ben] };
-    const removed = { ...passage, text: "", removed: true as const };
+    const removed = { ...opening, text: "", removed: true };
 
-    expect(openingAndWriters({ loaded, passages: [removed] })).toEqual({
+    expect(openingAndWriters({ loaded, opening: removed, lastPassage })).toEqual({
       opening: "",
       openingAuthorId: "u0",
       openingRemoved: true,
       writerNames: ["Ben"],
+    });
+  });
+});
+
+const reservedBy = (userId: string, loaded: LoadedStory, until: number | null): LoadedStory => ({
+  ...loaded,
+  story: { ...loaded.story, reservedUserId: userId, reservedPosition: 2, reservedUntil: until },
+  state: { ...loaded.state, reservation: { position: 2, until, emptiedAt: null } },
+});
+
+describe("storyProgress", () => {
+  const opening = { authorId: "u0", text: "Once upon a time.", removed: false };
+  const lastPassage = { id: "g6", seq: 7 };
+  const twoWriters = { ...waiting, participants: [ana, ben], activeParticipants: [ana, ben] };
+  const progressOf = (loaded: LoadedStory, userId: string | null = null, now = 100) =>
+    storyProgress({ loaded, opening, lastPassage }, userId, now);
+  it("gives the length, the newest passage's ID and a waiting story's empty turn", () => {
+    expect(progressOf(twoWriters)).toEqual({
+      passageCount: 7,
+      lastPassageId: "g6",
+      turn: { holderName: null, holderIsWriting: false, endsAt: null },
+    });
+  });
+
+  // Names stand in for the participant IDs the story view has.
+  it("names the holder, and says whether they are writing", () => {
+    const running: LoadedStory = {
+      ...twoWriters,
+      story: { ...twoWriters.story, currentPosition: 1, turnStartedAt: 50 },
+      state: {
+        ...twoWriters.state,
+        participantPositions: [0, 1],
+        currentPosition: 1,
+        turnStartedAt: 50,
+      },
+    };
+
+    expect(progressOf(running).turn).toEqual({
+      holderName: "Ben",
+      holderIsWriting: false,
+      endsAt: 50 + TURN_WINDOW_MS,
+    });
+    const writing = { ...running, story: { ...running.story, writingTurnStartedAt: 50 } };
+    expect(progressOf(writing).turn.holderIsWriting).toBe(true);
+  });
+
+  it("says a reserved turn is the reserver's alone, and who writes after them", () => {
+    const reserved = reservedBy(
+      "u9",
+      { ...twoWriters, state: { ...twoWriters.state, participantPositions: [0, 1] } },
+      900,
+    );
+
+    expect(progressOf(reserved, "u9").turn).toEqual({
+      holderName: null,
+      holderIsWriting: false,
+      endsAt: null,
+      reservedTurn: { isMine: true, isWriting: true, nextHolderName: "Ben", endsAt: 900 },
+    });
+    expect(progressOf(reserved, "u8").turn.reservedTurn?.isMine).toBe(false);
+    expect(progressOf(reserved, null).turn.reservedTurn?.isMine).toBe(false);
+  });
+
+  it("names nobody next while nobody waits behind a reserved turn", () => {
+    expect(progressOf(reservedBy("u9", waiting, null)).turn.reservedTurn).toEqual({
+      isMine: false,
+      isWriting: true,
+      nextHolderName: null,
+      endsAt: null,
     });
   });
 });

@@ -26,7 +26,12 @@ import { createTestEnv, type TestEnv } from "../testing/testEnv";
 // A stand-in StoryRoom namespace. Node can't build a 101 response, so `fetch` answers 200.
 interface FakeRooms {
   env: { DB: D1Database; STORY_ROOM: object; CLERK_JWT_KEY: string };
-  upgrades: { storyId: string; url: string; subprotocol: string | null }[];
+  upgrades: {
+    storyId: string;
+    url: string;
+    subprotocol: string | null;
+    outsideFrom: string | null;
+  }[];
   notifications: { storyId: string; version: number; timer: RoomTimer }[];
 }
 
@@ -58,6 +63,7 @@ describe("GET /api/stories/:storyId/live", () => {
             storyId,
             url: request.url,
             subprotocol: request.headers.get("Sec-WebSocket-Protocol"),
+            outsideFrom: request.headers.get("X-Non-Participant-Address"),
           });
           return Promise.resolve(new Response("room"));
         },
@@ -132,19 +138,25 @@ describe("GET /api/stories/:storyId/live", () => {
       expect(rooms.upgrades).toEqual([]);
     });
 
-    it("refuses a browser that isn't in the story, with or without a cookie", async () => {
-      const { storyId } = await twoPersonStory();
+    // The room counts the sockets of people who are not in the story, so it has to be told.
+    it("lets anyone with the link listen, and tells the room who is not in the story", async () => {
+      const { ana, ben, storyId } = await twoPersonStory();
       const rooms = fakeRooms();
-      const stranger = newBrowser();
+      expect((await ben.post(`/api/stories/${storyId}/leave`, {})).status).toBe(204);
 
-      const response = await stranger.get(`/api/stories/${storyId}/live`, {
-        headers: upgrade,
-        env: rooms.env,
-      });
+      for (const browser of [ana, ben, newBrowser()]) {
+        const response = await browser.get(`/api/stories/${storyId}/live`, {
+          headers: upgrade,
+          env: rooms.env,
+        });
+        expect(await response.text()).toBe("room");
+      }
 
-      expect(response.status).toBe(403);
-      expect(await readError(response)).toBe("not_participant");
-      expect(rooms.upgrades).toEqual([]);
+      expect(rooms.upgrades.map(({ outsideFrom }) => outsideFrom)).toEqual([
+        null,
+        "unknown",
+        "unknown",
+      ]);
     });
 
     it("checks the Origin before looking at who is asking", async () => {
@@ -259,7 +271,7 @@ describe("GET /api/stories/:storyId/live", () => {
       expect(await response.text()).toBe("room");
     });
 
-    it("refuses a token that names someone who is not in the story", async () => {
+    it("counts a token that names someone who is not in the story as outside it", async () => {
       const { storyId } = await twoPersonStory();
       const rooms = fakeRooms();
       const token = await signSessionToken("user_outsider", "http://localhost");
@@ -269,8 +281,8 @@ describe("GET /api/stories/:storyId/live", () => {
         env: rooms.env,
       });
 
-      expect(response.status).toBe(403);
-      expect(await readError(response)).toBe("not_participant");
+      expect(await response.text()).toBe("room");
+      expect(rooms.upgrades[0]?.outsideFrom).toBe("unknown");
     });
 
     it("ignores subprotocols on a request that is not an upgrade", async () => {

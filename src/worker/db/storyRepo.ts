@@ -15,6 +15,7 @@ import {
   myStoryRowSchema,
   nameInStoryRowSchema,
   openingRowSchema,
+  lastPassageRowSchema,
   participantRowSchema,
   passageRowSchema,
   storyPassageRowSchema,
@@ -41,6 +42,7 @@ import type {
   SaveTurnInput,
   TurnUpdate,
   ReservationBoxInput,
+  StoryOutline,
 } from "./typeSchemas";
 import { carryNameFromStory, changeDefaultName, nameIsFree, shownName } from "./displayNameRepo";
 import { insertStoryLegalDocumentAcceptance } from "./legalDocumentAcceptanceRepo";
@@ -490,20 +492,53 @@ export async function saveLastReadPassage(
 
 /** The story's first passage. Every story has one, so a missing one is a bug. */
 export async function loadOpening(db: Db, storyId: string): Promise<OpeningRow> {
-  const result = await db
-    .prepare(
-      `SELECT author_id AS authorId, ${readerText("passages")} AS text,
-         ${isRemoved("passages")} AS removed
-       FROM passages WHERE story_id = ? AND seq = 1`,
-    )
-    .bind(storyId)
-    .all();
+  const result = await selectOpening(db, storyId).all();
   const [row] = z.array(openingRowSchema).parse(result.results);
   if (row === undefined) {
     throw new Error(`Story ${storyId} has no opening passage`);
   }
 
   return row;
+}
+
+/**
+ * As `loadStory`, plus the opening and the newest passage's ID and place, all from one snapshot, or
+ * null for an unknown ID. It reads two passages however long the story is.
+ */
+export async function loadStoryOutline(db: Db, storyId: string): Promise<StoryOutline | null> {
+  const results = await db.batch([
+    selectStory(db, storyId),
+    selectParticipants(db, storyId),
+    selectOpening(db, storyId),
+    db
+      .prepare("SELECT id, seq FROM passages WHERE story_id = ? ORDER BY seq DESC LIMIT 1")
+      .bind(storyId),
+  ]);
+
+  const loaded = toLoadedStory(
+    rowsAt(results, 0, z.array(storyRowSchema)),
+    rowsAt(results, 1, z.array(participantRowSchema)),
+  );
+  if (loaded === null) {
+    return null;
+  }
+  const [opening] = rowsAt(results, 2, z.array(openingRowSchema));
+  const [lastPassage] = rowsAt(results, 3, z.array(lastPassageRowSchema));
+  if (opening === undefined || lastPassage === undefined) {
+    throw new Error(`Story ${storyId} has no passages`);
+  }
+
+  return { loaded, opening, lastPassage };
+}
+
+function selectOpening(db: Db, storyId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `SELECT author_id AS authorId, ${readerText("passages")} AS text,
+         ${isRemoved("passages")} AS removed
+       FROM passages WHERE story_id = ? AND seq = 1`,
+    )
+    .bind(storyId);
 }
 
 function toLoadedStory(stories: StoryRow[], participants: ParticipantRow[]): LoadedStory | null {

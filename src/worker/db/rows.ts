@@ -95,6 +95,10 @@ export const openingRowSchema = passagesTableSchema
   .extend({ removed: flagSchema });
 export type OpeningRow = z.infer<typeof openingRowSchema>;
 
+/** A story's newest passage, without its words. */
+export const lastPassageRowSchema = passagesTableSchema.pick({ id: true, seq: true });
+export type LastPassageRow = z.infer<typeof lastPassageRowSchema>;
+
 /** A story a user has joined, with the name they have in it. */
 export const nameInStoryRowSchema = participantsTableSchema
   .pick({ storyId: true, displayNameKey: true })

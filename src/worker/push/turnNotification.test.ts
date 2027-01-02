@@ -5,6 +5,7 @@ import { TURN_WINDOW_MS } from "../../shared/validation";
 import type { Notice } from "./storyEventNotifications";
 import {
   excerpt,
+  MAX_EXCERPT_BYTES,
   MAX_EXCERPT_LENGTH,
   MIN_PUSH_TTL_SECONDS,
   storyNotification,
@@ -126,7 +127,33 @@ describe("storyNotification", () => {
   it("lives a whole turn window while nobody holds the turn", () => {
     expect(ttl(null)).toBe(TURN_WINDOW_MS / 1000);
   });
+
+  // A push service refuses more than about 4 KB, and one character can hold any number of accents.
+  it("stays small enough to send whatever the writers are called", () => {
+    const heavy = `e${"\u0301".repeat(40)}`.repeat(40);
+
+    const message = storyNotification({
+      storyId: "ab12c",
+      notice: {
+        kind: "passage",
+        authorId: "ben",
+        authorName: heavy,
+        text: heavy,
+        holderName: heavy,
+        between: [heavy, heavy],
+        isPlaceCertain: true,
+      },
+      quote: heavy,
+      origin: "https://app.example",
+      now: 0,
+      turnEndsAt: null,
+    });
+
+    expect(bytes(JSON.stringify(message.data))).toBeLessThan(3000);
+  });
 });
+
+const bytes = (text: string) => Buffer.byteLength(text, "utf8");
 
 describe("excerpt", () => {
   it("keeps a short opening as it is", () => {
@@ -166,5 +193,21 @@ describe("excerpt", () => {
     const text = "😀".repeat(MAX_EXCERPT_LENGTH + 1);
 
     expect(excerpt(text)).toBe(`${"😀".repeat(MAX_EXCERPT_LENGTH)}…`);
+  });
+
+  // A push service refuses a large message, and one character can hold any number of accents.
+  it("keeps to the limit in bytes, cutting between characters", () => {
+    const character = `e${"\u0301".repeat(30)}`;
+
+    const result = excerpt(character.repeat(40));
+
+    expect(bytes(result)).toBeLessThanOrEqual(MAX_EXCERPT_BYTES);
+    expect(result).toBe(
+      `${character.repeat(Math.floor((MAX_EXCERPT_BYTES - bytes("…")) / bytes(character)))}…`,
+    );
+  });
+
+  it("quotes only an ellipsis when the first character alone is over the limit in bytes", () => {
+    expect(excerpt(`a${"\u0301".repeat(2100)}`)).toBe("…");
   });
 });

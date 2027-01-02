@@ -23,8 +23,20 @@ export const MIN_PUSH_TTL_SECONDS = 60;
 /** The longest quote in a notification, in characters as a reader counts them. */
 export const MAX_EXCERPT_LENGTH = 60;
 
+/**
+ * The longest quote in UTF-8 bytes. One character can carry any number of accents, and a push
+ * service refuses a message of more than about 4 KB.
+ */
+export const MAX_EXCERPT_BYTES = 1000;
+
+/** The longest name in UTF-8 bytes. A notification can hold four of them as well as a quote. */
+export const MAX_NAME_BYTES = 300;
+
 // Same granularity as validation.ts: one user-perceived character, so an emoji counts as 1.
 const graphemes = new Intl.Segmenter("en");
+
+const utf8 = new TextEncoder();
+const byteLength = (text: string) => utf8.encode(text).length;
 
 /** Writers further away than this are told a number of turns, not who writes before them. */
 const MAX_TURNS_NAMED = 3;
@@ -58,23 +70,25 @@ function words(notice: Notice, quoted: string | null): { title: string; body: st
     return { title: "Your turn", body: "You can start now." };
   }
   if (notice.kind === "joined") {
-    return { title: `${notice.name} joined`, body: quoted ?? "" };
+    return { title: `${shortName(notice.name)} joined`, body: quoted ?? "" };
   }
   if (notice.kind === "passage") {
     const sentences = [
       quoted === null ? null : inQuoteMarks(quoted),
-      `It’s ${notice.holderName}’s turn.`,
+      `It’s ${shortName(notice.holderName)}’s turn.`,
       placeWords(notice.between, notice.isPlaceCertain),
     ];
 
     return {
-      title: `${notice.authorName} wrote`,
+      title: `${shortName(notice.authorName)} wrote`,
       body: sentences.filter((sentence) => sentence !== null).join(" "),
     };
   }
 
   return { title: "Your turn", body: quoted ?? "" };
 }
+
+const shortName = (name: string) => excerpt(name, MAX_NAME_BYTES);
 
 // Speech inside the quote takes single marks.
 function inQuoteMarks(text: string): string {
@@ -91,24 +105,37 @@ function placeWords(between: readonly string[], isPlaceCertain: boolean): string
     return `Yours is ${String(turnsAway)} turns away.`;
   }
 
-  return `Then ${between.map((name) => `${name}’s, then `).join("")}yours.`;
+  return `Then ${between.map((name) => `${shortName(name)}’s, then `).join("")}yours.`;
 }
 
 /**
- * The start of a passage, at most MAX_EXCERPT_LENGTH characters, cut at a word and ended with an
- * ellipsis when it is shortened. Runs of whitespace, newlines included, become one space.
+ * The start of a text, at most MAX_EXCERPT_LENGTH characters and `maxBytes` bytes, cut at a word
+ * and ended with an ellipsis when it is shortened. Runs of whitespace, newlines included,
+ * become one space.
  */
-export function excerpt(text: string): string {
+export function excerpt(text: string, maxBytes = MAX_EXCERPT_BYTES): string {
   const flat = text.trim().replaceAll(/\s+/g, " ");
   const characters = Array.from(graphemes.segment(flat), ({ segment }) => segment);
-  if (characters.length <= MAX_EXCERPT_LENGTH) {
+  if (characters.length <= MAX_EXCERPT_LENGTH && byteLength(flat) <= maxBytes) {
     return flat;
   }
 
-  const head = characters.slice(0, MAX_EXCERPT_LENGTH).join("");
-  const endsAtWordBoundary = characters[MAX_EXCERPT_LENGTH] === " ";
+  const kept = charactersThatFit(characters, maxBytes);
+  const head = characters.slice(0, kept).join("");
+  const endsAtWordBoundary = characters[kept] === " ";
   const lastSpace = head.lastIndexOf(" ");
   const cut = endsAtWordBoundary || lastSpace <= 0 ? head : head.slice(0, lastSpace);
 
   return `${cut.trimEnd()}…`;
+}
+
+// How many characters from the start fit under both limits, with room for the ellipsis.
+function charactersThatFit(characters: readonly string[], maxBytes: number): number {
+  let bytesLeft = maxBytes - byteLength("…");
+  const firstOver = characters.slice(0, MAX_EXCERPT_LENGTH).findIndex((character) => {
+    bytesLeft -= byteLength(character);
+    return bytesLeft < 0;
+  });
+
+  return firstOver === -1 ? Math.min(characters.length, MAX_EXCERPT_LENGTH) : firstOver;
 }

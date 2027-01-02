@@ -264,26 +264,7 @@ export async function appendPassage(db: Db, input: AppendPassageInput): Promise<
   const { storyId, loadedVersion, next, passage } = input;
 
   const results = await db.batch([
-    db
-      .prepare(
-        `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
-         SELECT ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM passages WHERE story_id = ?),
-           ?, ?, ?
-         WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
-           AND ${USER_MAY_WRITE}`,
-      )
-      .bind(
-        passage.id,
-        storyId,
-        passage.authorId,
-        storyId,
-        passage.text,
-        passage.startsParagraph ? 1 : 0,
-        passage.createdAt,
-        storyId,
-        loadedVersion,
-        passage.authorId,
-      ),
+    insertPassage(db, storyId, loadedVersion, passage),
     // The insert can refuse alone (a suspended author), and the turn must not move without it.
     updateTurn(db, { storyId, loadedVersion, next, requiredPassageId: passage.id }),
   ]);
@@ -433,17 +414,7 @@ export async function rejoinStory(db: Db, input: RejoinStoryInput): Promise<bool
   const { legalDocumentAcceptance } = input;
 
   const results = await db.batch([
-    db
-      .prepare(
-        `UPDATE participants SET left_at = NULL, position = ?
-         WHERE id = ? AND left_at IS NOT NULL
-           AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
-           AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?
-           AND EXISTS (SELECT 1 FROM users
-             WHERE users.id = participants.user_id AND users.suspended_at IS NULL
-               AND users.deleted_at IS NULL)`,
-      )
-      .bind(position, participantId, storyId, loadedVersion, storyId, placeLimit),
+    bringBack(db, storyId, loadedVersion, participantId, position, placeLimit),
     ...(legalDocumentAcceptance === null
       ? []
       : [
@@ -643,6 +614,57 @@ function insertParticipant(
       participant.userId,
       displayNameKey,
       participant.userId,
+    );
+}
+
+// Brings a leaver back at `position`, only while the story is still at `loadedVersion` and has room.
+function bringBack(
+  db: Db,
+  storyId: string,
+  loadedVersion: number,
+  participantId: string,
+  position: number,
+  placeLimit: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE participants SET left_at = NULL, position = ?
+       WHERE id = ? AND left_at IS NOT NULL
+         AND EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
+         AND (SELECT COUNT(*) FROM participants WHERE story_id = ? AND left_at IS NULL) < ?
+         AND EXISTS (SELECT 1 FROM users
+           WHERE users.id = participants.user_id AND users.suspended_at IS NULL
+             AND users.deleted_at IS NULL)`,
+    )
+    .bind(position, participantId, storyId, loadedVersion, storyId, placeLimit);
+}
+
+// Adds the passage after the story's last, only while the story is still at `loadedVersion`.
+function insertPassage(
+  db: Db,
+  storyId: string,
+  loadedVersion: number,
+  passage: AppendPassageInput["passage"],
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO passages (id, story_id, author_id, seq, text, starts_paragraph, created_at)
+       SELECT ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM passages WHERE story_id = ?),
+         ?, ?, ?
+       WHERE EXISTS (SELECT 1 FROM stories WHERE id = ? AND turn_version = ?)
+         AND ${USER_MAY_WRITE}`,
+    )
+    .bind(
+      passage.id,
+      storyId,
+      passage.authorId,
+      storyId,
+      passage.text,
+      passage.startsParagraph ? 1 : 0,
+      passage.createdAt,
+      storyId,
+      loadedVersion,
+      passage.authorId,
     );
 }
 

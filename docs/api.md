@@ -42,6 +42,7 @@ What the routes promise, and the choices behind them that no single file shows. 
 | `POST /api/passages/:passageId/restore`                  | 204                                   | The owner. Safe to repeat. 409 `author_deleted` when the author deleted their data.                                            |
 | `POST /api/users/:userId/suspend`                        | 204                                   | The owner. Safe to repeat. 409 when it couldn’t finish taking them out of their stories.                                       |
 | `POST /api/users/:userId/unsuspend`                      | 204                                   | The owner. Safe to repeat.                                                                                                     |
+| `GET /:storyId`                                          | 200 HTML                              | Anyone. Not under `/api`: the app's page. A caller with no cookie, such as a preview crawler, also gets the story's link card. |
 
 The `Location` of a participant, a passage, a block, a report or a legal document acceptance names a path with no `GET` route.
 

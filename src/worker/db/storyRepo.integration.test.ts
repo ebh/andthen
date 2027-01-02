@@ -7,6 +7,7 @@ import {
   appendPassage,
   createStory,
   leaveStory,
+  loadLinkCardOpening,
   loadNamesInStories,
   loadStory,
   loadStoryWithPassages,
@@ -83,6 +84,45 @@ describe("storyRepo", () => {
     expect(loaded?.activeParticipants.map(({ id }) => id)).toEqual(["p0"]);
     expect(loaded?.state.participantPositions).toEqual([0]);
     expect(loaded?.nextPosition).toBe(2);
+  });
+
+  // Every first visit to a story's page pays for this query, and D1 bills the rows it reads, so a
+  // starter with many stories must cost no more than one with a single story.
+  it("reads no more rows for a link card when the starter is in many stories", async () => {
+    const db = testEnv.env.DB;
+    const start = async (storyId: string, userId: string) => {
+      await createStory(db, {
+        storyId,
+        now: 1,
+        state: newStoryState(),
+        creator: { id: `${storyId}-p0`, position: 0, userId },
+        displayName: displayNameInput("Ana"),
+        opening: { id: `${storyId}-o0`, text: "Once." },
+        legalDocumentAcceptance: copyrightTermsLegalDocumentAcceptance(userId, storyId, 1),
+      });
+    };
+    const rowsRead = async (storyId: string) => {
+      let query = "";
+      await loadLinkCardOpening(
+        {
+          prepare: (sql) => {
+            query = sql;
+            return db.prepare(sql);
+          },
+          batch: (statements) => db.batch(statements),
+        },
+        storyId,
+      );
+      return (await db.prepare(query).bind(storyId).all()).meta.rows_read;
+    };
+    await insertUser(db, "card-once");
+    await insertUser(db, "card-often");
+    await start("cd000", "card-once");
+    for (let story = 1; story <= 20; story += 1) {
+      await start(`cd${String(story).padStart(3, "0")}`, "card-often");
+    }
+
+    expect(await rowsRead("cd001")).toBe(await rowsRead("cd000"));
   });
 
   describe("the last read passage", () => {

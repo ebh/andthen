@@ -27,6 +27,7 @@ The words this app uses, each with one meaning. `.claude/rules/naming.md` says h
 - **Display name:** the name shown beside a participant's passages in one story. No two users in a story share one, ignoring case, and one who left still holds theirs. The same person can have different names in different stories.
 - **Default name:** the display name filled in for a user the next time they start or join a story. The first name a user gives becomes it. Two users can have the same one. In code it is the user's `displayName`.
 - **Invite link:** a story's URL, shared so others can join. Anyone with it sees the opening and the writers' names, and can join. It is the same https link on the web and in the store apps.
+- **Link card:** what a chat shows for an invite link: a picture, the first words of the opening and who started the story.
 - **Device token:** the random secret that identifies an anonymous user on one device. A browser carries it in the browser token cookie, and a store app sends it in a header. A user with an account has no device token.
 - **Browser token:** the cookie that carries the device token on the web. The code still says "browser token" in places where it means the device token (`hashBrowserToken`, `users.browser_token_hash`).
 - **Device user:** the user that this device's device token names. A device user is always anonymous, because attaching an account clears the user's device token.

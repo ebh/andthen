@@ -18,6 +18,7 @@ The app is one Cloudflare Worker with static assets, a D1 database, a `StoryRoom
 - **The build is the same for every environment, except the Clerk key.** The environment is chosen when you deploy, with `--env`. Migrations take `--env` too. [Deploying](#deploying) has the commands.
 - **Preview is one shared Worker.** Every same-repo pull request deploys over the last one, and they all share the preview database. Treat it as a scratch space.
 - **`pnpm dev` serves the styles of the last `pnpm build`,** because only `tamagui build` writes the CSS. Run `pnpm build` once on a fresh checkout.
+- **`pnpm dev` pages have no link card,** because only `/api/*` reaches the Worker there. `pnpm build` then `pnpm wrangler dev` serves them as a deployment does.
 - **Each worktree gets its own ports and database.** `pnpm dev` takes the next free port when the usual one is taken, and writes its choice to `.local/ports.json`.
   - A `pnpm dev` that is killed outright leaves that file behind.
   - Two servers started in the same instant can pick the same port. The second stops.
@@ -301,6 +302,7 @@ Preview, on the `workers.dev` URL, with two browsers (or a normal and a private 
 - [ ] A asks for suggestions: up to three real ones appear, picking one fills the passage box, and nothing is sent. A fourth request in an hour shows the rate-limit message.
 - [ ] A third window joins and skips the turn holder.
 - [ ] With "Notify me when it’s my turn" on in one window, another passes it the turn, and the push arrives.
+- [ ] A story's link sent in Messages and in WhatsApp shows the picture and the story's first words.
 - [ ] `/legal/privacy-policy` and `/legal/privacy-policy/v1` load while signed out.
 - [ ] `/support` and `/delete-account` redirect to a help doc while signed out, and each shows `support@andthen.page`. If a file were missing, the app would answer there with a 200.
 - [ ] Sign in from Settings. The stories started before are still listed on the home page, and a second browser signed in to the same account lists them too. Sign out in Settings, and the home page lists nothing.
@@ -343,6 +345,7 @@ AI_REMOTE=1 pnpm dev
 ### Access and abuse
 
 - **Story IDs are guessable.** 5 characters from `[a-z0-9]` is about 60 million values, and the link is the only secret. Anyone who guesses an ID sees the story's opening passage and its writers' display names, and can join to read the rest. A 403 or a 404 tells them whether a story exists.
+- **A link card already sent can't be recalled.** A chat app keeps what it fetched, so removing a passage or deleting data doesn't change it.
 - **Nothing limits how fast stories are created or joined.** A Cloudflare rate-limiting rule on `POST /api/stories*` is the fix when it matters. A story holds at most 50 writers, so a leaked link can fill it but not grow it without bound.
 - **The suggestion limit is per participant.** Someone who clears cookies and joins again gets a fresh allowance ([#167](https://github.com/ebh/andthen/issues/167)).
 - **Nothing limits the report emails for passages.** A participant can report every passage of a story once, and each new report is an email.
@@ -361,6 +364,7 @@ AI_REMOTE=1 pnpm dev
 ### Cost and capacity
 
 - **On Cloudflare's Free plan the app stops working rather than run up a bill.** Past the allowances of Workers, D1, Durable Objects and Workers AI, requests fail. A paid plan has no hard spending cap, so before moving to one, add a daily cap on all suggestion requests.
+- **A first visit to a story's page is a Worker request and a D1 read,** and so is any other address outside the static files and the app's own pages, a scanner's included. Past the daily allowance those pages fail.
 - **The list of stories reads every story the user is in,** and pages only the response ([#134](https://github.com/ebh/andthen/issues/134)).
 - **Old `suggestion_requests` rows are not cleaned up;** they go only with their user's data. The table needs a cleanup job before heavy use.
 - **Preview's Clerk development instance is small.** It allows 100 users, and [100 emails and 20 text messages a month](https://clerk.com/docs/guides/development/testing/test-emails-and-phones). Past a limit, sign-up and sign-in can fail.

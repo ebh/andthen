@@ -38,6 +38,14 @@ describe("the icon paths the app names", () => {
   });
 });
 
+/** The indexes of the pixels that differ from the background, which the corner shows. */
+function inkedPixels({ pixels }: Raster): number[] {
+  const background = pixels.subarray(0, 3).join();
+  return Array.from({ length: pixels.length / 4 }, (_, index) => index).filter(
+    (index) => pixels.subarray(index * 4, index * 4 + 3).join() !== background,
+  );
+}
+
 // Nothing else looks at the picture: a font that fails to load draws no text and no error, and a chat
 // app that crops the card square would cut words off.
 describe("the link card", () => {
@@ -70,14 +78,6 @@ describe("the link card", () => {
 
     expect(outside).toEqual([]);
   });
-
-  /** The indexes of the pixels that differ from the background, which the corner shows. */
-  function inkedPixels({ pixels }: Raster): number[] {
-    const background = pixels.subarray(0, 3).join();
-    return Array.from({ length: pixels.length / 4 }, (_, index) => index).filter(
-      (index) => pixels.subarray(index * 4, index * 4 + 3).join() !== background,
-    );
-  }
 });
 
 describe("the icons the script makes", () => {

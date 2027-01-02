@@ -27,6 +27,7 @@ import { reportRoutes, type ReportDeps } from "./routes/reports";
 import { selectReportMailer } from "./moderation/reportMailer";
 import { skipRoutes } from "./routes/skip";
 import { storyRoutes, type StoryDeps } from "./routes/stories";
+import { servePage } from "./routes/storyPage";
 import { suggestionRoutes } from "./routes/suggestions";
 import { userRoutes, type UserDeps } from "./routes/users";
 import { selectSuggestionProvider } from "./suggestions/select";
@@ -42,7 +43,8 @@ export function createApp(
   const app = new Hono<{ Bindings: Env }>();
 
   app.onError(handleError);
-  app.notFound(handleNotFound);
+  // The API answers its own unknown paths. Every other path is the web app.
+  app.notFound((c) => (c.req.path.startsWith("/api/") ? handleNotFound(c) : servePage(c)));
   // The level check runs before the origin, content-type and body checks, so a stale client
   // always gets `client_outdated`, whatever else is wrong with its request.
   app.use(

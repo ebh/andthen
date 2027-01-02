@@ -4,6 +4,7 @@ import { isPrecachedFile } from "../client/services/precachedFile";
 import { openNotifiedStory, showPushedNotification } from "../client/services/pushHandlers";
 import { scriptOrReload } from "../client/services/staleTab";
 import { LEGAL_PAGE_PREFIX } from "../shared/legalPageUrl";
+import { LINK_CARD_IMAGE_PATH } from "../shared/linkCardImage";
 
 // Replaced with the list of files to precache when `tools/build/buildServiceWorker.ts` bundles this file.
 declare const PRECACHE_ENTRIES: (PrecacheEntry | string)[];
@@ -30,12 +31,14 @@ const serwist = new Serwist({
     navigateFallback: "/index.html",
     // Legal pages are static files, not app routes. The prefix ends in a slash, so `/legal` alone (a
     // valid story ID) still gets the shell. The help docs under `/docs` are static too, and
-    // `public/_redirects` sends `/support` and `/delete-account` to two of them. Each pattern is
+    // `public/_redirects` sends `/support` and `/delete-account` to two of them. The link card's
+    // picture is a file that isn't precached, so opening it must reach the network. Each pattern is
     // matched against the path and the query together, so `/support?x=1` needs the `?`.
     navigateFallbackDenylist: [
       /^\/api(\/|$)/,
       new RegExp(`^${LEGAL_PAGE_PREFIX}`),
       /^\/(docs|support|delete-account)(\.html)?([/?]|$)/,
+      new RegExp(`^${LINK_CARD_IMAGE_PATH.replace(".", "\\.")}([?]|$)`),
     ],
   },
 });

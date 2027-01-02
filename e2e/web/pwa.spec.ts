@@ -44,6 +44,16 @@ test("legal pages are served as static pages, not the app shell", async ({ page 
   await expect(page.getByText("Version 1 · Effective")).toBeVisible();
 });
 
+test("the link card's picture is served as a picture, not the app shell", async ({ page }) => {
+  await page.goto("/");
+  await expectControlled(page);
+
+  const response = await page.goto("/link-card.png");
+
+  expect(response?.fromServiceWorker()).toBe(false);
+  expect(response?.headers()["content-type"]).toBe("image/png");
+});
+
 // The app stores link to the help docs from outside the app, and published legal documents link to the
 // old addresses, so each must load for someone who has the app open.
 for (const { address, path, title } of [

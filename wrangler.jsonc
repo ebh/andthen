@@ -7,8 +7,35 @@
   "observability": { "enabled": true },
   "assets": {
     "directory": "dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    // The Worker adds a story's link card to its page, and a story ID is any five letters or numbers,
+    // which these globs can't express. So every path reaches the Worker except the static files and
+    // the app's own pages, which stay free of the daily request limit.
+    "run_worker_first": [
+      "/*",
+      "!/",
+      "!/api",
+      "!/change-name",
+      "!/new-story",
+      "!/settings",
+      "!/sign-in",
+      "!/_expo/*",
+      "!/assets/*",
+      "!/legal/*",
+      "!/docs",
+      "!/docs/*",
+      "!/support*",
+      "!/delete-account*",
+      "!/.well-known/*",
+      "!/index.html",
+      "!/manifest.json",
+      "!/metadata.json",
+      "!/sw.js",
+      "!/favicon.ico",
+      "!/*.png",
+      "!/*.svg",
+    ],
   },
   "d1_databases": [
     {

@@ -90,6 +90,16 @@ export const openingRowSchema = passagesTableSchema
   .extend({ removed: flagSchema });
 export type OpeningRow = z.infer<typeof openingRowSchema>;
 
+/** What a story's link card is made from: its opening, and the writer who started it. */
+export const linkCardRowSchema = passagesTableSchema.pick({ text: true }).extend({
+  removed: flagSchema,
+  authorDeleted: flagSchema,
+  authorSuspended: flagSchema,
+  starterName: participantsTableSchema.shape.displayName.unwrap(),
+  starterLeft: flagSchema,
+});
+export type LinkCardRow = z.infer<typeof linkCardRowSchema>;
+
 /** A story a user has joined, with the name they have in it. */
 export const nameInStoryRowSchema = participantsTableSchema
   .pick({ storyId: true, displayNameKey: true })

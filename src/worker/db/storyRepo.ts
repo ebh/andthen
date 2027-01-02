@@ -12,6 +12,7 @@ import { z } from "zod";
 import type { TurnState } from "../../shared/turnOrder";
 import { MAX_PARTICIPANTS } from "../../shared/validation";
 import {
+  linkCardRowSchema,
   myStoryRowSchema,
   nameInStoryRowSchema,
   openingRowSchema,
@@ -20,6 +21,7 @@ import {
   storyPassageRowSchema,
   storyRowSchema,
   storyWriterRowSchema,
+  type LinkCardRow,
   type NameInStoryRow,
   type OpeningRow,
   type ParticipantRow,
@@ -462,6 +464,32 @@ export async function loadOpening(db: Db, storyId: string): Promise<OpeningRow> 
   }
 
   return row;
+}
+
+/**
+ * A story's opening as its link card needs it, or null for an unknown ID. The starter's row is the
+ * one `participantOfUser` picks. It is one query, because a crawler or a first visit pays for it.
+ * The `+` keeps SQLite off the index on `user_id`, which reads a row for every story the starter is
+ * in. The story's own rows are bounded by its writers.
+ */
+export async function loadLinkCardOpening(db: Db, storyId: string): Promise<LinkCardRow | null> {
+  const result = await db
+    .prepare(
+      `SELECT ${readerText("o")} AS text, ${isRemoved("o")} AS removed,
+         u.deleted_at IS NOT NULL AS authorDeleted,
+         u.suspended_at IS NOT NULL AS authorSuspended,
+         ${shownName("p", "u")} AS starterName, p.left_at IS NOT NULL AS starterLeft
+       FROM passages o
+         JOIN users u ON u.id = o.author_id
+         JOIN participants p ON p.story_id = o.story_id AND +p.user_id = o.author_id
+       WHERE o.story_id = ? AND o.seq = 1
+       ORDER BY starterLeft, p.position DESC LIMIT 1`,
+    )
+    .bind(storyId)
+    .all();
+  const [row] = z.array(linkCardRowSchema).parse(result.results);
+
+  return row ?? null;
 }
 
 function toLoadedStory(stories: StoryRow[], participants: ParticipantRow[]): LoadedStory | null {

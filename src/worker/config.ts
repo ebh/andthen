@@ -124,3 +124,6 @@ export function parseVapidConfig(env: object): VapidConfig {
     privateKey: parsed.data.VAPID_PRIVATE_KEY,
   };
 }
+
+/** The longest a story's page waits for its link card before it is sent without one. */
+export const LINK_CARD_TIMEOUT_MS = 1000;
